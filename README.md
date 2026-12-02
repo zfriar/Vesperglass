@@ -134,3 +134,8 @@ make help    # every other target (art, shots, profile, web, docs, prototype)
 Work happens on feature branches that are squash-merged into `main`.
 [ART_DIRECTION.md](ART_DIRECTION.md) holds the mood board and palette;
 [HANDOFF.md](HANDOFF.md) says what is in progress and which decisions are open.
+
+## License
+
+Vesperglass is free and open source under the [MIT License](LICENSE): code,
+generated art and audio alike.

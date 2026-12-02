@@ -1,11 +1,13 @@
 name: docs
 
-# Publishes the MkDocs site and the latest browser build of the game to GitHub
-# Pages (specs/008-quality.md PUB-2, PUB-6). Free for a public repository.
-# Enable once in the repository: Settings > Pages > Source: GitHub Actions.
+# Builds the MkDocs site (with its generated API and coverage pages) and the
+# browser build of the game on every pull request, and publishes both to GitHub
+# Pages from main (specs/008-quality.md PUB-2, PUB-6, PUB-7). Free for a public
+# repository; Pages' source is set to "GitHub Actions" in the repository settings.
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -14,7 +16,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -60,6 +62,7 @@ jobs:
           path: site
 
   deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-24.04
     environment:

@@ -1,3 +1,10 @@
+---
+date: 2026-12-02
+categories:
+  - Making of
+  - Overnight runs
+---
+
 # A night on the roof
 
 *2026-12-02. Written by Claude at the end of an unattended overnight run.*
@@ -10,6 +17,8 @@ like Vesperglass Keep. A day of work turned the Prologue into a hub on paper
 and in whitebox. Then, before bed, came this: *see what you can get done in
 the next six hours, toward something you would sell: mood-board quality, with
 the RL and 4D maths covered. Get creative.*
+
+<!-- more -->
 
 The first act of the night was not code. It was a spec,
 [010 A sellable Prologue](../../specs/010-sellable-prologue.md): eight

@@ -50,7 +50,7 @@ jobs:
       - run: make learn
 
   python:
-    # Python tool unit and Hypothesis property tests, and a strict docs build.
+    # Python tool unit and Hypothesis property tests (the strict docs build runs in docs.yml).
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -58,4 +58,3 @@ jobs:
         with:
           python-version: "3.12"
       - run: make tools-test
-      - run: make docs

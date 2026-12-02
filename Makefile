@@ -7,7 +7,7 @@ PROTOTYPE := $(PROTOTYPE_DIR)/jewel4d
 PROTOTYPE_SOURCES := $(PROTOTYPE_DIR)/main.cpp $(PROTOTYPE_DIR)/game.cpp $(PROTOTYPE_DIR)/level.cpp
 PROTOTYPE_HEADERS := $(PROTOTYPE_DIR)/game.h $(PROTOTYPE_DIR)/vec4.h
 
-.PHONY: all help run godot level-one level-two level-three check-godot import art test prototype prototype-run prototype-demo prototype-lab prototype-test learn shots web ci profile renderer-check hooks venv tools-test docs clean
+.PHONY: all help run godot level-one level-two level-three check-godot import art test prototype prototype-run prototype-demo prototype-lab prototype-test learn shots web ci reference profile renderer-check hooks venv tools-test docs clean
 
 all: help
 
@@ -27,7 +27,8 @@ help:
 		'  ci                Everything CI runs (the pre-push hook runs this)' \
 		'  venv              Create .venv with the Python dev tools' \
 		'  tools-test        Python tool unit and Hypothesis property tests' \
-		'  docs              Build the MkDocs site into site/' \
+		'  docs              Build the MkDocs site into site/ (with the Reference pages)' \
+		'  reference         Generate the API and test-coverage pages only' \
 		'  web               Export the browser build into build/web (needs the web template)' \
 		'  hub               Walk the Prologue hub rebuild in progress' \
 		'  profile           Frame times and master-bus peak (needs a window)' \
@@ -131,10 +132,32 @@ tools-test: venv
 	$(PY) tools/audio_check.py
 
 # Build the docs site into site/ (strict: broken links fail).
-docs: venv
+docs: venv check-godot
 	tools/docs_stage.sh
+	$(MAKE) --no-print-directory reference
 	$(PY) -m mkdocs build --strict
 	touch site/.gdignore
+
+REF := .docs-src/reference
+COVERAGE_BUILD := build/coverage
+
+# Generated Reference pages (staged by docs): the GDScript and C++ API, and
+# test coverage (spec traceability, C++ lessons, Python tools).
+reference: venv check-godot
+	rm -rf build/doc-xml && mkdir -p build/doc-xml $(REF) $(COVERAGE_BUILD)
+	$(GODOT) --headless --path . --doctool build/doc-xml --gdscript-docs res:// >/dev/null 2>&1
+	$(PY) tools/gen_reference.py gdscript build/doc-xml $(REF)/gdscript.md
+	$(PY) tools/gen_reference.py cpp $(PROTOTYPE_DIR)/vec4.h $(PROTOTYPE_DIR)/game.h $(PROTOTYPE_DIR)/agents.h --out $(REF)/cpp.md
+	cmake -S $(PROTOTYPE_DIR) -B $(COVERAGE_BUILD)/cpp -DCMAKE_CXX_FLAGS=--coverage -DCMAKE_EXE_LINKER_FLAGS=--coverage >/dev/null
+	cmake --build $(COVERAGE_BUILD)/cpp -j >/dev/null
+	find $(COVERAGE_BUILD)/cpp -name '*.gcda' -delete
+	ctest --test-dir $(COVERAGE_BUILD)/cpp >/dev/null
+	$(PY) -m gcovr --root $(PROTOTYPE_DIR) --object-directory $(COVERAGE_BUILD)/cpp \
+		--filter '$(PROTOTYPE_DIR)/[a-z0-9_]+\.(h|cpp)$$' --exclude '$(PROTOTYPE_DIR)/main\.cpp' \
+		--json-summary $(COVERAGE_BUILD)/cpp.json \
+		$(COVERAGE_BUILD)/cpp/CMakeFiles/jewel4d_core.dir $(COVERAGE_BUILD)/cpp/CMakeFiles/lessons.dir
+	$(PY) -m pytest -q -p no:cacheprovider --cov=tools --cov-report=json:$(COVERAGE_BUILD)/python.json tools/tests >/dev/null
+	$(PY) tools/gen_reference.py coverage --root . --gcovr $(COVERAGE_BUILD)/cpp.json --pycov $(COVERAGE_BUILD)/python.json --out $(REF)/coverage.md
 
 # Browser build (single-threaded, so GitHub Pages needs no cross-origin headers).
 web: import
