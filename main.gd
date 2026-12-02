@@ -1608,7 +1608,10 @@ func _add_tesseract_orrery(parent: Node3D, position_3d: Vector3, radius: float) 
 	node_mesh.height = 0.11 * radius
 	node_mesh.radial_segments = 10
 	node_mesh.rings = 5
-	var node_material := _make_flame_material(Color("#ffd391"))
+	# Gold nodes, not flames: unshaded so they stay legible without blooming.
+	var node_material := StandardMaterial3D.new()
+	node_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	node_material.albedo_color = Color(1.0, 0.78, 0.45)
 	var nodes: Array[MeshInstance3D] = []
 	for corner in corners:
 		var vertex_node := MeshInstance3D.new()
@@ -3585,6 +3588,8 @@ func _add_dust_motes(parent: Node3D, center: Vector3, extents: Vector3) -> void:
 	material.albedo_texture = dot
 	material.vertex_color_use_as_albedo = true
 	material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	# Without this the billboard drops the particle scale and every mote is a 1 m disc.
+	material.billboard_keep_scale = true
 	var quad := QuadMesh.new()
 	quad.size = Vector2(1.0, 1.0)
 	var fade := Gradient.new()
@@ -6529,9 +6534,12 @@ func _make_weathered_brass_material(alpha: float = 1.0) -> StandardMaterial3D:
 
 
 func _make_flame_material(color: Color = Color("#ffb45f")) -> StandardMaterial3D:
+	# Unshaded materials ignore emission, so a lit material with a black,
+	# non-specular surface carries the flame: its HDR emission is what blooms.
 	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = Color(1.0, 0.78, 0.45)
+	material.albedo_color = Color.BLACK
+	material.roughness = 1.0
+	material.metallic_specular = 0.0
 	material.emission_enabled = true
 	material.emission = color
 	material.emission_energy_multiplier = 3.2
