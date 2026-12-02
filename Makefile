@@ -7,7 +7,7 @@ PROTOTYPE := $(PROTOTYPE_DIR)/jewel4d
 PROTOTYPE_SOURCES := $(PROTOTYPE_DIR)/main.cpp $(PROTOTYPE_DIR)/game.cpp $(PROTOTYPE_DIR)/level.cpp
 PROTOTYPE_HEADERS := $(PROTOTYPE_DIR)/game.h $(PROTOTYPE_DIR)/vec4.h
 
-.PHONY: all help run godot level-one level-two level-three check-godot import art test prototype prototype-run prototype-demo prototype-lab prototype-test hub learn shots profile renderer-check hooks venv tools-test docs clean
+.PHONY: all help run godot level-one level-two level-three check-godot import art test prototype prototype-run prototype-demo prototype-lab prototype-test learn shots profile renderer-check hooks venv tools-test docs clean
 
 all: help
 
@@ -102,7 +102,7 @@ test: check-godot
 	$(call godot_clean,--headless --path . --editor --quit)
 	$(call godot_clean,--headless --path . res://title_screen.tscn --quit-after 300)
 	$(call godot_clean,--headless --path . res://main.tscn --quit-after 300)
-	$(call godot_clean,--headless --path . res://prologue_hub.tscn --quit-after 300)
+	$(call godot_clean,--headless --path . res://tests/fixtures/prologue_corridor.tscn --quit-after 300)
 	$(call godot_clean,--headless --path . res://level_one.tscn --quit-after 300)
 	$(call godot_clean,--headless --path . res://level_two.tscn --quit-after 300)
 	$(call godot_clean,--headless --path . res://level_three.tscn --quit-after 300)
@@ -132,10 +132,6 @@ tools-test: venv
 docs: venv
 	tools/docs_stage.sh
 	$(PY) -m mkdocs build --strict
-
-# Walk the Prologue hub rebuild in progress (specs/009-level-design.md).
-hub: import
-	$(GODOT) --path . res://prologue_hub.tscn
 
 # Frame times at the gallery and Orrery chamber, and the master-bus peak (needs a window).
 profile: import

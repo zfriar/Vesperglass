@@ -30,10 +30,10 @@ func _run() -> void:
 	await _check_route_geometry()
 	await _test_orrery_wing()
 	await _test_wing_fall_returns_to_checkpoint()
-	await _test_prologue_critical_path()
-	await _test_prologue_fall_restarts_heist()
 	await _test_shift_sweeps_never_trap()
 	await _test_player_audio()
+	await _test_hub_critical_path()
+	await _test_hub_wards_hold_until_their_gates()
 	# The audio thread frees stopped playbacks on its own real-time mix cycle;
 	# fixed-fps frames run faster than that, so give it wall-clock time to drain.
 	OS.delay_msec(300)
@@ -261,6 +261,8 @@ func _check_route_geometry() -> void:
 
 func _test_orrery_wing() -> void:
 	await _load_prologue()
+	if not await _hub_arrival():
+		return
 	var start := frames
 	if not await _orrery_wing_route():
 		return
@@ -404,85 +406,6 @@ func _test_wing_fall_returns_to_checkpoint() -> void:
 
 # --- Prologue critical path (spec: TRV-1) ---------------------------------------
 
-func _test_prologue_critical_path() -> void:
-	await _load_prologue()
-	var start := frames
-	# Calibration: stair A in the low slice, then the mid-air shift past the partition.
-	if not await _jump_to(Vector3(5.8, 0.95, 0.0), "onto slice stair A"): return
-	if not await _shift_to(2.5, "stair A take-off slice"): return
-	# A run-up from mid-stair: leaving from the very edge meets stair B's face.
-	if not await _walk_to(Vector3(5.4, 0.95, 0.0), "stair A run-up", 0.1): return
-	if not await _jump_to(Vector3(9.4, 2.1, 0.0), "calibration jump onto stair B", 4.5): return
-	_check(demo.seen_prologue_calibration_complete or demo.current_w > 3.05,
-		"TRV-1 the calibration jump should cross the partition")
-	if not await _shift_to(4.5, "seal slice"): return
-	if not await _walk_to(Vector3(10.2, 2.1, 0.0), "gallery seal", 0.3): return
-	await _frames(5)
-	_check(demo.seals_collected == 1, "TRV-1 gallery seal should be collected")
-	_log_time("calibration + gallery seal", start)
-
-	# The doorless vault: enter above its band, shift into the Heart's slice inside.
-	var vault_start := frames
-	if not await _walk_to(Vector3(13.5, 1.4, 0.0), "calibration landing"): return
-	if not await _walk_to(Vector3(13.5, 0.0, 3.8), "drop to gallery floor"): return
-	if not await _shift_to(6.6, "above the vault band"): return
-	if not await _walk_to(Vector3(17.5, 0.0, 3.8), "beside the vault"): return
-	if not await _walk_to(Vector3(17.5, 0.0, 0.0), "inside the vault", 0.25): return
-	if not await _shift_to(4.5, "the Heart's slice"): return
-	await _frames(5)
-	_check(demo.heart_stolen, "TRV-1 the Folded Heart should be taken")
-	_log_time("vault + Folded Heart", vault_start)
-
-	# Leave east in the low slice: the vault walls are ghosts there and the low
-	# fold bridge is solid. Then climb the Bell's Throat's smaller low cross-section.
-	var bell_start := frames
-	if not await _shift_to(2.5, "vault walls ghost, low bridge solid"): return
-	if not await _walk_to(Vector3(19.4, 0.0, 0.0), "vault east floor", 0.15): return
-	if not await _jump_to(Vector3(21.6, 0.7, 0.0), "onto the low fold bridge"): return
-	if not await _walk_to(Vector3(25.0, 2.6, 0.0), "climb the Bell's Throat", 0.35, 6.0): return
-	# Shifting toward the Bell's centre slice grows the sphere under Sera to the seal.
-	if not await _shift_to(4.0, "the Bell's centre slice"): return
-	await _frames(20)
-	_check(demo.seals_collected == 2, "TRV-1 the Bell's seal should be collected (seals %d)" % demo.seals_collected)
-	_log_time("fold bridge + Bell's Throat seal", bell_start)
-
-	# The reveal: jump east while shifting high; the shelf resolves under Sera.
-	var exit_start := frames
-	if not await _jump_to(Vector3(27.0, 1.58, 0.0), "Bell jump into the high slice", 6.75, 0.5): return
-	# Walk into the fold; the game freezes Sera the moment extraction succeeds.
-	for i in int(6.0 / STEP):
-		if demo.won:
-			break
-		_face(Vector3(30.5, 0.0, 0.0))
-		_key(KEY_W, true)
-		await _frames(1)
-	_release_all()
-	await _frames(10)
-	_check(demo.won, "TRV-1 extraction should complete the Prologue (relics %d, heart %s, seals %d, w %.2f)"
-		% [demo.relics_collected, demo.heart_stolen, demo.seals_collected, demo.current_w])
-	_log_time("Bell reveal + extraction", exit_start)
-	_log_time("Prologue critical path total (bot)", start)
-	_check(overlap_violations == 0, "TRV-6 violations on the critical path: %d" % overlap_violations)
-
-
-func _test_prologue_fall_restarts_heist() -> void:
-	await _load_prologue()
-	# Walk off the gallery's east end where no floor exists in the low slice.
-	await _shift_to(7.5, "slice with no bridge")
-	await _walk_to(Vector3(24.0, 0, -4.5), "into the gap", 0.3, 6.0)
-	for i in int(4.0 / STEP):
-		await _frames(1)
-		if _position().distance_to(Vector3(1.0, 0.02, 0.0)) < 0.2:
-			break
-	await _frames(10)
-	_check(demo.player.is_on_floor() and _position().distance_to(Vector3(1.0, 0.0, 0.0)) < 0.3
-		and is_equal_approx(demo.current_w, 0.5) and demo.seals_collected == 0,
-		"TRV-7 a Prologue fall should restart the heist at the entrance (at %s, w %.2f)"
-			% [_position(), demo.current_w])
-	_check(await _walk_to(Vector3(3.0, 0, 0), "move after restart"),
-		"TRV-7 Sera should be able to move after the restart")
-
-
 # --- Shift sweeps (spec: TRV-8) ---------------------------------------------------
 
 func _test_shift_sweeps_never_trap() -> void:
@@ -491,16 +414,20 @@ func _test_shift_sweeps_never_trap() -> void:
 	# The bot is placed at each (this tests shifting, not routing), then sweeps
 	# the whole w range with Q/E and must still be free to shift and walk.
 	var points := [
-		[Vector3(1.0, 0.0, 0.0), 0.5, "entrance"],
+		[Vector3(3.7, 9.0, -6.6), 0.5, "on the roof against the tidal hatch"],
+		[Vector3(1.0, 0.0, 0.0), 0.5, "gallery west end"],
 		[Vector3(5.5, 0.0, -2.36), 0.5, "pressed against stair A's south face"],
 		# Seen in play: a rounded capsule in an outside corner overlaps the 0.7 m
 		# shift box on two axes. Q/E used to freeze here.
 		[Vector3(7.12, 0.0, -2.33), 0.5, "in stair A's south-east corner"],
 		[Vector3(7.12, 0.0, -3.0), 0.5, "pressed against the calibration partition"],
-		[Vector3(14.15, 0.0, 3.6), 6.6, "beside the vault's west wall"],
-		[Vector3(17.5, 0.0, 0.0), 4.5, "inside the vault"],
-		[Vector3(21.3, 1.3, 0.0), 4.0, "on the high fold bridge"],
+		[Vector3(0.5, 0.0, 2.9), 0.5, "at the foot of the ledge stair"],
 		[Vector3(4.7, 0.0, 7.5), 0.5, "annex vestibule"],
+		[Vector3(22.5, 0.0, -3.0), 4.5, "in the Chart Hall beside the Chart"],
+		[Vector3(32.4, 0.0, 0.0), 4.5, "against the vault ward"],
+		[Vector3(22.0, 3.5, 6.6), 4.5, "on the balcony"],
+		[Vector3(27.6, 8.0, -4.0), 4.5, "in the loft"],
+		[Vector3(22.5, -2.5, -14.0), 4.5, "against the tide engine ward"],
 	]
 	for entry in points:
 		var point: Vector3 = entry[0]
@@ -543,6 +470,8 @@ func _try_walk(target: Vector3) -> bool:
 
 func _test_player_audio() -> void:
 	await _load_prologue()
+	if not await _hub_arrival():
+		return
 	demo.audio.enabled = true  # headless disables audio; the dummy driver still plays
 	var heard: Array[String] = []
 	demo.audio.played.connect(func(sound: String): heard.append(sound))
@@ -601,8 +530,10 @@ func _test_player_audio() -> void:
 # --- The Prologue hub (spec: LD-7, TRV-1 on the new layout) ---------------------
 
 func _test_hub_critical_path() -> void:
-	await _load_prologue("res://prologue_hub.tscn")
+	await _load_prologue()
 	var start := frames
+	if not await _hub_arrival():
+		return
 	# Calibration and the gallery seal, as in the corridor.
 	if not await _jump_to(Vector3(5.8, 0.95, 0.0), "hub: onto slice stair A"): return
 	if not await _shift_to(2.5, "hub: stair A take-off slice"): return
@@ -694,7 +625,7 @@ func _test_hub_critical_path() -> void:
 ## LD-2: the wards really gate. Sera is placed in the Chart Hall (setup only);
 ## walking into each warded doorway fails until its gate opens, then succeeds.
 func _test_hub_wards_hold_until_their_gates() -> void:
-	await _load_prologue("res://prologue_hub.tscn")
+	await _load_prologue()
 	demo.player.global_position = Vector3(26.0, 0.05, 0.0)
 	await _shift_to(4.5, "hub wards: a neutral slice")
 	await _frames(10)
@@ -718,3 +649,35 @@ func _test_hub_wards_hold_until_their_gates() -> void:
 		_check(await _walk_to(beyond, "LD-2 through the opened %s ward" % gate, 0.4), "LD-2 %s ward should open" % gate)
 		# Back to the hall for the next case.
 		await _walk_to(home, "back into the hall", 0.5)
+
+
+## PRO-2 arrival: from the roof, through the tidal hatch (the first shift),
+## onto the glaziers' ledge and down its stair to the gallery floor.
+func _hub_arrival() -> bool:
+	var start := frames
+	_check(_position().y > 8.5, "PRO-2 Sera should start on the roof (at %s)" % _position())
+	if not await _walk_to(Vector3(3.7, 9.0, -6.6), "hub: across the roof to the tidal hatch", 0.3): return false
+	_check(demo.hub_hatch_hinted, "PRO-2 the hatch hint should appear beside the tidal hatch")
+	# Everything shown before the first shift must be short: two lines of ~80 characters.
+	for message: String in demo.notice_history:
+		if message == demo.OPENING_BRIEFING:
+			continue  # logged for H, never shown
+		var lines := 0
+		for line in message.split("\n"):
+			lines += maxi(1, ceili(line.length() / 80.0))
+		_check(lines <= 2, "PRO-2 a notice before the first shift runs %d lines: %s" % [lines, message])
+	var shift_at := frames
+	if not await _shift_to(1.9, "hub: out of the hatch's slice"): return false
+	_check((shift_at - start) * STEP < 60.0,
+		"PRO-2 first shift should come within 60 s (took %.1f s)" % ((shift_at - start) * STEP))
+	route_log.append("%-40s %5.1f s (bot)" % ["hub: spawn -> first shift", (shift_at - start) * STEP])
+	if not await _walk_to(Vector3(3.7, 3.5, -4.4), "hub: through the hatch, down to the ledge", 0.4): return false
+	if not await _wait_for(func(): return demo.player.is_on_floor() and absf(_position().y - 3.5) < 0.2, 3.0,
+		"hub: landing on the glaziers' ledge"): return false
+	if not await _walk_to(Vector3(-0.7, 3.5, -4.4), "hub: west along the ledge", 0.3): return false
+	if not await _walk_to(Vector3(-0.7, 3.4, -3.3), "hub: onto the ledge stair", 0.3): return false
+	if not await _walk_to(Vector3(-0.7, 0.0, 2.5), "hub: down the ledge stair", 0.3): return false
+	if not await _walk_to(Vector3(1.0, 0.0, 0.0), "hub: to the gallery's west end", 0.15): return false
+	if not await _shift_to(0.5, "hub: back to the gallery's entry slice"): return false
+	_log_time("hub: roof -> gallery floor", start)
+	return true

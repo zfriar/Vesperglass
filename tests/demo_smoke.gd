@@ -3,6 +3,10 @@ extends SceneTree
 var failures := 0
 
 
+# The retired corridor Prologue: its set pieces are checked here until ported to the hub.
+const CORRIDOR := "res://tests/fixtures/prologue_corridor.tscn"
+
+
 func _initialize() -> void:
 	call_deferred("_run_tests")
 
@@ -40,7 +44,7 @@ func _run_tests() -> void:
 	title.queue_free()
 	await process_frame
 
-	var demo_scene: PackedScene = load("res://main.tscn")
+	var demo_scene: PackedScene = load(CORRIDOR)
 	var demo: Node3D = demo_scene.instantiate()
 	root.add_child(demo)
 	await process_frame
@@ -702,6 +706,7 @@ func _run_tests() -> void:
 
 	demo.queue_free()
 	await process_frame
+	await _test_hub_lens_and_gallery()
 	await _test_bell_throat_sequence()
 	await _test_dome_escape()
 	await _test_level_one()
@@ -712,6 +717,54 @@ func _run_tests() -> void:
 		quit(0)
 	else:
 		quit(1)
+
+
+## The hub Prologue (main.tscn): the lens HUD (PRO-3), the arrival (PRO-2), and
+## the gallery dressing carried over from the corridor (PRO-4).
+func _test_hub_lens_and_gallery() -> void:
+	var hub: Node3D = (load("res://main.tscn") as PackedScene).instantiate()
+	root.add_child(hub)
+	await process_frame
+	_check(hub.prologue_layout == "hub" and hub.player.global_position.y > 8.5,
+		"PRO-1 the title's Prologue should be the hub, starting on the roof.")
+	var lens := hub.find_child("SeamfinderLens", true, false) as Control
+	var lens_text := ""
+	for label in lens.find_children("*", "Label", true, false):
+		lens_text += (label as Label).text + "\n"
+	_check(lens_text.contains("H  FIELD LOG") and not lens_text.contains("PRISM G"),
+		"PRO-3 the lens should point to the field log, not list every control.")
+	_check(hub.notice_label.text.split("\n").size() <= 2 and hub.notice_label.text.length() <= 160,
+		"PRO-2 the arrival notice should be two short lines.")
+	var tools := hub.find_child("ParallaxPrismReadout", true, false) as Control
+	_check(not tools.visible, "PRO-3 the tool readouts should be hidden until a tool is used.")
+	_press_key(hub, KEY_G)
+	for i in 3:
+		await physics_frame
+	_check(tools.visible, "PRO-3 pulsing the prism should show the tool readouts.")
+	for i in int((hub.TOOL_PANEL_HOLD + 6.0) * 60.0):
+		await physics_frame
+		if not tools.visible:
+			break
+	_check(not tools.visible, "PRO-3 the tool readouts should hide again once the tool is idle.")
+	_press_key(hub, KEY_H)
+	await process_frame
+	var log_text := ""
+	for label in hub.message_history_panel.find_children("*", "Label", true, false):
+		log_text += (label as Label).text + "\n"
+	_check(hub.message_history_panel.visible and log_text.contains("PRISM G")
+		and log_text.contains("SERA VEY"),
+		"PRO-3 the field log should hold the controls and the full brief.")
+	_press_key(hub, KEY_H)
+	var tree := hub.get_tree()
+	_check(tree.get_nodes_in_group("level_chandelier").size() >= 2
+		and tree.get_nodes_in_group("level_candle_sconce").size() >= 6
+		and tree.get_nodes_in_group("level_candelabrum").size() >= 2
+		and tree.get_nodes_in_group("stained_glass_window").size() >= 6
+		and tree.get_nodes_in_group("lit_banner").size() >= 2
+		and tree.get_nodes_in_group("keep_structural_buttress").size() >= 4,
+		"PRO-4 the hub gallery should keep its chandeliers, sconces, candelabra, glass, banners and buttresses.")
+	hub.queue_free()
+	await process_frame
 
 
 func _test_level_one() -> void:
@@ -1341,7 +1394,7 @@ func _test_level_three() -> void:
 
 
 func _test_dome_escape() -> void:
-	var demo_scene: PackedScene = load("res://main.tscn")
+	var demo_scene: PackedScene = load(CORRIDOR)
 	var demo: Node3D = demo_scene.instantiate()
 	root.add_child(demo)
 	await process_frame
@@ -1375,7 +1428,7 @@ func _test_dome_escape() -> void:
 
 
 func _test_bell_throat_sequence() -> void:
-	var demo_scene: PackedScene = load("res://main.tscn")
+	var demo_scene: PackedScene = load(CORRIDOR)
 	var demo: Node3D = demo_scene.instantiate()
 	root.add_child(demo)
 	await process_frame

@@ -18,10 +18,12 @@ class_name PrologueHub
 const LANDMARKS := ["bell", "orrery_dome", "sea_gate"]
 
 const ROOMS := {
-	"roof": {"centre": Vector3(3.5, 9.0, -6.8), "size": Vector2(7.0, 2.2), "walls": 0.0,
+	"roof": {"centre": Vector3(3.5, 9.0, -7.7), "size": Vector2(7.0, 4.0), "walls": 0.0,
 		"fiction": "the clerestory roof, where Sera lowers in", "idea": "",
 		"sees": ["bell", "orrery_dome", "sea_gate"]},
-	"ledge": {"centre": Vector3(3.5, 3.5, -4.6), "size": Vector2(7.0, 1.8), "mezzanine": true,
+	"ledge": {"centre": Vector3(2.0, 3.5, -4.6), "size": Vector2(7.0, 1.8), "mezzanine": true,
+		# Down the gallery's west wall, clear of the calibration stairs and partition.
+		"stair": [Vector3(-0.7, 0.0, 2.6), Vector3(-0.7, 3.5, -3.7)],
 		"fiction": "the glaziers' window walk", "idea": "slice + height",
 		"sees": ["bell", "orrery_dome"]},
 	"gallery": {"centre": Vector3(6.5, 0.0, 0.0), "size": Vector2(16.0, 11.0), "walls": 8.5, "content": "existing",

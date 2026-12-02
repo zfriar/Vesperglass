@@ -49,6 +49,7 @@ func build() -> void:
 	for link in PrologueHub.LINKS:
 		_build_stair_for(link["from"], link["to"])
 	_build_wards()
+	_dress_roof(rooms["roof"])
 	_build_loft_climb(rooms["hall"], rooms["loft"])
 	_dress_chart_hall(rooms["hall"])
 	_hang_bell(rooms["loft"])
@@ -140,8 +141,11 @@ func _build_floor(name: String, room: Dictionary) -> void:
 	var y := _floor_y(room) - FLOOR_THICKNESS * 0.5
 	var hole: float = room.get("oculus", 0.0)
 	if hole <= 0.0:
+		var outdoor: bool = room.get("walls", 5.0) <= 0.0
 		_solid("%s floor" % name, Vector3(r.get_center().x, y, r.get_center().y),
-			Vector3(r.size.x, FLOOR_THICKNESS, r.size.y), main.FLOOR_COLOR, main.mosaic_texture)
+			Vector3(r.size.x, FLOOR_THICKNESS, r.size.y),
+			main.KEEP_STONE_COLOR if outdoor else main.FLOOR_COLOR,
+			main.saltstone_texture if outdoor else main.mosaic_texture)
 		return
 	# Four slabs around a square oculus in the middle.
 	var c := r.get_center()
@@ -237,6 +241,9 @@ func _build_stair_for(from: String, to: String) -> void:
 		return
 	var low: Dictionary = a if rise > 0.0 else b
 	var high: Dictionary = b if rise > 0.0 else a
+	if high.has("stair"):
+		_stairs(high["stair"][0], high["stair"][1], STAIR_WIDTH)
+		return
 	if high.get("mezzanine", false):
 		_stair_beside_mezzanine(low, high)
 		return
@@ -289,16 +296,123 @@ func _stairs(foot: Vector3, head: Vector3, width: float) -> void:
 		var size := Vector3(tread, top - bottom, width) if absf(run.x) > absf(run.z) \
 			else Vector3(width, top - bottom, tread)
 		main._add_visual_box(flight, Vector3(centre_flat.x, bottom + (top - bottom) * 0.5, centre_flat.z), size, stone)
-	# Ramp collider whose top surface runs from the foot to the head of the flight.
-	var direction := (head - foot).normalized()
-	var z_axis := direction.cross(Vector3.UP).normalized()
-	var y_axis := z_axis.cross(direction).normalized()
+	# A solid wedge: its top runs from the foot to the head, and nothing can get under it.
+	var across := Vector3(-run.z, 0.0, run.x).normalized() * width * 0.5
+	var base := minf(foot.y, head.y)
+	var points := PackedVector3Array()
+	for end: Vector3 in [foot, head]:
+		for sign: float in [-1.0, 1.0]:
+			points.append(end + across * sign)
+			if end.y - base > 0.05:
+				points.append(Vector3(end.x, base, end.z) + across * sign)
+	var hull := ConvexPolygonShape3D.new()
+	hull.points = points
+	var shape := CollisionShape3D.new()
+	shape.shape = hull
+	flight.add_child(shape)
+
+
+# --- the roof: where Sera arrives ----------------------------------------------
+
+## The clerestory roof walk. Its north side is the gallery's clerestory: jewel
+## lancets lit from below. One pane is tidal glass that exists only in the slice
+## Sera arrives in; shifting out of it is how she gets into the Keep.
+const HATCH_CENTRE := Vector3(3.7, 10.35, -5.78)
+const HATCH_W := Vector2(0.0, 1.3)
+
+
+func _dress_roof(room: Dictionary) -> void:
+	var r := _rect(room)
+	var y := _floor_y(room)
+	var dress := Node3D.new()
+	dress.name = "Clerestory roof dressing"
+	main.add_child(dress)
+	var stone: Material = main._make_material(main.KEEP_STONE_COLOR, 1.0, true, main.saltstone_texture)
+	var brass: Material = main._make_material(main.KEEP_BRASS_COLOR, 1.0, true, main.brass_texture)
+	var screen_z := r.end.y - 0.08
+	var top := y + 3.5
+	# Clerestory screen: mullions, a head beam, and lancets between them.
+	var mullions := [r.position.x, 1.5, 3.0, 4.4, 5.9, r.end.x]
+	for x: float in mullions:
+		main._add_visual_box(dress, Vector3(x, y + 1.75, screen_z), Vector3(0.28, 3.5, 0.34), stone)
+		_pinnacle(dress, Vector3(x, top, screen_z), 0.34, 1.1, stone)
+	main._add_visual_box(dress, Vector3(r.get_center().x, top - 0.12, screen_z), Vector3(r.size.x, 0.24, 0.4), stone)
+	main._add_visual_box(dress, Vector3(r.get_center().x, y + 0.14, screen_z), Vector3(r.size.x, 0.28, 0.42), stone)
+	for i in mullions.size() - 1:
+		var left: float = mullions[i]
+		var right: float = mullions[i + 1]
+		var middle := (left + right) * 0.5
+		if absf(middle - HATCH_CENTRE.x) < 0.2:
+			continue  # the tidal hatch
+		main._add_stained_glass_window(dress, Vector3(middle, y + 1.55, screen_z), Vector2(right - left - 0.3, 2.6))
+		_arch_across_x(dress, Vector3(middle, y + 2.3, screen_z), right - left, 1.05, 0.3, stone)
+	_wall_collider("Clerestory screen west", Vector3((r.position.x + 3.0) * 0.5, y + 1.7, screen_z),
+		Vector3(3.0 - r.position.x, 3.4, 0.3))
+	_wall_collider("Clerestory screen east", Vector3((4.4 + r.end.x) * 0.5, y + 1.7, screen_z),
+		Vector3(r.end.x - 4.4, 3.4, 0.3))
+	_arch_across_x(dress, Vector3(HATCH_CENTRE.x, y + 2.3, screen_z), 1.4, 1.05, 0.32, brass)
+	var hatch: SliceBlock = main._add_block("Clerestory tidal hatch", HATCH_CENTRE, Vector3(1.12, 2.7, 0.1),
+		HATCH_W.x, HATCH_W.y, main.PHASE_COLOR, null)
+	_seam_look(hatch, Color("#317b82", 0.42))
+	# Seaward parapet with merlons; the end walls rise into pinnacles.
+	var parapet_z := r.position.y + 0.25
+	main._add_visual_box(dress, Vector3(r.get_center().x, y + 0.5, parapet_z), Vector3(r.size.x, 1.0, 0.5), stone)
+	var x := r.position.x + 0.35
+	while x < r.end.x - 0.2:
+		main._add_visual_box(dress, Vector3(x, y + 1.3, parapet_z), Vector3(0.55, 0.6, 0.5), stone)
+		x += 1.1
+	_wall_collider("Roof parapet", Vector3(r.get_center().x, y + 1.5, parapet_z), Vector3(r.size.x, 3.0, 0.5))
+	for end_x: float in [r.position.x - 0.25, r.end.x + 0.25]:
+		main._add_visual_box(dress, Vector3(end_x, y + 0.5, r.get_center().y), Vector3(0.5, 1.0, r.size.y), stone)
+		_wall_collider("Roof end parapet", Vector3(end_x, y + 1.5, r.get_center().y), Vector3(0.5, 3.0, r.size.y))
+		_pinnacle(dress, Vector3(end_x, y + 1.0, parapet_z), 0.7, 3.0, stone)
+	# A brass lantern hook where Sera's line came down.
+	main._add_visual_box(dress, Vector3(r.position.x + 0.5, y + 0.05, r.get_center().y), Vector3(0.5, 0.1, 0.5), brass)
+	var lantern := OmniLight3D.new()
+	lantern.name = "Roof lantern"
+	lantern.light_color = Color("#d9c99f")
+	lantern.light_energy = 0.9
+	lantern.omni_range = 4.5
+	lantern.position = Vector3(r.position.x + 0.6, y + 2.2, r.get_center().y)
+	dress.add_child(lantern)
+	main._register_flicker(lantern, 0.12)
+
+
+## main._add_pointed_arch spans z; this turns it to span x.
+func _arch_across_x(parent: Node3D, base: Vector3, width: float, height: float, depth: float, material: Material) -> void:
+	var pivot := Node3D.new()
+	pivot.position = base
+	pivot.rotation.y = PI * 0.5
+	parent.add_child(pivot)
+	main._add_pointed_arch(pivot, Vector3.ZERO, width, height, depth, material)
+
+
+## A Gothic pinnacle: a square shaft with a four-sided spire.
+func _pinnacle(parent: Node3D, base: Vector3, width: float, height: float, material: Material) -> void:
+	main._add_visual_box(parent, base + Vector3(0.0, height * 0.2, 0.0), Vector3(width, height * 0.4, width), material)
+	var spire := MeshInstance3D.new()
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.0
+	cone.bottom_radius = width * 0.62
+	cone.height = height * 0.6
+	cone.radial_segments = 4
+	spire.mesh = cone
+	spire.material_override = material
+	spire.position = base + Vector3(0.0, height * 0.7, 0.0)
+	spire.rotation.y = PI * 0.25
+	parent.add_child(spire)
+
+
+func _wall_collider(label: String, centre: Vector3, size: Vector3) -> void:
+	var body := StaticBody3D.new()
+	body.name = label
+	body.position = centre
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3((head - foot).length() + 0.2, 0.3, width)
+	box.size = size
 	shape.shape = box
-	shape.transform = Transform3D(Basis(direction, y_axis, z_axis), (foot + head) * 0.5 - y_axis * 0.15)
-	flight.add_child(shape)
+	body.add_child(shape)
+	main.add_child(body)
 
 
 # --- gates and the climb to the Bell ---------------------------------------------
@@ -314,18 +428,18 @@ func _build_wards() -> void:
 		var size := Vector3(0.35, tall, DOOR_WIDTH) if site["east_west"] else Vector3(DOOR_WIDTH, tall, 0.35)
 		var ward: SliceBlock = main._add_block("Ward: %s-%s (%s)" % [site["link"]["from"], site["link"]["to"], gate],
 			centre, size, ALWAYS.x, ALWAYS.y, Color("#4fb8b4"), null)
-		_seam_look(ward)
+		_seam_look(ward, Color("#5fd3d0", 0.2))
 		main.hub_wards.append({"gate": gate, "block": ward, "open": false})
 
 
 # A ward is a seam held shut, not a slab: translucent, faintly luminous, the
 # room beyond still visible through it. Collision is unchanged.
-func _seam_look(ward: SliceBlock) -> void:
+func _seam_look(ward: SliceBlock, tint: Color) -> void:
 	var seam := StandardMaterial3D.new()
 	seam.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	seam.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	seam.cull_mode = BaseMaterial3D.CULL_DISABLED
-	seam.albedo_color = Color("#5fd3d0", 0.2)
+	seam.albedo_color = tint
 	for child in ward.find_children("*", "MeshInstance3D", true, false):
 		if (child as MeshInstance3D).material_override is StandardMaterial3D:
 			(child as MeshInstance3D).material_override = seam

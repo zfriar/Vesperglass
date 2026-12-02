@@ -27,9 +27,9 @@ face each other within 4 m, bridges gaps, adds stairs between floor heights
 Room-specific set pieces go in their own `_dress_<room>` function.
 
 ### 5. Look at it
-Add viewpoints to `tools/capture.gd` (scene `res://prologue_hub.tscn`) and run
+Add viewpoints to `tools/capture.gd` (scene `res://main.tscn`) and run
 `godot --path . --script tools/capture.gd -- --out=shots/hub --only=<names>`.
-Judge it against the mood board, then walk it with `make hub`.
+Judge it against the mood board, then walk it with `make godot`.
 
 ### 6. Prove it is playable
 Extend `_test_hub_critical_path` in `tests/traversal_test.gd` (inputs only),

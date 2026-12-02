@@ -188,6 +188,9 @@ const OPENING_BRIEFING := (
 	+ "C marks safe ground. M recalls explored space; find a survey console and press "
 	+ "N to download a full chart."
 )
+# Arrival (M2): two lines at most; the full brief waits in the field log.
+const HUB_ARRIVAL := "VESPERGLASS KEEP  /  THE CLERESTORY ROOF\nThe Folded Heart is somewhere below you."
+const HUB_HATCH_HINT := "That pane of tide-glass is solid only in your slice.\nE shifts you sideways in w.  Q shifts back."
 const LEVEL_ONE_BRIEFING := (
 	"LEVEL ONE: THE UNWRITTEN WARD. The Heart has opened a passage to the district "
 	+ "the Curator folded out of ordinary space. Three Echo Latches keep its exit sealed. "
@@ -210,7 +213,7 @@ const LEVEL_THREE_BRIEFING := (
 @export_enum("prologue", "level_one", "level_two", "level_three") var campaign_stage := "prologue"
 ## Prologue only: "corridor" is the proven original; "hub" is the rebuild in progress
 ## (specs/009-level-design.md), shown by prologue_hub.tscn until its routes are proven.
-@export_enum("corridor", "hub") var prologue_layout := "corridor"
+@export_enum("corridor", "hub") var prologue_layout := "hub"
 var slice_blocks: Array[SliceBlock] = []
 var relics: Array[Dictionary] = []
 var echo_latches: Array[Dictionary] = []
@@ -337,6 +340,11 @@ var last_dome_slice := -100.0
 var latch_gate_collision: CollisionShape3D
 var latch_gate_visual: Node3D
 var seen_latch_hint := false
+var spawn_position := Vector3(1.0, 0.02, 0.0)
+var controls_text := ""
+var tool_panel: Control
+var tool_panel_timer := 0.0
+const TOOL_PANEL_HOLD := 4.0
 var checkpoint_position := Vector3(1.0, 0.02, 0.0)
 var checkpoint_w := 0.5
 var saltbreak_checkpoint_activated := false
@@ -370,6 +378,7 @@ var dome_center := DOME_CENTER
 var hub_wards: Array = []
 var hub_return_fold := Vector3.INF
 var hub_return_visual: Node3D
+var hub_hatch_hinted := false
 const HUB_RETURN_LANDING := Vector3(21.5, 3.5, 6.9)
 var exit_active_visual: Node3D
 var exit_ghost_visual: Node3D
@@ -411,7 +420,7 @@ func _ready() -> void:
 	_refresh_tactical_map(0.0, true)
 	_update_map_station_status()
 	_update_objective_hud()
-	_show_notice(_opening_briefing())
+	_open_chapter()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -478,6 +487,7 @@ func _physics_process(delta: float) -> void:
 	_check_extraction()
 	_update_camera(delta)
 	_update_parallax_prism(delta)
+	_update_tool_panel(delta)
 	_update_goggle_tool_readouts()
 	_refresh_tactical_map(delta)
 	_update_map_station_status()
@@ -605,6 +615,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif event.keycode == KEY_BRACKETRIGHT:
 		_adjust_brightness(1)
 	elif event.keycode == KEY_G and not won:
+		tool_panel_timer = TOOL_PANEL_HOLD
 		_pulse_parallax_prism()
 	elif event.keycode == KEY_M and not won:
 		_toggle_tactical_map()
@@ -613,10 +624,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif event.keycode == KEY_N and not won:
 		_download_local_map()
 	elif event.keycode == KEY_T and not won:
+		tool_panel_timer = TOOL_PANEL_HOLD
 		_record_echo_spool()
 	elif event.keycode == KEY_BACKSPACE and echo_spool_set:
 		_clear_echo_spool()
 	elif event.keycode == KEY_C and not won:
+		tool_panel_timer = TOOL_PANEL_HOLD
 		_place_phase_anchor()
 	elif event.keycode == KEY_R:
 		_reset_demo()
@@ -1294,6 +1307,10 @@ func _build_level() -> void:
 func _build_prologue_hub() -> void:
 	_build_calibration_gallery()
 	HubBuilder.new(self).build()
+	_dress_hub_gallery()
+	# Sera arrives on the clerestory roof, facing east along the walk.
+	spawn_position = Vector3(0.9, 9.02, -8.6)
+	checkpoint_position = spawn_position
 	_build_parallax_annex()
 	_build_orrery_wing()
 	_add_map_station(Vector3(2.0, 0.0, 3.8))
@@ -1310,6 +1327,46 @@ func _build_prologue_hub() -> void:
 	hub_return_visual.position = hub_return_fold
 	hub_return_visual.visible = false
 	add_child(hub_return_visual)
+
+
+## The hub's gallery keeps the corridor gallery's dressing (bays, ribs, arches,
+## jewel windows, banners, candles, chandeliers, vitrines, the armillary), at
+## gallery scale. Walls and doorways come from HubBuilder.
+func _dress_hub_gallery() -> void:
+	var architecture := Node3D.new()
+	architecture.name = "KeepArchitecture"
+	add_child(architecture)
+	var stone := _make_material(KEEP_STONE_COLOR, 1.0, true, saltstone_texture)
+	var trim := _make_material(KEEP_BRASS_COLOR, 1.0, true)
+	var length := 15.0
+	var centre_x := 6.5
+	_dress_inner_wall_bays(architecture, length, centre_x, stone, trim)
+	_dress_vault_ribs(architecture, length, centre_x, stone, trim)
+	_dress_keep_pilaster_details(architecture, length, centre_x, stone, trim)
+	for arch_x in [1.2, 6.7, 12.2]:
+		_add_pointed_arch(architecture, Vector3(arch_x, 0.0, 0.0), 10.4, 8.1, 0.52, stone)
+		_add_pointed_arch(architecture, Vector3(arch_x - 0.34, 0.0, 0.0), 9.9, 7.8, 0.12, trim)
+	var windows := [9.5]
+	for side in [-1, 1]:
+		_add_stained_glass_window(architecture, Vector3(9.5, 4.1, float(side) * 5.49), Vector2(3.9, 4.6))
+	_dress_window_tracery(architecture, windows)
+	for side in [-1, 1]:
+		_add_lit_wall_sprite(architecture, BANNER_TEXTURE_PATH,
+			Vector3(6.8, 6.0, float(side) * 5.48), Vector2(1.35, 2.7))
+		for lamp_x in [1.5, 8.0, 13.5]:
+			_add_wall_candle(architecture, Vector3(lamp_x, 6.3, float(side) * 5.05), float(side))
+	for chandelier_x in [5.0, 11.5]:
+		_add_chandelier(architecture, Vector3(chandelier_x, 6.0, 0.0))
+	for candelabrum in [Vector3(2.6, 0.0, 3.7), Vector3(9.0, 0.0, -3.7)]:
+		_add_candelabrum(architecture, candelabrum)
+	_add_museum_vitrine(architecture, Vector3(12.0, 0.0, -3.8), "Bell Without a Tongue", "bell")
+	_add_museum_vitrine(architecture, Vector3(12.0, 0.0, 3.8), "Salt Pilgrim Mask", "mask")
+	_add_visual_box(architecture, Vector3(5.5, 0.99, 0.0), Vector3(2.9, 0.07, 0.12), trim)
+	_add_visual_box(architecture, Vector3(9.5, 2.14, 0.0), Vector3(2.9, 0.07, 0.12), trim)
+	_add_visual_box(architecture, Vector3(centre_x, 0.025, 0.0), Vector3(14.0, 0.025, 0.11), trim)
+	_add_dust_motes(architecture, Vector3(centre_x, 3.4, 0.0), Vector3(6.5, 3.2, 4.6))
+	_add_armillary_sphere(architecture, Vector3(2.4, 0.0, -4.5))  # under the window walk
+	_add_window_light_shafts(architecture, windows)
 
 
 func _hub_gate_open(gate: String) -> bool:
@@ -1331,6 +1388,10 @@ const HUB_WARD_NOTICES := {
 
 
 func _update_hub() -> void:
+	if not hub_hatch_hinted and current_w < HubBuilder.HATCH_W.y \
+			and player.global_position.distance_to(HubBuilder.HATCH_CENTRE) < 2.8:
+		hub_hatch_hinted = true
+		_show_notice(HUB_HATCH_HINT, 8.0)
 	for ward in hub_wards:
 		if ward["open"] or not _hub_gate_open(ward["gate"]):
 			continue
@@ -3197,6 +3258,8 @@ func _dress_vault_ribs(
 	if campaign_stage == "level_one":
 		arch_positions.append(34.7)
 	for x in arch_positions:
+		if absf(x - keep_center_x) > keep_length * 0.5:
+			continue
 		var boss := CylinderMesh.new()
 		boss.top_radius = 0.27
 		boss.bottom_radius = 0.27
@@ -4518,7 +4581,7 @@ func _make_dome_mesh(radius: float) -> SphereMesh:
 func _build_player() -> void:
 	player = CharacterBody3D.new()
 	player.name = "Thief"
-	player.position = Vector3(1.0, 0.02, 0.0)
+	player.position = spawn_position
 	player.floor_max_angle = deg_to_rad(88.0)
 	player.floor_snap_length = 0.28
 	player.safe_margin = 0.02
@@ -4906,7 +4969,10 @@ func _build_hud() -> void:
 	var panel := PanelContainer.new()
 	panel.name = "SeamfinderLens"
 	panel.position = Vector2(20, 18)
-	panel.custom_minimum_size = Vector2(396, 326)
+	panel.custom_minimum_size = Vector2(396, 0)
+	# The lens boots: it fades in over the first moments of a chapter.
+	panel.modulate.a = 0.0
+	create_tween().tween_property(panel, "modulate:a", 1.0, 1.4).set_delay(0.8)
 	panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.025, 0.045, 0.075, 0.62)))
 	layer.add_child(panel)
 
@@ -5003,20 +5069,25 @@ func _build_hud() -> void:
 
 	_build_reticle(overlay)
 
-	var controls := Label.new()
-	controls.text = (
+	controls_text = (
 		"LOOK MOUSE  /  MOVE WASD  /  JUMP SPACE/J  /  SHIFT Q/E\n"
 		+ "PRISM G  /  SPOOL T  /  ANCHOR C  /  MAP M  /  LOG H\n"
 		+ "N DOWNLOADS A FULL CHART AT A CARTOGRAPHY STATION"
 	)
 	if campaign_stage == "level_one":
-		controls.text += "\nTUNE LATCH F"
+		controls_text += "\nTUNE LATCH F"
 	elif campaign_stage == "level_three":
-		controls.text += "\nCAST SEAM ECHO F"
-	controls.text += "  /  RESTART R  /  ESC RELEASE / CLOSE"
-	controls.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		controls_text += "\nCAST SEAM ECHO F"
+	elif campaign_stage == "prologue":
+		controls_text += "\nREAD A RECORD F"
+	controls_text += "\nM MAP MEMORY (EXPLORED SPACE ONLY)  /  RESTART R  /  ESC RELEASE / CLOSE"
+	controls_text += "\nBRIGHTNESS [ ]"
+	# The lens shows one line about controls; the list lives in the field log (H).
+	var controls := Label.new()
+	controls.name = "LensControlsHint"
+	controls.text = "H  FIELD LOG  /  CONTROLS"
 	controls.add_theme_font_size_override("font_size", 11)
-	controls.add_theme_color_override("font_color", Color("#aab8c5"))
+	controls.add_theme_color_override("font_color", Color("#7f95a3"))
 	content.add_child(controls)
 	map_station_label = Label.new()
 	map_station_label.custom_minimum_size = Vector2(370.0, 28.0)
@@ -5028,6 +5099,8 @@ func _build_hud() -> void:
 	var prism_panel := PanelContainer.new()
 	prism_panel.name = "ParallaxPrismReadout"
 	prism_panel.add_to_group("parallax_prism_readout")
+	tool_panel = prism_panel
+	prism_panel.visible = false
 	prism_panel.anchor_left = 1.0
 	prism_panel.anchor_right = 1.0
 	prism_panel.offset_left = -342.0
@@ -5206,7 +5279,7 @@ func _build_hud() -> void:
 	history_title.add_theme_color_override("font_color", Color("#79d5ca"))
 	history_content.add_child(history_title)
 	var history_instructions := Label.new()
-	history_instructions.text = "Newest first. Scroll to review earlier field messages. H / Esc closes."
+	history_instructions.text = controls_text + "\n\nField messages, newest first. H / Esc closes."
 	history_instructions.add_theme_font_size_override("font_size", 12)
 	history_instructions.add_theme_color_override("font_color", Color("#d5e0e2"))
 	history_content.add_child(history_instructions)
@@ -5894,6 +5967,7 @@ func _update_map_station_status() -> void:
 			"CARTOGRAPHY STATION: press N to download the full chart, then M to open it.",
 			8.0
 		)
+	map_station_label.visible = map_station_nearby
 	if map_station_nearby and not map_chart_downloaded:
 		map_station_label.text = "STATION IN REACH  /  N DOWNLOADS FULL CHART  /  M OPENS MAP"
 	elif map_chart_downloaded:
@@ -6004,6 +6078,15 @@ func _build_phase_anchor_visual() -> void:
 	anchor_label.font_size = 24
 	anchor_label.modulate = Color("#d9ead9")
 	phase_anchor_visual.add_child(anchor_label)
+
+
+## PRO-3: the tool readouts show only while a tool is in use (a pulse running,
+## a slice spooled, an anchor planted) or briefly after a tool key.
+func _update_tool_panel(delta: float) -> void:
+	tool_panel_timer = maxf(0.0, tool_panel_timer - delta)
+	if tool_panel != null:
+		tool_panel.visible = tool_panel_timer > 0.0 or prism_pulse_timer > 0.0 \
+			or echo_spool_set or phase_anchor_set
 
 
 func _update_goggle_tool_readouts() -> void:
@@ -6157,7 +6240,16 @@ func _try_activate_echo_latch() -> void:
 	_update_exit_visual()
 
 
+func _open_chapter() -> void:
+	if campaign_stage == "prologue" and prologue_layout == "hub":
+		# The full brief waits in the field log; the screen gets two lines.
+		notice_history.append(OPENING_BRIEFING)
+	_show_notice(_opening_briefing())
+
+
 func _opening_briefing() -> String:
+	if campaign_stage == "prologue" and prologue_layout == "hub":
+		return HUB_ARRIVAL
 	if campaign_stage == "level_one":
 		return LEVEL_ONE_BRIEFING
 	if campaign_stage == "level_two":
@@ -6567,7 +6659,7 @@ func _reset_demo() -> void:
 	_update_parallax_prism(0.0)
 	_update_objective_hud()
 	_update_dome_inscriptions()
-	_show_notice(_opening_briefing())
+	_open_chapter()
 
 
 func _make_material(

@@ -1,0 +1,38 @@
+# 010 A sellable Prologue (overnight goal, 2026-12-01)
+
+The maintainer asked for an unattended run toward a Prologue good enough to sell:
+it looks like the mood board, it teaches real 4D maths, and it has a genuine
+reinforcement-learning-style adversary. One night will not finish a game, so
+this spec names what "good enough to judge in the morning" means, and HANDOFF
+records what is left.
+
+**Goal:** `make godot` goes from the title into the hub Prologue. Sera arrives on
+the roof and learns `w` by doing. Every room reads as Vesperglass Keep, and a
+warden who cannot see `w` hunts her by belief. The maths behind the slices and
+the warden is taught in the C++ learning track and on the docs site.
+
+| ID | Requirement | Evidence | Status |
+| --- | --- | --- | --- |
+| PRO-1 | The title starts the hub Prologue; the corridor layout is retired from play; every traversal proof (critical path, wards, sweeps, fall restart) runs on the hub. | `make test` (title boot, traversal suite) | verified (title -> `main.tscn` is the hub; traversal suite runs on it; corridor kept only as `tests/fixtures/prologue_corridor.tscn` for its smoke checks) |
+| PRO-2 | Arrival (M2): Sera starts on the roof, sees the Keep before any explanation, and makes her first shift within 60 s in a scripted run; no notice longer than 2 lines appears before that first shift. | traversal test metric | verified (roof arrival through the tidal hatch; bot: first shift 0.5 s after reaching it, notices before it at most 2 lines) |
+| PRO-3 | The HUD is a lens, not a manual: the control list is hidden until H (or first need), tool panels appear only once a tool is usable, and the always-on HUD covers less of the screen than before (capture comparison). | unit test of HUD state; before/after capture | verified (controls in the field log, tool readouts only in use; smoke test, mutation-checked) |
+| PRO-4 | Every hub room is dressed against the mood board: a warm local light pool, jewel glass or brass, Gothic structure (arch, rib, buttress or tracery), and a set piece that says what the room is. Each passes the shot statistics. | `tools/capture.gd` hub viewpoints, contact sheet in `shots/` | to do |
+| PRO-5 | A warden patrols the hub as a partially observing agent: a particle-filter belief over Sera's `(x, z, w)`, updated by sight (line of sight **and** a shared slice) and by the seam hum; patrol chosen by value iteration over the room graph weighted by belief; being seen in-slice and close restarts from the checkpoint. | unit + property tests (belief stays a distribution, Bellman backup contracts, VI converges); traversal test: seen in-slice is caught, shifted out of slice is not | to do |
+| PRO-6 | The maths is learnable: C++ lessons on value iteration and on the particle-filter belief pass under CTest, and a docs page maps each 4D and agent idea to its lesson and its game code. | `make learn`, `make docs` | to do |
+| PRO-7 | The hub runs at 60 fps or better on the reference iGPU from the busiest viewpoint. | `make profile` | to do |
+| PRO-8 | Morning handoff: HANDOFF says how to play the new build and what feedback is wanted; the first devlog entry is on the docs site (PUB-4). | `HANDOFF.md`, `make docs` | to do |
+
+## Order of work
+
+Most visible value first, every step committed only with `make test` green:
+PRO-2 + PRO-3 (arrival and HUD), PRO-1 (hub becomes the game), PRO-4 (dressing),
+PRO-5 + PRO-6 (warden and its maths), PRO-7, PRO-8.
+
+## Guard rails for the unattended run
+
+- Never push, never add remotes; commits use the noreply identity and pass the
+  pre-commit leak hook.
+- No paid services, no downloads of third-party assets or code.
+- Original work only: homage to the genre is fine, nothing derivative.
+- If something needs the maintainer's taste or a decision, record it under
+  "Decisions needed" in HANDOFF and keep going on something else.
