@@ -727,6 +727,12 @@ func _test_hub_lens_and_gallery() -> void:
 	await process_frame
 	_check(hub.prologue_layout == "hub" and hub.player.global_position.y > 8.5,
 		"PRO-1 the title's Prologue should be the hub, starting on the roof.")
+	_check(hub.warden != null and not hub.warden.active,
+		"PRO-5 the Lamplighter should sleep until the first seal is taken.")
+	hub.seals_collected = 1
+	for i in 3:
+		await physics_frame
+	_check(hub.warden.active and hub.warden_awake, "PRO-5 taking the first seal should wake the Lamplighter.")
 	var lens := hub.find_child("SeamfinderLens", true, false) as Control
 	var lens_text := ""
 	for label in lens.find_children("*", "Label", true, false):

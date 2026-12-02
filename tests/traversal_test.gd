@@ -60,7 +60,7 @@ func _load_prologue(scene_path := "res://main.tscn") -> void:
 	root.add_child(demo)
 	# Route proofs test geometry; the warden is proven separately below.
 	if demo.get("warden") != null:
-		demo.warden.active = false
+		demo.warden_enabled = false
 	await process_frame
 	await _frames(5)
 

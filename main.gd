@@ -382,6 +382,9 @@ var hub_hatch_hinted := false
 var hub_door_points := {}
 # PRO-5: the Lamplighter walks these rooms; it never enters the gallery, roof or wings.
 var warden: Warden
+# The Lamplighter wakes when the first seal is lifted; tests that prove routes turn it off.
+var warden_enabled := true
+var warden_awake := false
 const WARDEN_ROOMS := ["hall", "vault", "service", "tide_engine", "sea_gate"]
 const WARDEN_CATCH_RETURN := Vector3(9.4, 0.05, 4.2)
 const HUB_RETURN_LANDING := Vector3(21.5, 3.5, 6.9)
@@ -482,6 +485,11 @@ func _physics_process(delta: float) -> void:
 	_update_wing_checkpoint()
 	if prologue_layout == "hub":
 		_update_hub()
+		if warden != null and not warden_awake and seals_collected >= 1:
+			warden_awake = true
+			warden.active = warden_enabled
+			if warden_enabled:
+				_show_notice("Below the gallery a lantern is lit. The Keep has a Lamplighter.", 5.0)
 		if warden != null and warden.tick(delta, player.global_position, current_w,
 				Input.is_key_pressed(KEY_Q) or Input.is_key_pressed(KEY_E)):
 			_warden_caught()
@@ -1465,6 +1473,7 @@ func _build_warden() -> void:
 	warden.configure(table, room_edges, hub_door_points, belief_rects, belief_names, "hall", 20261202)
 	warden.obstacles = [[Vector2(22.5, 0.0), 2.0]]
 	warden.mode_changed.connect(_on_warden_mode)
+	warden.active = false  # asleep until the first seal is taken
 
 
 func _on_warden_mode(mode: String) -> void:
