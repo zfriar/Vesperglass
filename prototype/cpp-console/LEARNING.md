@@ -19,6 +19,8 @@ make learn                                   # configure, build, run every lesso
 | 05 collision | Move and resolve one axis at a time; w is a fourth pass | `World::step` | `_try_shift_w` |
 | 06 level | A level is data you can check | `buildLevel` | `_add_block` vs. decoration |
 | 07 properties | State a rule, check it on generated cases | `rotateInPlane`, `World::step` | `tests/property_test.gd` |
+| 08 value iteration | Plan by backing up value until it stops changing (a contraction) | `agents.h`: `backup`, `valueIteration` | `agents/patrol_planner.gd` (the Lamplighter's rounds) |
+| 09 belief | Track what you cannot see: particles, Bayes' rule, resampling | `agents.h`: `Belief` | `agents/belief.gd` (the Lamplighter's belief over w) |
 
 Requires CMake >= 3.16 and a C++17 compiler. Catch2 v3 is used if installed,
 otherwise fetched at the pinned tag v3.7.1. Build output lives in `build/` and

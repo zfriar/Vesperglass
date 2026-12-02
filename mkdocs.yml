@@ -40,6 +40,7 @@ nav:
       - Prove a route: guides/prove-a-route.md
       - Ship a look change: guides/ship-a-look-change.md
       - Add a room to the hub: guides/add-a-hub-room.md
+      - The maths of Vesperglass: guides/the-maths.md
   - Decisions (ADRs):
       - Overview: adr/README.md
       - "0001 Spec-driven, elephant/goldfish": adr/0001-spec-driven-elephant-goldfish.md

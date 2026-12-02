@@ -36,7 +36,9 @@ if(JEWEL4D_LESSONS)
     tests/lessons/lesson_04_hypersphere.cpp
     tests/lessons/lesson_05_collision.cpp
     tests/lessons/lesson_06_level.cpp
-    tests/lessons/lesson_07_properties.cpp)
+    tests/lessons/lesson_07_properties.cpp
+    tests/lessons/lesson_08_value_iteration.cpp
+    tests/lessons/lesson_09_belief.cpp)
   target_link_libraries(lessons PRIVATE jewel4d_core Catch2::Catch2WithMain)
 
   enable_testing()
