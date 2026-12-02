@@ -1,0 +1,178 @@
+extends SceneTree
+## Boots each scene, poses the goggle camera at fixed named viewpoints and saves
+## PNGs, plus the screen rectangles of key objects (regions.json) for stats.
+##
+## Usage (needs a real window, not --headless):
+##   godot --path . --script tools/capture.gd -- --out=shots/current [--res=1920x1080]
+##         [--only=glass_close,vault] [--hud-only]
+## `make shots` runs both resolutions and the image statistics.
+
+const EYE_HEIGHT := 1.56
+const SETTLE_FRAMES := 24
+
+# eye/look are world positions; w is the player's slice. Viewpoints without an
+# eye keep the scene's own spawn pose. hud=true marks shots used for HUD review.
+const VIEWPOINTS := [
+	{"name": "title", "scene": "res://title_screen.tscn", "hud": true},
+	{"name": "gallery_start", "scene": "res://main.tscn", "hud": true, "keep_notice": true},
+	{"name": "hud_busy", "scene": "res://main.tscn", "hud": true, "keep_notice": true,
+		"longest_story": true},
+	{"name": "crosshair", "scene": "res://main.tscn", "hud": true,
+		"eye": Vector3(9.5, 1.8, 3.2), "look": Vector3(9.5, 1.8, 0.0), "w": 0.5},
+	{"name": "glass_close", "scene": "res://main.tscn",
+		"eye": Vector3(15.0, 1.7, 1.6), "look": Vector3(15.0, 4.1, 5.49), "w": 0.5,
+		"regions": {"window": Vector3(15.0, 4.1, 5.49)}},
+	{"name": "glass_far", "scene": "res://main.tscn",
+		"eye": Vector3(2.5, 1.7, -4.2), "look": Vector3(15.0, 3.6, 5.49), "w": 4.5,
+		"regions": {"window_9_5": Vector3(9.5, 4.1, 5.49), "window_15": Vector3(15.0, 4.1, 5.49)}},
+	{"name": "candles", "scene": "res://main.tscn",
+		"eye": Vector3(5.2, 1.7, 0.6), "look": Vector3(2.0, 1.3, 3.7), "w": 0.5},
+	{"name": "vault", "scene": "res://main.tscn",
+		"eye": Vector3(11.2, 1.7, 3.0), "look": Vector3(17.5, 1.6, 0.0), "w": 4.5},
+	{"name": "bell_throat", "scene": "res://main.tscn",
+		"eye": Vector3(21.3, 2.3, 0.0), "look": Vector3(25.0, 2.0, 0.0), "w": 4.0},
+	{"name": "orrery_islands", "scene": "res://main.tscn",
+		"eye": Vector3(4.7, 3.7, 18.4), "look": Vector3(4.7, 1.9, 32.0), "w": 6.8},
+	{"name": "orrery_chamber", "scene": "res://main.tscn",
+		"eye": Vector3(4.7, 3.7, 57.8), "look": Vector3(4.7, 4.7, 64.5), "w": 4.0},
+	{"name": "saltbreak_causeway", "scene": "res://level_two.tscn"},
+	{"name": "drowned_index", "scene": "res://level_three.tscn",
+		"eye": Vector3(2.5, 1.7, 4.2), "look": Vector3(14.0, 1.3, 4.0), "w": 0.5},
+]
+
+var out_dir := "shots/current"
+var resolution := Vector2i(1280, 720)
+var only: PackedStringArray = []
+var hud_only := false
+var regions := {}
+
+
+func _initialize() -> void:
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--out="):
+			out_dir = argument.trim_prefix("--out=")
+		elif argument.begins_with("--res="):
+			var parts := argument.trim_prefix("--res=").split("x")
+			resolution = Vector2i(int(parts[0]), int(parts[1]))
+		elif argument.begins_with("--only="):
+			only = argument.trim_prefix("--only=").split(",")
+		elif argument == "--hud-only":
+			hud_only = true
+	call_deferred("_run")
+
+
+func _run() -> void:
+	if DisplayServer.get_name() == "headless":
+		push_error("capture.gd needs a window; run it without --headless.")
+		quit(1)
+		return
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://" + out_dir))
+	# Merge with an earlier pass (e.g. the 720p set) instead of overwriting it.
+	var regions_path := "res://%s/regions.json" % out_dir
+	if FileAccess.file_exists(regions_path):
+		var existing: Variant = JSON.parse_string(FileAccess.get_file_as_string(regions_path))
+		if existing is Dictionary:
+			regions = existing
+	root.get_window().mode = Window.MODE_WINDOWED
+	root.get_window().size = resolution
+	root.get_window().content_scale_size = Vector2i(1280, 720)
+	for frame in 4:
+		await process_frame
+	for viewpoint in VIEWPOINTS:
+		if not only.is_empty() and not only.has(viewpoint["name"]):
+			continue
+		if hud_only and not viewpoint.get("hud", false):
+			continue
+		await _capture(viewpoint)
+	var file := FileAccess.open("res://%s/regions.json" % out_dir, FileAccess.WRITE)
+	file.store_string(JSON.stringify(regions, "  "))
+	file.close()
+	quit(0)
+
+
+func _capture(viewpoint: Dictionary) -> void:
+	var scene: Node = (load(viewpoint["scene"]) as PackedScene).instantiate()
+	root.add_child(scene)
+	await process_frame
+	await process_frame
+	# Let a spawn view play out briefly (patrols move) before freezing it.
+	var warmup_frames := int(float(viewpoint.get("warmup", 0.0)) * 60.0)
+	for frame in warmup_frames:
+		await physics_frame
+	if scene.get("player") != null:
+		_pose(scene, viewpoint)
+	for frame in SETTLE_FRAMES:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var image := root.get_viewport().get_texture().get_image()
+	var suffix := "" if resolution == Vector2i(1280, 720) else "@%dx%d" % [resolution.x, resolution.y]
+	var file_name := "%s%s.png" % [viewpoint["name"], suffix]
+	image.save_png("res://%s/%s" % [out_dir, file_name])
+	if viewpoint.has("regions") and scene.get("follow_camera") != null:
+		regions[file_name] = _screen_regions(scene, viewpoint["regions"], image.get_size())
+	print("captured ", file_name, " ", image.get_size())
+	scene.queue_free()
+	await process_frame
+	await process_frame
+
+
+func _pose(scene: Node, viewpoint: Dictionary) -> void:
+	# Freeze gameplay (gravity, timers) but keep _process animating lights and props.
+	# Release the mouse so real mouse movement cannot turn the camera mid-capture.
+	scene.set_physics_process(false)
+	scene.set_process_unhandled_input(false)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if not viewpoint.get("keep_notice", false):
+		scene.notice_label.visible = false
+		scene.notice_timer = 0.0
+	if viewpoint.get("longest_story", false):
+		# The worst case for HUD-3: the longest subtitle over the opening notice, fully typed.
+		var longest := ""
+		for beat in scene.STORY_LINES:
+			for line in scene.STORY_LINES[beat]:
+				if String(line[1]).length() > longest.length():
+					longest = line[1]
+		scene.story_queue.clear()
+		scene.story_active = false
+		scene.story_queue.append(["CLIENT", longest])
+		scene._story_advance(0.0)
+		scene._story_advance(float(longest.length()) / 40.0)
+	if viewpoint.has("w"):
+		scene.current_w = viewpoint["w"]
+		scene._refresh_dome(true)
+	if viewpoint.has("eye"):
+		var eye: Vector3 = viewpoint["eye"]
+		var direction: Vector3 = (viewpoint["look"] as Vector3) - eye
+		scene.camera_yaw = atan2(-direction.x, -direction.z)
+		scene.camera_pitch = atan2(direction.y, Vector2(direction.x, direction.z).length())
+		scene.player.global_position = eye - Vector3(0.0, EYE_HEIGHT, 0.0)
+	scene._sync_slice_objects()
+	scene._update_camera(0.0)
+	scene._update_reticle()
+	scene._update_objective_hud()
+	scene._update_goggle_tool_readouts()
+
+
+func _screen_regions(scene: Node, targets: Dictionary, size: Vector2i) -> Dictionary:
+	# Stained-glass windows are 3.9 x 4.6 quads in the XY plane.
+	var camera: Camera3D = scene.follow_camera
+	var scale := Vector2(size) / Vector2(root.get_viewport().get_visible_rect().size)
+	var result := {}
+	for key in targets:
+		var centre: Vector3 = targets[key]
+		var rect := Rect2()
+		var first := true
+		for corner in [Vector2(-1.95, -2.3), Vector2(1.95, -2.3), Vector2(-1.95, 2.3), Vector2(1.95, 2.3)]:
+			var point := centre + Vector3(corner.x, corner.y, 0.0)
+			if camera.is_position_behind(point):
+				continue
+			var screen := camera.unproject_position(point) * scale
+			if first:
+				rect = Rect2(screen, Vector2.ZERO)
+				first = false
+			else:
+				rect = rect.expand(screen)
+		rect = rect.intersection(Rect2(Vector2.ZERO, Vector2(size)))
+		if not first and rect.has_area():
+			result[key] = [int(rect.position.x), int(rect.position.y), int(rect.size.x), int(rect.size.y)]
+	return result

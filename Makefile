@@ -7,7 +7,7 @@ PROTOTYPE := $(PROTOTYPE_DIR)/jewel4d
 PROTOTYPE_SOURCES := $(PROTOTYPE_DIR)/main.cpp $(PROTOTYPE_DIR)/game.cpp $(PROTOTYPE_DIR)/level.cpp
 PROTOTYPE_HEADERS := $(PROTOTYPE_DIR)/game.h $(PROTOTYPE_DIR)/vec4.h
 
-.PHONY: all help run godot level-one level-two level-three check-godot import art test prototype prototype-run prototype-demo prototype-lab prototype-test clean
+.PHONY: all help run godot level-one level-two level-three check-godot import art test prototype prototype-run prototype-demo prototype-lab prototype-test shots clean
 
 all: help
 
@@ -24,6 +24,7 @@ help:
 		'  import            Import new art (runs automatically before launching)' \
 		'  art               Regenerate procedural art (python3, numpy, scipy, pillow, playwright)' \
 		'  test              Validate and smoke-test the Godot project' \
+		'  shots             Capture the viewpoint screenshots and image stats (needs a display)' \
 		'  prototype         Compile the original C++ terminal prototype' \
 		'  prototype-run     Run the C++ terminal prototype' \
 		'  prototype-demo    Run its scripted demo' \
@@ -98,6 +99,15 @@ test: check-godot
 	$(call godot_clean,--headless --path . res://level_three.tscn --quit-after 300)
 	$(call godot_clean,--headless --path . --script tests/demo_smoke.gd)
 	@echo "Godot smoke tests passed."
+
+SHOTS ?= shots/current
+
+# Fixed-viewpoint screenshots at 720p (all) and 1080p (HUD set), then image stats.
+shots: import
+	rm -rf $(SHOTS)
+	$(GODOT) --path . --script tools/capture.gd -- --out=$(SHOTS)
+	$(GODOT) --path . --script tools/capture.gd -- --out=$(SHOTS) --res=1920x1080 --hud-only
+	python3 tools/shot_stats.py $(SHOTS) --strict
 
 $(PROTOTYPE): $(PROTOTYPE_SOURCES) $(PROTOTYPE_HEADERS)
 	$(CXX) $(CXXFLAGS) $(PROTOTYPE_SOURCES) -o $@
