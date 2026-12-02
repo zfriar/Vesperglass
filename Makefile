@@ -156,7 +156,7 @@ reference: venv check-godot
 		--filter '$(PROTOTYPE_DIR)/[a-z0-9_]+\.(h|cpp)$$' --exclude '$(PROTOTYPE_DIR)/main\.cpp' \
 		--json-summary $(COVERAGE_BUILD)/cpp.json \
 		$(COVERAGE_BUILD)/cpp/CMakeFiles/jewel4d_core.dir $(COVERAGE_BUILD)/cpp/CMakeFiles/lessons.dir
-	$(PY) -m pytest -q -p no:cacheprovider --cov=tools --cov-report=json:$(COVERAGE_BUILD)/python.json tools/tests >/dev/null
+	COVERAGE_FILE=$(COVERAGE_BUILD)/.coverage $(PY) -m pytest -q -p no:cacheprovider --cov=tools --cov-report=json:$(COVERAGE_BUILD)/python.json tools/tests >/dev/null
 	$(PY) tools/gen_reference.py coverage --root . --gcovr $(COVERAGE_BUILD)/cpp.json --pycov $(COVERAGE_BUILD)/python.json --out $(REF)/coverage.md
 
 # Browser build (single-threaded, so GitHub Pages needs no cross-origin headers).
