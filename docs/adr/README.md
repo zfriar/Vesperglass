@@ -1,0 +1,16 @@
+# Architecture decision records
+
+One record per significant decision: what we decided, why, and what it costs.
+Records are never edited after acceptance except to mark them superseded; a
+changed mind is a new record that supersedes the old one.
+
+| ADR | Decision | Status |
+| --- | --- | --- |
+| [0001](0001-spec-driven-elephant-goldfish.md) | Spec-driven development with elephant/goldfish memory | accepted |
+| [0002](0002-compatibility-renderer.md) | Stay on the Compatibility renderer; raise the per-object light cap to 16 | accepted |
+| [0003](0003-prove-traversal-with-input-bots.md) | Prove levels completable with input-driven bots, not teleports | accepted |
+| [0004](0004-master-limiter.md) | A hard limiter on the master bus | accepted |
+| [0005](0005-prologue-hub.md) | Rebuild the Prologue as a compact hub; the Orrery is required | accepted |
+| [0006](0006-level-graph-as-data.md) | Author levels as room graphs in data, proven before geometry | accepted |
+
+Template: copy [0000-template.md](0000-template.md).

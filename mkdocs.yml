@@ -35,5 +35,18 @@ nav:
       - Quality: specs/008-quality.md
       - Level design: specs/009-level-design.md
       - C++ learning track: specs/100-cpp-learning-track.md
+  - Guides:
+      - Overview: guides/README.md
+      - Prove a route: guides/prove-a-route.md
+      - Ship a look change: guides/ship-a-look-change.md
+  - Decisions (ADRs):
+      - Overview: adr/README.md
+      - "0001 Spec-driven, elephant/goldfish": adr/0001-spec-driven-elephant-goldfish.md
+      - "0002 Compatibility renderer": adr/0002-compatibility-renderer.md
+      - "0003 Input-driven traversal bots": adr/0003-prove-traversal-with-input-bots.md
+      - "0004 Master limiter": adr/0004-master-limiter.md
+      - "0005 Prologue hub": adr/0005-prologue-hub.md
+      - "0006 Level graph as data": adr/0006-level-graph-as-data.md
+      - Template: adr/0000-template.md
   - Learning track:
       - Lessons: prototype/cpp-console/LEARNING.md

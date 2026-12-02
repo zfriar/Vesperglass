@@ -24,7 +24,9 @@ Every chunk follows specs/000-vision.md "The feedback loop". Do not skip steps.
 4. **Review.** Read the diff. Scan it for secrets and personal data (the pre-commit hook
    also blocks them; install with `make hooks`).
 5. **Record.** Mark the spec row `verified` only with its evidence passing. Update
-   HANDOFF.md (what changed and why, risks, decisions needed). Commit: one-line
+   HANDOFF.md (what changed and why, risks, decisions needed). A significant
+   decision gets an ADR (`docs/adr/`); a major feature gets a block-style guide
+   (`docs/guides/`). Commit: one-line
    conventional message, focused, tests green. Never push; before the first tag commit
    to main, after it use a feature branch that is squash-merged.
 

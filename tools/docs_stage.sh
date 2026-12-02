@@ -9,6 +9,7 @@ touch .docs-src/.gdignore
 cp README.md .docs-src/index.md
 cp CONTRIBUTING.md HANDOFF.md ART_DIRECTION.md .docs-src/
 cp -r specs .docs-src/specs
+cp -r docs/adr docs/guides .docs-src/
 cp prototype/cpp-console/LEARNING.md .docs-src/prototype/cpp-console/
 # Copy every repo file the markdown links to (images, SVGs), keeping its path.
 grep -ohE '\]\((assets/[^)#]+)\)' .docs-src/*.md | sed -E 's/^\]\(|\)$//g' | sort -u |
