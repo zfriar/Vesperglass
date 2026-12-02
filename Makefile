@@ -126,7 +126,7 @@ $(VENV)/.installed: requirements-dev.txt
 # Unit and Hypothesis property tests for the Python tools.
 tools-test: venv
 	$(PY) -m pytest -q tools/tests
-	python3 tools/audio_check.py
+	$(PY) tools/audio_check.py
 
 # Build the docs site into site/ (strict: broken links fail).
 docs: venv
