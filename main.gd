@@ -754,7 +754,10 @@ func _build_environment() -> void:
 		sunlight.light_color = Color("#a9c3e8")
 		sunlight.light_energy = 1.3
 	sunlight.shadow_enabled = true
-	sunlight.directional_shadow_max_distance = 80.0
+	# PRO-7: two cascades over 50 m render the shadow map half as often as four
+	# over 80 m, and each cascade gets twice the atlas, so near shadows sharpen.
+	sunlight.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sunlight.directional_shadow_max_distance = 50.0
 	add_child(sunlight)
 
 	var fill_light := OmniLight3D.new()
@@ -3162,7 +3165,9 @@ func _add_candelabrum(parent: Node3D, position_3d: Vector3) -> void:
 	warm_light.position = Vector3(0.0, 2.56, 0.0)
 	warm_light.light_color = Color("#ffab5e")
 	warm_light.light_energy = 1.7
-	warm_light.omni_range = 9.5
+	# PRO-7: the falloff (attenuation 1.5) leaves under 5% past 8 m; a shorter
+	# range means fewer candles overlap each surface, and each costs per pixel.
+	warm_light.omni_range = 8.0
 	warm_light.omni_attenuation = 1.5
 	stand.add_child(warm_light)
 	_register_flicker(warm_light, 0.12)
@@ -3629,7 +3634,7 @@ func _add_chandelier(parent: Node3D, position_3d: Vector3) -> void:
 	light.position = Vector3(0.0, 0.45, 0.0)
 	light.light_color = Color("#f0a85e")
 	light.light_energy = 1.6
-	light.omni_range = 13.0
+	light.omni_range = 10.5  # PRO-7: see the candelabrum's warm light
 	light.omni_attenuation = 1.4
 	fixture.add_child(light)
 	_register_flicker(light, 0.09)

@@ -122,9 +122,11 @@ make hooks           # once: pre-commit secret and personal-info scan
 - **Level 3 spawn:** the West Warden patrols x 2..6 at `w` 0.45..1.6 through the
   spawn slice, turns back after about 3.6 s, and sees 8 m. A player still reading
   the briefing can be caught at once, which loops restarts.
-- **Frame pacing:** averages are 67-91 fps in the hub, but p95 is 17-18 ms,
-  so 60 fps is not held every frame. Next: stop small decor casting moon
-  shadows, merge the candelabra and chandeliers (grouped, so not yet baked).
+- **Frame pacing:** two moon cascades and trimmed candle tails bought about
+  1 ms indoors, but p95 is still 16-18 ms when the laptop is hot, so 60 fps is
+  not held every frame. Triangles and draw-call splitting are ruled out by
+  measurement (spec 010 "PRO-7 findings"); the cost is per-pixel candlelight.
+  The next step is a lighting decision (see Decisions needed).
 - **The corridor Prologue lives on as a test fixture**
   (`tests/fixtures/prologue_corridor.tscn`) because ~60 smoke checks still
   assert its set pieces. Port what matters to the hub, then delete it and its
@@ -150,14 +152,19 @@ make hooks           # once: pre-commit secret and personal-info scan
    Keep it, or widen the overlap and teach the mid-air shift later?
 4. **Lamplighter pacing:** it wakes when the first seal is taken. Earlier (from
    the start) or later (only after the Heart, for a tense escape)?
-5. ~~Prologue as a hub~~ decided: compact hub, arrival through the roof, the
+5. **Candlelight budget (PRO-7):** every candelabrum has its own light, and
+   each costs on every pixel it touches. Option A: one key light per cluster
+   of candles (fewer, warmer pools; a look change). Option B: bake the static
+   rooms' light (a LightmapGI pass; the build gets slower, the look gets
+   softer bounce). Option C: accept about 55-60 fps on this laptop for now.
+6. ~~Prologue as a hub~~ decided: compact hub, arrival through the roof, the
    Orrery a required knowledge gate (see 009 Decisions).
 
 ## Next milestone, in priority order
 
 1. **Playtest the hub** and tune from it (the questions above).
 2. **Vaulted ceilings** for the hall and tide engine, if wanted.
-3. **Frame pacing** (PRO-7): shadows off small decor, bake grouped props.
+3. **Frame pacing** (PRO-7): needs the candlelight decision above.
 4. **Retire the corridor** fixture and its builders.
 5. **M5:** tune the Lamplighter's patrol by RL against the traversal bot; the
    Orrery as an SO(4) alignment puzzle; lessons for both.

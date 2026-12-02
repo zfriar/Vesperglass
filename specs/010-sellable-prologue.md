@@ -19,8 +19,32 @@ the warden is taught in the C++ learning track and on the docs site.
 | PRO-4 | Every hub room is dressed against the mood board: a warm local light pool, jewel glass or brass, Gothic structure (arch, rib, buttress or tracery), and a set piece that says what the room is. Each passes the shot statistics. | `tools/capture.gd` hub viewpoints, contact sheet in `shots/` | verified (Gothic exterior, dressed tide engine, sea gate, vault, balcony, loft, service run: `shots/contact_06_keep_exterior_and_rooms.jpg`; `make shots --strict` passes on all 17 hub viewpoints, none blown, worst crush 17.6% at the gallery door, under the 20% limit). Ceilings are open to the sky: a look decision for the maintainer |
 | PRO-5 | A warden patrols the hub as a partially observing agent: a particle-filter belief over Sera's `(x, z, w)`, updated by sight (line of sight **and** a shared slice) and by the seam hum; patrol chosen by value iteration over the room graph weighted by belief; being seen in-slice and close restarts from the checkpoint. | unit + property tests (belief stays a distribution, Bellman backup contracts, VI converges); traversal test: seen in-slice is caught, shifted out of slice is not | verified ([ADR 0008](../docs/adr/0008-belief-warden.md); unit + property tests, mutation-checked; traversal test: unseen out of band in its cone, caught in band). Route proofs run with the warden off |
 | PRO-6 | The maths is learnable: C++ lessons on value iteration and on the particle-filter belief pass under CTest, and a docs page maps each 4D and agent idea to its lesson and its game code. | `make learn`, `make docs` | verified (lessons 08 value iteration and 09 belief: 33/33 CTest, no warnings; `docs/guides/the-maths.md` maps every idea to its lesson and game code) |
-| PRO-7 | The hub runs at 60 fps or better on the reference iGPU from the busiest viewpoint. | `make profile` | verified on average (static dressing baked per material: gallery 82 fps, roof 91, Chart Hall 67, Orrery 130; draws 3176 -> 1785 at the gallery); p95 is 17-18 ms, so 60 fps is not yet held every frame |
+| PRO-7 | The hub runs at 60 fps or better on the reference iGPU from the busiest viewpoint. | `make profile` | partial: the moon renders 2 cascades over 50 m (was 4 over 80) and candle tails are trimmed (candelabrum 9.5 -> 8 m, chandelier 13 -> 10.5 m): paired A/B -0.9 to -1.3 ms avg and p95 indoors, look checked (`shots/contact_07_light_budget.jpg`, strict stats pass). p95 is still 16-18 ms when the laptop is hot, so 60 fps is not held every frame. See "PRO-7 findings" below |
 | PRO-8 | Morning handoff: HANDOFF says how to play the new build and what feedback is wanted; the first devlog entry is on the docs site (PUB-4). | `HANDOFF.md`, `make docs` | verified (HANDOFF: play guide, feedback questions, overnight commits; devlog entry "A night on the roof") |
+## PRO-7 findings (2026-12-02)
+
+Run-to-run drift on the reference laptop is about 2-4 ms (heat), larger than
+most single changes, so a before-run and an after-run prove nothing. What
+works: compare old and new settings in the same process, alternating every
+2 seconds, and read the paired difference. Measured that way:
+
+| Cost or change | Chart Hall | Gallery |
+| --- | --- | --- |
+| All omni lights off (reference) | -4.6 ms GPU | -3.6 ms |
+| Moon shadow off (reference) | -2.9 ms | -2.0 ms |
+| MSAA 2x off | -1.3 ms | -0.5 ms |
+| 2 cascades over 50 m | -1.3 ms | -0.8 ms |
+| Candle ranges x0.7 | -1.5 ms | -1.3 ms |
+| Softer shadow filter, glow, fog off | about 0 | about 0 |
+| Cut 7x the triangles (911k -> 124k, size-fitted primitive segments) | no change | no change |
+| Split big meshes into 8 m light cells (fewer lights per object) | +2 to +3 ms: draws 1,803 -> 2,986 | slower |
+
+The hub is bound by per-pixel lighting and the shadow pass, not by triangles,
+and each extra draw call costs more than a smaller light list saves. The next
+real gains need a lighting design decision: fewer, larger light pools per
+room (one warm key light per candelabrum cluster instead of one per stand),
+or baked light for the static rooms.
+
 ## Order of work
 
 Most visible value first, every step committed only with `make test` green:
