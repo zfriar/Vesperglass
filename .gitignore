@@ -1,0 +1,4 @@
+.godot/
+prototype/cpp-console/jewel4d
+.vscode/*.log
+__pycache__/

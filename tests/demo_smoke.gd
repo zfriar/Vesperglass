@@ -1,0 +1,1470 @@
+extends SceneTree
+
+var failures := 0
+
+
+func _initialize() -> void:
+	call_deferred("_run_tests")
+
+
+func _run_tests() -> void:
+	var title_scene: PackedScene = load("res://title_screen.tscn")
+	var title := title_scene.instantiate() as Control
+	root.add_child(title)
+	await process_frame
+	var begin_button := title.find_child("BeginHeist", true, false) as Button
+	var controls := title.find_child("ControlGuide", true, false) as Label
+	var title_label := title.find_child("GameTitle", true, false) as Label
+	var title_background := title.find_child("VesperglassBackground", true, false) as TextureRect
+	_check(ProjectSettings.get_setting("application/run/main_scene")
+		== "res://title_screen.tscn"
+		and ProjectSettings.get_setting("application/config/name")
+			== "Vesperglass: The Fourth Seam"
+		and title_label != null
+		and title_label.text.contains("FOURTH SEAM")
+		and begin_button != null
+		and begin_button.pressed.is_connected(Callable(title, "_begin_heist"))
+		and controls != null
+		and controls.text.contains("Q / E")
+		and controls.text.contains("PARALLAX PRISM")
+		and controls.text.contains("SPOOL  T")
+		and controls.text.contains("ANCHOR  C")
+		and controls.text.contains("MAP  M")
+		and controls.text.contains("DOWNLOAD CHART")
+		and controls.text.contains("FIELD LOG  H")
+		and controls.text.contains("Mouse")
+		and title_background != null
+		and title_background.texture is Texture2D
+		and ResourceLoader.exists("res://main.tscn"),
+		"The branded title briefing should show its original 4D art and lead into the prologue.")
+	title.queue_free()
+	await process_frame
+
+	var demo_scene: PackedScene = load("res://main.tscn")
+	var demo: Node3D = demo_scene.instantiate()
+	root.add_child(demo)
+	await process_frame
+
+	_check(demo.player is CharacterBody3D, "The demo should create a 3D player.")
+	_check(demo.slice_blocks.size() >= 10, "The demo should contain the slice-based level geometry.")
+	_check(demo.stage_label.text.contains("PROLOGUE / VESPERGLASS KEEP"),
+		"The HUD should identify the current story stage.")
+	_check(demo.get_tree().get_nodes_in_group("hud_seamfinder_sigil").size() == 1
+		and demo.get_tree().get_nodes_in_group("goggle_reticle").size() == 1
+		and demo.get_tree().get_nodes_in_group("parallax_prism_readout").size() == 1
+		and demo.get_tree().get_nodes_in_group("tactical_map_panel").size() == 1
+		and demo.get_tree().get_nodes_in_group("tactical_map_canvas").size() == 1
+		and demo.get_tree().get_nodes_in_group("map_download_station").size() == 1
+		and demo.objective_label.text.contains("CALIBRATION")
+		and demo.objective_label.text.contains("SEALS"),
+		"The HUD should introduce calibration while preserving the heist objectives.")
+	demo._show_notice("FIELD LOG TEST: an earlier message stays available.")
+	_press_key(demo, KEY_H)
+	await process_frame
+	var latest_log_entry := demo.message_history_entries.get_child(0) as Label
+	var previous_log_entry := demo.message_history_entries.get_child(1) as Label
+	_check(demo.message_history_panel.visible
+		and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE
+		and latest_log_entry != null
+		and latest_log_entry.text.contains("FIELD LOG TEST")
+		and previous_log_entry != null
+		and previous_log_entry.text.contains("SERA VEY"),
+		"The H field log should pause play and keep both current and earlier notices readable.")
+	_press_key(demo, KEY_H)
+	_check(not demo.message_history_panel.visible
+		and Input.mouse_mode == demo.history_mouse_mode_before_open,
+		"Closing the field log should restore the previous mouse-capture state.")
+	var map_stations := demo.get_tree().get_nodes_in_group("map_download_station")
+	var station_glyph: Label3D
+	if not map_stations.is_empty():
+		station_glyph = map_stations[0].get_node("Survey glyph") as Label3D
+	_check(station_glyph != null and is_equal_approx(station_glyph.rotation.y, PI),
+		"The cartography station's writing should face the approaching player, not read backward.")
+	var goggle_view_model := demo.follow_camera.get_node_or_null("Goggle View Model") as Node3D
+	var third_person_model := demo.player.get_node("Sera Vey") as Node3D
+	_check(demo.follow_camera.fov >= 75.0
+		and not third_person_model.visible
+		and goggle_view_model != null
+		and goggle_view_model.get_child_count() >= 5
+		and demo.prism_status_label.text.contains("PARALLAX PRISM"),
+		"The thief should see through first-person goggles with a wrist device and prism readout.")
+	var world_environment := demo.get_node_or_null("WorldEnvironment") as WorldEnvironment
+	_check(world_environment != null
+		and world_environment.environment.background_mode == Environment.BG_SKY,
+		"The Keep should render against a dusk sky rather than a flat void.")
+	_check(demo.get_node_or_null("Tidal Keep Exterior/Black tide") != null,
+		"The gallery should have a visible sea beneath its stone supports.")
+	_check(load("res://assets/moodboard.png") is Texture2D,
+		"The mood board image should load as a texture.")
+	var architecture: Node3D = demo.get_node_or_null("KeepArchitecture")
+	_check(architecture != null, "The first chapter should build its keep architecture.")
+	var vault_facades := demo.get_tree().get_nodes_in_group("doorless_vault_heraldry")
+	_check(vault_facades.size() == 1,
+		"The doorless vault should have its original Fourfold Rose facade.")
+	if not vault_facades.is_empty():
+		_check(vault_facades[0].find_children("*", "CollisionObject3D", true, false).is_empty(),
+			"Heraldic vault details must remain non-blocking.")
+	if architecture != null:
+		_check(architecture.get_child_count() >= 50,
+			"The Keep should include modular arches, lights, and sprite details.")
+		var blocking_decorations := 0
+		var textured_stone_is_legible := false
+		for decoration in architecture.get_children():
+			if decoration is CollisionObject3D:
+				blocking_decorations += 1
+			if decoration is MeshInstance3D:
+				var stone_material := decoration.material_override as StandardMaterial3D
+				if stone_material != null and stone_material.albedo_texture != null:
+					textured_stone_is_legible = (
+						stone_material.albedo_color.r > 0.6
+						and stone_material.albedo_color.g > 0.6
+						and stone_material.albedo_color.b > 0.6
+					)
+					break
+		_check(blocking_decorations == 0,
+			"Decorative castle walls and props should not block the thief.")
+		_check(textured_stone_is_legible,
+			"Textured wall stone should remain visible under the dusk lighting.")
+	_check(load("res://assets/sprites/fourfold_rose.svg") is Texture2D,
+		"The original stained-glass sprite should load.")
+	_check(load("res://assets/sprites/seam_banner.svg") is Texture2D,
+		"The original heraldic banner sprite should load.")
+	_check(load("res://assets/sprites/bell_ledger.svg") is Texture2D,
+		"The original bell ledger sprite should load.")
+	for texture_path in [
+		"res://assets/textures/saltstone_albedo.png",
+		"res://assets/textures/saltstone_normal.png",
+		"res://assets/textures/saltstone_rough.png",
+		"res://assets/textures/keep_mosaic_albedo.png",
+		"res://assets/textures/keep_mosaic_normal.png",
+		"res://assets/textures/keep_mosaic_rough.png",
+		"res://assets/textures/vault_enamel_albedo.png",
+		"res://assets/textures/vault_enamel_normal.png",
+		"res://assets/textures/vault_enamel_rough.png",
+		"res://assets/textures/vault_enamel_metal.png",
+		"res://assets/textures/brass_albedo.png",
+		"res://assets/textures/brass_normal.png",
+		"res://assets/textures/brass_rough.png",
+		"res://assets/textures/tide_normal.png",
+		"res://assets/sky/vesperglass_sky.png",
+		"res://assets/sprites/stained_window.png",
+		"res://assets/sprites/seam_banner.png",
+		"res://assets/sprites/vesperglass_title.png"
+	]:
+		_check(load(texture_path) is Texture2D,
+			"Every environment texture should load: %s" % texture_path)
+
+	# --- Lighting, atmosphere and material polish ---------------------------
+	var lit_environment: Environment = world_environment.environment
+	_check(lit_environment.tonemap_mode == Environment.TONE_MAPPER_FILMIC
+		and lit_environment.glow_enabled
+		and lit_environment.fog_enabled
+		and lit_environment.fog_sky_affect < 0.5,
+		"The Keep should use a filmic grade with bloom, and fog must not flatten the sky.")
+	_check(lit_environment.sky != null and lit_environment.sky.sky_material is ShaderMaterial,
+		"The Keep's sky should be the baked moonlit storm panorama.")
+	var moon_lights := demo.find_children("Moonlight", "DirectionalLight3D", true, false)
+	_check(moon_lights.size() == 1 and (moon_lights[0] as DirectionalLight3D).shadow_enabled,
+		"A single shadow-casting moon should light the Keep.")
+	if moon_lights.size() == 1:
+		var aimed: Vector3 = -(moon_lights[0] as DirectionalLight3D).global_basis.z
+		_check(aimed.dot(-demo._moon_direction()) > 0.999,
+			"The moon light must be aimed from the same direction as the moon in the sky.")
+	_check(demo.get_tree().get_nodes_in_group("flicker_light").size() >= 8,
+		"Candles, chandeliers and sconces should flicker.")
+	_check(demo.get_tree().get_nodes_in_group("stained_glass_window").size() >= 8
+		and demo.get_tree().get_nodes_in_group("lit_banner").size() >= 4,
+		"The Keep should have emissive stained glass and lit heraldic banners.")
+	_check(demo.get_tree().get_nodes_in_group("light_shaft").size() >= 4
+		and demo.get_tree().get_nodes_in_group("window_light_pool").size() >= 2,
+		"The windows should throw moonlight shafts and coloured pools across the gallery.")
+	_check(demo.get_tree().get_nodes_in_group("level_armillary").size() == 1
+		and demo.get_tree().get_nodes_in_group("armillary_ring").size() >= 2,
+		"The gallery should contain the mood board's brass armillary sphere.")
+	_check(architecture != null and architecture.get_node_or_null("Dust motes") is CPUParticles3D,
+		"Drifting dust motes should catch the candlelight.")
+	var tide_node := demo.get_node_or_null("Tidal Keep Exterior/Black tide") as MeshInstance3D
+	var tide_surface: StandardMaterial3D = null
+	if tide_node != null:
+		tide_surface = tide_node.material_override as StandardMaterial3D
+	_check(tide_surface != null and tide_surface.normal_enabled and tide_surface.roughness < 0.3,
+		"The black tide should be a glossy, normal-mapped surface that reflects the sky.")
+	var stone_probe: StandardMaterial3D = demo._make_material(
+		demo.KEEP_STONE_COLOR, 1.0, true, demo.saltstone_texture)
+	_check(stone_probe.normal_enabled and stone_probe.roughness_texture != null
+		and not stone_probe.emission_enabled,
+		"Stone should be PBR (normal + roughness maps) and no longer self-illuminated.")
+	var brass_probe: StandardMaterial3D = demo._make_material(demo.KEEP_BRASS_COLOR, 1.0, true)
+	_check(brass_probe.normal_enabled and brass_probe.albedo_texture != null
+		and brass_probe.metallic > 0.5,
+		"Brass should be hammered, normal-mapped metal.")
+	_check(demo.get_tree().get_nodes_in_group("goggle_reticle").size() == 1
+		and demo.find_child("ScreenVignette", true, false) is TextureRect,
+		"The goggle HUD should include a screen vignette.")
+
+	# --- Polish pass: glass, crosshair, hands, audio -------------------------
+	_check(lit_environment.tonemap_white >= 3.0 and lit_environment.glow_hdr_threshold >= 1.0,
+		"Highlights should roll off with headroom instead of clipping to white.")
+	var glass_windows := demo.get_tree().get_nodes_in_group("stained_glass_window")
+	var glass_material: StandardMaterial3D = null
+	if not glass_windows.is_empty():
+		glass_material = (glass_windows[0] as MeshInstance3D).material_override as StandardMaterial3D
+	_check(glass_material != null
+		and glass_material.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED
+		and not glass_material.emission_enabled,
+		"Stained glass should be unshaded so nearby lights cannot wash it out.")
+	_check(demo.view_model_root != null
+		and demo.view_model_root.find_children("*", "MeshInstance3D", true, false).size() >= 24,
+		"The first-person hands should be built from smooth sleeve, palm and finger meshes.")
+	_check(demo.notice_label.anchor_top >= 0.9,
+		"Notices should sit at the bottom so they never cover the HUD panels.")
+	_check(demo.audio != null and AudioServer.get_bus_index("Vesper SFX") != -1
+		and AudioServer.get_bus_index("Vesper Music") != -1
+		and AudioServer.get_bus_index("Vesper Ambience") != -1,
+		"The audio director should create its SFX, music and ambience buses.")
+	_check(ResourceLoader.exists("res://assets/audio/note_3.wav")
+		and ResourceLoader.exists("res://assets/audio/music_vesper.wav"),
+		"The four resonance notes and the score should exist.")
+
+	# The crosshair names an off-slice structure and the shift needed to reach it.
+	var saved_camera := demo.follow_camera.global_transform
+	demo.follow_camera.global_position = Vector3(9.5, 1.8, 3.2)
+	demo.follow_camera.global_basis = Basis.looking_at(Vector3(0.0, 0.0, -1.0), Vector3.UP)
+	demo._update_reticle()
+	_check(demo.reticle_label.text.contains("OFF-SLICE") and demo.reticle_label.text.contains("SHIFT"),
+		"Looking at a ghost stair should show its w-band and the shift needed.")
+	demo.follow_camera.global_position = Vector3(9.5, 30.0, 3.2)
+	demo.follow_camera.global_basis = Basis.looking_at(Vector3(0.0, 1.0, 0.0), Vector3.UP)
+	demo._update_reticle()
+	_check(demo.reticle_label.text.is_empty(),
+		"The crosshair should stay quiet when nothing off-slice is in view.")
+	demo.follow_camera.global_transform = saved_camera
+
+	# --- Orrery Wing: moving slices and the records ---------------------------
+	_check(demo.get_tree().get_nodes_in_group("orrery_wing").size() == 1
+		and demo.dynamic_blocks.size() == 3,
+		"The optional Orrery Wing should contain a tide stone and two slanted spans.")
+	var tide_stone: SliceBlock = demo.dynamic_blocks[0]
+	var band_early := tide_stone.w_range_at(0.0)
+	var band_later := tide_stone.w_range_at(2.5)
+	_check(not is_equal_approx(band_early.x, band_later.x),
+		"The tide stone's w-band should drift over time.")
+	var slanted: SliceBlock = demo.dynamic_blocks[1]
+	var slanted_origin := slanted.spatial_bounds.position
+	slanted.step_motion(0.0, 4.5, 0.35, AABB(Vector3(-100.0, -100.0, -100.0), Vector3.ONE))
+	_check(slanted.spatial_bounds.position.z > slanted_origin.z + 0.5,
+		"A slanted span should slide through space as the player's w changes.")
+	slanted.step_motion(0.0, 0.5, 0.35, AABB(Vector3(-100.0, -100.0, -100.0), Vector3.ONE))
+	var tesseracts := demo.get_tree().get_nodes_in_group("tesseract_orrery")
+	_check(tesseracts.size() == 1
+		and (tesseracts[0].get_meta("corners") as Array).size() == 16
+		and (tesseracts[0].get_meta("edges") as Array).size() == 32,
+		"The orrery should be a true tesseract: 16 vertices and 32 edges.")
+	_check(demo.get_tree().get_nodes_in_group("record_lectern").size() == demo.ORRERY_RECORDS.size(),
+		"Every story record should have its own lectern.")
+	_check(demo.STORY_LINES.has("p_open") and demo.STORY_LINES.has("l3_all")
+		and demo.story_panel != null,
+		"The client radio and Sera's voice should have story beats in every chapter.")
+	demo.story_queue.clear()
+	demo.story_active = false
+	demo.story_seen.erase("p_shift")
+	demo._fire_story("p_shift")
+	demo._story_advance(0.1)
+	_check(demo.story_panel.visible and demo.story_speaker.text == "SERA VEY"
+		and demo.story_text.text.contains("I did"),
+		"A fired story beat should appear as a subtitle with its speaker.")
+	demo._story_advance(30.0)
+	_check(not demo.story_panel.visible,
+		"Subtitles should clear themselves once the line has been read.")
+	var saved_notices: Array[String] = demo.notice_history.duplicate()
+	for record_index in demo.ORRERY_RECORDS.size():
+		demo._show_record(record_index)
+	_check(demo.records_read.size() == demo.ORRERY_RECORDS.size() and demo.orrery_awakened,
+		"Reading every record should awaken the orrery.")
+	demo._close_record()
+	demo.records_read.clear()
+	demo.orrery_awakened = false
+	demo.notice_history = saved_notices
+	var exposure_before := lit_environment.tonemap_exposure
+	demo._adjust_brightness(1)
+	_check(lit_environment.tonemap_exposure > exposure_before,
+		"The ] key should brighten the scene.")
+	demo._adjust_brightness(-1)
+	_check(is_equal_approx(lit_environment.tonemap_exposure, exposure_before),
+		"The [ key should darken the scene back to its previous exposure.")
+	demo.get_tree().root.set_meta(demo.BRIGHTNESS_META, 0)
+	var floor_block: Node3D = _find_block(demo, "Entry gallery floor")
+	var vault_floor: Node3D = _find_block(demo, "Vault floor")
+	var stair_b = _find_block(demo, "Slice stair B")
+	var calibration_landing = _find_block(demo, "Calibration gallery landing")
+	var phase_partition = _find_block(demo, "Calibration phase partition")
+	var calibration_setup_is_valid := false
+	if floor_block != null and vault_floor != null and stair_b != null \
+		and calibration_landing != null and phase_partition != null:
+		var entry_bounds: AABB = floor_block.spatial_bounds
+		var partition_bounds: AABB = phase_partition.spatial_bounds
+		calibration_setup_is_valid = (
+			entry_bounds.position.x <= -1.5
+			and entry_bounds.end.x >= 14.5
+			and phase_partition.w_intersects(0.5, 0.35)
+			and not phase_partition.w_intersects(4.5, 0.35)
+			and partition_bounds.position.z <= -5.2
+			and partition_bounds.end.z >= 5.2
+			and stair_b.w_intersects(4.5, 0.35)
+			and not stair_b.w_intersects(0.5, 0.35)
+			and calibration_landing.w_intersects(4.5, 0.35)
+		)
+	_check(calibration_setup_is_valid,
+		"The entry floor should stay continuous while the full-width phase partition requires a slice change.")
+	var annex_floor = _find_block(demo, "Parallax annex vestibule")
+	var annex_step_a = _find_block(demo, "Parallax tide step A")
+	var annex_step_b = _find_block(demo, "Parallax tide step B")
+	var annex_dais = _find_block(demo, "Parallax observatory dais")
+	var annex_route_is_valid := false
+	if annex_floor != null and annex_step_a != null and annex_step_b != null \
+		and annex_dais != null:
+		var vestibule_bounds: AABB = annex_floor.spatial_bounds
+		var step_a_bounds: AABB = annex_step_a.spatial_bounds
+		var step_b_bounds: AABB = annex_step_b.spatial_bounds
+		var dais_bounds: AABB = annex_dais.spatial_bounds
+		annex_route_is_valid = (
+			vestibule_bounds.position.z <= 5.5
+			and step_a_bounds.end.z >= step_b_bounds.position.z - 0.5
+			and step_b_bounds.end.z >= dais_bounds.position.z - 0.5
+			and annex_step_a.w_intersects(0.5, 0.35)
+			and annex_step_b.w_intersects(4.0, 0.35)
+			and annex_dais.w_intersects(6.8, 0.35)
+			and demo.get_tree().get_nodes_in_group("parallax_annex_inscription").size() == 1
+		)
+	_check(annex_route_is_valid,
+		"The expanded annex should form a reachable low-to-mid-to-high slice exploration route.")
+	if floor_block != null:
+		var floor_body := floor_block.get_child(0) as StaticBody3D
+		if floor_body != null:
+			var floor_surface := floor_body.get_child(0) as MeshInstance3D
+			if floor_surface != null:
+				var floor_material := floor_surface.material_override as StandardMaterial3D
+				_check(floor_material != null and floor_material.albedo_texture != null,
+					"The gallery floor should use its original mosaic texture.")
+	var gallery_floor_sections := [
+		floor_block,
+		vault_floor
+	]
+	for group_name in ["level_candelabrum", "museum_display"]:
+		for fixture in demo.get_tree().get_nodes_in_group(group_name):
+			var fixture_position := (fixture as Node3D).global_position
+			var has_floor_beneath := false
+			for floor_section in gallery_floor_sections:
+				if floor_section == null:
+					continue
+				var section_bounds: AABB = floor_section.spatial_bounds
+				if fixture_position.x >= section_bounds.position.x \
+					and fixture_position.x <= section_bounds.end.x \
+					and fixture_position.z >= section_bounds.position.z \
+					and fixture_position.z <= section_bounds.end.z \
+					and floor_section.w_intersects(0.5, 0.35):
+					has_floor_beneath = true
+			_check(has_floor_beneath,
+				"%s should sit over a continuous, all-slice gallery floor." % fixture.name)
+	_check(demo.get_tree().get_nodes_in_group("level_chandelier").size() >= 3,
+		"The main gallery should contain its chandeliers.")
+	_check(demo.get_tree().get_nodes_in_group("level_candle_sconce").size() >= 8,
+		"The gallery walls should contain candle sconces.")
+	var wall_buttresses := demo.get_tree().get_nodes_in_group("keep_structural_buttress")
+	_check(wall_buttresses.size() >= 12,
+		"The Keep should have repeated structural buttresses, not only flat wall surfaces.")
+	for buttress in wall_buttresses:
+		_check(buttress.find_children("*", "CollisionObject3D", true, false).is_empty(),
+			"Architectural buttress detailing should remain non-blocking.")
+	var candelabra := demo.get_tree().get_nodes_in_group("level_candelabrum")
+	_check(candelabra.size() >= 4, "The Keep should have freestanding candelabra.")
+	for stand in candelabra:
+		var warm_light := stand.get_node_or_null("Warm candlelight") as OmniLight3D
+		_check(warm_light != null and warm_light.light_color.r > warm_light.light_color.b
+			and warm_light.light_energy >= 1.0,
+			"Every freestanding candelabrum should cast warm light.")
+		for decoration in stand.get_children():
+			_check(not decoration is CollisionObject3D,
+				"Freestanding candelabra should be decorative and non-blocking.")
+	var vitrines := demo.get_tree().get_nodes_in_group("museum_display")
+	_check(vitrines.size() >= 3, "The Keep should display curated museum artifacts.")
+	for vitrine in vitrines:
+		for decoration in vitrine.get_children():
+			_check(not decoration is CollisionObject3D,
+				"Museum display cases should remain decorative and non-blocking.")
+	var heart := _find_relic(demo, "The Folded Heart")
+	_check(heart.size() > 0
+		and heart["active_mesh"].find_child("Faceted heart point", true, false) != null
+		and heart["active_mesh"].find_child("Heart lobe", true, false) != null,
+		"The Folded Heart should have a recognizable lobed, pointed heart silhouette.")
+	var seal := _find_relic(demo, "Gallery resonance seal")
+	_check(seal.size() > 0
+		and seal["active_mesh"].find_child("Brass seal medallion", true, false) != null
+		and seal["active_mesh"].find_child("Fourfold seal petal", true, false) != null,
+		"Resonance seals should read as medallions with fourfold sigils.")
+	var sample := _find_relic(demo, "Curator's specimen")
+	_check(sample.size() > 0
+		and sample["active_mesh"].find_child("Preservation vial", true, false) != null
+		and sample["active_mesh"].find_child("Preserved specimen", true, false) != null,
+		"The Curator's specimen should look preserved inside a glass vial.")
+	if not vitrines.is_empty():
+		_check(vitrines[0].find_child("Museum placard", true, false) is Label3D,
+			"Each display should identify its artifact on a museum-style placard.")
+	var camera_start: Vector3 = demo.follow_camera.global_position
+	var camera_basis_start: Basis = demo.follow_camera.global_basis
+	_check(camera_start.is_equal_approx(demo.player.global_position + Vector3(0, 1.56, 0)),
+		"The first-person camera should stay at the thief's eye position.")
+	demo.camera_yaw += 0.45
+	demo._update_camera(1.0)
+	_check(demo.follow_camera.global_position.is_equal_approx(camera_start)
+		and not demo.follow_camera.global_basis.is_equal_approx(camera_basis_start),
+		"Changing the camera yaw should turn the first-person view without orbiting the thief.")
+	demo._pulse_parallax_prism()
+	var highlighted_ghosts := 0
+	for block in demo.slice_blocks:
+		if block.prism_highlighted:
+			highlighted_ghosts += 1
+	_check(demo.prism_pulse_timer > 0.0
+		and highlighted_ghosts > 0
+		and demo.prism_readout_label.text.contains("W ")
+		and demo.prism_readout_label.text.contains("AHEAD"),
+		"The Parallax Prism should highlight nearby off-slice structures and label their w-bands.")
+	demo._update_parallax_prism(5.0)
+	var lingering_highlights := 0
+	for block in demo.slice_blocks:
+		if block.prism_highlighted:
+			lingering_highlights += 1
+	_check(is_zero_approx(demo.prism_pulse_timer)
+		and demo.prism_status_label.text.contains("READY")
+		and lingering_highlights == 0,
+		"The prism pulse should expire cleanly and restore ordinary ghost visibility.")
+
+	demo.current_w = 0.5
+	demo._sync_slice_objects()
+	_press_key(demo, KEY_T)
+	_check(demo.echo_spool_set
+		and is_equal_approx(demo.echo_spool_w, 0.5)
+		and demo.spool_status_label.text.contains("W 0.5"),
+		"The Echo Spool should remember and report the current cross-section.")
+	demo.current_w = 4.0
+	demo._sync_slice_objects()
+	var remembered_ghosts := 0
+	for block in demo.slice_blocks:
+		if block.spool_highlighted:
+			remembered_ghosts += 1
+	_check(remembered_ghosts > 0,
+		"Shifting away from a stored slice should reveal its remembered geometry in amber.")
+	_press_key(demo, KEY_T)
+	demo.current_w = 0.5
+	demo._sync_slice_objects()
+	var replaced_ghosts := 0
+	for block in demo.slice_blocks:
+		if block.spool_highlighted:
+			replaced_ghosts += 1
+	_check(is_equal_approx(demo.echo_spool_w, 4.0) and replaced_ghosts > 0,
+		"Recording again should replace the previous Echo Spool memory.")
+	_press_key(demo, KEY_BACKSPACE)
+	var cleared_ghosts := 0
+	for block in demo.slice_blocks:
+		if block.spool_highlighted:
+			cleared_ghosts += 1
+	_check(not demo.echo_spool_set and cleared_ghosts == 0,
+		"Clearing the Echo Spool should restore ordinary ghost geometry.")
+
+	demo.explored_map_cells.clear()
+	demo.player.global_position = Vector3(1.0, 0.02, 0.0)
+	demo._refresh_tactical_map(0.0, true)
+	_check(not demo.map_chart_downloaded and not demo.explored_map_cells.is_empty(),
+		"The field map should remember nearby explored space without revealing the whole level.")
+	_press_key(demo, KEY_M)
+	_check(demo.map_panel.visible,
+		"The M-key field map should open as a readable overlay.")
+	await process_frame
+	_press_key(demo, KEY_M)
+	_check(not demo.map_panel.visible,
+		"The field map should close cleanly without leaving gameplay paused.")
+	_press_key(demo, KEY_N)
+	_check(not demo.map_chart_downloaded and demo.notice_text.contains("No cartography station"),
+		"Full map data should remain unavailable until the player reaches a station.")
+	demo.player.global_position = demo.map_station_position
+	demo._update_map_station_status()
+	_check(demo.notice_text.contains("press N")
+		and demo.notice_text.contains("then M"),
+		"The station prompt should explain how to download and then open the full chart.")
+	_press_key(demo, KEY_N)
+	_check(demo.map_chart_downloaded
+		and demo.get_tree().get_nodes_in_group("map_download_station").size() == 1
+		and demo.map_station_label.text.contains("FIELD CHART STORED"),
+		"Using a cartography station should reveal the complete level chart.")
+	demo._toggle_tactical_map()
+	await process_frame
+	demo._toggle_tactical_map()
+
+	demo.player.global_position = Vector3(1.0, 0.02, 0.0)
+	demo.player.velocity = Vector3.ZERO
+	await physics_frame
+	_press_key(demo, KEY_C)
+	_check(demo.phase_anchor_set
+		and demo.phase_anchor_position.is_equal_approx(demo.player.global_position)
+		and demo.get_tree().get_nodes_in_group("phase_anchor_visual").size() == 1,
+		"The Phase Anchor should mark the player's stable footing with a visible beacon.")
+	var placed_anchor_position: Vector3 = demo.phase_anchor_position
+	demo.player.global_position.y = 5.0
+	await physics_frame
+	_press_key(demo, KEY_C)
+	_check(demo.phase_anchor_position.is_equal_approx(placed_anchor_position)
+		and demo.notice_text.contains("stable footing"),
+		"The Phase Anchor should reject airborne placement without moving the existing mark.")
+
+	var low_bridge = _find_block(demo, "Fold bridge low slice")
+	var high_bridge = _find_block(demo, "Fold bridge high slice")
+	_check(low_bridge != null and low_bridge.w_intersects(0.5, 0.35),
+		"The low bridge should intersect the starting slice.")
+	_check(high_bridge != null and not high_bridge.w_intersects(0.5, 0.35),
+		"The high bridge should be outside the starting slice.")
+	var high_bridge_solid: StaticBody3D
+	var high_bridge_ghost: MeshInstance3D
+	if high_bridge != null and high_bridge.get_child_count() >= 2:
+		high_bridge_solid = high_bridge.get_child(0) as StaticBody3D
+		high_bridge_ghost = high_bridge.get_child(1) as MeshInstance3D
+	_check(high_bridge_solid != null, "The high bridge should have solid geometry.")
+	_check(high_bridge_ghost != null, "The high bridge should have a ghost preview.")
+	if high_bridge_solid != null and high_bridge_ghost != null:
+		_check(not high_bridge_solid.visible,
+			"Off-slice platforms should not be rendered as solid geometry.")
+		_check(high_bridge_ghost.visible,
+			"Off-slice platforms should be visible as translucent previews.")
+		_check(high_bridge_ghost.material_override is ShaderMaterial,
+			"Ghost geometry should render as glowing-edged glass volumes.")
+
+	demo.current_w = 4.0
+	demo._sync_slice_objects()
+	if high_bridge_solid != null and high_bridge_ghost != null:
+		_check(high_bridge_solid.visible,
+			"A platform should become solid when its w-range enters the player's slice.")
+		_check(not high_bridge_ghost.visible,
+			"An active platform should stop rendering as a ghost.")
+	demo._refresh_dome(true)
+	await physics_frame
+	_check(demo.dome_mesh.visible, "The hypersphere should have a visible cross-section at w=4.")
+	_check(demo.dome_collision.shape is SphereShape3D,
+		"The hypersphere should use smooth convex collision rather than a fragile triangle shell.")
+	var meridians := demo.get_tree().get_nodes_in_group("hypersphere_leadwork")
+	_check(demo.dome_mesh.mesh is SphereMesh and meridians.size() == 3,
+		"The hypersphere should use three embedded meridians without a raised top hoop.")
+	for meridian in meridians:
+		var meridian_mesh := meridian.mesh as TorusMesh
+		var meridian_material := meridian.material_override as StandardMaterial3D
+		_check(meridian_mesh != null and meridian_mesh.outer_radius <= 1.0
+			and meridian_material != null
+			and meridian_material.albedo_color.b > meridian_material.albedo_color.r,
+			"The sphere's leadwork should sit within the glass and use a cool, non-gold finish.")
+	_check(demo.get_tree().get_nodes_in_group("hypersphere_architecture").size() >= 2
+		and demo.get_tree().get_nodes_in_group("hypersphere_arch_detail").size() >= 10
+		and demo.get_node_or_null(
+			"Bell's Throat glass cradle/Curator's Bell's Throat inscription"
+		) != null,
+		"The Bell's Throat should be housed in a story-bearing stone cradle.")
+	var bell_chamber := demo.get_tree().get_nodes_in_group("bell_chamber_architecture")
+	_check(bell_chamber.size() == 1
+		and demo.get_tree().get_nodes_in_group("bell_chamber_recess").size() == 2
+		and demo.get_tree().get_nodes_in_group("bell_chamber_glass").size() == 2
+		and demo.get_tree().get_nodes_in_group("bell_chamber_floor_inlay").size() >= 16,
+		"The Bell chamber should have cartographer's recesses, stained glass, and floor markings.")
+	for chamber in bell_chamber:
+		_check(chamber.find_children("*", "CollisionObject3D", true, false).is_empty(),
+			"The Bell chamber's new architectural detail must remain non-blocking.")
+	var portal_inscriptions := demo.get_tree().get_nodes_in_group("exit_portal_inscription")
+	var prologue_inscription_found := false
+	for portal_inscription in portal_inscriptions:
+		if portal_inscription is Label3D:
+			var inscription := portal_inscription as Label3D
+			if inscription.text.contains("FOUR NOTES / ONE HEART"):
+				prologue_inscription_found = true
+	_check(prologue_inscription_found
+		and demo.get_tree().get_nodes_in_group("exit_portal_arch").size() == 2,
+		"The extraction fold should be a pointed, story-bearing architectural doorway.")
+	for portal in demo.get_tree().get_nodes_in_group("architectural_exit"):
+		_check(portal.find_children("*", "CollisionObject3D", true, false).is_empty(),
+			"Decorative extraction architecture must not alter traversal collision.")
+	demo.current_w = 5.0
+	demo._refresh_dome(true)
+	await physics_frame
+	var intermediate_sphere := demo.dome_mesh.mesh as SphereMesh
+	var intermediate_collision := demo.dome_collision.shape as SphereShape3D
+	var quantized_slice := snappedf(demo.current_w, 0.12)
+	var expected_slice_radius := sqrt(9.0 - pow(quantized_slice - 4.0, 2.0))
+	_check(intermediate_sphere != null
+		and is_equal_approx(intermediate_sphere.radius, expected_slice_radius)
+		and intermediate_collision != null
+		and is_equal_approx(intermediate_collision.radius, expected_slice_radius),
+		"The sphere's visible and colliding cross-sections should change together as w changes.")
+	demo.current_w = 4.0
+	demo._refresh_dome(true)
+	await physics_frame
+	_check(demo.get_tree().get_nodes_in_group("keep_exterior_tower").size() >= 5,
+		"The Keep should be framed by a visible exterior instead of empty space.")
+	var exterior_arches := demo.get_tree().get_nodes_in_group("keep_exterior_arch")
+	_check(exterior_arches.size() >= 12,
+		"The Keep's seaward piers should be joined by a continuous run of pointed stone arches.")
+	for arch in exterior_arches:
+		_check(arch.find_children("*", "CollisionObject3D", true, false).is_empty(),
+			"Seaward exterior architecture must remain decorative and non-blocking.")
+	_check(demo.get_tree().get_nodes_in_group("keep_tower_window").size() >= 20
+		and demo.get_tree().get_nodes_in_group("keep_tide_ripple").size() == 5,
+		"Watchtowers should have narrow lancets and the black tide should carry subtle reflections.")
+	_check(demo.get_node_or_null("Tidal Keep Exterior/Farshore Archipelago") != null
+		and demo.get_tree().get_nodes_in_group("farshore_island").size() >= 7
+		and demo.get_tree().get_nodes_in_group("farshore_beacon").size() >= 5
+		and demo.get_tree().get_nodes_in_group("farshore_causeway").size() >= 4
+		and demo.get_tree().get_nodes_in_group("farshore_breakwater").size() >= 10,
+		"The Keep should sit within a layered coastal world, not a lone hallway above empty water.")
+	for group_name in [
+		"farshore_island",
+		"farshore_beacon",
+		"farshore_causeway",
+		"farshore_breakwater"
+	]:
+		for vista_piece in demo.get_tree().get_nodes_in_group(group_name):
+			_check(vista_piece.find_children("*", "CollisionObject3D", true, false).is_empty(),
+				"Farshore scenery must not change the playable route or collision behavior.")
+
+	demo.player.global_position = Vector3(3.0, 0.02, 0.0)
+	demo.current_w = 0.5
+	demo._sync_slice_objects()
+	demo._check_level_hints()
+	_check(demo.seen_prologue_shift_hint
+		and demo.notice_text.contains("CALIBRATION")
+		and demo.notice_text.contains("ghost")
+		and demo.notice_text.contains("partition"),
+		"The prologue should teach slice shifting through a safe, visible phase partition.")
+	demo.player.global_position = Vector3(7.2, 1.0, 0.0)
+	demo.current_w = 4.0
+	demo._sync_slice_objects()
+	demo._check_level_hints()
+	_check(demo.seen_prologue_gate_hint
+		and demo.notice_text.contains("partition has dissolved"),
+		"The next prompt should confirm the slice-gated passage has opened.")
+	demo.player.global_position = Vector3(11.0, 2.0, 0.0)
+	demo._check_level_hints()
+	_check(demo.seen_prologue_calibration_complete
+		and demo.notice_text.contains("stairs and relics belong to different slices")
+		and demo.objective_label.text.contains("PRIMARY"),
+		"Completing calibration should invite exploration without revealing the specimen's location.")
+
+	for relic in demo.relics:
+		if relic["optional"]:
+			continue
+		demo.current_w = (relic["w_min"] + relic["w_max"]) * 0.5
+		demo.player.global_position = relic["holder"].global_position
+		demo._sync_slice_objects()
+		demo._update_relics()
+	_check(demo.relics_collected == 3, "The three mandatory relics should be collectible.")
+	_check(demo.seals_collected == 2, "Both resonance seals should count toward the goal.")
+	_check(demo.heart_stolen, "The Folded Heart should count as the main target.")
+
+	demo.current_w = 7.2
+	demo._sync_slice_objects()
+	_check(demo.exit_active_visual.visible, "The extraction fold should open after the relics are collected.")
+	demo.player.global_position = demo.exit_position + Vector3(0, -0.85, 0)
+	demo._check_extraction()
+	_check(demo.won, "Reaching the open extraction fold should complete the heist.")
+
+	demo._reset_demo()
+	var specimen: Dictionary = {}
+	for relic in demo.relics:
+		if relic["optional"]:
+			specimen = relic
+			break
+	demo.current_w = (specimen["w_min"] + specimen["w_max"]) * 0.5
+	demo.player.global_position = specimen["holder"].global_position
+	demo._sync_slice_objects()
+	demo._update_relics()
+	_check(demo.specimens_collected == 1, "The optional specimen should be collectible.")
+
+	demo.player.global_position.y = -20.0
+	_check(demo._handle_fall_death(), "Falling below the level should trigger a death restart.")
+	_check(demo.player.global_position.is_equal_approx(Vector3(1.0, 0.02, 0.0)),
+		"Death should return the thief to the entrance.")
+	_check(demo.relics_collected == 0 and demo.specimens_collected == 0,
+		"Death should restart the heist and reset its objectives.")
+
+	demo.queue_free()
+	await process_frame
+	await _test_bell_throat_sequence()
+	await _test_dome_escape()
+	await _test_level_one()
+	await _test_level_two()
+	await _test_level_three()
+	if failures == 0:
+		print("3D campaign smoke checks passed.")
+		quit(0)
+	else:
+		quit(1)
+
+
+func _test_level_one() -> void:
+	var level_scene: PackedScene = load("res://level_one.tscn")
+	var level: Node3D = level_scene.instantiate()
+	root.add_child(level)
+	await process_frame
+
+	_check(level.campaign_stage == "level_one", "The separate scene should launch Level One.")
+	_check(level.get_tree().get_nodes_in_group("map_download_station").size() == 1
+		and level.get_tree().get_nodes_in_group("tactical_map_panel").size() == 1,
+		"Level One should offer explored-area mapping and a discoverable full-chart station.")
+	var ward_portal_inscription_found := false
+	for portal_inscription in level.get_tree().get_nodes_in_group("exit_portal_inscription"):
+		if portal_inscription is Label3D:
+			var inscription := portal_inscription as Label3D
+			if inscription.text.contains("SERA VEY / THE WARD REMEMBERS"):
+				ward_portal_inscription_found = true
+	_check(ward_portal_inscription_found,
+		"The Ward's exit should carry its own inscription about Sera and the district.")
+	_check(level.echo_latches.size() == 3, "Level One should contain three Echo Latches.")
+	_check(level.latch_gate_collision != null and not level.latch_gate_collision.disabled,
+		"The Chord Gate should block the route before the latches are tuned.")
+	_check(_find_block(level, "Echo bridge low slice") != null
+		and _find_block(level, "Echo bridge high slice") != null,
+		"The final traversal should have slice-dependent bridge spans.")
+	var convergence_perch = _find_block(level, "Convergence perch")
+	var exit_platform = _find_block(level, "Unwritten exit floor")
+	_check(convergence_perch != null
+		and convergence_perch.w_intersects(6.7, 0.35)
+		and not convergence_perch.w_intersects(7.2, 0.35),
+		"The final latch should require a narrow overlap between its perch and resolved slice.")
+	_check(exit_platform != null
+		and exit_platform.w_intersects(6.7, 0.35)
+		and not exit_platform.w_intersects(0.5, 0.35)
+		and is_equal_approx(
+			exit_platform.spatial_bounds.position.y + exit_platform.spatial_bounds.size.y * 0.5,
+			2.6
+		),
+		"The exit should be a raised landing available only in the upper slice.")
+	_check(level._opening_briefing().contains("THE UNWRITTEN WARD"),
+		"Level One should open with its own story briefing.")
+	_check(level.stage_label.text.contains("THE UNWRITTEN WARD")
+		and level.objective_label.text.contains("CHORD GATE"),
+		"Level One HUD should identify its chapter and gate objective.")
+	_check(level.get_tree().get_nodes_in_group("ward_anomaly").size() >= 3,
+		"The Ward should have its own collision-free, misregistered architecture.")
+	var fractured_sections := level.get_tree().get_nodes_in_group("ward_cross_ring")
+	_check(fractured_sections.size() == 3,
+		"The Ward should contain three articulated cross-sections of its impossible architecture.")
+	for section in fractured_sections:
+		var colliders := section.find_children("*", "CollisionObject3D", true, false)
+		_check(colliders.is_empty(),
+			"Decorative cross-sections must remain non-blocking.")
+	for anomaly in level.get_tree().get_nodes_in_group("ward_anomaly"):
+		for detail in anomaly.get_children():
+			if detail is MeshInstance3D:
+				_check(not detail.mesh is TorusMesh,
+					"The Ward should not use floating ring-shaped sky ornaments.")
+	_check(level.get_tree().get_nodes_in_group("level_candelabrum").size() >= 5,
+		"The Ward should retain warm, freestanding museum lighting.")
+	var phase_baffle = _find_block(level, "Ward phase baffle")
+	_check(phase_baffle != null
+		and phase_baffle.w_intersects(6.7, 0.35)
+		and not phase_baffle.w_intersects(0.5, 0.35),
+		"Level One should introduce a wall that only blocks a particular w-slice.")
+	if phase_baffle != null:
+		var center_path := AABB(Vector3(18.85, 0.04, -0.35), Vector3(0.7, 1.68, 0.7))
+		var side_path := AABB(Vector3(18.85, 0.04, 4.35), Vector3(0.7, 1.68, 0.7))
+		_check(phase_baffle.overlaps_player_at(center_path, 6.7, 0.35)
+			and not phase_baffle.overlaps_player_at(center_path, 0.5, 0.35)
+			and not phase_baffle.overlaps_player_at(side_path, 6.7, 0.35),
+			"The baffle should reward shifting slices or using its narrow side channel.")
+	var ward_voice := _find_relic(level, "The Ward's first voice")
+	_check(ward_voice.size() > 0
+		and ward_voice["active_mesh"].find_child("Ward's first bell", true, false) != null
+		and ward_voice["active_mesh"].find_child("Bell clapper", true, false) != null,
+		"The Ward's first voice should have a bell-like silhouette and clapper.")
+
+	level.current_w = 0.5
+	level._sync_slice_objects()
+	_check(level.echo_latches[0]["active_mark"].visible,
+		"The arrival latch should resolve in its assigned slice.")
+	_check(level.echo_latches[1]["ghost_mark"].visible,
+		"Off-slice latches should remain visible as ghost marks.")
+	_check(not level.exit_active_visual.visible,
+		"The Ward exit should remain closed until all latches are tuned.")
+	level.player.global_position = level.echo_latches[1]["position"]
+	level._try_activate_echo_latch()
+	_check(level.echo_latches_activated == 0,
+		"An Echo Latch should not activate while it is only a ghost in the current slice.")
+
+	level.current_w = (level.echo_latches[0]["w_min"] + level.echo_latches[0]["w_max"]) * 0.5
+	level.player.global_position = level.echo_latches[0]["position"]
+	level._sync_slice_objects()
+	var interact := InputEventKey.new()
+	interact.keycode = KEY_F
+	interact.pressed = true
+	level._unhandled_key_input(interact)
+	_check(level.echo_latches[0]["activated"],
+		"Pressing F near a resolved Echo Latch should tune it.")
+	var first_checkpoint: Vector3 = level.checkpoint_position
+	level.player.global_position.y = -20.0
+	_check(level._handle_fall_death(),
+		"Falling in Level One should return Sera to the last tuned latch.")
+	_check(level.echo_latches_activated == 1
+		and level.player.global_position.is_equal_approx(first_checkpoint),
+		"Level One checkpoints should preserve tuned latches and restore the saved position.")
+	for latch in level.echo_latches:
+		if latch["activated"]:
+			continue
+		level.current_w = (latch["w_min"] + latch["w_max"]) * 0.5
+		level.player.global_position = latch["position"]
+		level._sync_slice_objects()
+		level._try_activate_echo_latch()
+	_check(level.echo_latches_activated == 3,
+		"Each in-slice Echo Latch should activate when the thief is close and presses F.")
+	_check(level.ward_sweep_armed and level.ward_sweep_active,
+		"Opening the Chord Gate should arm the announced resonance sweep.")
+	await physics_frame
+	_check(not level.ward_sweep_collision.disabled
+		and level.objective_label.text.contains("BELL  SWEEP"),
+		"The armed pulse should become a solid, telegraphed barrier and appear in the HUD.")
+	level.player.global_position = Vector3(27.3, 0.02, 0.0)
+	level.ward_sweep_clock = level.WARD_SWEEP_REST_DURATION
+	level._update_ward_sweep(0.0)
+	_check(not level.ward_sweep_active,
+		"The pulse must not close around a player already crossing it.")
+	await physics_frame
+	_check(level.ward_sweep_collision.disabled,
+		"The sweep collision should clear while the thief occupies its boundary.")
+	level.player.global_position = level.echo_latches[2]["position"]
+	level.ward_sweep_clock = 0.0
+	level._update_ward_sweep(0.0)
+	level.ward_sweep_clock = level.WARD_SWEEP_REST_DURATION
+	level._update_ward_sweep(0.0)
+	_check(level.ward_sweep_active,
+		"The pulse should return when the traversal lane is clear.")
+	await physics_frame
+	level.current_w = 7.4
+	level.player.global_position = level.echo_latches[2]["position"]
+	var voice_position: Vector3 = ward_voice["position"]
+	level.player.global_position = voice_position
+	level._update_relics()
+	_check(level.specimens_collected == 1
+		and level.notice_text.contains("Heart again"),
+		"The optional Ward recording should reveal that the Heart has returned before.")
+	level.current_w = 5.0
+	level._sync_slice_objects()
+	level.player.global_position = level.exit_position + Vector3(0, -0.85, 0)
+	level._check_extraction()
+	_check(not level.won,
+		"The Ward exit should refuse extraction until Sera is in its w-slice.")
+	await physics_frame
+	_check(level.latch_gate_collision.disabled and not level.latch_gate_visual.visible,
+		"Tuning all three latches should open the Chord Gate.")
+	level.current_w = 7.2
+	level._sync_slice_objects()
+	_check(level.exit_active_visual.visible, "The Ward exit should open after all latches are tuned.")
+	level.player.global_position = level.exit_position + Vector3(0, -0.85, 0)
+	level._check_extraction()
+	_check(level.won, "Reaching the open Ward exit should complete Level One.")
+
+	level._reset_demo()
+	await physics_frame
+	_check(level.echo_latches_activated == 0,
+		"Restarting Level One should reset the latch objective.")
+	_check(not level.latch_gate_collision.disabled and level.latch_gate_visual.visible,
+		"Restarting Level One should close the Chord Gate again.")
+	level.queue_free()
+	await process_frame
+
+
+func _test_level_two() -> void:
+	var level_scene: PackedScene = load("res://level_two.tscn")
+	var level: Node3D = level_scene.instantiate()
+	root.add_child(level)
+	await process_frame
+	level.set_physics_process(false)
+
+	_check(level.campaign_stage == "level_two",
+		"The second chapter scene should launch the Saltbreak Causeway.")
+	_check(level.get_tree().get_nodes_in_group("map_download_station").size() == 1
+		and level.get_tree().get_nodes_in_group("tactical_map_panel").size() == 1,
+		"Saltbreak should offer explored-area mapping and a discoverable full-chart station.")
+	var beacon_portal_inscription_found := false
+	for portal_inscription in level.get_tree().get_nodes_in_group("exit_portal_inscription"):
+		if portal_inscription is Label3D:
+			var inscription := portal_inscription as Label3D
+			if inscription.text.contains("THE BEACON IS A MAP"):
+				beacon_portal_inscription_found = true
+	_check(beacon_portal_inscription_found,
+		"Saltbreak's exit should echo the beacon's role in the larger map.")
+	_check(level.stage_label.text.contains("CHAPTER 02 / THE SALTBREAK CAUSEWAY")
+		and level.objective_label.text.to_upper().contains("OUTER BEACON")
+		and level._opening_briefing().contains("SALTBREAK CAUSEWAY"),
+		"Saltbreak should identify its story, destination, and objectives.")
+	var saltbreak_environment := level.get_node_or_null("WorldEnvironment") as WorldEnvironment
+	_check(saltbreak_environment != null
+		and saltbreak_environment.environment.background_mode == Environment.BG_SKY,
+		"Saltbreak should open into the same coastal dusk as the Keep.")
+	var black_tide := level.get_node_or_null("Tidal Keep Exterior/Black tide") as MeshInstance3D
+	_check(black_tide != null and is_equal_approx(black_tide.position.y, -7.2),
+		"The Saltbreak route should stand above a visible, rough open sea.")
+	var sera := level.player.get_node_or_null("Sera Vey") as Node3D
+	_check(sera != null
+		and level.get_tree().get_nodes_in_group("sera_character_detail").size() >= 20
+		and level.character_arm_pivots.size() == 2
+		and level.character_leg_pivots.size() == 2
+		and sera.find_children("*", "CollisionObject3D", true, false).is_empty(),
+		"Sera should have a layered, articulated costume with no decorative collision.")
+	var saltbreak_architecture := level.get_node_or_null("SaltbreakArchitecture") as Node3D
+	_check(saltbreak_architecture != null
+		and level.get_tree().get_nodes_in_group("saltbreak_arch").size() >= 8
+		and level.get_tree().get_nodes_in_group("saltbreak_arch_sconce").size() == 20
+		and level.get_tree().get_nodes_in_group("saltbreak_lantern").size() >= 5
+		and level.get_tree().get_nodes_in_group("farshore_beacon").size() >= 1
+		and saltbreak_architecture.find_children(
+			"*", "CollisionObject3D", true, false
+		).is_empty(),
+		"The bridge should have mounted arch lights, a coherent frame, and a clear destination beacon.")
+	var pier_capitals := level.get_tree().get_nodes_in_group("saltbreak_pier_capital")
+	_check(pier_capitals.size() == 20,
+		"Each Saltbreak pier should have a fitted structural capital.")
+	for capital_node in pier_capitals:
+		var capital := capital_node as MeshInstance3D
+		var capital_box := capital.mesh as BoxMesh
+		var capital_top := capital.global_position.y + capital_box.size.y * 0.5
+		var deck_above_capital := false
+		for block in level.slice_blocks:
+			var bounds: AABB = block.spatial_bounds
+			var cap_center := capital.global_position
+			if (
+				cap_center.x > bounds.position.x
+				and cap_center.x < bounds.end.x
+				and cap_center.z > bounds.position.z
+				and cap_center.z < bounds.end.z
+				and capital_top < bounds.position.y
+			):
+				deck_above_capital = true
+				break
+		_check(deck_above_capital,
+			"Pier capitals must stop below bridge undersides to prevent z-fighting flashes.")
+	_check(level.get_tree().get_nodes_in_group("saltstone_arch_joint").size() >= 250
+		and level.get_tree().get_nodes_in_group("saltbreak_underbrace").size() >= 10
+		and level.get_tree().get_nodes_in_group("saltbreak_wayfinding_inlay").size() == 30
+		and level.get_tree().get_nodes_in_group("saltbreak_rose_relief").size() == 2
+		and level.get_tree().get_nodes_in_group("undertide_structural_detail").size() >= 40
+		and level.get_tree().get_nodes_in_group("undertide_lantern").size() == 3
+		and level.get_tree().get_nodes_in_group("undertide_story_detail").size() == 2,
+		"Saltbreak should carry fine ashlar, structural, and Fourfold Rose details.")
+	var arch_inlays_are_flush := true
+	for rose_relief in level.get_tree().get_nodes_in_group("saltbreak_rose_relief"):
+		for detail in rose_relief.find_children("*", "MeshInstance3D", true, false):
+			var mesh_instance := detail as MeshInstance3D
+			arch_inlays_are_flush = arch_inlays_are_flush \
+				and not (mesh_instance.mesh is TorusMesh)
+	_check(arch_inlays_are_flush,
+		"The gateway's Fourfold Rose should be a flat stone inlay, not a raised ring.")
+
+	var upper_route_names: Array[String] = [
+		"Farshore memory plinth",
+		"Beacon crown stair one",
+		"Beacon crown stair two",
+		"Beacon crown lookout",
+		"Beacon crown descent",
+		"Fourfold helix span three"
+	]
+	var upper_route_w_centers: Array[float] = [6.55, 6.8, 4.1, 1.65, 3.65, 1.15]
+	var upper_route_feasible := true
+	for index in range(upper_route_names.size() - 1):
+		var previous = _find_block(level, upper_route_names[index])
+		var next = _find_block(level, upper_route_names[index + 1])
+		if previous == null or next == null:
+			upper_route_feasible = false
+			continue
+		var rise: float = next.spatial_bounds.end.y - previous.spatial_bounds.end.y
+		var jump_discriminant: float = (
+			level.JUMP_SPEED * level.JUMP_SPEED - 2.0 * level.GRAVITY * rise
+		)
+		if jump_discriminant < 0.0:
+			upper_route_feasible = false
+			continue
+		var airtime: float = (
+			level.JUMP_SPEED + sqrt(jump_discriminant)
+		) / level.GRAVITY
+		var previous_center: Vector3 = previous.spatial_bounds.get_center()
+		var next_center: Vector3 = next.spatial_bounds.get_center()
+		var horizontal_distance := Vector2(
+			next_center.x - previous_center.x,
+			next_center.z - previous_center.z
+		).length()
+		var shift_time: float = absf(
+			upper_route_w_centers[index + 1] - upper_route_w_centers[index]
+		) / level.W_SPEED
+		upper_route_feasible = (
+			upper_route_feasible
+			and horizontal_distance <= level.MOVE_SPEED * airtime
+			and shift_time <= airtime
+		)
+	_check(upper_route_feasible,
+		"The Beacon Crown's raised platforms should form a reachable, slice-shifting route.")
+	var undertide_route_names: Array[String] = [
+		"Saltbreak tide isle",
+		"Undertide entry landing",
+		"Undertide walk one",
+		"Undertide walk two",
+		"Undertide record gallery",
+		"Undertide walk four",
+		"Undertide walk five",
+		"Undertide ascent one",
+		"Undertide ascent two",
+		"Saltbreak beacon deck"
+	]
+	var undertide_route_feasible := true
+	for index in range(undertide_route_names.size() - 1):
+		var previous = _find_block(level, undertide_route_names[index])
+		var next = _find_block(level, undertide_route_names[index + 1])
+		if previous == null or next == null:
+			undertide_route_feasible = false
+			continue
+		var rise: float = next.spatial_bounds.end.y - previous.spatial_bounds.end.y
+		var jump_discriminant: float = (
+			level.JUMP_SPEED * level.JUMP_SPEED - 2.0 * level.GRAVITY * rise
+		)
+		if jump_discriminant < 0.0:
+			undertide_route_feasible = false
+			continue
+		var airtime: float = (
+			level.JUMP_SPEED + sqrt(jump_discriminant)
+		) / level.GRAVITY
+		var previous_center: Vector3 = previous.spatial_bounds.get_center()
+		var next_center: Vector3 = next.spatial_bounds.get_center()
+		var horizontal_distance := Vector2(
+			next_center.x - previous_center.x,
+			next_center.z - previous_center.z
+		).length()
+		undertide_route_feasible = (
+			undertide_route_feasible
+			and horizontal_distance <= level.MOVE_SPEED * airtime
+		)
+	_check(undertide_route_feasible
+		and level.get_tree().get_nodes_in_group("saltbreak_undercroft").size() == 1,
+		"The Undertide should form a reachable, all-slice passage below the causeway.")
+
+	var helix_names: Array[String] = [
+		"Fourfold helix span one",
+		"Fourfold helix span two",
+		"Fourfold helix span three",
+		"Fourfold helix span four",
+		"Fourfold helix span five"
+	]
+	var helix_w_centers: Array[float] = [5.5, 3.45, 1.15, 4.9, 2.95]
+	var helix_blocks: Array = []
+	for span_name in helix_names:
+		helix_blocks.append(_find_block(level, span_name))
+	var tide_isle = _find_block(level, "Saltbreak tide isle")
+	var beacon_deck = _find_block(level, "Saltbreak beacon deck")
+	var helix_complete := true
+	for index in range(helix_blocks.size()):
+		var span = helix_blocks[index]
+		if span == null:
+			helix_complete = false
+			continue
+		helix_complete = helix_complete and span.w_intersects(helix_w_centers[index], 0.35)
+		helix_complete = helix_complete and not span.w_intersects(
+			helix_w_centers[index] + 2.0, 0.35
+		)
+	_check(helix_complete,
+		"The five causeway decks should occupy distinct, ordered slice bands.")
+	_check(tide_isle != null
+		and tide_isle.w_intersects(0.5, 0.35)
+		and tide_isle.w_intersects(7.2, 0.35)
+		and beacon_deck != null,
+		"The tide isle should be a stable checkpoint between phase-specific spans.")
+	var helix_jumps_feasible := helix_blocks.size() == 5
+	for index in range(1, helix_blocks.size()):
+		var previous = helix_blocks[index - 1]
+		var next = helix_blocks[index]
+		if previous == null or next == null:
+			helix_jumps_feasible = false
+			continue
+		var previous_top: float = previous.spatial_bounds.end.y
+		var next_top: float = next.spatial_bounds.end.y
+		var rise := next_top - previous_top
+		var jump_discriminant: float = (
+			level.JUMP_SPEED * level.JUMP_SPEED - 2.0 * level.GRAVITY * rise
+		)
+		if jump_discriminant < 0.0:
+			helix_jumps_feasible = false
+			continue
+		var airtime: float = (
+			level.JUMP_SPEED + sqrt(jump_discriminant)
+		) / level.GRAVITY
+		var previous_center: Vector3 = previous.spatial_bounds.get_center()
+		var next_center: Vector3 = next.spatial_bounds.get_center()
+		var horizontal_distance := Vector2(
+			next_center.x - previous_center.x,
+			next_center.z - previous_center.z
+		).length()
+		var required_shift_time: float = absf(
+			helix_w_centers[index] - helix_w_centers[index - 1]
+		) / level.W_SPEED
+		helix_jumps_feasible = (
+			helix_jumps_feasible
+			and required_shift_time <= airtime
+			and horizontal_distance <= level.MOVE_SPEED * airtime
+		)
+	_check(helix_jumps_feasible,
+		"Each midair slice shift should fit within the jump's ballistic airtime.")
+	for arch in level.get_tree().get_nodes_in_group("saltbreak_arch"):
+		_check(arch.find_children("*", "CollisionObject3D", true, false).is_empty(),
+			"Saltbreak's decorative bridge frames must not interfere with traversal.")
+
+	var ledger := _find_relic(level, "The Saltbreak Ledger")
+	_check(ledger.size() > 0 and ledger["optional"],
+		"The side plinth should hold an optional chart rather than block the main route.")
+	level.player.global_position = Vector3(21.8, 2.1, 0.0)
+	level.player.velocity = Vector3.ZERO
+	for _frame in range(30):
+		level.player.velocity.y -= level.GRAVITY / 60.0
+		level.player.move_and_slide()
+		if level.player.is_on_floor():
+			break
+		await physics_frame
+	level._update_saltbreak_checkpoint()
+	_check(level.saltbreak_checkpoint_activated
+		and level.checkpoint_position.is_equal_approx(Vector3(21.8, 1.37, 0.0)),
+		"Landing on the tide isle should activate a checkpoint.")
+	level.current_w = 6.7
+	level._sync_slice_objects()
+	if ledger.size() > 0:
+		level.player.global_position = ledger["position"]
+		level._update_relics()
+	_check(level.specimens_collected == 1
+		and level.notice_text.contains("Saltbreak chart"),
+		"The optional ledger should reveal the beacon chain's story.")
+	var undertide_tally := _find_relic(level, "Undertide tally")
+	_check(undertide_tally.size() > 0 and undertide_tally["optional"],
+		"The Undertide gallery should contain its optional historical tally.")
+	level.current_w = 1.2
+	level._sync_slice_objects()
+	if undertide_tally.size() > 0:
+		level.player.global_position = undertide_tally["position"]
+		level._update_relics()
+	_check(level.specimens_collected == 2
+		and level.notice_text.contains("Undertide tally"),
+		"Recovering the Undertide tally should reveal the road beneath the causeway.")
+	level.player.global_position = Vector3(8.0, 2.0, 0.0)
+	level._check_level_hints()
+	level.player.global_position.x = 19.0
+	level._check_level_hints()
+	level.player.global_position.x = 27.0
+	level._check_level_hints()
+	_check(level.notice_text.contains("FOURFOLD HELIX")
+		and level.notice_text.contains("midair"),
+		"The helix should teach players to read and shift toward the next slice-specific deck.")
+	level.player.global_position.y = -20.0
+	_check(level._handle_fall_death()
+		and level.player.global_position.is_equal_approx(Vector3(21.8, 1.37, 0.0))
+		and level.current_w == 0.5
+		and level.specimens_collected == 2,
+		"Falling after the checkpoint should preserve both records and return to the tide isle.")
+
+	level.current_w = 0.5
+	level._sync_slice_objects()
+	_check(not level.exit_active_visual.visible,
+		"The Outer Beacon should remain a ghost until the player reaches its high slice.")
+	level.current_w = 7.2
+	level._sync_slice_objects()
+	_check(level.exit_active_visual.visible,
+		"The Outer Beacon fold should resolve when the player shifts into its high slice.")
+	level.player.global_position = level.exit_position
+	level._check_extraction()
+	_check(level.won
+		and level.win_label.text.contains("SALTBREAK BEACON")
+		and level.win_label.text.contains("Chapter Three"),
+		"Reaching the resolved beacon should complete Saltbreak and continue the campaign.")
+	level._reset_demo()
+	_check(not level.saltbreak_checkpoint_activated
+		and level.specimens_collected == 0
+		and level.player.global_position.is_equal_approx(Vector3(1.0, 0.02, 0.0)),
+		"Restarting Saltbreak should clear the checkpoint and restore the departure pier.")
+
+	level.queue_free()
+	await process_frame
+
+
+func _test_level_three() -> void:
+	var level_scene: PackedScene = load("res://level_three.tscn")
+	var level: Node3D = level_scene.instantiate()
+	root.add_child(level)
+	await process_frame
+	level.set_physics_process(false)
+
+	_check(level.campaign_stage == "level_three",
+		"The third chapter scene should launch the Drowned Index.")
+	_check(level.get_tree().get_nodes_in_group("map_download_station").size() == 1
+		and level.get_tree().get_nodes_in_group("tactical_map_panel").size() == 1,
+		"The Drowned Index should offer explored-area mapping and a discoverable full-chart station.")
+	var index_portal_inscription_found := false
+	for portal_inscription in level.get_tree().get_nodes_in_group("exit_portal_inscription"):
+		if portal_inscription is Label3D:
+			var inscription := portal_inscription as Label3D
+			if inscription.text.contains("THE INDEX REMEMBERS"):
+				index_portal_inscription_found = true
+	_check(index_portal_inscription_found,
+		"The Index exit should carry the chapter's memory motif.")
+	_check(level.stage_label.text.contains("CHAPTER 03 / THE DROWNED INDEX")
+		and level.objective_label.text.contains("FOLIOS  0 / 3")
+		and level._opening_briefing().contains("DROWNED INDEX"),
+		"Level Three should identify its story, stealth rules, and objectives.")
+	var index_environment := level.get_node_or_null("WorldEnvironment") as WorldEnvironment
+	_check(index_environment != null
+		and index_environment.environment.background_mode == Environment.BG_COLOR
+		and index_environment.environment.fog_enabled,
+		"The Drowned Index should read as a fogged, enclosed undercroft rather than another open Keep vista.")
+	_check(level.index_guards.size() == 3 and level.relics.size() == 3,
+		"The Drowned Index should have three patrols and three required folios.")
+	_check(level.get_node_or_null("DrownedIndexArchitecture") != null
+		and _find_block(level, "Index maze partition 6") != null
+		and level.get_tree().get_nodes_in_group("index_vault_arch").size() >= 7,
+		"The level should build its maze beneath a repeating pointed-vault structure.")
+	var depth_shell := level.get_node_or_null("Drowned Index Depth")
+	_check(depth_shell != null
+		and depth_shell.get_node_or_null("Blackwater below the stacks") != null,
+		"The Index should have an enclosed cavern shell and blackwater depth layer.")
+	var moving_gate = _find_block(level, "Index oscillating cross-section")
+	_check(moving_gate != null and moving_gate.w_intersects(2.0, 0.35)
+		and not moving_gate.w_intersects(5.0, 0.35),
+		"The moving Index gate should occupy its own narrow w-band.")
+	await process_frame
+	_check(moving_gate != null and absf(moving_gate.position.z) > 0.001,
+		"The slice-specific Index cross-section should move through the maze.")
+	for guard in level.index_guards:
+		_check(guard["root"].find_children("*", "CollisionObject3D", true, false).is_empty(),
+			"Index Wardens should be non-blocking observers, not combat encounters.")
+
+	var tidal_baffle = _find_block(level, "Tidal phase baffle")
+	var high_water_baffle = _find_block(level, "High-water phase baffle")
+	_check(tidal_baffle != null
+		and tidal_baffle.w_intersects(3.6, 0.35)
+		and not tidal_baffle.w_intersects(0.5, 0.35)
+		and high_water_baffle != null
+		and high_water_baffle.w_intersects(6.7, 0.35)
+		and not high_water_baffle.w_intersects(4.0, 0.35),
+		"Folded corridors should change according to their w-slice.")
+
+	level.current_w = 0.5
+	level._sync_slice_objects()
+	_check(level.index_guards[0]["active_visual"].visible
+		and level.index_guards[1]["ghost_visual"].visible,
+		"Wardens should resolve only in their fixed 3D w-slices and ghost elsewhere.")
+	var first_folio: Dictionary = _find_relic(level, "North folio")
+	level.player.global_position = first_folio["position"]
+	level._update_relics()
+	_check(level.relics_collected == 1,
+		"A folio should be collectible only when its slice is resolved.")
+	level.current_w = 5.5
+	level._sync_slice_objects()
+	var echo_position: Vector3 = level.seam_echo_holder.position
+	level.player.global_position = echo_position
+	level._update_seam_echo_pickup()
+	_check(level.seam_echo_available and not level.seam_echo_holder.visible,
+		"The Seam Echo prism should grant one charge in its assigned slice.")
+	level._use_seam_echo()
+	_check(level._guard_is_distracted(level.index_guards[2]),
+		"The Seam Echo should distract a nearby Warden in its matching slice.")
+	level.seam_echo_active = false
+
+	var west_guard: Dictionary = level.index_guards[0]
+	west_guard["root"].global_position = Vector3(6.0, 0.0, 0.0)
+	west_guard["forward"] = Vector3.RIGHT
+	level.current_w = 0.8
+	west_guard["root"].global_position = Vector3(5.5, 0.0, 0.0)
+	west_guard["forward"] = Vector3.RIGHT
+	level.player.global_position = Vector3(7.5, 0.02, 0.0)
+	await physics_frame
+	_check(level._guard_can_see_player(west_guard),
+		"A Warden should detect Sera in the same slice when she is in its clear view cone.")
+	level.player.global_position = Vector3(9.0, 0.02, 0.0)
+	await physics_frame
+	_check(not level._guard_can_see_player(west_guard),
+		"A solid maze partition should block a Warden's line of sight.")
+	level.current_w = 4.0
+	_check(not level._guard_can_see_player(west_guard),
+		"A Warden should not see Sera outside its fixed w-slice.")
+
+	level.current_w = 0.8
+	level.player.global_position = Vector3(7.5, 0.02, 0.0)
+	level.relics_collected = 2
+	level.seam_echo_available = true
+	await physics_frame
+	var spotted: bool = level._update_index_guards(0.0)
+	_check(spotted
+		and level.player.global_position.is_equal_approx(Vector3(1.0, 0.02, 0.0))
+		and level.current_w == 0.5
+		and level.relics_collected == 0
+		and not level.seam_echo_available
+		and level.notice_text.contains("spotted"),
+		"A real sighting should restart the entire level and clear collected progress.")
+	_check(level.index_guards[0]["root"].position.is_equal_approx(Vector3(2.0, 0.0, 0.0)),
+		"Restarting should restore patrols to their entrance routes.")
+
+	for relic in level.relics:
+		var relic_w := (float(relic["w_min"]) + float(relic["w_max"])) * 0.5
+		level.current_w = relic_w
+		level.player.global_position = relic["position"]
+		level._sync_slice_objects()
+		level._update_relics()
+	_check(level.relics_collected == 3,
+		"All three folios should open the lower archive exit.")
+	level.player.global_position = level.exit_position
+	level.current_w = 5.0
+	level._sync_slice_objects()
+	level._check_extraction()
+	_check(not level.won,
+		"The lower archive exit should require the correct high w-slice.")
+	level.current_w = 7.2
+	level._sync_slice_objects()
+	level._check_extraction()
+	_check(level.won and level.win_label.text.contains("THE INDEX REMEMBERS"),
+		"Reaching the resolved exit with every folio should complete Level Three.")
+
+	level.queue_free()
+	await process_frame
+
+
+func _test_dome_escape() -> void:
+	var demo_scene: PackedScene = load("res://main.tscn")
+	var demo: Node3D = demo_scene.instantiate()
+	root.add_child(demo)
+	await process_frame
+	demo.set_physics_process(false)
+	demo.current_w = 4.0
+	demo._sync_slice_objects()
+	demo._refresh_dome(true)
+	await physics_frame
+
+	var sphere_edge_y := sqrt(9.0 - 2.3 * 2.3)
+	demo.player.global_position = Vector3(27.3, sphere_edge_y + 0.04, 0.0)
+	demo.player.velocity = Vector3.ZERO
+	for _frame in range(4):
+		demo.player.velocity.y -= demo.GRAVITY / 60.0
+		demo.player.move_and_slide()
+		await physics_frame
+	_check(demo.player.is_on_floor(),
+		"The curved edge of the glass sphere should remain jumpable.")
+
+	demo.player.velocity = Vector3(6.0, demo.JUMP_SPEED, 0.0)
+	for _frame in range(45):
+		demo.player.velocity.y -= demo.GRAVITY / 60.0
+		demo.player.move_and_slide()
+		await physics_frame
+	_check(demo.player.global_position.x > 28.0,
+		"A jump from the sphere should carry Sera onto the eastern landing.")
+	_check(demo.player.global_position.y > 0.0,
+		"The escape jump should not drop Sera below the level.")
+	demo.queue_free()
+	await process_frame
+
+
+func _test_bell_throat_sequence() -> void:
+	var demo_scene: PackedScene = load("res://main.tscn")
+	var demo: Node3D = demo_scene.instantiate()
+	root.add_child(demo)
+	await process_frame
+	demo.set_physics_process(false)
+	demo.player.global_position = Vector3(25.0, 3.02, 0.0)
+	demo.current_w = 4.0
+	demo._sync_slice_objects()
+	demo._refresh_dome(true)
+	demo._update_dome_inscriptions()
+	await physics_frame
+
+	var shelf = _find_block(demo, "Bell's eastern shelf")
+	var exit_floor = _find_block(demo, "Extraction floor")
+	_check(shelf != null and not shelf.w_intersects(4.0, demo.PLAYER_W_HALF_WIDTH),
+		"The eastern Bell shelf should wait beyond the sphere's broad mid-slice.")
+	_check(exit_floor != null and not exit_floor.w_intersects(4.0, demo.PLAYER_W_HALF_WIDTH),
+		"The extraction landing should remain a ghost while Sera is inside the Bell's broad slice.")
+	var story_inscriptions := demo.get_tree().get_nodes_in_group("hypersphere_story_inscription")
+	var mid_slice_inscription_found := false
+	for story_inscription in story_inscriptions:
+		if story_inscription is Label3D:
+			var inscription := story_inscription as Label3D
+			if inscription.visible and inscription.text.contains("A SLICE IS NOT A SHRINKING"):
+				mid_slice_inscription_found = true
+	_check(mid_slice_inscription_found,
+		"The Bell's first inscription should be readable in its broad middle slice.")
+
+	demo.seals_collected = 2
+	demo.current_w = 6.7
+	demo._sync_slice_objects()
+	demo._refresh_dome(true)
+	demo._update_dome_inscriptions()
+	await physics_frame
+	var shelf_body := shelf.get_child(0) as StaticBody3D
+	var shelf_ghost := shelf.get_child(1) as MeshInstance3D
+	var exit_floor_body := exit_floor.get_child(0) as StaticBody3D
+	var exit_floor_ghost := exit_floor.get_child(1) as MeshInstance3D
+	var high_slice_inscription_found := false
+	for story_inscription in story_inscriptions:
+		if story_inscription is Label3D:
+			var inscription := story_inscription as Label3D
+			if inscription.visible and inscription.text.contains("YOU HAVE WALKED HERE BEFORE"):
+				high_slice_inscription_found = true
+	_check(shelf_body != null and shelf_body.visible
+		and shelf_ghost != null and not shelf_ghost.visible
+		and exit_floor_body != null and exit_floor_body.visible
+		and exit_floor_ghost != null and not exit_floor_ghost.visible,
+		"Shifting high should shrink the sphere while resolving the eastern shelf and exit landing.")
+	_check(high_slice_inscription_found,
+		"The high slice should reveal the Bell's personal message to Sera.")
+	demo.seen_prologue_shift_hint = true
+	demo.seen_prologue_gate_hint = true
+	demo.seen_prologue_calibration_complete = true
+	demo._check_level_hints()
+	_check(demo.seen_dome_revelation
+		and demo.notice_text.contains("walked here before"),
+		"The route change should land as a story reveal, not just a platform swap.")
+
+	demo.player.global_position = Vector3(25.0, 3.02, 0.0)
+	demo.player.velocity = Vector3(6.0, demo.JUMP_SPEED, 0.0)
+	for _frame in range(27):
+		demo.player.velocity.y -= demo.GRAVITY / 60.0
+		demo.player.move_and_slide()
+		await physics_frame
+	demo.player.velocity.x = 0.0
+	for _frame in range(45):
+		demo.player.velocity.y -= demo.GRAVITY / 60.0
+		demo.player.move_and_slide()
+		await physics_frame
+	_check(demo.player.is_on_floor()
+		and demo.player.global_position.x >= 27.2
+		and demo.player.global_position.x <= 28.1,
+		"Jumping as the slice changes should carry Sera onto the newly resolved Bell shelf.")
+
+	demo.queue_free()
+	await process_frame
+
+
+func _find_block(demo: Node, block_name: String):
+	for block in demo.slice_blocks:
+		if block.name == block_name:
+			return block
+	return null
+
+
+func _press_key(target: Node, keycode: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = keycode
+	event.pressed = true
+	target.call("_unhandled_key_input", event)
+
+
+func _find_relic(demo: Node, relic_name: String) -> Dictionary:
+	for relic in demo.relics:
+		if relic["name"] == relic_name:
+			return relic
+	return {}
+
+
+func _check(condition: bool, message: String) -> void:
+	if not condition:
+		failures += 1
+		push_error(message)

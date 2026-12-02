@@ -1,0 +1,386 @@
+"""Generate Vesperglass's tileable PBR texture sets.
+
+Outputs (assets/textures/):
+  saltstone_{albedo,normal,rough}.png      black saltstone ashlar, salt crust, worn edges
+  keep_mosaic_{albedo,normal,rough}.png    Fourfold Rose tesserae floor with brass inlay
+  vault_enamel_{albedo,normal,rough,metal}.png  oxblood enamel panels in brass frames
+  brass_{albedo,normal,rough}.png          hammered, patinated brass
+  tide_normal.png                          choppy black-tide normal map
+"""
+from __future__ import annotations
+
+import numpy as np
+
+from art_common import (
+    BRASS, GLASS, OXBLOOD, SHADOW, STONE, blur, hex_rgb, lerp_color,
+    normal_from_height, save_gray, save_rgb, smoothstep, spectral_noise,
+    voronoi_cells,
+)
+
+
+# --------------------------------------------------------------------------
+# Saltstone
+# --------------------------------------------------------------------------
+def make_saltstone(n: int = 1024, seed: int = 11) -> None:
+    rng = np.random.default_rng(seed)
+    ys, xs = np.mgrid[0:n, 0:n].astype(np.float64)
+
+    # Hand-cut look: warp the block lattice with low-frequency noise
+    warp_x = (spectral_noise(n, n, 2.4, seed + 20) - 0.5) * 26.0
+    warp_y = (spectral_noise(n, n, 2.4, seed + 21) - 0.5) * 20.0
+    xw = (xs + warp_x) % n
+    yw = (ys + warp_y) % n
+
+    rows = 4
+    row_h = n // rows
+    row_idx = np.minimum((yw // row_h).astype(np.int32), rows - 1)
+    block_id = np.zeros((n, n), dtype=np.int32)
+    dist_x = np.zeros((n, n))
+    dist_y = np.minimum(yw - row_idx * row_h, (row_idx + 1) * row_h - yw)
+    block_params = []
+    next_id = 0
+    for r in range(rows):
+        count = int(rng.choice([3, 4]))
+        widths = rng.dirichlet([7.0] * count) * n
+        edges = np.concatenate([[0.0], np.cumsum(widths)])
+        edges[-1] = n
+        offset = rng.random() * n
+        mask = row_idx == r
+        row_xs = (xw - offset) % n
+        idx = np.clip(np.searchsorted(edges, row_xs, side="right") - 1, 0, count - 1)
+        start = edges[idx]
+        end = edges[idx + 1]
+        dist_x = np.where(mask, np.minimum(row_xs - start, end - row_xs), dist_x)
+        block_id = np.where(mask, idx + next_id, block_id)
+        for _ in range(count):
+            block_params.append((
+                rng.uniform(0.0, 1.0),          # brightness
+                rng.uniform(-1.0, 1.0),         # warm/cool bias
+                rng.uniform(0.0, 1.0),          # crust bias
+                rng.uniform(0.0, 1.0),          # roughness of the dressed face
+            ))
+        next_id += count
+
+    params = np.array(block_params)
+    bright = params[block_id, 0]
+    warm = params[block_id, 1]
+    crust_bias = params[block_id, 2]
+    face = params[block_id, 3]
+    edge = np.minimum(dist_x, dist_y)
+
+    chip = spectral_noise(n, n, 1.6, seed + 8)
+    edge = edge + (chip - 0.5) * 14.0          # chipped, uneven arrises
+
+    grain = spectral_noise(n, n, 0.7, seed + 1)
+    mottle = spectral_noise(n, n, 2.6, seed + 2)
+    fine = spectral_noise(n, n, 1.3, seed + 3)
+    mid = spectral_noise(n, n, 1.9, seed + 9)
+    crust_noise = spectral_noise(n, n, 2.0, seed + 4, stretch=(1.0, 0.35))
+    stain_noise = spectral_noise(n, n, 2.8, seed + 5)
+    crack_noise = spectral_noise(n, n, 2.4, seed + 6)
+    rng2 = np.random.default_rng(seed + 12)
+    speckle = rng2.random((n, n))
+    speckle = blur(speckle, 0.7)
+    speckle = (speckle - speckle.mean()) / speckle.std()
+
+    dark = np.array([0.230, 0.330, 0.425])
+    light = np.array([0.640, 0.800, 0.900])
+    base = lerp_color(dark, light, 0.10 + 0.75 * bright)
+    # Layered micro-detail: this is what stops it reading as glazed tile
+    detail = 0.62 + 0.30 * mottle + 0.34 * (grain - 0.5) + 0.30 * (mid - 0.5)
+    base = base * detail[..., None]
+    base = base * (1.0 + 0.085 * speckle)[..., None]
+
+    warm_tint = np.array([0.62, 0.46, 0.38])
+    warm_mask = smoothstep(0.55, 0.9, stain_noise) * (0.15 + 0.25 * np.clip(warm, 0, 1))
+    base = lerp_color(base, warm_tint, warm_mask)
+
+    # Salt crust: pale mineral bloom, heaviest toward the foot of each course
+    foot = 1.0 - np.clip((dist_y / row_h) * 2.0, 0.0, 1.0)
+    crust = smoothstep(0.56 - 0.10 * crust_bias, 0.80, crust_noise) * (0.30 + 0.70 * foot)
+    crust *= smoothstep(3.0, 26.0, edge)
+    crust_grain = np.clip(0.55 + 0.55 * speckle, 0.0, 1.0)     # crystalline, not smooth
+    crust_color = np.array([0.80, 0.90, 0.90])
+    base = lerp_color(base, crust_color, np.clip(crust * crust_grain * 0.55, 0.0, 1.0))
+
+    pits = smoothstep(1.7, 2.6, -speckle * (0.6 + 0.8 * (1.0 - face))) * 0.0
+    pits = smoothstep(1.9, 3.0, -speckle)
+    cracks = 1.0 - smoothstep(0.0, 0.007, np.abs(crack_noise - 0.5))
+    cracks *= smoothstep(0.30, 0.70, mottle)
+    base *= (1.0 - 0.55 * pits)[..., None]
+    base *= (1.0 - 0.65 * cracks)[..., None]
+
+    joint = 1.0 - smoothstep(4.0, 10.0, edge)
+    ao = 0.50 + 0.50 * smoothstep(0.0, 52.0, edge) ** 0.55
+    base *= ao[..., None]
+    mortar = np.array([0.075, 0.100, 0.130])
+    mortar_tex = lerp_color(mortar * 0.7, mortar * 1.6, fine)
+    base = lerp_color(base, mortar_tex, joint)
+    wear = smoothstep(8.0, 13.0, edge) * (1.0 - smoothstep(13.0, 26.0, edge))
+    base = base * (1.0 + 0.30 * wear * (0.4 + fine))[..., None]
+
+    height = smoothstep(2.0, 30.0, edge) * 0.75
+    height += (0.20 + 0.20 * face) * (mottle - 0.5) + 0.18 * (mid - 0.5) + 0.14 * (fine - 0.5)
+    height += 0.05 * speckle
+    height -= 0.55 * pits
+    height -= 0.40 * cracks
+    height *= 1.0 - 0.65 * joint
+
+    rough = 0.82 + 0.16 * (grain - 0.5) + 0.10 * (face - 0.5)
+    rough = np.where(crust > 0.2, 0.96, rough)
+    rough = np.where(wear > 0.3, rough - 0.14, rough)
+    rough = np.where(joint > 0.5, 1.0, rough)
+
+    save_rgb(base, "assets", "textures", "saltstone_albedo.png")
+    save_rgb(normal_from_height(height, 16.0), "assets", "textures", "saltstone_normal.png")
+    save_gray(rough, "assets", "textures", "saltstone_rough.png")
+
+
+# --------------------------------------------------------------------------
+# Keep mosaic (Fourfold Rose tesserae)
+# --------------------------------------------------------------------------
+def make_mosaic(n: int = 1024, seed: int = 23) -> None:
+    rng = np.random.default_rng(seed)
+    cell = 16
+    cells = n // cell
+
+    # Coarse (per-tessera) evaluation grid, in px relative to the tile centre
+    cy, cx = np.mgrid[0:cells, 0:cells]
+    px = (cx + 0.5) * cell - n / 2.0
+    py = (cy + 0.5) * cell - n / 2.0
+
+    def petal(u, v, length=330.0, start=64.0, half_width=98.0):
+        """Leaf pointing along +v (up in tile space)."""
+        t = (v - start) / length
+        inside = (t > 0.0) & (t < 1.0)
+        width = half_width * np.sin(np.pi * np.clip(t, 0.0, 1.0)) ** 0.85
+        return inside & (np.abs(u) < width), np.clip(t, 0.0, 1.0)
+
+    # Background: two alternating deep slate shades, with the lattice diamond
+    colour = np.zeros((cells, cells, 3))
+    checker = ((cx + cy) % 2).astype(np.float64)
+    slate_a = np.array([0.280, 0.380, 0.480])
+    slate_b = np.array([0.350, 0.460, 0.570])
+    colour[:] = lerp_color(slate_a, slate_b, checker)
+    kind = np.zeros((cells, cells), dtype=np.int32)  # 0 stone, 1 glass, 2 brass
+
+    diamond = np.abs(px) + np.abs(py)
+    in_frame = diamond < 478
+    colour[in_frame] = np.array([0.200, 0.380, 0.440]) * (0.85 + 0.3 * checker[in_frame, None])
+    kind[in_frame] = 1
+
+    # Oxblood band, brass line, inner teal band
+    band_ox = (diamond > 440) & (diamond < 478)
+    colour[band_ox] = np.array([0.40, 0.145, 0.205])
+    kind[band_ox] = 1
+    band_brass = (diamond > 424) & (diamond <= 440)
+    colour[band_brass] = np.array([0.62, 0.48, 0.27])
+    kind[band_brass] = 2
+
+    petal_specs = [
+        # (u, v) transform for each petal direction, dark colour, light colour
+        ((px, py), "teal"),       # up
+        ((py, -px), "ox"),        # right (u=py?, v=-px) -> rotate
+        ((-px, -py), "amber"),    # down
+        ((-py, px), "teal"),      # left
+    ]
+    palette = {
+        "teal": (np.array([0.105, 0.30, 0.33]), np.array([0.34, 0.66, 0.67])),
+        "ox": (np.array([0.40, 0.135, 0.20]), np.array([0.73, 0.38, 0.48])),
+        "amber": (np.array([0.50, 0.37, 0.19]), np.array([0.86, 0.72, 0.42])),
+    }
+    for (u, v), name in petal_specs:
+        mask, t = petal(u, v)
+        mask &= in_frame
+        dark, light = palette[name]
+        shade = np.clip(t * 1.1, 0.0, 1.0)
+        mid_rib = np.abs(u) < 12
+        c = lerp_color(dark, light, shade)
+        c = np.where(mid_rib[..., None], c * 1.18, c)
+        colour[mask] = c[mask]
+        kind[mask] = 1
+
+    # Empty fourth-axis centre: black glass with brass rim
+    centre = diamond < 56
+    colour[centre] = np.array([0.025, 0.04, 0.055])
+    kind[centre] = 1
+    rim = (diamond >= 56) & (diamond < 76)
+    colour[rim] = np.array([0.64, 0.50, 0.28])
+    kind[rim] = 2
+
+    # Corner stars (wrapped coordinates so the tile repeats cleanly)
+    corner_u = np.minimum(np.abs(px + n / 2.0), np.abs(px - n / 2.0))
+    corner_v = np.minimum(np.abs(py + n / 2.0), np.abs(py - n / 2.0))
+    astroid = corner_u ** (2.0 / 3.0) + corner_v ** (2.0 / 3.0)
+    star = astroid < 170.0 ** (2.0 / 3.0)
+    star_core = astroid < 78.0 ** (2.0 / 3.0)
+    colour[star] = np.array([0.105, 0.29, 0.32])
+    colour[star_core] = np.array([0.72, 0.58, 0.32])
+    kind[star | star_core] = 1
+    kind[star_core] = 2
+
+    # Per-tessera jitter
+    jitter = 0.86 + 0.28 * rng.random((cells, cells))
+    tint = 1.0 + 0.05 * rng.standard_normal((cells, cells, 3))
+    colour = np.clip(colour * jitter[..., None] * tint, 0.0, 1.0)
+
+    albedo = np.kron(colour, np.ones((cell, cell, 1)))
+    kind_full = np.kron(kind, np.ones((cell, cell), dtype=np.int32))
+    ys, xs = np.mgrid[0:n, 0:n]
+    lx = xs % cell
+    ly = ys % cell
+    border = np.minimum(np.minimum(lx, cell - 1 - lx), np.minimum(ly, cell - 1 - ly)).astype(np.float64)
+
+    grout = border < 1.5
+    grout_colour = np.array([0.080, 0.100, 0.125])
+    albedo = np.where(grout[..., None], grout_colour, albedo)
+    # Glassy highlight on each tessera: brighter toward one corner
+    sheen = 1.0 + 0.10 * (1.0 - smoothstep(0.0, 9.0, np.sqrt((lx - 5.0) ** 2 + (ly - 5.0) ** 2)))
+    albedo = albedo * np.where(kind_full[..., None] == 1, sheen[..., None], 1.0)
+
+    # True continuous brass inlay lines (diamond outline + inner ring)
+    dist_diamond = np.abs(np.abs(xs - n / 2.0) + np.abs(ys - n / 2.0) - 484.0)
+    inlay = dist_diamond < 3.5
+    brass_inlay = np.array([0.66, 0.52, 0.30])
+    albedo = np.where(inlay[..., None], brass_inlay, albedo)
+
+    wear = spectral_noise(n, n, 2.4, seed + 1)
+    dirt = spectral_noise(n, n, 1.2, seed + 2)
+    albedo = albedo * (0.82 + 0.3 * wear)[..., None] * (0.94 + 0.10 * dirt)[..., None]
+    albedo = np.where((grout & ~inlay)[..., None], albedo * 0.7, albedo)
+
+    height = smoothstep(0.0, 5.0, border) * 0.55
+    height += 0.05 * rng.random((cells, cells)).repeat(cell, 0).repeat(cell, 1)
+    height += 0.12 * (wear - 0.5)
+    height = np.where(inlay, 0.78, height)
+    height = np.where(grout & ~inlay, 0.0, height)
+
+    rough = np.where(kind_full == 1, 0.30, np.where(kind_full == 2, 0.42, 0.56))
+    rough = rough + 0.14 * (dirt - 0.5) + 0.10 * (wear - 0.5)
+    rough = np.where(grout, 0.95, rough)
+    rough = np.where(inlay, 0.36, rough)
+
+    save_rgb(albedo, "assets", "textures", "keep_mosaic_albedo.png")
+    save_rgb(normal_from_height(height, 9.0), "assets", "textures", "keep_mosaic_normal.png")
+    save_gray(rough, "assets", "textures", "keep_mosaic_rough.png")
+
+
+# --------------------------------------------------------------------------
+# Vault enamel
+# --------------------------------------------------------------------------
+def make_vault_enamel(n: int = 1024, seed: int = 37) -> None:
+    rng = np.random.default_rng(seed)
+    ys, xs = np.mgrid[0:n, 0:n].astype(np.float64)
+    half = n // 2
+    lx = (xs % half) - half / 2.0
+    ly = (ys % half) - half / 2.0
+    box = np.maximum(np.abs(lx), np.abs(ly))          # distance in a panel (Chebyshev)
+    frame_outer = half / 2.0
+    frame_w = 30.0
+    frame = box > frame_outer - frame_w
+    inner_bevel = (box > frame_outer - frame_w - 10.0) & ~frame
+    panel = ~frame
+
+    mottle = spectral_noise(n, n, 2.8, seed + 1)
+    swirl = spectral_noise(n, n, 2.0, seed + 2, stretch=(0.6, 1.4))
+    fine = spectral_noise(n, n, 1.2, seed + 3)
+    cells, gap = voronoi_cells(n, 90, seed + 4)
+    craquelure = 1.0 - smoothstep(0.0, 1.8, gap)
+
+    enamel_dark = np.array([0.42, 0.14, 0.21])
+    enamel_light = np.array([0.72, 0.28, 0.39])
+    enamel = lerp_color(enamel_dark, enamel_light, 0.25 + 0.5 * mottle + 0.25 * (swirl - 0.5))
+    enamel *= (0.92 + 0.16 * fine)[..., None]
+    enamel *= (1.0 - 0.38 * craquelure * 0.9)[..., None]
+    # Panel centre is brighter (light pooling in the enamel)
+    pool = 1.0 - smoothstep(0.0, frame_outer, box)
+    enamel *= (0.86 + 0.28 * pool)[..., None]
+    enamel *= np.where(inner_bevel, 0.55, 1.0)[..., None]
+
+    brass_dark = np.array([0.42, 0.33, 0.19])
+    brass_light = np.array([0.74, 0.60, 0.36])
+    scratch = spectral_noise(n, n, 1.3, seed + 5, stretch=(0.25, 1.6))
+    brass = lerp_color(brass_dark, brass_light, 0.25 + 0.6 * scratch)
+    brass *= (0.85 + 0.3 * fine)[..., None]
+
+    albedo = np.where(frame[..., None], brass, enamel)
+
+    # Fourfold diamond inlay + centre rivet in each panel
+    diamond = np.abs(np.abs(lx) + np.abs(ly) - 130.0)
+    inlay = (diamond < 3.0) & panel
+    rivet_c = np.sqrt(lx * lx + ly * ly) < 11.0
+    petal_cross = ((np.abs(lx) < 2.2) | (np.abs(ly) < 2.2)) & (np.abs(lx) + np.abs(ly) < 130.0) & panel
+    brass_mask = frame | inlay | rivet_c | petal_cross
+    albedo = np.where((inlay | rivet_c | petal_cross)[..., None], brass_light * 0.95, albedo)
+
+    # Corner rivets on the frame
+    corner_rivet = (np.abs(np.abs(lx) - (frame_outer - frame_w / 2.0)) < 9.0) & \
+                   (np.abs(np.abs(ly) - (frame_outer - frame_w / 2.0)) < 9.0)
+    albedo = np.where(corner_rivet[..., None], brass_dark * 0.8, albedo)
+    brass_mask = brass_mask | corner_rivet
+
+    height = np.where(frame, 0.85, 0.35 + 0.15 * pool)
+    height = np.where(inner_bevel, 0.2, height)
+    height += 0.10 * (fine - 0.5) + 0.03 * (mottle - 0.5)
+    height -= 0.25 * craquelure * panel
+    height = np.where(inlay | petal_cross, 0.52, height)
+    height = np.where(rivet_c | corner_rivet, 1.0, height)
+
+    rough = np.where(brass_mask, 0.42 + 0.2 * (scratch - 0.5), 0.26 + 0.16 * (fine - 0.5) + 0.12 * craquelure)
+    metal = np.where(brass_mask, 1.0, 0.0)
+
+    save_rgb(albedo, "assets", "textures", "vault_enamel_albedo.png")
+    save_rgb(normal_from_height(blur(height, 0.8), 8.0), "assets", "textures", "vault_enamel_normal.png")
+    save_gray(rough, "assets", "textures", "vault_enamel_rough.png")
+    save_gray(metal, "assets", "textures", "vault_enamel_metal.png")
+
+
+# --------------------------------------------------------------------------
+# Brass
+# --------------------------------------------------------------------------
+def make_brass(n: int = 512, seed: int = 53) -> None:
+    f1, _gap = voronoi_cells(n, 520, seed)
+    dimples = 1.0 - smoothstep(0.0, 15.0, f1)
+    scratch = spectral_noise(n, n, 1.1, seed + 1, stretch=(0.18, 1.4))
+    scratch2 = spectral_noise(n, n, 1.1, seed + 2, stretch=(1.4, 0.18))
+    mottle = spectral_noise(n, n, 2.5, seed + 3)
+    patina_noise = spectral_noise(n, n, 2.1, seed + 4)
+    fine = spectral_noise(n, n, 1.0, seed + 5)
+
+    height = 0.40 * dimples + 0.22 * (scratch - 0.5) + 0.16 * (scratch2 - 0.5) + 0.12 * (fine - 0.5)
+    crevice = 1.0 - np.clip(dimples * 1.3, 0.0, 1.0)
+
+    bright = 0.60 + 0.26 * mottle + 0.05 * (dimples - 0.5) + 0.07 * (scratch - 0.5) + 0.06 * (fine - 0.5)
+    base = np.dstack([bright * 1.00, bright * 0.93, bright * 0.80])
+    patina_mask = smoothstep(0.64, 0.86, patina_noise) * (0.55 + 0.45 * crevice)
+    patina = np.array([0.20, 0.27, 0.23])
+    albedo = lerp_color(base, patina, patina_mask * 0.45)
+
+    rough = 0.44 + 0.14 * (mottle - 0.5) + 0.12 * (scratch - 0.5)
+    rough = np.where(patina_mask > 0.3, 0.78, rough)
+    rough = np.where(crevice > 0.8, rough + 0.10, rough)
+
+    save_rgb(albedo, "assets", "textures", "brass_albedo.png")
+    save_rgb(normal_from_height(height, 4.5), "assets", "textures", "brass_normal.png")
+    save_gray(rough, "assets", "textures", "brass_rough.png")
+
+
+# --------------------------------------------------------------------------
+# Tide
+# --------------------------------------------------------------------------
+def make_tide(n: int = 512, seed: int = 71) -> None:
+    swell = spectral_noise(n, n, 2.3, seed, stretch=(1.0, 2.2))
+    chop = spectral_noise(n, n, 1.9, seed + 1, stretch=(2.0, 1.0))
+    detail = spectral_noise(n, n, 1.4, seed + 2)
+    height = 0.55 * swell + 0.30 * chop + 0.15 * detail
+    save_rgb(normal_from_height(height, 34.0), "assets", "textures", "tide_normal.png")
+
+
+def main() -> None:
+    for fn in (make_saltstone, make_mosaic, make_vault_enamel, make_brass, make_tide):
+        print("generating", fn.__name__)
+        fn()
+
+
+if __name__ == "__main__":
+    main()

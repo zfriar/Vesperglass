@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="512" viewBox="0 0 256 512">
+  <title>Vesperglass Keep — Seam Banner</title>
+  <desc>A ceremonial oxblood banner bearing the Fourfold Rose, suspended from a weathered brass crossbar with stitched borders, woven jacquard details, and a pointed swallowtail hem.</desc>
+  <defs>
+    <linearGradient id="poleBrass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e5c995"/><stop offset=".3" stop-color="#bd9b68"/><stop offset=".72" stop-color="#82603f"/><stop offset="1" stop-color="#d4b27b"/>
+    </linearGradient>
+    <linearGradient id="cloth" x1="0" y1="0" x2="1" y2=".25">
+      <stop offset="0" stop-color="#592f40"/><stop offset=".18" stop-color="#813f50"/><stop offset=".47" stop-color="#a44d62"/><stop offset=".75" stop-color="#783a4c"/><stop offset="1" stop-color="#422a38"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#100f18" stop-opacity=".42"/>
+      <stop offset=".45" stop-color="#e4a3a0" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#10141e" stop-opacity=".34"/>
+    </linearGradient>
+    <linearGradient id="teal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#62aaa5"/><stop offset=".55" stop-color="#317b82"/><stop offset="1" stop-color="#1b5360"/>
+    </linearGradient>
+    <linearGradient id="goldGlass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e3c18a"/><stop offset="1" stop-color="#956d45"/>
+    </linearGradient>
+    <pattern id="damask" width="34" height="42" patternUnits="userSpaceOnUse">
+      <path d="M17 4c-8 7-8 13 0 19 8-6 8-12 0-19Zm0 19c-8 7-8 13 0 19 8-6 8-12 0-19Z" fill="none" stroke="#e0bb86" stroke-width=".8" opacity=".16"/>
+      <path d="M0 21h8m18 0h8" stroke="#0f1c27" stroke-width=".7" opacity=".22"/>
+    </pattern>
+    <clipPath id="clothClip">
+      <path d="M45 74H211V363L128 462 45 363Z"/>
+    </clipPath>
+  </defs>
+
+  <rect width="256" height="512" fill="#0d1923"/>
+
+  <!-- Crossbar, finials, and suspension rings. -->
+  <path d="M22 48H234" stroke="#0a141d" stroke-width="14" stroke-linecap="round"/>
+  <path d="M17 43H239" stroke="url(#poleBrass)" stroke-width="8" stroke-linecap="round"/>
+  <path d="M24 34v18m208-18v18" stroke="#d8bb87" stroke-width="2"/>
+  <g fill="url(#poleBrass)" stroke="#674e35" stroke-width="2">
+    <path d="M15 43l-6-8 6-10 6 10Z"/>
+    <path d="M241 43l-6-8 6-10 6 10Z"/>
+    <circle cx="8" cy="43" r="4"/><circle cx="248" cy="43" r="4"/>
+  </g>
+  <g fill="none" stroke="url(#poleBrass)" stroke-width="4">
+    <path d="M69 49v17q0 9 8 9t8-9V49M171 49v17q0 9 8 9t8-9V49"/>
+  </g>
+
+  <!-- Main cloth silhouette and reinforced edge binding. -->
+  <path d="M37 67H219V365L128 478 37 365Z" fill="#0a141e" stroke="#050c12" stroke-width="7"/>
+  <path d="M45 74H211V363L128 462 45 363Z" fill="url(#cloth)" stroke="url(#poleBrass)" stroke-width="5"/>
+  <g clip-path="url(#clothClip)">
+    <rect x="45" y="74" width="166" height="390" fill="url(#damask)"/>
+    <path d="M49 78l25 0-5 300 52 69-21 0-48-78Z" fill="url(#fold)" opacity=".75"/>
+    <path d="M104 76h20l-4 314-9 52-10-62Z" fill="#e9b2a6" opacity=".08"/>
+    <path d="M174 76h35v286l-28 35 3-91Z" fill="#111923" opacity=".22"/>
+    <path d="M48 92q22 5 40 0m-39 14q20 4 38 0m88-14q17 5 33 0m-33 14q16 4 33 0" fill="none" stroke="#efc7a0" stroke-width="1" opacity=".12"/>
+  </g>
+
+  <!-- Double-stitched border and corner embroidery. -->
+  <path d="M56 88H200V359L128 446 56 359Z" fill="none" stroke="#d8b47b" stroke-width="2.5"/>
+  <path d="M63 96H193V356L128 434 63 356Z" fill="none" stroke="#563244" stroke-width="2" stroke-dasharray="2 5"/>
+  <g fill="none" stroke="#e0c18d" stroke-width="1.5" opacity=".78">
+    <path d="M56 110l13-13m-13 26l25-25M200 110l-13-13m13 26l-25-25"/>
+    <path d="M56 340l13 13m-13-26l25 25M200 340l-13 13m13-26l-25 25"/>
+  </g>
+
+  <!-- Central Fourfold Rose embroidery: four glass-colored petals, empty heart. -->
+  <g transform="translate(128 244)">
+    <circle r="79" fill="#3b2b38" opacity=".7" stroke="#d0ae77" stroke-width="2"/>
+    <circle r="72" fill="none" stroke="#e0c18d" stroke-width="1.5" stroke-dasharray="2 6"/>
+    <path d="M0-68C-20-48-24-27-10-12c4 4 7 8 10 14 3-6 6-10 10-14 14-15 10-36-10-56Z" fill="url(#teal)" stroke="#e3c895" stroke-width="3"/>
+    <path d="M68 0C48-20 27-24 12-10c-4 4-8 7-14 10 6 3 10 6 14 10 15 14 36 10 56-10Z" fill="#a44d62" stroke="#e3c895" stroke-width="3"/>
+    <path d="M0 68C20 48 24 27 10 12c-4-4-7-8-10-14-3 6-6 10-10 14-14 15-10 36 10 56Z" fill="url(#goldGlass)" stroke="#e3c895" stroke-width="3"/>
+    <path d="M-68 0C-48 20-27 24-12 10c4-4 8-7 14-10-6-3-10-6-14-10-15-14-36-10-56 10Z" fill="url(#teal)" stroke="#e3c895" stroke-width="3"/>
+    <path d="M0-23L23 0 0 23-23 0Z" fill="#101e29" stroke="#e4c895" stroke-width="4"/>
+    <path d="M0-13L13 0 0 13-13 0Z" fill="none" stroke="#826344" stroke-width="1.5"/>
+    <path d="M0-88v12m0 152v12m-88-88h12m152 0h12" stroke="#e0c18d" stroke-width="2"/>
+  </g>
+
+  <!-- Hem tassels and final brass-weighted point. -->
+  <path d="M69 387l-8 18 8 18 8-18Zm118 0l-8 18 8 18 8-18Z" fill="url(#poleBrass)" stroke="#624a33" stroke-width="1.5"/>
+  <path d="M128 462v21" stroke="url(#poleBrass)" stroke-width="3"/>
+  <path d="M128 482l8 12-8 12-8-12Z" fill="url(#goldGlass)" stroke="#e2c58e" stroke-width="2"/>
+  <g fill="none" stroke="#d5b47d" stroke-width="1" opacity=".6">
+    <path d="M45 74l-10-9m176 9l10-9M45 363l-10 8m176-8l10 8"/>
+  </g>
+</svg>

@@ -1,0 +1,129 @@
+GODOT ?= godot
+CXX ?= g++
+CXXFLAGS ?= -std=c++17 -Wall -Wextra -pedantic
+
+PROTOTYPE_DIR := prototype/cpp-console
+PROTOTYPE := $(PROTOTYPE_DIR)/jewel4d
+PROTOTYPE_SOURCES := $(PROTOTYPE_DIR)/main.cpp $(PROTOTYPE_DIR)/game.cpp $(PROTOTYPE_DIR)/level.cpp
+PROTOTYPE_HEADERS := $(PROTOTYPE_DIR)/game.h $(PROTOTYPE_DIR)/vec4.h
+
+.PHONY: all help run godot level-one level-two level-three check-godot import art test prototype prototype-run prototype-demo prototype-lab prototype-test clean
+
+all: help
+
+help:
+	@printf '%s\n' \
+		'Jewel Thief 4D - development commands' \
+		'' \
+		'Usage: make [target]' \
+		'' \
+		'  godot (run)       Launch the graphical game (requires Godot 4)' \
+		'  level-one         Launch The Unwritten Ward directly' \
+		'  level-two         Launch The Saltbreak Causeway directly' \
+		'  level-three       Launch The Drowned Index directly' \
+		'  import            Import new art (runs automatically before launching)' \
+		'  art               Regenerate procedural art (python3, numpy, scipy, pillow, playwright)' \
+		'  test              Validate and smoke-test the Godot project' \
+		'  prototype         Compile the original C++ terminal prototype' \
+		'  prototype-run     Run the C++ terminal prototype' \
+		'  prototype-demo    Run its scripted demo' \
+		'  prototype-lab     Run its 4D math lab' \
+		'  prototype-test    Run prototype smoke tests' \
+		'  clean             Remove the compiled prototype' \
+		'  help              Show this help' \
+		'' \
+		'Set GODOT if the executable is not named "godot", e.g.:' \
+		'  make godot GODOT=godot4' \
+		'  make level-one GODOT=/path/to/godot' \
+		'  make level-two GODOT=/path/to/godot' \
+		'  make level-three GODOT=/path/to/godot'
+
+check-godot:
+	@if ! command -v "$(GODOT)" >/dev/null 2>&1; then \
+		printf 'Godot 4 was not found (looked for "%s").\n' "$(GODOT)"; \
+		printf 'Install Godot 4 or set GODOT, e.g.: make level-one GODOT=/path/to/godot\n'; \
+		exit 127; \
+	fi
+	@version="$$($(GODOT) --version 2>/dev/null)" || { \
+		printf 'Could not run Godot executable: %s\n' "$(GODOT)"; \
+		exit 1; \
+	}; \
+	case "$$version" in \
+		4.*) ;; \
+		*) printf 'Godot 4 is required; found version %s\n' "$$version"; exit 1 ;; \
+	esac
+
+# Imports any new or changed art (textures, sky, sprites) so a fresh checkout runs.
+import: check-godot
+	@$(GODOT) --headless --path . --editor --quit >/dev/null 2>&1 || true
+
+# Regenerate every procedural texture, the sky, window, banner and title art.
+art:
+	cd tools && python3 gen_textures.py && python3 gen_sky.py && python3 gen_glass_banner.py && python3 gen_title.py && python3 gen_audio.py
+
+godot: import
+	$(GODOT) --path .
+
+run: godot
+
+level-one: import
+	$(GODOT) --path . res://level_one.tscn
+
+level-two: import
+	$(GODOT) --path . res://level_two.tscn
+
+level-three: import
+	$(GODOT) --path . res://level_three.tscn
+
+test: check-godot
+	@set -eu; \
+	log=$$(mktemp); \
+	if ! $(GODOT) --headless --path . --editor --quit > "$$log" 2>&1; then \
+		cat "$$log"; rm -f "$$log"; exit 1; \
+	fi; \
+	if grep -E 'SCRIPT ERROR:|Parse Error:|ERROR:' "$$log"; then \
+		cat "$$log"; rm -f "$$log"; exit 1; \
+	fi; \
+	cat "$$log"; rm -f "$$log"
+	@set -eu; \
+	log=$$(mktemp); \
+	if ! $(GODOT) --headless --path . --quit-after 3 > "$$log" 2>&1; then \
+		cat "$$log"; rm -f "$$log"; exit 1; \
+	fi; \
+	if grep -E 'SCRIPT ERROR:|Parse Error:|ERROR:' "$$log"; then \
+		cat "$$log"; rm -f "$$log"; exit 1; \
+	fi; \
+	cat "$$log"; rm -f "$$log"
+	@set -eu; \
+	log=$$(mktemp); \
+	if ! $(GODOT) --headless --path . --script tests/demo_smoke.gd > "$$log" 2>&1; then \
+		cat "$$log"; rm -f "$$log"; exit 1; \
+	fi; \
+	if grep -E 'SCRIPT ERROR:|Parse Error:|ERROR:' "$$log"; then \
+		cat "$$log"; rm -f "$$log"; exit 1; \
+	fi; \
+	cat "$$log"; rm -f "$$log"
+	@echo "Godot smoke tests passed."
+
+$(PROTOTYPE): $(PROTOTYPE_SOURCES) $(PROTOTYPE_HEADERS)
+	$(CXX) $(CXXFLAGS) $(PROTOTYPE_SOURCES) -o $@
+
+prototype: $(PROTOTYPE)
+
+prototype-run: $(PROTOTYPE)
+	./$(PROTOTYPE)
+
+prototype-demo: $(PROTOTYPE)
+	./$(PROTOTYPE) demo
+
+prototype-lab: $(PROTOTYPE)
+	./$(PROTOTYPE) lab
+
+prototype-test: $(PROTOTYPE)
+	./$(PROTOTYPE) lab > /dev/null
+	printf 'help\nquit\n' | ./$(PROTOTYPE) > /dev/null
+	./$(PROTOTYPE) demo > /dev/null
+	@echo "C++ prototype smoke tests passed."
+
+clean:
+	rm -f $(PROTOTYPE)

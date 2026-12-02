@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>Vesperglass Keep — Fourfold Rose</title>
+  <desc>The Keep's original stained-glass heraldry: four colored glass petals surrounding an intentionally empty center, set in a pointed saltstone and brass window.</desc>
+  <defs>
+    <linearGradient id="stone" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2e414e"/><stop offset=".54" stop-color="#1e303d"/><stop offset="1" stop-color="#111f2b"/>
+    </linearGradient>
+    <linearGradient id="brass" x1="0" y1="0" x2=".8" y2="1">
+      <stop offset="0" stop-color="#e4c995"/><stop offset=".36" stop-color="#bd9b68"/><stop offset=".76" stop-color="#80613f"/><stop offset="1" stop-color="#d2b27b"/>
+    </linearGradient>
+    <linearGradient id="teal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#66b3aa"/><stop offset=".48" stop-color="#317b82"/><stop offset="1" stop-color="#1d5361"/>
+    </linearGradient>
+    <linearGradient id="wine" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ca7882"/><stop offset=".5" stop-color="#a44d62"/><stop offset="1" stop-color="#653448"/>
+    </linearGradient>
+    <linearGradient id="amber" x1="0" y1="0" x2=".8" y2="1">
+      <stop offset="0" stop-color="#e3c18a"/><stop offset=".52" stop-color="#bd9560"/><stop offset="1" stop-color="#795b3d"/>
+    </linearGradient>
+    <pattern id="glassGrain" width="36" height="36" patternUnits="userSpaceOnUse">
+      <path d="M3 8l7-3m13 21l8-3M18 2l-2 5" stroke="#f1dfb5" stroke-width=".8" opacity=".15"/>
+      <circle cx="27" cy="10" r="1" fill="#f1dfb5" opacity=".14"/>
+      <circle cx="9" cy="29" r=".8" fill="#081823" opacity=".4"/>
+    </pattern>
+    <clipPath id="windowClip">
+      <path d="M85 447V235C85 137 149 78 256 43c107 35 171 94 171 192v212Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- Arched saltstone surround. -->
+  <rect width="512" height="512" fill="#0c1822"/>
+  <path d="M45 474V230C45 119 121 57 256 18c135 39 211 101 211 212v244Z" fill="#0a151e" stroke="#080f16" stroke-width="8"/>
+  <path d="M58 463V232C58 130 128 72 256 34c128 38 198 96 198 198v231Z" fill="url(#stone)" stroke="url(#brass)" stroke-width="9"/>
+  <path d="M76 447V235C76 143 141 91 256 56c115 35 180 87 180 179v212Z" fill="#111e29" stroke="#101a24" stroke-width="7"/>
+  <path d="M85 447V235C85 137 149 78 256 43c107 35 171 94 171 192v212Z" fill="#142a36" stroke="url(#brass)" stroke-width="3"/>
+
+  <!-- Leaded glass field. -->
+  <g clip-path="url(#windowClip)">
+    <rect x="85" y="43" width="342" height="404" fill="#182d39"/>
+    <path d="M256 43V447M85 256H427M105 105L407 407M407 105L105 407" stroke="#091923" stroke-width="15" opacity=".88"/>
+    <path d="M256 75V438M99 256H413" stroke="#c49e68" stroke-width="2" opacity=".45"/>
+
+    <!-- Four distinct glass petals, each with a bevel and restrained inner reflection. -->
+    <path d="M256 83C211 121 193 168 222 207c12 16 24 28 34 48 10-20 22-32 34-48 29-39 11-86-34-124Z" fill="url(#teal)" stroke="#e0c38f" stroke-width="5"/>
+    <path d="M429 256C391 211 344 193 305 222c-16 12-28 24-49 34 21 10 33 22 49 34 39 29 86 11 124-34Z" fill="url(#wine)" stroke="#e0c38f" stroke-width="5"/>
+    <path d="M256 429C301 391 319 344 290 305c-12-16-24-28-34-49-10 21-22 33-34 49-29 39-11 86 34 124Z" fill="url(#amber)" stroke="#e0c38f" stroke-width="5"/>
+    <path d="M83 256C121 301 168 319 207 290c16-12 28-24 49-34-21-10-33-22-49-34-39-29-86-11-124 34Z" fill="url(#teal)" stroke="#e0c38f" stroke-width="5"/>
+
+    <!-- Petal veins and small lead cames. -->
+    <g fill="none" stroke="#f0d9a7" stroke-width="2" opacity=".58">
+      <path d="M256 101v104m0-104l-20 49m20-49l20 49"/>
+      <path d="M411 256H307m104 0l-49-20m49 20l-49 20"/>
+      <path d="M256 411V307m0 104l-20-49m20 49l20-49"/>
+      <path d="M101 256h104m-104 0l49-20m-49 20l49 20"/>
+    </g>
+    <rect x="85" y="43" width="342" height="404" fill="url(#glassGrain)" opacity=".48"/>
+  </g>
+
+  <!-- The unfilled center is the defining negative space of the heraldry. -->
+  <path d="M256 190L322 256 256 322 190 256Z" fill="#101d28" stroke="url(#brass)" stroke-width="9"/>
+  <path d="M256 207L305 256 256 305 207 256Z" fill="none" stroke="#6f563a" stroke-width="2"/>
+  <path d="M256 218v20m0 36v20m-56-38h20m36 0h20" fill="none" stroke="#bd9b68" stroke-width="1.5" opacity=".65"/>
+
+  <!-- Inner tracery, arch crown and lower sill. -->
+  <path d="M97 439V236C97 151 157 100 256 68c99 32 159 83 159 168v203" fill="none" stroke="#d0ae77" stroke-width="2" opacity=".72"/>
+  <path d="M256 20l12 20-12 20-12-20Z" fill="url(#amber)" stroke="#f0d5a0" stroke-width="2"/>
+  <path d="M70 463H442" stroke="url(#brass)" stroke-width="8"/>
+  <path d="M84 476H428" stroke="#0a1721" stroke-width="5"/>
+
+  <!-- Brass mullion bosses and tiny compass ticks. -->
+  <g fill="#172b37" stroke="url(#brass)" stroke-width="2">
+    <circle cx="256" cy="58" r="8"/><circle cx="256" cy="447" r="8"/>
+    <circle cx="85" cy="256" r="7"/><circle cx="427" cy="256" r="7"/>
+  </g>
+  <g stroke="#d7b982" stroke-width="1.6" opacity=".8">
+    <path d="M256 9v13m-4-5l4-8 4 8M256 490v13m-4-5l4-8 4 8M8 256h13m-5-4l-8 4 8 4M491 256h13m-5-4l8 4-8 4"/>
+  </g>
+  <g fill="none" stroke="#d0ae77" stroke-width="1.4" opacity=".52">
+    <path d="M32 102l24 24M480 102l-24 24M32 410l24-24M480 410l-24-24"/>
+    <circle cx="53" cy="123" r="4"/><circle cx="459" cy="123" r="4"/><circle cx="53" cy="389" r="4"/><circle cx="459" cy="389" r="4"/>
+  </g>
+</svg>

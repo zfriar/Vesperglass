@@ -1,0 +1,1924 @@
+extends Node3D
+
+const SLICE_BLOCK_SCRIPT := preload("res://slice_block.gd")
+
+const GRAVITY := 22.0
+const JUMP_SPEED := 10.0
+const MOVE_SPEED := 7.0
+const W_SPEED := 4.2
+const PLAYER_W_HALF_WIDTH := 0.35
+const W_MIN := 0.35
+const W_MAX := 7.65
+const FALL_DEATH_Y := -12.0
+const CAMERA_PITCH_MIN := -0.15
+const CAMERA_PITCH_MAX := 1.05
+const CAMERA_DISTANCE_MIN := 5.0
+const CAMERA_DISTANCE_MAX := 18.0
+const CAMERA_SIDE_LIMIT := 4.65
+const CAMERA_TURN_SPEED := 0.006
+const EXIT_W_MIN := 6.7
+const EXIT_W_MAX := 8.0
+const DOME_CENTER := Vector3(25.0, 0.0, 0.0)
+const DOME_W_CENTER := 4.0
+const DOME_RADIUS := 3.0
+
+const FLOOR_COLOR := Color("#405267")
+const PLATFORM_COLOR := Color("#55708c")
+const PHASE_COLOR := Color("#4bb5c7")
+const VAULT_COLOR := Color("#bf596b")
+const RELIC_COLOR := Color("#ffd15c")
+const KEEP_STONE_COLOR := Color("#b0c0c5")
+const KEEP_BRASS_COLOR := Color("#bd9b68")
+const SALTSTONE_TEXTURE_PATH := "res://assets/textures/saltstone_tile.svg"
+const MOSAIC_TEXTURE_PATH := "res://assets/textures/keep_mosaic.svg"
+const VAULT_TEXTURE_PATH := "res://assets/textures/vault_enamel.svg"
+const ROSE_WINDOW_PATH := "res://assets/sprites/fourfold_rose.svg"
+const KEEP_BANNER_PATH := "res://assets/sprites/seam_banner.svg"
+const BELL_LEDGER_PATH := "res://assets/sprites/bell_ledger.svg"
+const OPENING_BRIEFING := (
+	"SERA VEY / JOB: lift the Folded Heart from Vesperglass Keep. "
+	+ "Your Seamfinder maps the w-slice; most of the Keep cannot see you slip between its walls."
+)
+const LEVEL_ONE_BRIEFING := (
+	"LEVEL ONE: THE UNWRITTEN WARD. The Heart has opened a passage to the district "
+	+ "the Curator folded out of ordinary space. Learn to read a ghosted mark, follow "
+	+ "a displaced stair, then converge on a narrow slice overlap. Tune each Echo Latch with F."
+)
+
+@export_enum("prologue", "level_one") var campaign_stage := "prologue"
+var slice_blocks: Array = []
+var relics: Array[Dictionary] = []
+var echo_latches: Array[Dictionary] = []
+var player: CharacterBody3D
+var follow_camera: Camera3D
+var camera_yaw := -1.15
+var camera_pitch := 0.48
+var camera_distance := 13.5
+var camera_dragging := false
+var saltstone_texture: Texture2D
+var mosaic_texture: Texture2D
+var vault_texture: Texture2D
+var current_w := 0.5
+var relics_collected := 0
+var seals_collected := 0
+var heart_stolen := false
+var specimens_collected := 0
+var echo_latches_activated := 0
+var won := false
+
+var notice_label: Label
+var objective_label: Label
+var stage_label: Label
+var slice_label: Label
+var slice_status_label: Label
+var slice_bar: ProgressBar
+var win_panel: PanelContainer
+var win_label: Label
+var notice_text := ""
+var notice_timer := 0.0
+var blocked_notice_cooldown := 0.0
+var seen_vault_hint := false
+var seen_dome_hint := false
+var seen_bridge_hint := false
+var seen_baffle_hint := false
+var seen_convergence_hint := false
+
+var dome_body: StaticBody3D
+var dome_mesh: MeshInstance3D
+var dome_collision: CollisionShape3D
+var last_dome_slice := -100.0
+var latch_gate_collision: CollisionShape3D
+var latch_gate_visual: Node3D
+var seen_latch_hint := false
+var checkpoint_position := Vector3(1.0, 0.02, 0.0)
+var checkpoint_w := 0.5
+
+var exit_position := Vector3(30.5, 1.5, 0.0)
+var exit_active_visual: Node3D
+var exit_ghost_visual: Node3D
+
+
+func _ready() -> void:
+	saltstone_texture = _load_environment_texture(SALTSTONE_TEXTURE_PATH)
+	mosaic_texture = _load_environment_texture(MOSAIC_TEXTURE_PATH)
+	vault_texture = _load_environment_texture(VAULT_TEXTURE_PATH)
+	_build_environment()
+	_build_level()
+	_build_player()
+	_build_camera()
+	_build_hud()
+	_sync_slice_objects()
+	_update_objective_hud()
+	_show_notice(_opening_briefing())
+
+
+func _physics_process(delta: float) -> void:
+	if Input.is_key_pressed(KEY_ESCAPE):
+		get_tree().quit()
+		return
+	if won:
+		if notice_timer > 0.0:
+			notice_timer = maxf(0.0, notice_timer - delta)
+		return
+
+	blocked_notice_cooldown = maxf(0.0, blocked_notice_cooldown - delta)
+	notice_timer = maxf(0.0, notice_timer - delta)
+
+	var strafe := int(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT))
+	strafe -= int(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
+	var forward := int(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))
+	forward -= int(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))
+	var camera_forward := -follow_camera.global_basis.z
+	camera_forward.y = 0.0
+	camera_forward = camera_forward.normalized()
+	var camera_right := follow_camera.global_basis.x
+	camera_right.y = 0.0
+	camera_right = camera_right.normalized()
+	var move_direction := camera_right * float(strafe) + camera_forward * float(forward)
+	if move_direction.length() > 1.0:
+		move_direction = move_direction.normalized()
+
+	player.velocity.x = move_direction.x * MOVE_SPEED
+	player.velocity.z = move_direction.z * MOVE_SPEED
+	if move_direction.length_squared() > 0.01:
+		var facing_yaw := atan2(-move_direction.x, -move_direction.z)
+		player.rotation.y = lerp_angle(player.rotation.y, facing_yaw, minf(delta * 10.0, 1.0))
+	if player.is_on_floor():
+		if Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_J):
+			player.velocity.y = JUMP_SPEED
+	else:
+		player.velocity.y -= GRAVITY * delta
+
+	_try_shift_w(delta)
+	_sync_slice_objects()
+	player.move_and_slide()
+	if _handle_fall_death():
+		return
+
+	_update_relics()
+	_check_level_hints()
+	_check_extraction()
+	_update_camera(delta)
+	_update_objective_hud()
+
+
+func _process(delta: float) -> void:
+	if notice_timer <= 0.0 and not notice_text.is_empty():
+		notice_label.visible = false
+	for relic in relics:
+		if relic["taken"]:
+			continue
+		var holder: Node3D = relic["holder"]
+		holder.rotate_y(delta * 1.2)
+		holder.position.y = relic["base_y"] + sin(Time.get_ticks_msec() * 0.0015 + relic["phase"]) * 0.12
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not event is InputEventKey or not event.pressed or event.echo:
+		return
+	if event.keycode == KEY_R:
+		_reset_demo()
+	elif event.keycode == KEY_F and campaign_stage == "level_one" and not won:
+		_try_activate_echo_latch()
+	elif (
+		won
+		and campaign_stage == "prologue"
+		and (event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER)
+	):
+		var error := get_tree().change_scene_to_file("res://level_one.tscn")
+		if error != OK:
+			push_error("Could not start Level One: %s" % error_string(error))
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_RIGHT:
+			camera_dragging = event.pressed
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if camera_dragging else Input.MOUSE_MODE_VISIBLE
+			get_viewport().set_input_as_handled()
+		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			camera_distance = maxf(CAMERA_DISTANCE_MIN, camera_distance - 1.0)
+		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			camera_distance = minf(CAMERA_DISTANCE_MAX, camera_distance + 1.0)
+	elif event is InputEventMouseMotion and camera_dragging:
+		camera_yaw = wrapf(camera_yaw - event.relative.x * CAMERA_TURN_SPEED, -PI, PI)
+		camera_pitch = clampf(
+			camera_pitch + event.relative.y * CAMERA_TURN_SPEED,
+			CAMERA_PITCH_MIN,
+			CAMERA_PITCH_MAX
+		)
+		get_viewport().set_input_as_handled()
+
+
+func _build_environment() -> void:
+	var world_environment := WorldEnvironment.new()
+	world_environment.name = "WorldEnvironment"
+	var environment := Environment.new()
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color("#101b2b")
+	sky_material.sky_horizon_color = Color("#596a72")
+	sky_material.ground_bottom_color = Color("#111921")
+	sky_material.ground_horizon_color = Color("#384a50")
+	sky_material.sun_angle_max = 8.0
+	sky_material.sun_curve = 0.08
+	var sky := Sky.new()
+	sky.sky_material = sky_material
+	environment.background_mode = Environment.BG_SKY
+	environment.sky = sky
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color("#9cb8dc")
+	environment.ambient_light_energy = 0.62
+	environment.fog_enabled = true
+	environment.fog_light_color = Color("#344b55")
+	environment.fog_density = 0.0025
+	world_environment.environment = environment
+	add_child(world_environment)
+
+	var sunlight := DirectionalLight3D.new()
+	sunlight.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
+	sunlight.light_color = Color("#d5e5ff")
+	sunlight.light_energy = 1.25
+	add_child(sunlight)
+
+	var fill_light := OmniLight3D.new()
+	fill_light.position = Vector3(15.0, 12.0, 0.0)
+	fill_light.light_color = Color("#56bed0")
+	fill_light.light_energy = 2.0
+	fill_light.omni_range = 38.0
+	add_child(fill_light)
+	_build_keep_exterior()
+
+
+func _build_keep_exterior() -> void:
+	var exterior := Node3D.new()
+	exterior.name = "Tidal Keep Exterior"
+	add_child(exterior)
+
+	var water := PlaneMesh.new()
+	water.size = Vector2(500.0, 500.0)
+	var water_material := StandardMaterial3D.new()
+	water_material.albedo_color = Color("#18303a")
+	water_material.metallic = 0.28
+	water_material.roughness = 0.32
+	var sea := MeshInstance3D.new()
+	sea.name = "Black tide"
+	sea.mesh = water
+	sea.position = Vector3(15.0, -13.5, 0.0)
+	sea.material_override = water_material
+	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	exterior.add_child(sea)
+
+	var stone := _make_material(Color("#202f39"), 1.0, true, saltstone_texture)
+	var trim := _make_material(Color("#71818a"), 1.0, true)
+	for side in [-1, 1]:
+		for pier_x in [1.2, 7.0, 12.5, 18.0, 23.5, 29.0, 34.0]:
+			_add_visual_box(exterior,
+				Vector3(pier_x, -5.1, float(side) * 6.35),
+				Vector3(0.72, 9.0, 0.82), stone)
+			_add_visual_box(exterior,
+				Vector3(pier_x, -0.68, float(side) * 6.35),
+				Vector3(1.05, 0.22, 1.12), trim)
+	for tower_position in [
+		Vector3(-10.0, 0.0, -21.0),
+		Vector3(11.0, 0.0, -25.0),
+		Vector3(36.0, 0.0, -20.0),
+		Vector3(-7.0, 0.0, 20.0),
+		Vector3(30.0, 0.0, 23.0)
+	]:
+		_add_tide_tower(exterior, tower_position, stone, trim)
+
+
+func _add_tide_tower(parent: Node3D, position_3d: Vector3, stone: Material, trim: Material) -> void:
+	var tower := Node3D.new()
+	tower.name = "Tide-battered watchtower"
+	tower.position = position_3d
+	tower.add_to_group("keep_exterior_tower")
+	parent.add_child(tower)
+
+	var footing := CylinderMesh.new()
+	footing.top_radius = 1.7
+	footing.bottom_radius = 2.25
+	footing.height = 1.2
+	_add_mesh_instance(tower, footing, Vector3(0.0, -12.4, 0.0), stone)
+	var shaft := CylinderMesh.new()
+	shaft.top_radius = 1.15
+	shaft.bottom_radius = 1.7
+	shaft.height = 16.0
+	shaft.radial_segments = 8
+	_add_mesh_instance(tower, shaft, Vector3(0.0, -4.0, 0.0), stone)
+	var coping := CylinderMesh.new()
+	coping.top_radius = 1.42
+	coping.bottom_radius = 1.3
+	coping.height = 0.35
+	_add_mesh_instance(tower, coping, Vector3(0.0, 4.0, 0.0), trim)
+	var roof := CylinderMesh.new()
+	roof.top_radius = 0.0
+	roof.bottom_radius = 1.45
+	roof.height = 2.4
+	roof.radial_segments = 8
+	_add_mesh_instance(tower, roof, Vector3(0.0, 5.35, 0.0), stone)
+	_add_visual_box(tower, Vector3(0.0, 6.7, 0.0),
+		Vector3(0.12, 0.55, 0.12), trim)
+	for side in [-1, 1]:
+		var lancet := BoxMesh.new()
+		lancet.size = Vector3(0.16, 1.1, 0.07)
+		_add_mesh_instance(tower, lancet, Vector3(float(side) * 0.42, 0.5, 1.13), trim)
+
+
+func _build_level() -> void:
+	if campaign_stage == "level_one":
+		_build_level_one()
+		return
+
+	_add_block("Entry gallery floor", Vector3(6.5, -0.4, 0), Vector3(16, 0.8, 11),
+		0.0, 8.0, FLOOR_COLOR, mosaic_texture)
+	_add_block("Vault floor", Vector3(17.5, -0.4, 0), Vector3(6, 0.8, 11),
+		0.0, 8.0, FLOOR_COLOR, mosaic_texture)
+	_add_block("Extraction floor", Vector3(30.0, -0.4, 0), Vector3(5, 0.8, 11),
+		0.0, 8.0, FLOOR_COLOR, mosaic_texture)
+
+	_add_block("Gallery rail left", Vector3(6.5, 0.35, -5.25), Vector3(16, 0.7, 0.35),
+		0.0, 8.0, Color("#334457"), saltstone_texture)
+	_add_block("Gallery rail right", Vector3(6.5, 0.35, 5.25), Vector3(16, 0.7, 0.35),
+		0.0, 8.0, Color("#334457"), saltstone_texture)
+
+	_add_block("Slice stair A", Vector3(5.5, 0.65, 0), Vector3(3.0, 0.6, 4.0),
+		0.0, 2.7, PLATFORM_COLOR, saltstone_texture)
+	_add_block("Slice stair B", Vector3(9.5, 1.8, 0), Vector3(3.0, 0.6, 4.0),
+		3.3, 5.7, PHASE_COLOR, saltstone_texture)
+	_add_relic("Gallery resonance seal", Vector3(10.2, 2.95, 0), 3.8, 5.2, false, "seal")
+
+	_add_block("Specimen shelf", Vector3(6.0, 1.2, 3.7), Vector3(2.4, 0.5, 2.4),
+		6.2, 8.0, Color("#6a7cbb"), saltstone_texture)
+	_add_relic("Curator's specimen", Vector3(6.0, 2.05, 3.7), 6.5, 7.8, true, "specimen")
+
+	_add_vault()
+	_add_block("Fold bridge low slice", Vector3(21.3, 0.45, 0), Vector3(2.8, 0.5, 5.0),
+		0.3, 3.1, Color("#698a91"), saltstone_texture)
+	_add_block("Fold bridge high slice", Vector3(21.3, 1.05, 0), Vector3(2.8, 0.5, 5.0),
+		3.0, 5.9, Color("#63b7c8"), saltstone_texture)
+	_add_dome()
+	_add_relic("Hypersphere resonance seal", Vector3(25.0, 3.75, 0), 3.7, 4.3, false, "seal")
+	_add_extraction_portal()
+	_dress_keep()
+
+
+func _build_level_one() -> void:
+	exit_position = Vector3(37.4, 3.8, 0.0)
+	_add_block("Ward arrival floor", Vector3(4.0, -0.4, 0.0), Vector3(8.0, 0.8, 11.0),
+		0.0, 8.0, FLOOR_COLOR, mosaic_texture)
+	_add_block("Ward archive floor", Vector3(20.5, -0.4, 0.0), Vector3(7.0, 0.8, 11.0),
+		0.0, 8.0, FLOOR_COLOR, mosaic_texture)
+	_add_block("Gate landing floor", Vector3(25.5, -0.4, 0.0), Vector3(3.0, 0.8, 11.0),
+		0.0, 8.0, FLOOR_COLOR, mosaic_texture)
+	_add_block("Unwritten exit floor", Vector3(37.4, 2.6, 0.0), Vector3(6.0, 0.8, 11.0),
+		4.5, 8.0, FLOOR_COLOR, mosaic_texture)
+	_add_side_rails("Ward arrival", Vector3(4.0, 0.35, 0.0), 8.0)
+	_add_side_rails("Ward archive", Vector3(20.5, 0.35, 0.0), 7.0)
+	_add_side_rails("Gate landing", Vector3(25.5, 0.35, 0.0), 3.0)
+	for side in [-1, 1]:
+		_add_block("Unwritten exit rail %d" % side,
+			Vector3(37.4, 3.35, float(side) * 5.25),
+			Vector3(6.0, 0.7, 0.35), 4.5, 8.0, Color("#334457"), saltstone_texture)
+
+	_add_block("Index step low slice", Vector3(9.5, 0.45, 0.0), Vector3(1.8, 0.5, 2.6),
+		0.2, 2.2, PLATFORM_COLOR, saltstone_texture)
+	_add_block("Index step middle slice", Vector3(12.5, 1.2, 1.0), Vector3(1.8, 0.5, 2.6),
+		3.0, 4.9, PHASE_COLOR, saltstone_texture)
+	_add_block("Index step high slice", Vector3(15.5, 1.5, -0.8), Vector3(1.8, 0.5, 2.6),
+		5.5, 7.5, Color("#7389a0"), saltstone_texture)
+	_add_block("Ward phase baffle", Vector3(19.2, 2.1, 0.0), Vector3(0.7, 4.2, 8.5),
+		6.0, 7.8, Color("#a44d62"), vault_texture)
+	_add_block("Convergence perch", Vector3(21.3, 1.25, -3.2), Vector3(2.4, 0.5, 2.4),
+		5.2, 6.5, Color("#8d826c"), saltstone_texture)
+	_add_block("Echo bridge low slice", Vector3(27.8, 0.45, 0.0), Vector3(2.5, 0.5, 4.0),
+		0.2, 2.8, Color("#698a91"), saltstone_texture)
+	_add_block("Echo bridge high slice", Vector3(32.4, 1.75, 0.0), Vector3(2.0, 0.5, 4.0),
+		4.5, 7.5, PHASE_COLOR, saltstone_texture)
+
+	_add_echo_latch("Familiar latch", Vector3(4.8, 0.75, 0.0), 0.35, 1.35)
+	_add_echo_latch("Displacement latch", Vector3(12.5, 2.05, 1.0), 3.4, 4.45)
+	_add_echo_latch("Convergence latch", Vector3(21.3, 2.05, -3.2), 6.15, 7.25)
+	_add_latch_gate()
+	_add_relic("The Ward's first voice", Vector3(38.0, 4.25, 2.7),
+		7.0, 7.8, true, "voice")
+	_add_extraction_portal()
+	_dress_keep()
+
+
+func _add_side_rails(section_name: String, center: Vector3, length: float) -> void:
+	for side in [-1, 1]:
+		_add_block("%s rail %d" % [section_name, side],
+			center + Vector3(0.0, 0.0, float(side) * 5.25),
+			Vector3(length, 0.7, 0.35), 0.0, 8.0, Color("#334457"), saltstone_texture)
+
+
+func _add_echo_latch(latch_name: String, position_3d: Vector3, minimum_w: float, maximum_w: float) -> void:
+	var holder := Node3D.new()
+	holder.name = latch_name
+	holder.position = position_3d
+	add_child(holder)
+
+	var pedestal := CylinderMesh.new()
+	pedestal.top_radius = 0.28
+	pedestal.bottom_radius = 0.42
+	pedestal.height = 0.24
+	_add_mesh_instance(holder, pedestal, Vector3(0.0, -0.58, 0.0),
+		_make_material(KEEP_STONE_COLOR, 1.0, true, saltstone_texture))
+
+	var active_mark := _make_latch_mark(1.0)
+	var ghost_mark := _make_latch_mark(0.22)
+	active_mark.visible = false
+	holder.add_child(active_mark)
+	ghost_mark.visible = true
+	holder.add_child(ghost_mark)
+	echo_latches.append({
+		"name": latch_name,
+		"position": position_3d,
+		"w_min": minimum_w,
+		"w_max": maximum_w,
+		"activated": false,
+		"active_mark": active_mark,
+		"ghost_mark": ghost_mark
+	})
+
+
+func _make_latch_mark(alpha: float) -> Node3D:
+	var mark := Node3D.new()
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.035
+	ring.outer_radius = 0.38
+	ring.rings = 20
+	ring.ring_segments = 8
+	_add_mesh_instance(mark, ring, Vector3.ZERO,
+		_make_material(Color("#65d6c6"), alpha, alpha >= 1.0))
+	var core := SphereMesh.new()
+	core.radius = 0.13
+	core.height = 0.26
+	core.radial_segments = 8
+	core.rings = 3
+	_add_mesh_instance(mark, core, Vector3.ZERO,
+		_make_material(Color("#e2c78e"), alpha, alpha >= 1.0))
+	return mark
+
+
+func _add_latch_gate() -> void:
+	var gate_position := Vector3(23.5, 0.0, 0.0)
+	latch_gate_visual = Node3D.new()
+	latch_gate_visual.name = "Chord Gate Visual"
+	latch_gate_visual.position = gate_position
+	add_child(latch_gate_visual)
+	var gate_material := _make_material(Color("#713e51"), 1.0, true)
+	for z_offset in [-4.6, -2.8, -0.9, 0.9, 2.8, 4.6]:
+		_add_visual_box(latch_gate_visual, Vector3(0.0, 2.6, z_offset),
+			Vector3(0.22, 5.2, 0.12), gate_material)
+	for y_offset in [0.8, 2.6, 4.4]:
+		_add_visual_box(latch_gate_visual, Vector3(0.0, y_offset, 0.0),
+			Vector3(0.22, 0.12, 9.5), gate_material)
+
+	var gate_body := StaticBody3D.new()
+	gate_body.name = "Chord Gate Collision"
+	gate_body.position = gate_position
+	add_child(gate_body)
+	latch_gate_collision = CollisionShape3D.new()
+	var gate_shape := BoxShape3D.new()
+	gate_shape.size = Vector3(0.5, 5.4, 10.5)
+	latch_gate_collision.shape = gate_shape
+	gate_body.add_child(latch_gate_collision)
+
+
+func _dress_keep() -> void:
+	var architecture := Node3D.new()
+	architecture.name = "KeepArchitecture"
+	add_child(architecture)
+
+	var stone_material := _make_material(KEEP_STONE_COLOR, 1.0, true, saltstone_texture)
+	var trim_material := _make_material(KEEP_BRASS_COLOR, 1.0, true)
+	_dress_floor_footings(architecture, stone_material, trim_material)
+	var keep_length := 43.0 if campaign_stage == "level_one" else 35.5
+	var keep_center_x := 19.0 if campaign_stage == "level_one" else 15.5
+	for side in [-1, 1]:
+		var side_offset := float(side)
+		_add_visual_box(architecture, Vector3(keep_center_x, 4.25, side_offset * 5.85),
+			Vector3(keep_length, 8.5, 0.65), stone_material)
+		_add_visual_box(architecture, Vector3(keep_center_x, 0.42, side_offset * 5.43),
+			Vector3(keep_length - 1.5, 0.22, 0.16), trim_material)
+
+	var arch_positions := [1.2, 6.7, 12.2, 17.7, 23.2, 28.7]
+	if campaign_stage == "level_one":
+		arch_positions.append(34.7)
+	for arch_x in arch_positions:
+		_add_pointed_arch(architecture, Vector3(arch_x, 0.0, 0.0),
+			10.4, 8.1, 0.52, stone_material)
+		_add_pointed_arch(architecture, Vector3(arch_x - 0.34, 0.0, 0.0),
+			9.9, 7.8, 0.12, trim_material)
+
+	var window_positions := [3.8, 9.5, 15.0, 21.0, 27.0]
+	if campaign_stage == "level_one":
+		window_positions.append(35.0)
+	for window_x in window_positions:
+		for side in [-1, 1]:
+			_add_textured_wall_sprite(architecture, ROSE_WINDOW_PATH,
+				Vector3(window_x, 4.1, float(side) * 5.49), Vector2(3.9, 4.6))
+
+	for banner_x in [6.8, 23.0]:
+		for side in [-1, 1]:
+			_add_textured_wall_sprite(architecture, KEEP_BANNER_PATH,
+				Vector3(banner_x, 6.0, float(side) * 5.48), Vector2(1.35, 2.7))
+
+	for side in [-1, 1]:
+		_add_textured_wall_sprite(architecture, BELL_LEDGER_PATH,
+			Vector3(18.1, 5.6, float(side) * 5.48), Vector2(1.8, 2.4))
+
+	var lamp_positions := [1.5, 8.0, 14.5, 21.0, 28.0]
+	if campaign_stage == "level_one":
+		lamp_positions.append(36.5)
+	for lamp_x in lamp_positions:
+		for side in [-1, 1]:
+			_add_wall_candle(
+				architecture,
+				Vector3(lamp_x, 6.3, float(side) * 5.05),
+				float(side)
+			)
+
+	var chandelier_positions := [5.0, 14.5, 25.5]
+	if campaign_stage == "level_one":
+		chandelier_positions.append(36.0)
+	for chandelier_x in chandelier_positions:
+		_add_chandelier(architecture, Vector3(chandelier_x, 6.0, 0.0))
+
+	var candelabra_positions: Array[Vector3]
+	if campaign_stage == "level_one":
+		candelabra_positions = [
+			Vector3(2.0, 0.0, 3.7),
+			Vector3(6.0, 0.0, -3.7),
+			Vector3(19.2, 0.0, 3.7),
+			Vector3(25.5, 0.0, -3.7),
+			Vector3(37.4, 3.0, 3.7)
+		]
+	else:
+		candelabra_positions = [
+			Vector3(2.0, 0.0, 3.7),
+			Vector3(9.0, 0.0, -3.7),
+			Vector3(17.0, 0.0, 3.7),
+			Vector3(28.0, 0.0, -3.7)
+		]
+	for candelabra_position in candelabra_positions:
+		_add_candelabrum(architecture, candelabra_position)
+
+	if campaign_stage != "level_one":
+		_add_museum_vitrine(architecture, Vector3(5.5, 0.0, -3.8),
+			"Bell Without a Tongue", "bell")
+		_add_museum_vitrine(architecture, Vector3(12.0, 0.0, 3.8),
+			"Salt Pilgrim Mask", "mask")
+		_add_museum_vitrine(architecture, Vector3(20.8, 0.0, -3.8),
+			"Counterfeit Fourfold Rose", "rose")
+
+	for side in [-1, 1]:
+		var side_offset := float(side)
+		_add_visual_box(architecture, Vector3(21.3, 0.79, side_offset * 2.65),
+			Vector3(2.9, 0.12, 0.16), trim_material)
+		_add_visual_box(architecture, Vector3(21.3, 1.4, side_offset * 2.65),
+			Vector3(2.9, 0.12, 0.16), trim_material)
+	_add_visual_box(architecture, Vector3(5.5, 0.99, 0.0),
+		Vector3(2.9, 0.07, 0.12), trim_material)
+	_add_visual_box(architecture, Vector3(9.5, 2.14, 0.0),
+		Vector3(2.9, 0.07, 0.12), trim_material)
+
+	var centerline_x := 19.0 if campaign_stage == "level_one" else 15.5
+	var centerline_length := 42.0 if campaign_stage == "level_one" else 32.0
+	_add_visual_box(architecture, Vector3(centerline_x, 0.025, 0.0),
+		Vector3(centerline_length, 0.025, 0.11), trim_material)
+	if campaign_stage == "level_one":
+		_dress_unwritten_ward(architecture)
+
+
+func _dress_floor_footings(parent: Node3D, stone: Material, trim: Material) -> void:
+	var sections: Array[Vector3]
+	if campaign_stage == "level_one":
+		sections = [
+			Vector3(4.0, 8.0, 0.0),
+			Vector3(20.5, 7.0, 0.0),
+			Vector3(25.5, 3.0, 0.0),
+			Vector3(37.4, 6.0, 0.0)
+		]
+	else:
+		sections = [
+			Vector3(6.5, 16.0, 0.0),
+			Vector3(17.5, 6.0, 0.0),
+			Vector3(30.0, 5.0, 0.0)
+		]
+	for section in sections:
+		_add_visual_box(parent, Vector3(section.x, -1.0, section.z),
+			Vector3(section.y, 0.48, 11.35), stone)
+		_add_visual_box(parent, Vector3(section.x, -1.27, section.z),
+			Vector3(section.y + 0.24, 0.12, 11.55), trim)
+
+
+func _add_candelabrum(parent: Node3D, position_3d: Vector3) -> void:
+	var stand := Node3D.new()
+	stand.name = "Freestanding brass candelabrum"
+	stand.position = position_3d
+	stand.add_to_group("level_candelabrum")
+	parent.add_child(stand)
+
+	var iron := _make_material(Color("#18232b"), 1.0, true)
+	var brass := _make_material(KEEP_BRASS_COLOR, 1.0, true)
+	var wax := _make_material(Color("#e1d4b8"), 1.0, true)
+	var flame := _make_material(Color("#ffb45f"), 1.0, true)
+	var foot := CylinderMesh.new()
+	foot.top_radius = 0.34
+	foot.bottom_radius = 0.48
+	foot.height = 0.2
+	_add_mesh_instance(stand, foot, Vector3(0.0, 0.12, 0.0), iron)
+	var foot_trim := TorusMesh.new()
+	foot_trim.inner_radius = 0.03
+	foot_trim.outer_radius = 0.39
+	_add_mesh_instance(stand, foot_trim, Vector3(0.0, 0.24, 0.0), brass)
+
+	var stem := CylinderMesh.new()
+	stem.top_radius = 0.075
+	stem.bottom_radius = 0.15
+	stem.height = 1.72
+	_add_mesh_instance(stand, stem, Vector3(0.0, 1.1, 0.0), brass)
+	for collar_y in [0.42, 1.72, 1.98]:
+		var collar := CylinderMesh.new()
+		collar.top_radius = 0.19
+		collar.bottom_radius = 0.19
+		collar.height = 0.09
+		_add_mesh_instance(stand, collar, Vector3(0.0, collar_y, 0.0), iron)
+
+	var crossbar_x := BoxMesh.new()
+	crossbar_x.size = Vector3(1.22, 0.1, 0.1)
+	_add_mesh_instance(stand, crossbar_x, Vector3(0.0, 2.0, 0.0), brass)
+	var crossbar_z := BoxMesh.new()
+	crossbar_z.size = Vector3(0.1, 0.1, 1.22)
+	_add_mesh_instance(stand, crossbar_z, Vector3(0.0, 2.0, 0.0), brass)
+
+	for candle_position in [
+		Vector3(0.48, 2.24, 0.0),
+		Vector3(-0.48, 2.24, 0.0),
+		Vector3(0.0, 2.24, 0.48),
+		Vector3(0.0, 2.24, -0.48)
+	]:
+		var cup := CylinderMesh.new()
+		cup.top_radius = 0.13
+		cup.bottom_radius = 0.08
+		cup.height = 0.14
+		_add_mesh_instance(stand, cup, candle_position - Vector3(0.0, 0.1, 0.0), iron)
+		var candle := CylinderMesh.new()
+		candle.top_radius = 0.065
+		candle.bottom_radius = 0.075
+		candle.height = 0.38
+		_add_mesh_instance(stand, candle, candle_position, wax)
+		var flame_mesh := SphereMesh.new()
+		flame_mesh.radius = 0.085
+		flame_mesh.height = 0.21
+		_add_mesh_instance(stand, flame_mesh,
+			candle_position + Vector3(0.0, 0.29, 0.0), flame)
+
+	var warm_light := OmniLight3D.new()
+	warm_light.name = "Warm candlelight"
+	warm_light.position = Vector3(0.0, 2.56, 0.0)
+	warm_light.light_color = Color("#ffb36b")
+	warm_light.light_energy = 1.05
+	warm_light.omni_range = 8.0
+	stand.add_child(warm_light)
+
+
+func _add_museum_vitrine(
+	parent: Node3D,
+	position_3d: Vector3,
+	display_name: String,
+	artifact_kind: String
+) -> void:
+	var display := Node3D.new()
+	display.name = "Museum display - %s" % display_name
+	display.position = position_3d
+	display.add_to_group("museum_display")
+	parent.add_child(display)
+
+	var stone := _make_material(KEEP_STONE_COLOR, 1.0, true, saltstone_texture)
+	var brass := _make_material(KEEP_BRASS_COLOR, 1.0, true)
+	var glass := _make_material(Color("#81bcc0"), 0.13, false)
+	_add_visual_box(display, Vector3(0.0, 0.17, 0.0),
+		Vector3(1.1, 0.34, 0.92), stone)
+	var column := CylinderMesh.new()
+	column.top_radius = 0.32
+	column.bottom_radius = 0.39
+	column.height = 0.42
+	_add_mesh_instance(display, column, Vector3(0.0, 0.55, 0.0), stone)
+	_add_visual_box(display, Vector3(0.0, 0.8, 0.0),
+		Vector3(1.04, 0.12, 0.88), brass)
+
+	for side in [-1.0, 1.0]:
+		for depth in [-1.0, 1.0]:
+			_add_visual_box(display, Vector3(side * 0.48, 1.55, depth * 0.4),
+				Vector3(0.045, 1.35, 0.045), brass)
+		_add_visual_box(display, Vector3(side * 0.48, 1.55, 0.0),
+			Vector3(0.018, 1.24, 0.72), glass)
+		_add_visual_box(display, Vector3(0.0, 1.55, side * 0.4),
+			Vector3(0.88, 1.24, 0.018), glass)
+	_add_visual_box(display, Vector3(0.0, 0.94, 0.0),
+		Vector3(0.98, 0.06, 0.82), brass)
+	_add_visual_box(display, Vector3(0.0, 2.17, 0.0),
+		Vector3(1.04, 0.1, 0.88), brass)
+	_add_visual_box(display, Vector3(0.0, 0.78, 0.47),
+		Vector3(0.68, 0.13, 0.06), brass)
+	var placard := Label3D.new()
+	placard.name = "Museum placard"
+	placard.text = display_name.to_upper()
+	placard.position = Vector3(0.0, 0.77, 0.51)
+	placard.font_size = 24
+	placard.pixel_size = 0.002
+	placard.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	placard.modulate = Color("#f0dfb8")
+	display.add_child(placard)
+	_add_display_artifact(display, artifact_kind)
+
+
+func _add_display_artifact(parent: Node3D, artifact_kind: String) -> void:
+	var brass := _make_material(Color("#c8a46c"), 1.0, true)
+	var specimen := _make_material(Color("#88b8c2"), 1.0, true)
+	var dark := _make_material(Color("#24313c"), 1.0, true)
+	if artifact_kind == "bell":
+		var bell := CylinderMesh.new()
+		bell.top_radius = 0.13
+		bell.bottom_radius = 0.31
+		bell.height = 0.43
+		_add_mesh_instance(parent, bell, Vector3(0.0, 1.55, 0.0), brass)
+		var bell_neck := CylinderMesh.new()
+		bell_neck.top_radius = 0.09
+		bell_neck.bottom_radius = 0.12
+		bell_neck.height = 0.23
+		_add_mesh_instance(parent, bell_neck, Vector3(0.0, 1.88, 0.0), dark)
+		var clapper := SphereMesh.new()
+		clapper.radius = 0.075
+		clapper.height = 0.15
+		_add_mesh_instance(parent, clapper, Vector3(0.0, 1.28, 0.0), brass)
+	elif artifact_kind == "mask":
+		var face := SphereMesh.new()
+		face.radius = 0.34
+		face.height = 0.68
+		face.radial_segments = 8
+		face.rings = 4
+		var face_instance := _add_mesh_instance(parent, face, Vector3(0.0, 1.55, 0.0), specimen)
+		face_instance.scale = Vector3(0.82, 1.0, 0.38)
+		for eye_side in [-1.0, 1.0]:
+			var eye := SphereMesh.new()
+			eye.radius = 0.07
+			eye.height = 0.09
+			_add_mesh_instance(parent, eye, Vector3(eye_side * 0.14, 1.59, 0.12), dark)
+		var nose := BoxMesh.new()
+		nose.size = Vector3(0.08, 0.2, 0.09)
+		_add_mesh_instance(parent, nose, Vector3(0.0, 1.43, 0.14), brass)
+	elif artifact_kind == "rose":
+		var center := SphereMesh.new()
+		center.radius = 0.09
+		center.height = 0.18
+		_add_mesh_instance(parent, center, Vector3(0.0, 1.55, 0.12), brass)
+		var petal := BoxMesh.new()
+		petal.size = Vector3(0.17, 0.39, 0.07)
+		for petal_position in [
+			[Vector3(0.0, 1.78, 0.12), 0.0],
+			[Vector3(0.0, 1.32, 0.12), PI],
+			[Vector3(-0.23, 1.55, 0.12), PI * 0.5],
+			[Vector3(0.23, 1.55, 0.12), -PI * 0.5]
+		]:
+			_add_mesh_instance(parent, petal, petal_position[0], specimen,
+				Vector3(0.0, 0.0, float(petal_position[1])))
+
+
+func _dress_unwritten_ward(parent: Node3D) -> void:
+	var brass_material := _make_material(Color("#d4b77a"), 0.58, true)
+	var stone_material := _make_material(Color("#3a4850"), 1.0, true, saltstone_texture)
+	var seam_material := _make_material(Color("#65c5c0"), 0.48, true)
+	for arch_x in [6.7, 17.7, 28.7]:
+		var splice := Node3D.new()
+		splice.name = "Fractured Ward arch crown"
+		splice.position = Vector3(arch_x, 0.0, 0.0)
+		splice.add_to_group("ward_anomaly")
+		parent.add_child(splice)
+
+		for side in [-1.0, 1.0]:
+			_add_visual_box(splice, Vector3(0.0, 6.85, side * 1.35),
+				Vector3(0.62, 0.48, 2.2), stone_material,
+				Vector3(-side * 0.12, 0.0, 0.0))
+			_add_visual_box(splice, Vector3(0.0, 5.95, side * 4.35),
+				Vector3(0.58, 1.25, 0.66), brass_material,
+				Vector3(0.0, 0.0, side * 0.08))
+		_add_visual_box(splice, Vector3(0.0, 6.25, 0.0),
+			Vector3(0.09, 1.5, 0.12), seam_material)
+	if campaign_stage == "level_one":
+		for x in [35.0, 39.0]:
+			for side in [-1.0, 1.0]:
+				_add_visual_box(parent, Vector3(x, 1.1, side * 4.45),
+					Vector3(0.72, 2.2, 0.72), stone_material)
+				_add_visual_box(parent, Vector3(x, 2.28, side * 4.45),
+					Vector3(0.95, 0.12, 0.95), brass_material)
+
+
+func _add_pointed_arch(
+	parent: Node3D,
+	center: Vector3,
+	width: float,
+	height: float,
+	depth: float,
+	material: Material
+) -> void:
+	var shoulder_height := height * 0.69
+	var half_span := width * 0.5
+	var rise := height - shoulder_height
+	var beam_length := sqrt(half_span * half_span + rise * rise)
+	var beam_angle := atan2(half_span, rise)
+	for side in [-1, 1]:
+		var side_offset := float(side)
+		_add_visual_box(parent,
+			center + Vector3(0.0, shoulder_height * 0.5, side_offset * half_span),
+			Vector3(depth, shoulder_height, 0.56), material)
+		_add_visual_box(parent,
+			center + Vector3(0.0, (height + shoulder_height) * 0.5, side_offset * width * 0.25),
+			Vector3(depth, beam_length, 0.56), material,
+			Vector3(-side_offset * beam_angle, 0.0, 0.0))
+
+
+func _add_chandelier(parent: Node3D, position_3d: Vector3) -> void:
+	var fixture := Node3D.new()
+	fixture.name = "Fourfold chandelier"
+	fixture.add_to_group("level_chandelier")
+	fixture.position = position_3d
+	parent.add_child(fixture)
+
+	var iron := _make_material(Color("#17232c"), 1.0, true)
+	var brass := _make_material(KEEP_BRASS_COLOR, 1.0, true)
+	var wax := _make_material(Color("#d8c99e"), 1.0, true)
+	var flame := _make_material(Color("#ffc36b"), 1.0, true)
+
+	var chain := CylinderMesh.new()
+	chain.top_radius = 0.035
+	chain.bottom_radius = 0.035
+	chain.height = 1.85
+	_add_mesh_instance(fixture, chain, Vector3(0.0, 1.0, 0.0), iron)
+
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.045
+	ring.outer_radius = 0.78
+	ring.rings = 24
+	ring.ring_segments = 8
+	_add_mesh_instance(fixture, ring, Vector3.ZERO, brass)
+
+	var crossbar_x := BoxMesh.new()
+	crossbar_x.size = Vector3(1.45, 0.08, 0.08)
+	_add_mesh_instance(fixture, crossbar_x, Vector3.ZERO, iron)
+	var crossbar_z := BoxMesh.new()
+	crossbar_z.size = Vector3(0.08, 0.08, 1.45)
+	_add_mesh_instance(fixture, crossbar_z, Vector3.ZERO, iron)
+
+	var candle_positions := [
+		Vector3(0.58, 0.18, 0.0),
+		Vector3(-0.58, 0.18, 0.0),
+		Vector3(0.0, 0.18, 0.58),
+		Vector3(0.0, 0.18, -0.58)
+	]
+	for candle_position in candle_positions:
+		var candle := CylinderMesh.new()
+		candle.top_radius = 0.07
+		candle.bottom_radius = 0.09
+		candle.height = 0.38
+		_add_mesh_instance(fixture, candle, candle_position, wax)
+		var fire_mesh := SphereMesh.new()
+		fire_mesh.radius = 0.075
+		fire_mesh.height = 0.2
+		_add_mesh_instance(
+			fixture,
+			fire_mesh,
+			candle_position + Vector3(0.0, 0.28, 0.0),
+			flame
+		)
+
+	var light := OmniLight3D.new()
+	light.position = Vector3(0.0, 0.45, 0.0)
+	light.light_color = Color("#e6aa62")
+	light.light_energy = 1.1
+	light.omni_range = 11.0
+	fixture.add_child(light)
+
+
+func _add_wall_candle(parent: Node3D, position_3d: Vector3, wall_side: float) -> void:
+	var sconce := Node3D.new()
+	sconce.name = "Saltglass wall candle"
+	sconce.add_to_group("level_candle_sconce")
+	sconce.position = position_3d
+	parent.add_child(sconce)
+
+	var iron := _make_material(Color("#17232c"), 1.0, true)
+	var wax := _make_material(Color("#d8c99e"), 1.0, true)
+	var flame := _make_material(Color("#ffc36b"), 1.0, true)
+	var plate := BoxMesh.new()
+	plate.size = Vector3(0.34, 0.3, 0.12)
+	_add_mesh_instance(sconce, plate, Vector3(0.0, -0.08, wall_side * 0.18), iron)
+	var arm := BoxMesh.new()
+	arm.size = Vector3(0.09, 0.09, 0.34)
+	_add_mesh_instance(sconce, arm, Vector3(0.0, 0.0, wall_side * 0.09), iron)
+
+	var candle := CylinderMesh.new()
+	candle.top_radius = 0.07
+	candle.bottom_radius = 0.09
+	candle.height = 0.48
+	_add_mesh_instance(sconce, candle, Vector3(0.0, 0.31, 0.0), wax)
+	var fire_mesh := SphereMesh.new()
+	fire_mesh.radius = 0.08
+	fire_mesh.height = 0.2
+	_add_mesh_instance(sconce, fire_mesh, Vector3(0.0, 0.62, 0.0), flame)
+
+	var light := OmniLight3D.new()
+	light.position = Vector3(0.0, 0.64, 0.0)
+	light.light_color = Color("#e6aa62")
+	light.light_energy = 0.55
+	light.omni_range = 6.5
+	sconce.add_child(light)
+
+
+func _add_visual_box(
+	parent: Node3D,
+	position_3d: Vector3,
+	size: Vector3,
+	material: Material,
+	rotation: Vector3 = Vector3.ZERO
+) -> MeshInstance3D:
+	var box := BoxMesh.new()
+	box.size = size
+	return _add_mesh_instance(parent, box, position_3d, material, rotation)
+
+
+func _add_mesh_instance(
+	parent: Node3D,
+	mesh: Mesh,
+	position_3d: Vector3,
+	material: Material,
+	rotation: Vector3 = Vector3.ZERO
+) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	instance.position = position_3d
+	instance.rotation = rotation
+	instance.material_override = material
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	parent.add_child(instance)
+	return instance
+
+
+func _add_textured_wall_sprite(
+	parent: Node3D,
+	texture_path: String,
+	position_3d: Vector3,
+	size: Vector2
+) -> void:
+	var texture := load(texture_path) as Texture2D
+	if texture == null:
+		push_error("Could not load environment sprite: %s" % texture_path)
+		return
+
+	var quad := QuadMesh.new()
+	quad.size = size
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = texture
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.emission_enabled = true
+	material.emission = Color(0.28, 0.28, 0.28)
+	var sprite := MeshInstance3D.new()
+	sprite.mesh = quad
+	sprite.position = position_3d
+	sprite.material_override = material
+	sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(sprite)
+
+
+func _load_environment_texture(texture_path: String) -> Texture2D:
+	var texture := load(texture_path) as Texture2D
+	if texture == null:
+		push_error("Could not load environment texture: %s" % texture_path)
+	return texture
+
+
+func _add_vault() -> void:
+	var minimum_w := 3.0
+	var maximum_w := 6.0
+	_add_block("Vault left wall", Vector3(14.8, 2.15, 0), Vector3(0.55, 4.3, 5.5),
+		minimum_w, maximum_w, VAULT_COLOR, vault_texture)
+	_add_block("Vault right wall", Vector3(20.2, 2.15, 0), Vector3(0.55, 4.3, 5.5),
+		minimum_w, maximum_w, VAULT_COLOR, vault_texture)
+	_add_block("Vault rear wall", Vector3(17.5, 2.15, -2.75), Vector3(6.0, 4.3, 0.55),
+		minimum_w, maximum_w, VAULT_COLOR, vault_texture)
+	_add_block("Vault front wall", Vector3(17.5, 2.15, 2.75), Vector3(6.0, 4.3, 0.55),
+		minimum_w, maximum_w, VAULT_COLOR, vault_texture)
+	_add_block("Vault ceiling", Vector3(17.5, 4.25, 0), Vector3(6.0, 0.55, 5.5),
+		minimum_w, maximum_w, VAULT_COLOR, vault_texture)
+	_add_relic("The Folded Heart", Vector3(17.5, 1.1, 0), 4.2, 4.8, false, "heart")
+
+
+func _add_block(
+	block_name: String,
+	center: Vector3,
+	size: Vector3,
+	minimum_w: float,
+	maximum_w: float,
+	color: Color,
+	surface_texture: Texture2D = null
+) -> void:
+	var block: SliceBlock = SLICE_BLOCK_SCRIPT.new()
+	block.name = block_name
+	add_child(block)
+	block.configure(center, size, minimum_w, maximum_w, color, surface_texture)
+	slice_blocks.append(block)
+
+
+func _add_relic(
+	relic_name: String,
+	position_3d: Vector3,
+	minimum_w: float,
+	maximum_w: float,
+	optional: bool,
+	kind: String
+) -> void:
+	var holder := Node3D.new()
+	holder.name = "%s relic" % relic_name
+	holder.position = position_3d
+	add_child(holder)
+	if kind == "heart":
+		_add_heart_pedestal(position_3d)
+
+	var active_mesh := _make_relic_visual(kind, optional, 1.0)
+	holder.add_child(active_mesh)
+	var ghost_mesh := _make_relic_visual(kind, optional, 0.22)
+	ghost_mesh.visible = false
+	holder.add_child(ghost_mesh)
+
+	relics.append({
+		"name": relic_name,
+		"position": position_3d,
+		"base_y": position_3d.y,
+		"w_min": minimum_w,
+		"w_max": maximum_w,
+		"optional": optional,
+		"kind": kind,
+		"taken": false,
+		"phase": float(relics.size()) * 1.7,
+		"holder": holder,
+		"active_mesh": active_mesh,
+		"ghost_mesh": ghost_mesh
+	})
+
+
+func _make_relic_visual(kind: String, optional: bool, alpha: float) -> Node3D:
+	var visual := Node3D.new()
+	var relic_color := Color("#9aafff") if optional else RELIC_COLOR
+	if kind == "heart":
+		relic_color = Color("#f0a63c")
+	elif kind == "seal":
+		relic_color = Color("#4bb5c7")
+	elif kind == "voice":
+		relic_color = Color("#a6ced0")
+	var gem_material := _make_material(relic_color, alpha, alpha >= 1.0)
+	var trim_material := _make_material(KEEP_BRASS_COLOR, alpha, alpha >= 1.0)
+	if kind == "heart":
+		var heart_point := CylinderMesh.new()
+		heart_point.top_radius = 0.34
+		heart_point.bottom_radius = 0.015
+		heart_point.height = 0.68
+		heart_point.radial_segments = 7
+		var point_instance := _add_mesh_instance(visual, heart_point,
+			Vector3(0.0, -0.07, 0.0), gem_material)
+		point_instance.name = "Faceted heart point"
+		for side in [-1.0, 1.0]:
+			var lobe := SphereMesh.new()
+			lobe.radius = 0.23
+			lobe.height = 0.42
+			lobe.radial_segments = 8
+			lobe.rings = 4
+			var lobe_instance := _add_mesh_instance(visual, lobe,
+				Vector3(side * 0.17, 0.2, 0.0), gem_material)
+			lobe_instance.name = "Heart lobe"
+			lobe_instance.scale = Vector3(1.0, 0.86, 0.82)
+		for ring_rotation in [
+			Vector3.ZERO,
+			Vector3(PI * 0.5, 0.0, 0.0),
+			Vector3(0.0, 0.0, PI * 0.5)
+		]:
+			var ring := TorusMesh.new()
+			ring.inner_radius = 0.018
+			ring.outer_radius = 0.46
+			ring.rings = 20
+			ring.ring_segments = 6
+			var cage := _add_mesh_instance(visual, ring, Vector3.ZERO, trim_material, ring_rotation)
+			cage.name = "Fourfold heart cage"
+	elif kind == "seal":
+		var medal := CylinderMesh.new()
+		medal.top_radius = 0.3
+		medal.bottom_radius = 0.3
+		medal.height = 0.09
+		medal.radial_segments = 12
+		var medal_instance := _add_mesh_instance(visual, medal, Vector3.ZERO,
+			_make_material(KEEP_BRASS_COLOR, alpha, alpha >= 1.0),
+			Vector3(PI * 0.5, 0.0, 0.0))
+		medal_instance.name = "Brass seal medallion"
+		var seal_ring := TorusMesh.new()
+		seal_ring.inner_radius = 0.025
+		seal_ring.outer_radius = 0.37
+		seal_ring.rings = 20
+		seal_ring.ring_segments = 6
+		var rim := _add_mesh_instance(visual, seal_ring, Vector3.ZERO, trim_material)
+		rim.name = "Raised seal rim"
+		var sigil_material := _make_material(relic_color, alpha, alpha >= 1.0)
+		for petal in [
+			[Vector3(0.0, 0.17, 0.065), 0.0],
+			[Vector3(0.0, -0.17, 0.065), PI],
+			[Vector3(-0.17, 0.0, 0.065), PI * 0.5],
+			[Vector3(0.17, 0.0, 0.065), -PI * 0.5]
+		]:
+			var facet := BoxMesh.new()
+			facet.size = Vector3(0.13, 0.23, 0.055)
+			var facet_instance := _add_mesh_instance(visual, facet, petal[0],
+				sigil_material, Vector3(0.0, 0.0, float(petal[1])))
+			facet_instance.name = "Fourfold seal petal"
+		var seal_core := SphereMesh.new()
+		seal_core.radius = 0.1
+		seal_core.height = 0.2
+		var core_instance := _add_mesh_instance(visual, seal_core,
+			Vector3(0.0, 0.0, 0.12), gem_material)
+		core_instance.name = "Seal's central stone"
+	elif kind == "specimen":
+		var vial_glass := _make_material(
+			Color("#9ecbd3"), minf(0.38, alpha), alpha >= 1.0
+		)
+		var vial := CylinderMesh.new()
+		vial.top_radius = 0.16
+		vial.bottom_radius = 0.13
+		vial.height = 0.42
+		vial.radial_segments = 10
+		var vial_instance := _add_mesh_instance(visual, vial, Vector3.ZERO, vial_glass)
+		vial_instance.name = "Preservation vial"
+		var neck := CylinderMesh.new()
+		neck.top_radius = 0.085
+		neck.bottom_radius = 0.1
+		neck.height = 0.12
+		var neck_instance := _add_mesh_instance(visual, neck, Vector3(0.0, 0.26, 0.0), trim_material)
+		neck_instance.name = "Vial brass neck"
+		var stopper := SphereMesh.new()
+		stopper.radius = 0.095
+		stopper.height = 0.16
+		var stopper_instance := _add_mesh_instance(visual, stopper,
+			Vector3(0.0, 0.36, 0.0), trim_material)
+		stopper_instance.name = "Sealed stopper"
+		var preserved_sample := SphereMesh.new()
+		preserved_sample.radius = 0.085
+		preserved_sample.height = 0.24
+		preserved_sample.radial_segments = 6
+		preserved_sample.rings = 3
+		var sample_instance := _add_mesh_instance(visual, preserved_sample,
+			Vector3(0.0, -0.015, 0.0),
+			_make_material(Color("#9c7bc8"), alpha, alpha >= 1.0))
+		sample_instance.name = "Preserved specimen"
+	elif kind == "voice":
+		var bell_body := CylinderMesh.new()
+		bell_body.top_radius = 0.15
+		bell_body.bottom_radius = 0.31
+		bell_body.height = 0.4
+		bell_body.radial_segments = 10
+		var bell_instance := _add_mesh_instance(visual, bell_body,
+			Vector3(0.0, -0.04, 0.0), gem_material)
+		bell_instance.name = "Ward's first bell"
+		var bell_neck := CylinderMesh.new()
+		bell_neck.top_radius = 0.08
+		bell_neck.bottom_radius = 0.12
+		bell_neck.height = 0.2
+		var neck_instance := _add_mesh_instance(visual, bell_neck,
+			Vector3(0.0, 0.25, 0.0), trim_material)
+		neck_instance.name = "Bell handle"
+		var clapper := SphereMesh.new()
+		clapper.radius = 0.07
+		clapper.height = 0.14
+		var clapper_instance := _add_mesh_instance(visual, clapper,
+			Vector3(0.0, -0.31, 0.0), trim_material)
+		clapper_instance.name = "Bell clapper"
+		var echo_ring := TorusMesh.new()
+		echo_ring.inner_radius = 0.02
+		echo_ring.outer_radius = 0.43
+		echo_ring.rings = 20
+		echo_ring.ring_segments = 6
+		var echo := _add_mesh_instance(visual, echo_ring, Vector3.ZERO,
+			_make_material(Color("#65d6c6"), alpha, alpha >= 1.0))
+		echo.name = "Sounding ring"
+	else:
+		push_error("Unknown relic visual kind: %s" % kind)
+	return visual
+
+
+func _add_heart_pedestal(position_3d: Vector3) -> void:
+	var pedestal := Node3D.new()
+	pedestal.name = "Heart plinth"
+	pedestal.position = Vector3(position_3d.x, 0.0, position_3d.z)
+	add_child(pedestal)
+	_add_visual_box(pedestal, Vector3(0.0, 0.28, 0.0),
+		Vector3(1.65, 0.56, 1.65),
+		_make_material(KEEP_STONE_COLOR, 1.0, true, saltstone_texture))
+	_add_visual_box(pedestal, Vector3(0.0, 0.66, 0.0),
+		Vector3(1.12, 0.24, 1.12), _make_material(KEEP_BRASS_COLOR, 1.0, true))
+	_add_visual_box(pedestal, Vector3(0.0, 0.83, 0.0),
+		Vector3(1.45, 0.12, 1.45),
+		_make_material(KEEP_STONE_COLOR, 1.0, true, saltstone_texture))
+
+
+func _add_dome() -> void:
+	dome_body = StaticBody3D.new()
+	dome_body.name = "Hypersphere cross-section"
+	dome_body.position = DOME_CENTER
+	add_child(dome_body)
+
+	dome_mesh = MeshInstance3D.new()
+	dome_mesh.material_override = _make_material(Color("#45d4a0"), 0.86, true)
+	dome_body.add_child(dome_mesh)
+
+	dome_collision = CollisionShape3D.new()
+	dome_body.add_child(dome_collision)
+	_refresh_dome(true)
+
+
+func _refresh_dome(force: bool = false) -> void:
+	if dome_mesh == null or dome_collision == null:
+		return
+	var quantized_w := snappedf(current_w, 0.12)
+	if not force and is_equal_approx(quantized_w, last_dome_slice):
+		return
+	last_dome_slice = quantized_w
+	var distance_w := absf(quantized_w - DOME_W_CENTER)
+	var radius_squared := DOME_RADIUS * DOME_RADIUS - distance_w * distance_w
+	if radius_squared <= 0.04:
+		dome_mesh.visible = false
+		dome_collision.set_deferred("disabled", true)
+		return
+
+	var radius := sqrt(radius_squared)
+	var mesh := _make_dome_mesh(radius)
+	dome_mesh.mesh = mesh
+	dome_mesh.visible = true
+	var collision_sphere := SphereShape3D.new()
+	collision_sphere.radius = radius
+	dome_collision.set_deferred("shape", collision_sphere)
+	dome_collision.set_deferred("disabled", false)
+
+
+func _make_dome_mesh(radius: float) -> ArrayMesh:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segments := 28
+	var rings := 9
+	var peak := Vector3(0, radius, 0)
+	for segment in range(segments):
+		var angle0 := TAU * float(segment) / float(segments)
+		var angle1 := TAU * float(segment + 1) / float(segments)
+		var first := _dome_point(radius / rings, angle0, radius)
+		var second := _dome_point(radius / rings, angle1, radius)
+		surface.add_vertex(peak)
+		surface.add_vertex(second)
+		surface.add_vertex(first)
+
+	for ring in range(1, rings):
+		var inner_radius := radius * float(ring) / float(rings)
+		var outer_radius := radius * float(ring + 1) / float(rings)
+		for segment in range(segments):
+			var angle0 := TAU * float(segment) / float(segments)
+			var angle1 := TAU * float(segment + 1) / float(segments)
+			var inner0 := _dome_point(inner_radius, angle0, radius)
+			var inner1 := _dome_point(inner_radius, angle1, radius)
+			var outer0 := _dome_point(outer_radius, angle0, radius)
+			var outer1 := _dome_point(outer_radius, angle1, radius)
+			surface.add_vertex(inner0)
+			surface.add_vertex(outer1)
+			surface.add_vertex(outer0)
+			surface.add_vertex(inner0)
+			surface.add_vertex(inner1)
+			surface.add_vertex(outer1)
+	surface.generate_normals()
+	return surface.commit()
+
+
+func _dome_point(radial_distance: float, angle: float, radius: float) -> Vector3:
+	var height := sqrt(maxf(0.0, radius * radius - radial_distance * radial_distance))
+	return Vector3(cos(angle) * radial_distance, height, sin(angle) * radial_distance)
+
+
+func _build_player() -> void:
+	player = CharacterBody3D.new()
+	player.name = "Thief"
+	player.position = Vector3(1.0, 0.02, 0.0)
+	player.floor_max_angle = deg_to_rad(88.0)
+	player.floor_snap_length = 0.28
+	player.safe_margin = 0.02
+	add_child(player)
+
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.34
+	capsule.height = 1.75
+	var collision := CollisionShape3D.new()
+	collision.position.y = 0.88
+	collision.shape = capsule
+	player.add_child(collision)
+
+	var coat_material := _make_material(Color("#263643"), 1.0, true)
+	var cloak_material := _make_material(Color("#593c4c"), 1.0, true)
+	var brass_material := _make_material(KEEP_BRASS_COLOR, 1.0, true)
+	var seamfinder_material := _make_material(Color("#55d5c6"), 1.0, true)
+	var player_mesh := MeshInstance3D.new()
+	var capsule_visual := CapsuleMesh.new()
+	capsule_visual.radius = 0.3
+	capsule_visual.height = 1.42
+	player_mesh.mesh = capsule_visual
+	player_mesh.position.y = 0.76
+	player_mesh.material_override = coat_material
+	player.add_child(player_mesh)
+
+	var cloak := BoxMesh.new()
+	cloak.size = Vector3(0.58, 0.72, 0.14)
+	_add_mesh_instance(player, cloak, Vector3(0.0, 0.87, 0.28), cloak_material)
+	var hood := SphereMesh.new()
+	hood.radius = 0.3
+	hood.height = 0.44
+	hood.radial_segments = 8
+	hood.rings = 4
+	_add_mesh_instance(player, hood, Vector3(0.0, 1.47, 0.0), coat_material)
+
+	var visor := MeshInstance3D.new()
+	var visor_mesh := BoxMesh.new()
+	visor_mesh.size = Vector3(0.36, 0.12, 0.08)
+	visor.mesh = visor_mesh
+	visor.position = Vector3(0.0, 1.4, -0.26)
+	visor.material_override = brass_material
+	player.add_child(visor)
+	var lens := BoxMesh.new()
+	lens.size = Vector3(0.22, 0.055, 0.035)
+	_add_mesh_instance(player, lens, Vector3(0.0, 1.4, -0.31), seamfinder_material)
+
+	var seamfinder := BoxMesh.new()
+	seamfinder.size = Vector3(0.16, 0.2, 0.12)
+	_add_mesh_instance(
+		player,
+		seamfinder,
+		Vector3(-0.34, 0.96, -0.08),
+		_make_material(Color("#16232e"), 1.0, true)
+	)
+	var seamfinder_lens := SphereMesh.new()
+	seamfinder_lens.radius = 0.065
+	seamfinder_lens.height = 0.13
+	_add_mesh_instance(
+		player,
+		seamfinder_lens,
+		Vector3(-0.35, 0.97, -0.15),
+		seamfinder_material
+	)
+	for side in [-1, 1]:
+		var boot := BoxMesh.new()
+		boot.size = Vector3(0.25, 0.2, 0.38)
+		_add_mesh_instance(
+			player,
+			boot,
+			Vector3(float(side) * 0.16, 0.12, -0.03),
+			_make_material(Color("#17232c"), 1.0, true)
+		)
+
+
+func _build_camera() -> void:
+	follow_camera = Camera3D.new()
+	follow_camera.name = "FollowCamera"
+	follow_camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	follow_camera.fov = 62.0
+	follow_camera.near = 0.1
+	follow_camera.far = 120.0
+	add_child(follow_camera)
+	_update_camera(1.0)
+	follow_camera.current = true
+
+
+func _update_camera(delta: float) -> void:
+	if player == null or follow_camera == null:
+		return
+	var target := player.global_position + Vector3(1.8, 1.2, 0.0)
+	var horizontal_distance := cos(camera_pitch) * camera_distance
+	var camera_offset := Vector3(
+		sin(camera_yaw) * horizontal_distance,
+		sin(camera_pitch) * camera_distance,
+		cos(camera_yaw) * horizontal_distance
+	)
+	var desired := target + camera_offset
+	desired.z = clampf(desired.z, -CAMERA_SIDE_LIMIT, CAMERA_SIDE_LIMIT)
+
+	var ray_query := PhysicsRayQueryParameters3D.create(target, desired)
+	ray_query.exclude = [player.get_rid()]
+	var obstruction := get_world_3d().direct_space_state.intersect_ray(ray_query)
+	if not obstruction.is_empty():
+		var hit_position: Vector3 = obstruction["position"]
+		var hit_normal: Vector3 = obstruction["normal"]
+		desired = hit_position + hit_normal * 0.3
+
+	var blend := 1.0 - exp(-5.0 * delta)
+	follow_camera.global_position = follow_camera.global_position.lerp(desired, blend)
+	follow_camera.look_at(target, Vector3.UP)
+
+
+func _build_hud() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+
+	var panel := PanelContainer.new()
+	panel.position = Vector2(20, 18)
+	panel.custom_minimum_size = Vector2(420, 286)
+	panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.025, 0.045, 0.075, 0.94)))
+	layer.add_child(panel)
+
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 7)
+	panel.add_child(content)
+
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 10)
+	content.add_child(header)
+	var sigil := TextureRect.new()
+	sigil.name = "Seamfinder Rose"
+	sigil.add_to_group("hud_seamfinder_sigil")
+	sigil.texture = load(ROSE_WINDOW_PATH) as Texture2D
+	sigil.custom_minimum_size = Vector2(42, 42)
+	sigil.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	sigil.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	header.add_child(sigil)
+
+	var heading := VBoxContainer.new()
+	heading.add_theme_constant_override("separation", 1)
+	header.add_child(heading)
+	var title := Label.new()
+	title.text = "SEAMFINDER"
+	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_color_override("font_color", Color("#79d5ca"))
+	heading.add_child(title)
+	stage_label = Label.new()
+	stage_label.text = (
+		"CHAPTER 01 / THE UNWRITTEN WARD"
+		if campaign_stage == "level_one"
+		else "PROLOGUE / VESPERGLASS KEEP"
+	)
+	stage_label.add_theme_font_size_override("font_size", 12)
+	stage_label.add_theme_color_override("font_color", Color("#e8dfc7"))
+	heading.add_child(stage_label)
+
+	var divider := HSeparator.new()
+	content.add_child(divider)
+	var directive := Label.new()
+	directive.text = "FIELD DIRECTIVE"
+	directive.add_theme_font_size_override("font_size", 11)
+	directive.add_theme_color_override("font_color", Color("#8da8b7"))
+	content.add_child(directive)
+	objective_label = Label.new()
+	objective_label.custom_minimum_size = Vector2(370, 64)
+	objective_label.add_theme_font_size_override("font_size", 14)
+	objective_label.add_theme_color_override("font_color", Color("#f3dfad"))
+	objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(objective_label)
+
+	var slice_row := HBoxContainer.new()
+	content.add_child(slice_row)
+	slice_label = Label.new()
+	slice_label.add_theme_font_size_override("font_size", 21)
+	slice_label.add_theme_color_override("font_color", Color("#b7f2e6"))
+	slice_row.add_child(slice_label)
+	slice_status_label = Label.new()
+	slice_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slice_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	slice_status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	slice_status_label.add_theme_font_size_override("font_size", 11)
+	slice_status_label.add_theme_color_override("font_color", Color("#9cb8c8"))
+	slice_row.add_child(slice_status_label)
+
+	slice_bar = ProgressBar.new()
+	slice_bar.min_value = 0.0
+	slice_bar.max_value = 8.0
+	slice_bar.show_percentage = false
+	slice_bar.custom_minimum_size = Vector2(370, 17)
+	slice_bar.add_theme_stylebox_override("background",
+		_make_gauge_style(Color("#101924"), Color("#506272")))
+	slice_bar.add_theme_stylebox_override("fill",
+		_make_gauge_style(Color("#47b9b0"), Color("#9be8d5")))
+	content.add_child(slice_bar)
+
+	var gauge_scale := HBoxContainer.new()
+	var low_mark := Label.new()
+	low_mark.text = "W 0  /  NEAR"
+	low_mark.add_theme_font_size_override("font_size", 10)
+	low_mark.add_theme_color_override("font_color", Color("#8ca2af"))
+	gauge_scale.add_child(low_mark)
+	var high_mark := Label.new()
+	high_mark.text = "FAR  /  W 8"
+	high_mark.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	high_mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	high_mark.add_theme_font_size_override("font_size", 10)
+	high_mark.add_theme_color_override("font_color", Color("#8ca2af"))
+	gauge_scale.add_child(high_mark)
+	content.add_child(gauge_scale)
+
+	var controls := Label.new()
+	controls.text = "MOVE  Arrows/WASD     JUMP  Space/J     SHIFT  Q/E\n"
+	if campaign_stage == "level_one":
+		controls.text += "TUNE LATCH  F     RESTART  R     ORBIT  RMB + drag / wheel"
+	else:
+		controls.text += "RESTART  R     GHOSTS show other slices     ORBIT  RMB + drag / wheel"
+	controls.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	controls.add_theme_font_size_override("font_size", 11)
+	controls.add_theme_color_override("font_color", Color("#aab8c5"))
+	content.add_child(controls)
+
+	notice_label = Label.new()
+	notice_label.position = Vector2(440, 26)
+	notice_label.custom_minimum_size = Vector2(790, 78)
+	notice_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	notice_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	notice_label.add_theme_font_size_override("font_size", 18)
+	notice_label.add_theme_color_override("font_color", Color("#f3f7ff"))
+	notice_label.add_theme_stylebox_override("normal", _make_panel_style())
+	layer.add_child(notice_label)
+
+	win_panel = PanelContainer.new()
+	win_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	win_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.025, 0.04, 0.08, 0.94)))
+	win_panel.visible = false
+	layer.add_child(win_panel)
+
+	win_label = Label.new()
+	win_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	win_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	win_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	win_label.add_theme_font_size_override("font_size", 30)
+	win_label.add_theme_color_override("font_color", Color("#eafff5"))
+	win_panel.add_child(win_label)
+
+
+func _make_gauge_style(background: Color, border: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = background
+	style.border_color = border
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(4)
+	return style
+
+
+func _make_panel_style(color: Color = Color(0.035, 0.055, 0.09, 0.88)) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.border_color = Color(0.42, 0.65, 0.78, 0.7)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(8)
+	style.set_content_margin_all(12)
+	return style
+
+
+func _update_objective_hud() -> void:
+	if objective_label == null:
+		return
+	if campaign_stage == "level_one":
+		var gate_status := "OPEN" if echo_latches_activated == 3 else "SEALED"
+		objective_label.text = (
+			"PRIMARY  Tune the Echo Latches; reach the Ward's exit\n"
+			+ "LATCHES  %d / 3     CHORD GATE  %s\n"
+			+ "OPTIONAL  Ward voice  %d / 1"
+		) % [echo_latches_activated, gate_status, specimens_collected]
+	else:
+		var heart_status := "SECURED" if heart_stolen else "MISSING"
+		var exit_status := "OPEN" if relics_collected == 3 and seals_collected == 2 else "SEALED"
+		objective_label.text = (
+			"PRIMARY  Steal the Heart; recover both resonance seals\n"
+			+ "SEALS  %d / 2     HEART  %s     EXIT  %s\n"
+			+ "OPTIONAL  Curator specimen  %d / 1"
+		) % [seals_collected, heart_status, exit_status, specimens_collected]
+
+	slice_label.text = "W  %.2f" % current_w
+	if current_w < 2.7:
+		slice_status_label.text = "LOW / ENTRY"
+	elif current_w < 5.7:
+		slice_status_label.text = "MID / BELL BAND"
+	else:
+		slice_status_label.text = "HIGH / EXIT"
+	slice_bar.value = current_w
+
+
+func _show_notice(message: String, duration: float = 6.0) -> void:
+	notice_text = message
+	notice_timer = duration
+	notice_label.text = message
+	notice_label.visible = true
+
+
+func _add_extraction_portal() -> void:
+	exit_active_visual = _make_portal_visual(Color("#58f2d0"), 1.0)
+	exit_ghost_visual = _make_portal_visual(Color("#58f2d0"), 0.18)
+	exit_active_visual.position = exit_position
+	exit_ghost_visual.position = exit_position
+	add_child(exit_active_visual)
+	add_child(exit_ghost_visual)
+	_update_exit_visual()
+
+
+func _make_portal_visual(color: Color, alpha: float) -> Node3D:
+	var portal := Node3D.new()
+	var material := _make_material(color, alpha, alpha >= 1.0)
+	var bars := [
+		[Vector3(-0.88, 1.25, 0), Vector3(0.18, 2.5, 0.3)],
+		[Vector3(0.88, 1.25, 0), Vector3(0.18, 2.5, 0.3)],
+		[Vector3(0, 2.42, 0), Vector3(1.9, 0.18, 0.3)],
+		[Vector3(0, 0.08, 0), Vector3(1.9, 0.18, 0.3)]
+	]
+	for bar in bars:
+		var mesh_instance := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = bar[1]
+		mesh_instance.mesh = box
+		mesh_instance.position = bar[0]
+		mesh_instance.material_override = material
+		portal.add_child(mesh_instance)
+	return portal
+
+
+func _try_shift_w(delta: float) -> void:
+	var direction := int(Input.is_key_pressed(KEY_E)) - int(Input.is_key_pressed(KEY_Q))
+	if direction == 0:
+		return
+	var candidate := clampf(current_w + float(direction) * W_SPEED * delta, W_MIN, W_MAX)
+	if is_equal_approx(candidate, current_w):
+		return
+	var player_bounds := _player_bounds()
+	for block in slice_blocks:
+		if block.overlaps_player_at(player_bounds, candidate, PLAYER_W_HALF_WIDTH):
+			if blocked_notice_cooldown <= 0.0:
+				_show_notice("A solid occupies that slice here. Move around it in 3D, then shift w.")
+				blocked_notice_cooldown = 1.5
+			return
+	current_w = candidate
+	_refresh_dome()
+
+
+func _player_bounds() -> AABB:
+	var origin := player.global_position + Vector3(-0.35, 0.04, -0.35)
+	return AABB(origin, Vector3(0.7, 1.68, 0.7))
+
+
+func _sync_slice_objects() -> void:
+	for block in slice_blocks:
+		block.update_slice(current_w, PLAYER_W_HALF_WIDTH)
+	for relic in relics:
+		var active: bool = _w_intersects(relic["w_min"], relic["w_max"])
+		relic["active_mesh"].visible = active
+		relic["ghost_mesh"].visible = not active
+	_sync_echo_latches()
+	_update_exit_visual()
+
+
+func _sync_echo_latches() -> void:
+	for latch in echo_latches:
+		var active: bool = latch["activated"] or _w_intersects(latch["w_min"], latch["w_max"])
+		latch["active_mark"].visible = active
+		latch["ghost_mark"].visible = not active
+
+
+func _try_activate_echo_latch() -> void:
+	if campaign_stage != "level_one":
+		return
+	var nearest: Dictionary = {}
+	var nearest_distance := 1.8
+	for latch in echo_latches:
+		if latch["activated"]:
+			continue
+		var distance: float = player.global_position.distance_to(latch["position"])
+		if distance < nearest_distance:
+			nearest = latch
+			nearest_distance = distance
+	if nearest.is_empty():
+		_show_notice("No unlit Echo Latch is close enough to tune.")
+		return
+	if not _w_intersects(nearest["w_min"], nearest["w_max"]):
+		_show_notice("The latch is only a ghost here. Shift until its mark resolves, then press F.")
+		return
+
+	nearest["activated"] = true
+	echo_latches_activated += 1
+	checkpoint_position = player.global_position
+	checkpoint_w = current_w
+	_sync_echo_latches()
+	if echo_latches_activated == 3:
+		latch_gate_collision.set_deferred("disabled", true)
+		latch_gate_visual.visible = false
+		_show_notice("The three notes align. The Chord Gate dissolves; the Ward has heard you.")
+	else:
+		_show_notice("%s tuned. %d of 3 Echo Latches answer." % [
+			nearest["name"], echo_latches_activated
+		])
+	_update_objective_hud()
+	_update_exit_visual()
+
+
+func _opening_briefing() -> String:
+	return LEVEL_ONE_BRIEFING if campaign_stage == "level_one" else OPENING_BRIEFING
+
+
+func _w_intersects(minimum_w: float, maximum_w: float) -> bool:
+	return current_w + PLAYER_W_HALF_WIDTH > minimum_w \
+		and current_w - PLAYER_W_HALF_WIDTH < maximum_w
+
+
+func _update_relics() -> void:
+	for relic in relics:
+		if relic["taken"] or not _w_intersects(relic["w_min"], relic["w_max"]):
+			continue
+		var target: Vector3 = relic["position"]
+		target.y = relic["holder"].position.y
+		if player.global_position.distance_to(target) > 1.25:
+			continue
+		relic["taken"] = true
+		relic["holder"].visible = false
+		if relic["optional"]:
+			specimens_collected += 1
+			if campaign_stage == "level_one":
+				_show_notice("The Ward's first voice recorded. Optional memory secured.")
+			else:
+				_show_notice("Curator's specimen catalogued. Optional objective complete.")
+		else:
+			relics_collected += 1
+			if relic["kind"] == "seal":
+				seals_collected += 1
+				_show_notice("Resonance seal recovered. %d of 2." % seals_collected)
+			elif relic["kind"] == "heart":
+				heart_stolen = true
+				_show_notice("The Heart answers with a fourth note. Find both resonance seals and wake the extraction fold.")
+			if relics_collected == 3:
+				_show_notice("All three relics resonate. The extraction fold is awake.")
+	_update_objective_hud()
+
+
+func _check_level_hints() -> void:
+	if campaign_stage == "level_one":
+		if player.global_position.x > 7.0 and not seen_vault_hint:
+			seen_vault_hint = true
+			_show_notice("LATCH I / RECOGNITION: the Familiar mark is a ghost until your slice reaches it. Shift into its band, then press F nearby.")
+		elif player.global_position.x > 16.5 and not seen_baffle_hint:
+			seen_baffle_hint = true
+			_show_notice("LATCH II / DISPLACEMENT: the stair changes depth and slice. Follow its offset landings. The baffle ahead blocks only high w; pass low or use its side channel.")
+		elif player.global_position.x > 19.8 and not seen_convergence_hint:
+			seen_convergence_hint = true
+			_show_notice("LATCH III / CONVERGENCE: reach the raised side perch in its middle slice, then tune toward w=6.7. The perch and mark share only a narrow overlap.")
+		elif player.global_position.x > 22.2 and not seen_latch_hint:
+			seen_latch_hint = true
+			_show_notice("THE CHORD GATE: tune three Echo Latches. Stand near each resolved mark and press F.")
+		elif player.global_position.x > 27.0 and not seen_bridge_hint:
+			seen_bridge_hint = true
+			_show_notice("ECHO BRIDGE: the low span ends before the raised exit. Jump clear from it, shift into high w midair, land on the upper span, then climb to the exit.")
+		return
+	if player.global_position.x > 13.0 and not seen_vault_hint:
+		seen_vault_hint = true
+		_show_notice("THE DOORLESS VAULT: your Seamfinder finds a gap in the wall at other w-slices. Slip through, then shift back inside.")
+	elif player.global_position.x > 22.0 and not seen_dome_hint:
+		seen_dome_hint = true
+		_show_notice("THE BELL'S THROAT: keep w near 4 to hold the sphere broad. Take the seal, then jump east onto the extraction landing before shifting again.")
+
+
+func _update_exit_visual() -> void:
+	if exit_active_visual == null:
+		return
+	var ready := (
+		echo_latches_activated == 3
+		if campaign_stage == "level_one"
+		else relics_collected == 3 and heart_stolen and seals_collected == 2
+	)
+	var in_exit_slice := _w_intersects(EXIT_W_MIN, EXIT_W_MAX)
+	exit_active_visual.visible = ready and in_exit_slice
+	exit_ghost_visual.visible = not exit_active_visual.visible
+
+
+func _check_extraction() -> void:
+	var player_center := player.global_position + Vector3(0, 0.85, 0)
+	if player_center.distance_to(exit_position + Vector3(0, 0.5, 0)) > 1.6:
+		return
+	if campaign_stage == "level_one" and echo_latches_activated < 3:
+		if notice_timer <= 0.0:
+			_show_notice("The Ward's exit is silent. Tune all three Echo Latches first.")
+		return
+	if campaign_stage == "prologue" and (
+		relics_collected < 3 or not heart_stolen or seals_collected < 2
+	):
+		if notice_timer <= 0.0:
+			_show_notice("Extraction locked. Steal the Folded Heart and recover both resonance seals.")
+		return
+	if not _w_intersects(EXIT_W_MIN, EXIT_W_MAX):
+		if notice_timer <= 0.0:
+			_show_notice("The fold is open, but not in this w-slice. Shift toward w=7.")
+		return
+	won = true
+	if campaign_stage == "prologue":
+		win_label.text = (
+			"THE BELL UNDER THE KEEP / PROLOGUE COMPLETE\n\n"
+			+ "You were hired to steal a jewel. The Folded Heart is instead one note "
+			+ "of a structure deliberately divided across w-slices. Its fourth note "
+			+ "reveals the Unwritten Ward: a whole district missing from every 3D map.\n\n"
+			+ "The client knew your Seamfinder could find it. Reuniting the other notes "
+			+ "may restore what was erased—or tear open routes no one can close. The "
+			+ "Heart has made your choice impossible to postpone.\n\n"
+			+ "Optional Curator specimens: %d / 1\n\n"
+			+ "Press Enter to descend into Level One: The Unwritten Ward."
+		) % specimens_collected
+	else:
+		win_label.text = (
+			"LEVEL ONE COMPLETE / THE WARD ANSWERS\n\n"
+			+ "The three notes opened a route the Keep's builders could not see. "
+			+ "The Ward is not empty: something on the other side has learned your name.\n\n"
+			+ "Optional memories: %d / 1\n\nPress R to explore again."
+		) % specimens_collected
+	win_panel.visible = true
+
+
+func _handle_fall_death() -> bool:
+	if player.global_position.y >= FALL_DEATH_Y:
+		return false
+	if campaign_stage == "level_one":
+		current_w = checkpoint_w
+		player.global_position = checkpoint_position
+		player.velocity = Vector3.ZERO
+		won = false
+		win_panel.visible = false
+		if latch_gate_collision != null:
+			latch_gate_collision.set_deferred("disabled", echo_latches_activated == 3)
+		if latch_gate_visual != null:
+			latch_gate_visual.visible = echo_latches_activated < 3
+		_sync_slice_objects()
+		_update_objective_hud()
+		_show_notice("The Ward returns you to the last tuned latch. Your progress is preserved.")
+		return true
+	_reset_demo()
+	_show_notice("You fell out of the museum. The heist restarts from the entrance.")
+	return true
+
+
+func _reset_demo() -> void:
+	current_w = 0.5
+	relics_collected = 0
+	seals_collected = 0
+	heart_stolen = false
+	specimens_collected = 0
+	echo_latches_activated = 0
+	won = false
+	seen_vault_hint = false
+	seen_dome_hint = false
+	seen_bridge_hint = false
+	seen_baffle_hint = false
+	seen_convergence_hint = false
+	seen_latch_hint = false
+	for relic in relics:
+		relic["taken"] = false
+		relic["holder"].visible = true
+	for latch in echo_latches:
+		latch["activated"] = false
+	if latch_gate_collision != null:
+		latch_gate_collision.set_deferred("disabled", false)
+	if latch_gate_visual != null:
+		latch_gate_visual.visible = true
+	player.global_position = Vector3(1.0, 0.02, 0.0)
+	player.velocity = Vector3.ZERO
+	checkpoint_position = player.global_position
+	checkpoint_w = current_w
+	win_panel.visible = false
+	notice_timer = 0.0
+	notice_label.visible = false
+	last_dome_slice = -100.0
+	_refresh_dome(true)
+	_sync_slice_objects()
+	_update_objective_hud()
+	_show_notice(_opening_briefing())
+
+
+func _make_material(
+	color: Color,
+	alpha: float,
+	lit: bool,
+	surface_texture: Texture2D = null
+) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(color.r, color.g, color.b, alpha)
+	material.albedo_texture = surface_texture
+	material.roughness = 0.58
+	if surface_texture != null:
+		material.uv1_triplanar = true
+		material.uv1_scale = Vector3(0.4, 0.4, 0.4)
+	if alpha < 1.0:
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	if not lit:
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	else:
+		material.emission_enabled = true
+		material.emission = color * 0.12
+	return material

@@ -1,0 +1,6555 @@
+extends Node3D
+
+const SLICE_BLOCK_SCRIPT := preload("res://slice_block.gd")
+const TACTICAL_MAP_SCRIPT := preload("res://tactical_map.gd")
+const FIELD_LOG_ROOT_META := "vesperglass_field_log"
+
+const GRAVITY := 22.0
+const JUMP_SPEED := 10.0
+const MOVE_SPEED := 7.0
+const W_SPEED := 4.2
+const PLAYER_W_HALF_WIDTH := 0.35
+const W_MIN := 0.35
+const W_MAX := 7.65
+const FALL_DEATH_Y := -12.0
+const CAMERA_PITCH_MIN := -1.25
+const CAMERA_PITCH_MAX := 1.25
+const CAMERA_TURN_SPEED := 0.0025
+const PRISM_PULSE_DURATION := 4.0
+const PRISM_SCAN_RANGE := 14.0
+const MAP_DISCOVERY_RADIUS := 4.5
+const MAP_STATION_USE_RANGE := 2.5
+const MAP_UPDATE_INTERVAL := 0.35
+const MAP_CELL_SIZE := 2.0
+const EXIT_W_MIN := 6.7
+const EXIT_W_MAX := 8.0
+const DOME_CENTER := Vector3(25.0, 0.0, 0.0)
+const DOME_W_CENTER := 4.0
+const DOME_RADIUS := 3.0
+const WARD_SWEEP_PERIOD := 5.2
+const WARD_SWEEP_REST_DURATION := 3.7
+const WARD_SWEEP_BOUNDS := AABB(Vector3(27.06, 0.0, -4.25), Vector3(0.48, 2.8, 8.5))
+
+const FLOOR_COLOR := Color("#253544")
+const PLATFORM_COLOR := Color("#344958")
+const PHASE_COLOR := Color("#317b82")
+const VAULT_COLOR := Color("#a44d62")
+const RELIC_COLOR := Color("#d9c99f")
+const KEEP_STONE_COLOR := Color("#b0c0c5")
+const KEEP_BRASS_COLOR := Color("#bd9b68")
+const SALTSTONE_TEXTURE_PATH := "res://assets/textures/saltstone_albedo.png"
+const SALTSTONE_NORMAL_PATH := "res://assets/textures/saltstone_normal.png"
+const SALTSTONE_ROUGH_PATH := "res://assets/textures/saltstone_rough.png"
+const MOSAIC_TEXTURE_PATH := "res://assets/textures/keep_mosaic_albedo.png"
+const MOSAIC_NORMAL_PATH := "res://assets/textures/keep_mosaic_normal.png"
+const MOSAIC_ROUGH_PATH := "res://assets/textures/keep_mosaic_rough.png"
+const VAULT_TEXTURE_PATH := "res://assets/textures/vault_enamel_albedo.png"
+const VAULT_NORMAL_PATH := "res://assets/textures/vault_enamel_normal.png"
+const VAULT_ROUGH_PATH := "res://assets/textures/vault_enamel_rough.png"
+const VAULT_METAL_PATH := "res://assets/textures/vault_enamel_metal.png"
+const BRASS_TEXTURE_PATH := "res://assets/textures/brass_albedo.png"
+const BRASS_NORMAL_PATH := "res://assets/textures/brass_normal.png"
+const BRASS_ROUGH_PATH := "res://assets/textures/brass_rough.png"
+const TIDE_NORMAL_PATH := "res://assets/textures/tide_normal.png"
+const SKY_TEXTURE_PATH := "res://assets/sky/vesperglass_sky.png"
+const STAINED_WINDOW_PATH := "res://assets/sprites/stained_window.png"
+const BANNER_TEXTURE_PATH := "res://assets/sprites/seam_banner.png"
+# The baked sky (tools/gen_sky.py) places its moon here; the DirectionalLight3D
+# is aimed from the same direction so light, shadows and sky always agree.
+const MOON_AZIMUTH_DEG := 130.0
+const MOON_ELEVATION_DEG := 34.0
+const AUDIO_DIRECTOR_SCRIPT := preload("res://audio_director.gd")
+const ORRERY_RECORDS := [
+	{
+		"title": "THE SURVEYOR'S FIRST ENTRY",
+		"body": "We set out to map the Keep and could not. Every survey disagreed by the width of a hand.\n\nMarenne proposed that we were not measuring one building, but one section of it. We laid a plank across the gap and found it would only bear us if we leaned the way the plank leaned: sideways, into nothing, into the fourth thing.\n\nThe plank moved when we did. That was the day we stopped calling it a mistake."
+	},
+	{
+		"title": "WHAT THE TIDE IS",
+		"body": "The tide does not rise in the sea. It rises in w.\n\nThe salt-stair stones drift because the whole Keep drifts, slowly, against the slice the sea was made to measure. Sailors call it luck when a landing holds. It is only timing.\n\nStand where the world will be, not where it is."
+	},
+	{
+		"title": "THE FOUR NOTES",
+		"body": "The bell was never cracked. It was divided: one note to each slice, so that no single slice could ring it.\n\nD to call the walls. F to open the way. A to name the door.\n\nAnd the fourth, E, the unresolved ninth, which cannot be struck, only answered. Whoever carries the fourth note was made to answer."
+	},
+	{
+		"title": "LEDGER, IN THE CLIENT'S HAND",
+		"body": "Engaged: one witness. Not a thief. A witness.\n\nThe Heart is not the price. She is the other half of its slice. If she reads this, the plan has already worked. If she does not, it was never meant for her.\n\nDo not let her learn what she is from the Keep. Let her find it herself. People keep what they find."
+	},
+	{
+		"title": "THE UNWRITTEN PAGE",
+		"body": "This page is blank.\n\nIt will not stay blank. Look at what turns above you: it has set itself to your slice. Every time you step sideways it turns with you.\n\nYou have spent this whole Keep thinking the walls moved. They never did. You did. The Keep is one thing, and you are the part of it that can walk."
+	}
+]
+const STORY_LINES := {
+	"p_open": [
+		["CLIENT", "Sera. Can you hear me? Good. The vault is east of the gallery. Touch nothing on the way."],
+		["SERA", "I never do."],
+		["CLIENT", "The partition ahead is a wall in one slice and nothing in another. Find where it ends."]
+	],
+	"p_shift": [
+		["SERA", "There. The wall didn't move. I did. I'm still not used to how that sounds."]
+	],
+	"p_wing": [
+		["CLIENT", "You're off the route. Nothing on my plans is out there."],
+		["SERA", "That's what makes it interesting. Somebody built a whole wing and left it off the map."]
+	],
+	"p_heart": [
+		["CLIENT", "You have it. Now the seals, and then out. The Heart will hum when you are close."],
+		["SERA", "It already is. A fourth note. Jewels don't hum."],
+		["CLIENT", "Don't ask it questions."]
+	],
+	"p_seals": [
+		["CLIENT", "Two seals. Get to the fold, Sera. The Keep is waking up."],
+		["SERA", "It was never asleep. It was waiting for someone who could stand in the right slice."]
+	],
+	"l1_open": [
+		["SERA", "A whole district, missing from every map. And the walls here are tuned to a bell."],
+		["CLIENT", "Tune the latches. Each one answers with a note. Do not try to hear the fourth."]
+	],
+	"l1_latch1": [
+		["SERA", "One note. Low, patient. Like something clearing its throat."]
+	],
+	"l1_gate": [
+		["SERA", "Three notes, and the gate opens. It was written to recognise the person who can finish the chord."],
+		["CLIENT", "Keep moving."]
+	],
+	"l2_open": [
+		["CLIENT", "The beacons mark the road. The stones that stay still are the lies."],
+		["SERA", "Everything out here is leaning. The whole causeway is tilted into w."]
+	],
+	"l2_isle": [
+		["SERA", "Solid ground that holds in every slice. Someone wanted travellers to rest here."]
+	],
+	"l2_under": [
+		["SERA", "A road under the road. Lanterns lit for people who haven't come back yet."]
+	],
+	"l3_open": [
+		["CLIENT", "The Index lists everything that was removed. Take the three folios. Do not read them."],
+		["SERA", "Of course you'd say that."]
+	],
+	"l3_folio": [
+		["SERA", "It lists me by name. Witness. Not thief. Witness."]
+	],
+	"l3_all": [
+		["CLIENT", "You have what I need. Come out of the Index, Sera."],
+		["SERA", "No. First I want to know what I'm a witness to."]
+	]
+}
+const BRIGHTNESS_META := "vesperglass_brightness"
+const BRIGHTNESS_STEP := 1.12
+const BRIGHTNESS_LIMIT := 4
+const MOON_SKY_SHADER := """
+shader_type sky;
+
+uniform sampler2D sky_texture : source_color, filter_linear, repeat_enable;
+uniform float moon_boost = 2.2;
+
+void sky() {
+	vec3 dir = normalize(EYEDIR);
+	float azimuth = atan(dir.x, -dir.z);
+	float polar = acos(clamp(dir.y, -1.0, 1.0));
+	vec2 uv = vec2(azimuth / TAU + 0.5, polar / PI);
+	vec3 col = textureLod(sky_texture, uv, 0.0).rgb;
+	float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+	col *= 1.0 + moon_boost * smoothstep(0.80, 0.93, luma);
+	COLOR = col;
+}
+"""
+const LIGHT_SHAFT_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled;
+
+uniform vec4 beam_color : source_color = vec4(0.45, 0.62, 0.82, 1.0);
+uniform float intensity = 0.07;
+
+void fragment() {
+	float facing = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	float along = clamp(UV.y, 0.0, 1.0);
+	float fade = pow(sin(PI * along), 0.8);
+	ALBEDO = beam_color.rgb * intensity * pow(facing, 1.8) * fade;
+	ALPHA = 1.0;
+}
+"""
+const ROSE_WINDOW_PATH := "res://assets/sprites/fourfold_rose.svg"
+const KEEP_BANNER_PATH := "res://assets/sprites/seam_banner.svg"
+const BELL_LEDGER_PATH := "res://assets/sprites/bell_ledger.svg"
+const OPENING_BRIEFING := (
+	"SERA VEY / JOB: lift the Folded Heart from Vesperglass Keep. "
+	+ "Your Seamfinder maps only the slice you occupy. The first gallery is quiet: "
+	+ "read the ghosted partition, then shift until the passage opens. G pulses the "
+	+ "Parallax Prism to tag nearby structures with their w-bands. T stores a slice; "
+	+ "C marks safe ground. M recalls explored space; find a survey console and press "
+	+ "N to download a full chart."
+)
+const LEVEL_ONE_BRIEFING := (
+	"LEVEL ONE: THE UNWRITTEN WARD. The Heart has opened a passage to the district "
+	+ "the Curator folded out of ordinary space. Three Echo Latches keep its exit sealed. "
+	+ "The Ward's routes do not agree with its maps; read the architecture and decide "
+	+ "which slice to trust. It remembers more than the plans admit."
+)
+const SALTBREAK_BRIEFING := (
+	"LEVEL TWO: THE SALTBREAK CAUSEWAY. The Ward opens onto a broken causeway above "
+	+ "the black tide. Reach the Outer Beacon, but do not assume the visible bridge is "
+	+ "the only road. The tide isle ahead is a safe place to gather your bearings."
+)
+const LEVEL_THREE_BRIEFING := (
+	"LEVEL THREE: THE DROWNED INDEX. The route below the Ward is a maze of catalogue walls "
+	+ "and tide-glass aisles. Recover three missing folios and reach the lower archive. "
+	+ "The Index Wardens patrol fixed w-slices. Being seen resets the descent, so study "
+	+ "their rhythms and the maze before committing. No weapons—only the Seamfinder, "
+	+ "Parallax Prism, patience, and a Seam Echo that may help if you can find it."
+)
+
+@export_enum("prologue", "level_one", "level_two", "level_three") var campaign_stage := "prologue"
+var slice_blocks: Array[SliceBlock] = []
+var relics: Array[Dictionary] = []
+var echo_latches: Array[Dictionary] = []
+var index_guards: Array[Dictionary] = []
+var player: CharacterBody3D
+var follow_camera: Camera3D
+var camera_yaw := -PI * 0.5
+var camera_pitch := -0.04
+var saltstone_texture: Texture2D
+var mosaic_texture: Texture2D
+var vault_texture: Texture2D
+var brass_texture: Texture2D
+var pbr_maps: Dictionary = {}
+var scene_environment: Environment
+var brightness_level := 0
+var audio: AudioDirector
+var story_seen: Dictionary = {}
+var story_queue: Array = []
+var story_active := false
+var story_elapsed := 0.0
+var story_duration := 0.0
+var story_clock := 0.0
+var story_panel: PanelContainer
+var story_speaker: Label
+var story_text: Label
+var reticle_root: Control
+var reticle_label: Label
+var reticle_parts: Array[ColorRect] = []
+var view_model_root: Node3D
+var view_bob := 0.0
+var records_read: Array[int] = []
+var record_layer: CanvasLayer
+var record_panel: PanelContainer
+var record_title: Label
+var record_body: Label
+var record_footer: Label
+var record_anchor := Vector3.ZERO
+var orrery_awakened := false
+var wing_zones: Array[Dictionary] = []
+var wing_checkpoint_set := false
+var wing_checkpoint_position := Vector3.ZERO
+var wing_checkpoint_w := 4.0
+var wing_last_zone := -1
+var dynamic_blocks: Array[SliceBlock] = []
+var dynamic_clock := 0.0
+var was_grounded := true
+var fall_peak_speed := 0.0
+var last_audio_w := 0.5
+var was_shifting := false
+var tide_materials: Array[StandardMaterial3D] = []
+var tide_scroll := Vector2.ZERO
+var light_shaft_shader: Shader
+var current_w := 0.5
+var relics_collected := 0
+var seals_collected := 0
+var heart_stolen := false
+var specimens_collected := 0
+var echo_latches_activated := 0
+var won := false
+
+var notice_label: Label
+var objective_label: Label
+var stage_label: Label
+var slice_label: Label
+var slice_status_label: Label
+var slice_bar: ProgressBar
+var prism_status_label: Label
+var prism_readout_label: Label
+var spool_status_label: Label
+var spool_readout_label: Label
+var anchor_status_label: Label
+var anchor_readout_label: Label
+var map_station_label: Label
+var map_panel: PanelContainer
+var tactical_map_view: Control
+var message_history_panel: PanelContainer
+var message_history_scroll: ScrollContainer
+var message_history_entries: VBoxContainer
+var win_panel: PanelContainer
+var win_label: Label
+var notice_text := ""
+var notice_timer := 0.0
+var notice_history: Array[String] = []
+var history_mouse_mode_before_open := Input.MOUSE_MODE_CAPTURED
+var blocked_notice_cooldown := 0.0
+var prism_pulse_timer := 0.0
+var prism_refresh_timer := 0.0
+var echo_spool_set := false
+var echo_spool_w := 0.0
+var phase_anchor_set := false
+var phase_anchor_position := Vector3.ZERO
+var phase_anchor_w := 0.0
+var phase_anchor_visual: Node3D
+var map_station_position := Vector3.ZERO
+var map_station_nearby := false
+var map_chart_downloaded := false
+var explored_map_cells: Dictionary = {}
+var map_update_timer := 0.0
+var seen_vault_hint := false
+var seen_dome_hint := false
+var seen_dome_revelation := false
+var seen_prologue_shift_hint := false
+var seen_prologue_gate_hint := false
+var seen_prologue_calibration_complete := false
+var seen_bridge_hint := false
+var seen_baffle_hint := false
+var seen_convergence_hint := false
+var seen_index_hint := false
+var seen_index_gate_hint := false
+var seen_saltbreak_span_hint := false
+var seen_saltbreak_checkpoint_hint := false
+var seen_saltbreak_beacon_hint := false
+var seen_saltbreak_upper_hint := false
+var seen_saltbreak_underwake_hint := false
+
+var dome_body: StaticBody3D
+var dome_mesh: MeshInstance3D
+var dome_collision: CollisionShape3D
+var dome_leadwork: Array[MeshInstance3D] = []
+var dome_story_inscriptions: Array[Label3D] = []
+var dome_leadwork_heights: Array[float] = [0.0, 0.0, 0.0]
+var dome_leadwork_scales: Array[float] = [1.0, 1.0, 1.0]
+var last_dome_slice := -100.0
+var latch_gate_collision: CollisionShape3D
+var latch_gate_visual: Node3D
+var seen_latch_hint := false
+var checkpoint_position := Vector3(1.0, 0.02, 0.0)
+var checkpoint_w := 0.5
+var saltbreak_checkpoint_activated := false
+var ward_sweep_collision: CollisionShape3D
+var ward_sweep_open_visual: Node3D
+var ward_sweep_active_visual: Node3D
+var ward_sweep_armed := false
+var ward_sweep_active := false
+var ward_sweep_clock := 0.0
+var seam_echo_holder: Node3D
+var seam_echo_available := false
+var seam_echo_active := false
+var seam_echo_timer := 0.0
+var seam_echo_position := Vector3.ZERO
+var seam_echo_w := 0.0
+var seam_echo_w_min := 0.0
+var seam_echo_w_max := 0.0
+var seam_echo_visual: Node3D
+var index_moving_gate: SliceBlock
+var index_moving_gate_bounds := AABB()
+var index_gate_clock := 0.0
+var character_arm_pivots: Array[Node3D] = []
+var character_leg_pivots: Array[Node3D] = []
+var character_motion_clock := 0.0
+var character_gait_weight := 0.0
+
+var exit_position := Vector3(30.5, 1.5, 0.0)
+var exit_active_visual: Node3D
+var exit_ghost_visual: Node3D
+
+
+func _ready() -> void:
+	var saved_messages: Variant = get_tree().root.get_meta(FIELD_LOG_ROOT_META, [])
+	if saved_messages is Array:
+		for message in saved_messages:
+			if message is String:
+				notice_history.append(message)
+	while notice_history.size() > 40:
+		notice_history.pop_front()
+	saltstone_texture = _load_environment_texture(SALTSTONE_TEXTURE_PATH)
+	mosaic_texture = _load_environment_texture(MOSAIC_TEXTURE_PATH)
+	vault_texture = _load_environment_texture(VAULT_TEXTURE_PATH)
+	brass_texture = _load_environment_texture(BRASS_TEXTURE_PATH)
+	_register_pbr(saltstone_texture, SALTSTONE_NORMAL_PATH, SALTSTONE_ROUGH_PATH, "", 0.4)
+	_register_pbr(mosaic_texture, MOSAIC_NORMAL_PATH, MOSAIC_ROUGH_PATH, "", 0.4)
+	_register_pbr(vault_texture, VAULT_NORMAL_PATH, VAULT_ROUGH_PATH, VAULT_METAL_PATH, 0.4)
+	_register_pbr(brass_texture, BRASS_NORMAL_PATH, BRASS_ROUGH_PATH, "", 1.2)
+	brightness_level = clampi(
+		int(get_tree().root.get_meta(BRIGHTNESS_META, 0)),
+		-BRIGHTNESS_LIMIT,
+		BRIGHTNESS_LIMIT
+	)
+	_build_environment()
+	audio = AUDIO_DIRECTOR_SCRIPT.new()
+	audio.name = "AudioDirector"
+	# Headless runs (tests) build the mixer and load sounds but stay silent.
+	audio.enabled = DisplayServer.get_name() != "headless"
+	add_child(audio)
+	audio.configure(campaign_stage)
+	_build_level()
+	_build_player()
+	_build_camera()
+	_build_hud()
+	_sync_slice_objects()
+	_refresh_tactical_map(0.0, true)
+	_update_map_station_status()
+	_update_objective_hud()
+	_show_notice(_opening_briefing())
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _physics_process(delta: float) -> void:
+	if (map_panel != null and map_panel.visible) \
+		or (message_history_panel != null and message_history_panel.visible):
+		if map_panel != null and map_panel.visible:
+			_refresh_tactical_map(delta)
+		_update_map_station_status()
+		_update_goggle_tool_readouts()
+		return
+	if won:
+		if notice_timer > 0.0:
+			notice_timer = maxf(0.0, notice_timer - delta)
+		return
+
+	blocked_notice_cooldown = maxf(0.0, blocked_notice_cooldown - delta)
+	notice_timer = maxf(0.0, notice_timer - delta)
+
+	var strafe := int(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT))
+	strafe -= int(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
+	var forward := int(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))
+	forward -= int(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))
+	var camera_forward := -follow_camera.global_basis.z
+	camera_forward.y = 0.0
+	camera_forward = camera_forward.normalized()
+	var camera_right := follow_camera.global_basis.x
+	camera_right.y = 0.0
+	camera_right = camera_right.normalized()
+	var move_direction := camera_right * float(strafe) + camera_forward * float(forward)
+	if move_direction.length() > 1.0:
+		move_direction = move_direction.normalized()
+
+	player.velocity.x = move_direction.x * MOVE_SPEED
+	player.velocity.z = move_direction.z * MOVE_SPEED
+	if player.is_on_floor():
+		if Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_J):
+			player.velocity.y = JUMP_SPEED
+	else:
+		player.velocity.y -= GRAVITY * delta
+
+	_try_shift_w(delta)
+	_step_dynamic_blocks(delta)
+	_sync_slice_objects()
+	_update_reticle()
+	_update_ward_sweep(delta)
+	player.move_and_slide()
+	_update_player_audio(delta)
+	if _handle_fall_death():
+		return
+	_update_saltbreak_checkpoint()
+	_update_wing_checkpoint()
+	_story_tick(delta)
+	_update_seam_echo(delta)
+	_update_seam_echo_pickup()
+	if _update_index_guards(delta):
+		return
+
+	_update_relics()
+	_update_dome_inscriptions()
+	_check_level_hints()
+	_check_extraction()
+	_update_camera(delta)
+	_update_parallax_prism(delta)
+	_update_goggle_tool_readouts()
+	_refresh_tactical_map(delta)
+	_update_map_station_status()
+	_update_objective_hud()
+
+
+func _process(delta: float) -> void:
+	if notice_timer <= 0.0 and not notice_text.is_empty():
+		notice_label.visible = false
+	_animate_atmosphere(delta)
+	_animate_view_model(delta)
+	if campaign_stage == "prologue" and player != null:
+		_update_record_prompts()
+	for ring_node in get_tree().get_nodes_in_group("ward_cross_ring"):
+		var cross_ring := ring_node as Node3D
+		if cross_ring != null:
+			cross_ring.rotate_y(delta * 0.12)
+			cross_ring.rotate_z(delta * 0.035)
+	for ripple_node in get_tree().get_nodes_in_group("keep_tide_ripple"):
+		var ripple := ripple_node as Node3D
+		if ripple != null:
+			ripple.rotate_y(delta * 0.025)
+	for relic in relics:
+		if relic["taken"]:
+			continue
+		var holder: Node3D = relic["holder"]
+		holder.rotate_y(delta * 1.2)
+		holder.position.y = relic["base_y"] + sin(Time.get_ticks_msec() * 0.0015 + relic["phase"]) * 0.12
+	_update_character_animation(delta)
+	if seam_echo_holder != null and not seam_echo_available:
+		seam_echo_holder.rotate_y(delta * 0.7)
+	if index_moving_gate != null:
+		index_gate_clock += delta
+		var offset := sin(index_gate_clock * 1.15) * 1.15
+		index_moving_gate.position.z = offset
+		var moving_bounds: AABB = index_moving_gate_bounds
+		moving_bounds.position.z += offset
+		index_moving_gate.spatial_bounds = moving_bounds
+
+
+func _animate_atmosphere(delta: float) -> void:
+	# Slow tide scroll
+	if not tide_materials.is_empty():
+		tide_scroll += Vector2(0.006, 0.0035) * delta
+		for tide_material in tide_materials:
+			tide_material.uv1_offset = Vector3(tide_scroll.x, tide_scroll.y, 0.0)
+	# Candle and lantern flicker (a sum of sines reads as a living flame)
+	var clock := Time.get_ticks_msec() * 0.001
+	for light_node in get_tree().get_nodes_in_group("flicker_light"):
+		var light := light_node as Light3D
+		if light == null:
+			continue
+		var base_energy: float = light.get_meta("base_energy", light.light_energy)
+		var phase: float = light.get_meta("flicker_phase", 0.0)
+		var amount: float = light.get_meta("flicker_amount", 0.1)
+		var wobble := (
+			sin(clock * 7.3 + phase) * 0.5
+			+ sin(clock * 13.1 + phase * 2.3) * 0.3
+			+ sin(clock * 3.1 + phase * 0.7) * 0.2
+		)
+		light.light_energy = base_energy * (1.0 + wobble * amount)
+	for orrery_node in get_tree().get_nodes_in_group("tesseract_orrery"):
+		_update_tesseract(orrery_node as Node3D, clock)
+	# The armillary's rings drift slowly about different axes
+	for ring_node in get_tree().get_nodes_in_group("armillary_ring"):
+		var ring := ring_node as Node3D
+		if ring != null:
+			var speed: float = ring.get_meta("spin_speed", 0.3)
+			ring.rotate_y(delta * speed)
+
+
+func _register_flicker(light: Light3D, amount: float = 0.1) -> void:
+	light.add_to_group("flicker_light")
+	light.set_meta("base_energy", light.light_energy)
+	light.set_meta("flicker_amount", amount)
+	light.set_meta("flicker_phase", float(get_child_count() % 17) * 0.9 + light.position.x * 0.37)
+
+
+func _adjust_brightness(step: int) -> void:
+	brightness_level = clampi(brightness_level + step, -BRIGHTNESS_LIMIT, BRIGHTNESS_LIMIT)
+	get_tree().root.set_meta(BRIGHTNESS_META, brightness_level)
+	if scene_environment != null:
+		scene_environment.tonemap_exposure = pow(BRIGHTNESS_STEP, float(brightness_level))
+	_show_notice("BRIGHTNESS  %+d   ( [ darker   ] brighter )" % brightness_level, 2.0)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not event is InputEventKey or not event.pressed or event.echo:
+		return
+	if message_history_panel != null and message_history_panel.visible:
+		if event.keycode == KEY_ESCAPE or event.keycode == KEY_H:
+			_toggle_message_history()
+		return
+	if map_panel != null and map_panel.visible \
+		and event.keycode != KEY_ESCAPE \
+		and event.keycode != KEY_M \
+		and event.keycode != KEY_H:
+		return
+	if event.keycode == KEY_ESCAPE:
+		if record_panel != null and record_panel.visible:
+			_close_record()
+		elif map_panel != null and map_panel.visible:
+			_toggle_tactical_map()
+		elif Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		else:
+			get_tree().quit()
+	elif event.keycode == KEY_BRACKETLEFT:
+		_adjust_brightness(-1)
+	elif event.keycode == KEY_BRACKETRIGHT:
+		_adjust_brightness(1)
+	elif event.keycode == KEY_G and not won:
+		_pulse_parallax_prism()
+	elif event.keycode == KEY_M and not won:
+		_toggle_tactical_map()
+	elif event.keycode == KEY_H:
+		_toggle_message_history()
+	elif event.keycode == KEY_N and not won:
+		_download_local_map()
+	elif event.keycode == KEY_T and not won:
+		_record_echo_spool()
+	elif event.keycode == KEY_BACKSPACE and echo_spool_set:
+		_clear_echo_spool()
+	elif event.keycode == KEY_C and not won:
+		_place_phase_anchor()
+	elif event.keycode == KEY_R:
+		_reset_demo()
+	elif event.keycode == KEY_F and campaign_stage == "level_one" and not won:
+		_try_activate_echo_latch()
+	elif event.keycode == KEY_F and campaign_stage == "level_three" and not won:
+		_use_seam_echo()
+	elif event.keycode == KEY_F and campaign_stage == "prologue" and not won:
+		_try_read_record()
+	elif (
+		won
+		and campaign_stage == "prologue"
+		and (event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER)
+	):
+		var error := get_tree().change_scene_to_file("res://level_one.tscn")
+		if error != OK:
+			push_error("Could not start Level One: %s" % error_string(error))
+	elif (
+		won
+		and campaign_stage == "level_one"
+		and (event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER)
+	):
+		var error := get_tree().change_scene_to_file("res://level_two.tscn")
+		if error != OK:
+			push_error("Could not start the Saltbreak Causeway: %s" % error_string(error))
+	elif (
+		won
+		and campaign_stage == "level_two"
+		and (event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER)
+	):
+		var error := get_tree().change_scene_to_file("res://level_three.tscn")
+		if error != OK:
+			push_error("Could not start Level Three: %s" % error_string(error))
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed \
+			and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE \
+			and (message_history_panel == null or not message_history_panel.visible) \
+			and (map_panel == null or not map_panel.visible):
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			get_viewport().set_input_as_handled()
+	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		camera_yaw = wrapf(camera_yaw - event.relative.x * CAMERA_TURN_SPEED, -PI, PI)
+		camera_pitch = clampf(
+			camera_pitch - event.relative.y * CAMERA_TURN_SPEED,
+			CAMERA_PITCH_MIN,
+			CAMERA_PITCH_MAX
+		)
+		_update_camera(0.0)
+		get_viewport().set_input_as_handled()
+
+
+func _build_environment() -> void:
+	var drowned_index := campaign_stage == "level_three"
+	var world_environment := WorldEnvironment.new()
+	world_environment.name = "WorldEnvironment"
+	var environment := Environment.new()
+	if drowned_index:
+		environment.background_mode = Environment.BG_COLOR
+		environment.background_color = Color("#0b151b")
+	else:
+		environment.background_mode = Environment.BG_SKY
+		environment.sky = _make_moon_sky()
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color("#4d6a74") if drowned_index else Color("#5b7b94")
+	environment.ambient_light_energy = 1.1 if drowned_index else 1.5
+
+	# Filmic grade, bloom and atmosphere: the difference between a prototype
+	# and something that reads like a lit game scene.
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.tonemap_exposure = pow(BRIGHTNESS_STEP, float(brightness_level))
+	# Headroom so bright things roll off to colour instead of clipping to white.
+	environment.tonemap_white = 5.0
+	environment.glow_enabled = true
+	environment.glow_intensity = 0.55
+	environment.glow_strength = 0.85
+	environment.glow_bloom = 0.0
+	environment.glow_hdr_threshold = 1.25
+	environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	environment.adjustment_enabled = true
+	environment.adjustment_contrast = 1.06
+	environment.adjustment_saturation = 1.08
+	environment.fog_enabled = true
+	environment.fog_light_color = Color("#14262d") if drowned_index else Color("#1f3a47")
+	environment.fog_density = 0.011 if drowned_index else 0.0075
+	# Fog defaults to fully covering the sky, which flattens it to one colour.
+	environment.fog_sky_affect = 0.0
+	scene_environment = environment
+	world_environment.environment = environment
+	add_child(world_environment)
+
+	var sunlight := DirectionalLight3D.new()
+	sunlight.name = "Moonlight"
+	if drowned_index:
+		sunlight.rotation_degrees = Vector3(-66.0, -18.0, 0.0)
+		sunlight.light_color = Color("#8fb4c0")
+		sunlight.light_energy = 0.8
+	else:
+		sunlight.basis = Basis.looking_at(-_moon_direction(), Vector3.UP)
+		sunlight.light_color = Color("#a9c3e8")
+		sunlight.light_energy = 1.3
+	sunlight.shadow_enabled = true
+	sunlight.directional_shadow_max_distance = 80.0
+	add_child(sunlight)
+
+	var fill_light := OmniLight3D.new()
+	fill_light.name = "Tidal fill"
+	fill_light.position = Vector3(26.0, 9.0, 0.0) if drowned_index \
+		else Vector3(15.0, 12.0, 0.0)
+	fill_light.light_color = Color("#397f87") if drowned_index else Color("#317b82")
+	fill_light.light_energy = 0.45 if drowned_index else 0.6
+	fill_light.omni_range = 58.0 if drowned_index else 38.0
+	add_child(fill_light)
+	if drowned_index:
+		_build_drowned_index_environment()
+	else:
+		_build_keep_exterior()
+
+
+func _moon_direction() -> Vector3:
+	var azimuth := deg_to_rad(MOON_AZIMUTH_DEG)
+	var elevation := deg_to_rad(MOON_ELEVATION_DEG)
+	return Vector3(
+		sin(azimuth) * cos(elevation),
+		sin(elevation),
+		-cos(azimuth) * cos(elevation)
+	)
+
+
+func _make_moon_sky() -> Sky:
+	var sky := Sky.new()
+	var texture := _load_optional_texture(SKY_TEXTURE_PATH)
+	if texture == null:
+		# Fallback if the baked panorama is missing: the original dusk gradient.
+		var fallback := ProceduralSkyMaterial.new()
+		fallback.sky_top_color = Color("#111c29")
+		fallback.sky_horizon_color = Color("#344958")
+		fallback.ground_bottom_color = Color("#111c29")
+		fallback.ground_horizon_color = Color("#253544")
+		sky.sky_material = fallback
+		return sky
+	var shader := Shader.new()
+	shader.code = MOON_SKY_SHADER
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	material.set_shader_parameter("sky_texture", texture)
+	sky.sky_material = material
+	return sky
+
+
+func _build_drowned_index_environment() -> void:
+	var cavern := Node3D.new()
+	cavern.name = "Drowned Index Depth"
+	add_child(cavern)
+	var deep_stone := _make_material(Color("#1b292e"), 1.0, true, saltstone_texture)
+	var edge_stone := _make_material(Color("#26383b"), 1.0, true)
+	var brass := _make_material(Color("#77694f"), 1.0, true)
+	var tide := StandardMaterial3D.new()
+	tide.albedo_color = Color("#0c1d23")
+	tide.metallic = 0.34
+	tide.roughness = 0.2
+	var tide_normal := _load_optional_texture(TIDE_NORMAL_PATH)
+	if tide_normal != null:
+		tide.normal_enabled = true
+		tide.normal_texture = tide_normal
+		tide.normal_scale = 0.6
+		tide.uv1_scale = Vector3(9.0, 5.0, 1.0)
+		tide.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		tide_materials.append(tide)
+
+	var water := PlaneMesh.new()
+	water.size = Vector2(90.0, 46.0)
+	var waterline := MeshInstance3D.new()
+	waterline.name = "Blackwater below the stacks"
+	waterline.mesh = water
+	waterline.position = Vector3(26.0, -2.1, 0.0)
+	waterline.material_override = tide
+	waterline.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cavern.add_child(waterline)
+
+	_add_visual_box(cavern, Vector3(26.0, 12.1, 0.0),
+		Vector3(74.0, 0.8, 34.0), deep_stone)
+	for side in [-1.0, 1.0]:
+		_add_visual_box(cavern, Vector3(26.0, 5.4, side * 13.2),
+			Vector3(74.0, 13.6, 0.8), deep_stone)
+		_add_visual_box(cavern, Vector3(26.0, 0.9, side * 12.72),
+			Vector3(70.0, 0.3, 0.16), brass)
+	for end_x in [-10.5, 62.5]:
+		_add_visual_box(cavern, Vector3(end_x, 5.4, 0.0),
+			Vector3(0.8, 13.6, 26.4), deep_stone)
+
+	for x in [-5.0, 3.0, 11.0, 19.0, 27.0, 35.0, 43.0, 51.0, 59.0]:
+		for side in [-1.0, 1.0]:
+			_add_visual_box(cavern, Vector3(x, 5.25, side * 12.55),
+				Vector3(1.25, 10.5, 1.1), edge_stone)
+			_add_visual_box(cavern, Vector3(x, 10.7, side * 12.55),
+				Vector3(1.75, 0.38, 1.55), brass)
+
+	for index in range(13):
+		var x := -7.0 + float(index) * 5.5
+		var tooth := CylinderMesh.new()
+		tooth.top_radius = 0.0
+		tooth.bottom_radius = 0.48 + float(index % 3) * 0.16
+		tooth.height = 1.7 + float(index % 4) * 0.5
+		tooth.radial_segments = 5
+		_add_mesh_instance(cavern, tooth,
+			Vector3(x, 10.7 - tooth.height * 0.5, -9.5 if index % 2 == 0 else 9.5),
+			edge_stone)
+
+
+func _build_keep_exterior() -> void:
+	var exterior := Node3D.new()
+	exterior.name = "Tidal Keep Exterior"
+	add_child(exterior)
+
+	var water := PlaneMesh.new()
+	water.size = Vector2(500.0, 500.0)
+	var water_material := StandardMaterial3D.new()
+	water_material.albedo_color = Color("#0a1925")
+	water_material.metallic = 0.0
+	water_material.roughness = 0.14
+	var tide_normal := _load_optional_texture(TIDE_NORMAL_PATH)
+	if tide_normal != null:
+		# A glossy, slowly moving swell that mirrors the moonlit sky.
+		water_material.normal_enabled = true
+		water_material.normal_texture = tide_normal
+		water_material.normal_scale = 0.75
+		water_material.uv1_scale = Vector3(64.0, 64.0, 1.0)
+		water_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		tide_materials.append(water_material)
+	var sea := MeshInstance3D.new()
+	sea.name = "Black tide"
+	sea.mesh = water
+	var tide_level := -7.2 if campaign_stage == "level_two" else -13.5
+	sea.position = Vector3(15.0, tide_level, 0.0)
+	sea.material_override = water_material
+	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	exterior.add_child(sea)
+
+	var stone := _make_material(Color("#202f39"), 1.0, true, saltstone_texture)
+	var trim := _make_material(KEEP_BRASS_COLOR, 1.0, true)
+	var pier_positions := [1.2, 7.0, 12.5, 18.0, 23.5, 29.0, 34.0]
+	for side in [-1, 1]:
+		for pier_x in pier_positions:
+			_add_visual_box(exterior,
+				Vector3(pier_x, -5.1, float(side) * 6.35),
+				Vector3(0.72, 9.0, 0.82), stone)
+			_add_visual_box(exterior,
+				Vector3(pier_x, -0.68, float(side) * 6.35),
+				Vector3(1.05, 0.22, 1.12), trim)
+		for index in range(pier_positions.size() - 1):
+			var arch_bay := Node3D.new()
+			arch_bay.name = "Seaward pointed buttress arch"
+			arch_bay.position = Vector3(
+				(float(pier_positions[index]) + float(pier_positions[index + 1])) * 0.5,
+				-9.45,
+				float(side) * 6.35
+			)
+			arch_bay.rotation.y = PI * 0.5
+			arch_bay.add_to_group("keep_exterior_arch")
+			exterior.add_child(arch_bay)
+			_add_pointed_arch(
+				arch_bay,
+				Vector3.ZERO,
+				float(pier_positions[index + 1]) - float(pier_positions[index]) - 0.48,
+				8.9,
+				0.62,
+				stone
+			)
+			_add_visual_box(arch_bay, Vector3(0.0, 8.65, 0.0),
+				Vector3(0.82, 0.28,
+					float(pier_positions[index + 1]) - float(pier_positions[index]) - 0.48),
+				stone)
+
+	var ripple_material := _make_material(Color(0.18, 0.42, 0.47, 0.22), 0.34, true)
+	ripple_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	for tower_position in [
+		Vector3(-10.0, 0.0, -21.0),
+		Vector3(11.0, 0.0, -25.0),
+		Vector3(36.0, 0.0, -20.0),
+		Vector3(-7.0, 0.0, 20.0),
+		Vector3(30.0, 0.0, 23.0)
+	]:
+		_add_tide_tower(exterior, tower_position, stone, trim)
+		var reflection := Node3D.new()
+		reflection.name = "Tidal reflection ripples"
+		reflection.position = Vector3(tower_position.x, tide_level + 0.08, tower_position.z)
+		reflection.add_to_group("keep_tide_ripple")
+		exterior.add_child(reflection)
+		for radius in [1.4, 2.25, 3.1]:
+			var ripple_mesh := TorusMesh.new()
+			ripple_mesh.inner_radius = radius - 0.025
+			ripple_mesh.outer_radius = radius
+			ripple_mesh.rings = 24
+			ripple_mesh.ring_segments = 8
+			var ripple := _add_mesh_instance(
+				reflection, ripple_mesh, Vector3.ZERO, ripple_material,
+				Vector3(PI * 0.5, 0.0, 0.0)
+			)
+			ripple.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	_build_farshore_vista(exterior, stone, trim)
+
+
+func _build_farshore_vista(parent: Node3D, stone: Material, trim: Material) -> void:
+	var vista := Node3D.new()
+	vista.name = "Farshore Archipelago"
+	parent.add_child(vista)
+
+	var cliff_stone := _make_material(Color("#192832"), 1.0, true)
+	var cliff_shelf := _make_material(Color("#263940"), 1.0, true)
+	var ruin_stone := _make_material(Color("#33434a"), 1.0, true)
+	var tide_glass := _make_material(Color(0.20, 0.47, 0.49, 0.38), 0.3, true)
+	tide_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+
+	_add_farshore_island(vista, "The Bellward Crown", Vector3(-22.0, 0.0, -30.0),
+		14.0, 9.5, 7, 10.0, cliff_stone, cliff_shelf, ruin_stone, trim, Color("#d9b477"))
+	_add_farshore_island(vista, "The Sable Reach", Vector3(14.0, 0.0, -47.0),
+		17.0, 10.5, 8, 15.0, cliff_stone, cliff_shelf, ruin_stone, trim, Color("#72b5ad"))
+	_add_farshore_island(vista, "The Broken Quays", Vector3(53.0, 0.0, -30.0),
+		13.0, 9.0, 7, 0.0, cliff_stone, cliff_shelf, ruin_stone, trim, Color("#d9b477"))
+	_add_farshore_island(vista, "The Lantern March", Vector3(68.0, 0.0, 8.0),
+		15.0, 10.0, 8, 12.0, cliff_stone, cliff_shelf, ruin_stone, trim, Color("#d9b477"))
+	_add_farshore_island(vista, "The Outer Reliquary", Vector3(43.0, 0.0, 47.0),
+		17.0, 12.0, 8, 17.0, cliff_stone, cliff_shelf, ruin_stone, trim, Color("#72b5ad"))
+	_add_farshore_island(vista, "The Salt Orchard", Vector3(5.0, 0.0, 54.0),
+		13.0, 9.5, 7, 0.0, cliff_stone, cliff_shelf, ruin_stone, trim, Color("#d9b477"))
+	_add_farshore_island(vista, "The Unwritten Shoal", Vector3(-29.0, 0.0, 31.0),
+		15.0, 11.0, 8, 13.0, cliff_stone, cliff_shelf, ruin_stone, trim, Color("#d9b477"))
+
+	_add_farshore_causeway(vista, Vector3(-22.0, 0.0, -30.0),
+		Vector3(14.0, 0.0, -47.0), stone, trim)
+	_add_farshore_causeway(vista, Vector3(14.0, 0.0, -47.0),
+		Vector3(53.0, 0.0, -30.0), stone, trim)
+	_add_farshore_causeway(vista, Vector3(-29.0, 0.0, 31.0),
+		Vector3(5.0, 0.0, 54.0), stone, trim)
+	_add_farshore_causeway(vista, Vector3(5.0, 0.0, 54.0),
+		Vector3(43.0, 0.0, 47.0), stone, trim)
+
+	for side in [-1.0, 1.0]:
+		for span_index in range(5):
+			var breakwater := Node3D.new()
+			breakwater.name = "Far breakwater pointed arcade"
+			breakwater.position = Vector3(-20.0 + float(span_index) * 20.0, -8.2,
+				side * 68.0)
+			breakwater.rotation.y = PI * 0.5
+			breakwater.add_to_group("farshore_breakwater")
+			vista.add_child(breakwater)
+			_add_pointed_arch(breakwater, Vector3.ZERO, 19.0, 9.0, 1.0, cliff_shelf)
+			_add_visual_box(breakwater, Vector3(0.0, 8.78, 0.0),
+				Vector3(1.3, 0.35, 18.5), stone)
+			for end in [-1.0, 1.0]:
+				_add_visual_box(breakwater, Vector3(0.0, 8.2, end * 8.9),
+					Vector3(1.6, 1.25, 0.75), trim)
+			_disable_decorative_shadows(breakwater)
+
+	_disable_decorative_shadows(vista)
+
+
+func _add_farshore_island(
+	parent: Node3D,
+	island_name: String,
+	position_3d: Vector3,
+	radius: float,
+	cliff_height: float,
+	radial_segments: int,
+	beacon_height: float,
+	cliff_material: Material,
+	shelf_material: Material,
+	ruin_material: Material,
+	trim: Material,
+	beacon_color: Color
+) -> void:
+	var island := Node3D.new()
+	island.name = island_name
+	island.position = Vector3(position_3d.x, -13.35, position_3d.z)
+	island.add_to_group("farshore_island")
+	parent.add_child(island)
+
+	var cliff := CylinderMesh.new()
+	cliff.top_radius = radius * 0.66
+	cliff.bottom_radius = radius
+	cliff.height = cliff_height
+	cliff.radial_segments = radial_segments
+	_add_mesh_instance(island, cliff, Vector3(0.0, cliff_height * 0.5, 0.0), cliff_material)
+
+	var shelf := CylinderMesh.new()
+	shelf.top_radius = radius * 0.68
+	shelf.bottom_radius = radius * 0.79
+	shelf.height = 0.58
+	shelf.radial_segments = radial_segments
+	_add_mesh_instance(island, shelf, Vector3(0.0, cliff_height * 0.33, 0.0), shelf_material)
+
+	var crown := CylinderMesh.new()
+	crown.top_radius = radius * 0.65
+	crown.bottom_radius = radius * 0.73
+	crown.height = 0.72
+	crown.radial_segments = radial_segments
+	_add_mesh_instance(
+		island, crown, Vector3(0.0, cliff_height - 0.16, 0.0), shelf_material
+	)
+
+	var tide_seam := TorusMesh.new()
+	tide_seam.inner_radius = radius * 0.84
+	tide_seam.outer_radius = radius * 0.88
+	tide_seam.rings = 32
+	tide_seam.ring_segments = 8
+	var seam_instance := _add_mesh_instance(
+		island, tide_seam, Vector3(0.0, 0.08, 0.0), trim
+	)
+	seam_instance.material_override = _make_material(Color("#4b8c8c"), 0.48, true)
+	seam_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	for building_index in range(5):
+		var angle := TAU * float(building_index) / 5.0 + 0.26
+		var building_height := 1.8 + float(building_index % 3) * 0.52
+		var building_radius := radius * (0.25 + float(building_index % 2) * 0.12)
+		var building_width := radius * 0.11
+		var building_position := Vector3(
+			cos(angle) * building_radius,
+			cliff_height + building_height * 0.5,
+			sin(angle) * building_radius
+		)
+		_add_visual_box(island, building_position,
+			Vector3(building_width, building_height, building_width * 1.1), ruin_material,
+			Vector3(0.0, -angle, 0.0))
+		_add_visual_box(island, building_position + Vector3(0.0, building_height * 0.5, 0.0),
+			Vector3(building_width * 1.22, 0.16, building_width * 1.22), trim,
+			Vector3(0.0, -angle, 0.0))
+
+	if beacon_height > 0.0:
+		_add_farshore_beacon(island, cliff_height + 0.18, beacon_height, beacon_color,
+			shelf_material, trim)
+	_disable_decorative_shadows(island)
+
+
+func _add_farshore_beacon(
+	parent: Node3D,
+	base_y: float,
+	beacon_height: float,
+	beacon_color: Color,
+	stone: Material,
+	trim: Material
+) -> void:
+	var beacon := Node3D.new()
+	beacon.name = "Farshore tide beacon"
+	beacon.position.y = base_y
+	beacon.add_to_group("farshore_beacon")
+	parent.add_child(beacon)
+
+	var body_height := beacon_height - 4.0
+	var footing := CylinderMesh.new()
+	footing.top_radius = 1.18
+	footing.bottom_radius = 1.55
+	footing.height = 0.72
+	footing.radial_segments = 8
+	_add_mesh_instance(beacon, footing, Vector3(0.0, 0.36, 0.0), trim)
+
+	var shaft := CylinderMesh.new()
+	shaft.top_radius = 0.7
+	shaft.bottom_radius = 1.12
+	shaft.height = body_height
+	shaft.radial_segments = 8
+	_add_mesh_instance(beacon, shaft, Vector3(0.0, 0.72 + body_height * 0.5, 0.0), stone)
+
+	var chamber_material := StandardMaterial3D.new()
+	chamber_material.albedo_color = Color(beacon_color.r, beacon_color.g, beacon_color.b, 0.48)
+	chamber_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	chamber_material.emission_enabled = true
+	chamber_material.emission = beacon_color
+	chamber_material.emission_energy_multiplier = 0.65
+	var chamber := CylinderMesh.new()
+	chamber.top_radius = 1.0
+	chamber.bottom_radius = 1.12
+	chamber.height = 1.5
+	chamber.radial_segments = 8
+	_add_mesh_instance(
+		beacon, chamber, Vector3(0.0, body_height + 1.5, 0.0), chamber_material
+	)
+
+	var crown := CylinderMesh.new()
+	crown.top_radius = 0.0
+	crown.bottom_radius = 1.5
+	crown.height = 1.8
+	crown.radial_segments = 8
+	_add_mesh_instance(
+		beacon, crown, Vector3(0.0, body_height + 3.15, 0.0), stone
+	)
+
+	var light_material := StandardMaterial3D.new()
+	light_material.albedo_color = beacon_color
+	light_material.emission_enabled = true
+	light_material.emission = beacon_color
+	light_material.emission_energy_multiplier = 1.8
+	var lantern_glow := SphereMesh.new()
+	lantern_glow.radius = 0.32
+	lantern_glow.height = 0.64
+	_add_mesh_instance(
+		beacon, lantern_glow, Vector3(0.0, body_height + 1.5, 0.0), light_material
+	)
+	_add_visual_box(beacon, Vector3(0.0, body_height + 4.1, 0.0),
+		Vector3(0.12, 0.82, 0.12), trim)
+	_disable_decorative_shadows(beacon)
+
+
+func _add_farshore_causeway(
+	parent: Node3D,
+	start: Vector3,
+	finish: Vector3,
+	stone: Material,
+	trim: Material
+) -> void:
+	var causeway := Node3D.new()
+	causeway.name = "Farshore lantern causeway"
+	causeway.add_to_group("farshore_causeway")
+	var span := finish - start
+	var length := Vector2(span.x, span.z).length()
+	causeway.position = Vector3((start.x + finish.x) * 0.5, -2.3,
+		(start.z + finish.z) * 0.5)
+	causeway.rotation.y = atan2(-span.z, span.x)
+	parent.add_child(causeway)
+
+	_add_visual_box(causeway, Vector3.ZERO, Vector3(length, 0.38, 1.9), stone)
+	for side in [-1.0, 1.0]:
+		_add_visual_box(causeway, Vector3(0.0, 0.42, side * 0.84),
+			Vector3(length, 0.56, 0.16), stone)
+		_add_visual_box(causeway, Vector3(0.0, 0.72, side * 0.84),
+			Vector3(length, 0.08, 0.2), trim)
+
+	var support_count := maxi(2, roundi(length / 9.0))
+	for support_index in range(1, support_count):
+		var arch := Node3D.new()
+		arch.name = "Causeway pointed support"
+		arch.position = Vector3(
+			- length * 0.5 + length * float(support_index) / float(support_count),
+			0.0,
+			0.0
+		)
+		arch.rotation.y = PI * 0.5
+		causeway.add_child(arch)
+		_add_pointed_arch(arch, Vector3(0.0, -2.0, 0.0), 2.2, 2.0, 0.52, stone)
+	_disable_decorative_shadows(causeway)
+
+
+func _disable_decorative_shadows(parent: Node) -> void:
+	for instance in parent.find_children("*", "GeometryInstance3D", true, false):
+		var geometry := instance as GeometryInstance3D
+		if geometry != null:
+			geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _add_tide_tower(parent: Node3D, position_3d: Vector3, stone: Material, trim: Material) -> void:
+	var tower := Node3D.new()
+	tower.name = "Tide-battered watchtower"
+	tower.position = position_3d
+	tower.add_to_group("keep_exterior_tower")
+	parent.add_child(tower)
+
+	var footing := CylinderMesh.new()
+	footing.top_radius = 1.7
+	footing.bottom_radius = 2.25
+	footing.height = 1.2
+	_add_mesh_instance(tower, footing, Vector3(0.0, -12.4, 0.0), stone)
+	var shaft := CylinderMesh.new()
+	shaft.top_radius = 1.15
+	shaft.bottom_radius = 1.7
+	shaft.height = 16.0
+	shaft.radial_segments = 8
+	_add_mesh_instance(tower, shaft, Vector3(0.0, -4.0, 0.0), stone)
+	var coping := CylinderMesh.new()
+	coping.top_radius = 1.42
+	coping.bottom_radius = 1.3
+	coping.height = 0.35
+	_add_mesh_instance(tower, coping, Vector3(0.0, 4.0, 0.0), trim)
+	var roof := CylinderMesh.new()
+	roof.top_radius = 0.0
+	roof.bottom_radius = 1.45
+	roof.height = 2.4
+	roof.radial_segments = 8
+	_add_mesh_instance(tower, roof, Vector3(0.0, 5.35, 0.0), stone)
+	_add_visual_box(tower, Vector3(0.0, 6.7, 0.0),
+		Vector3(0.12, 0.55, 0.12), trim)
+	var window_shadow := _make_material(Color("#101720"), 1.0, true)
+	for direction in [
+		Vector3(0.0, 0.0, 1.0),
+		Vector3(0.0, 0.0, -1.0),
+		Vector3(1.0, 0.0, 0.0),
+		Vector3(-1.0, 0.0, 0.0)
+	]:
+		var window_position: Vector3 = direction * 1.17
+		window_position.y = 0.65
+		var lancet := _add_visual_box(
+			tower, window_position, Vector3(0.16, 1.25, 0.075), window_shadow
+		)
+		lancet.add_to_group("keep_tower_window")
+		var sill := _add_visual_box(
+			tower, window_position + Vector3(0.0, -0.66, 0.0),
+			Vector3(0.34, 0.1, 0.16), trim
+		)
+		sill.add_to_group("keep_tower_detail")
+
+	var balcony := TorusMesh.new()
+	balcony.inner_radius = 1.24
+	balcony.outer_radius = 1.36
+	balcony.rings = 24
+	balcony.ring_segments = 8
+	_add_mesh_instance(
+		tower, balcony, Vector3(0.0, 3.25, 0.0), trim, Vector3(PI * 0.5, 0.0, 0.0)
+	)
+	for index in range(8):
+		var angle := TAU * float(index) / 8.0
+		var merlon := _add_visual_box(
+			tower,
+			Vector3(cos(angle) * 1.3, 3.52, sin(angle) * 1.3),
+			Vector3(0.34, 0.48, 0.34),
+			stone,
+			Vector3(0.0, -angle, 0.0)
+		)
+		merlon.add_to_group("keep_tower_detail")
+
+	for direction in [
+		Vector3(0.0, 0.0, 1.0),
+		Vector3(0.0, 0.0, -1.0),
+		Vector3(1.0, 0.0, 0.0),
+		Vector3(-1.0, 0.0, 0.0)
+	]:
+		var buttress := _add_visual_box(
+			tower, direction * 1.27 + Vector3(0.0, -5.0, 0.0),
+			Vector3(0.48, 13.0, 0.28), stone
+		)
+		buttress.add_to_group("keep_tower_detail")
+
+
+func _build_level() -> void:
+	if campaign_stage == "level_three":
+		_build_level_three()
+		_add_map_station(Vector3(2.0, 0.0, 3.8))
+		return
+	if campaign_stage == "level_two":
+		_build_saltbreak()
+		_add_map_station(Vector3(2.0, 0.0, 3.8))
+		return
+	if campaign_stage == "level_one":
+		_build_level_one()
+		_add_map_station(Vector3(2.0, 0.0, 3.8))
+		return
+
+	_add_block("Entry gallery floor", Vector3(6.5, -0.4, 0), Vector3(16.0, 0.8, 11),
+		0.0, 8.0, FLOOR_COLOR, mosaic_texture)
+	_add_block("Vault floor", Vector3(17.5, -0.4, 0), Vector3(6, 0.8, 11),
+		0.0, 8.0, FLOOR_COLOR, mosaic_texture)
+	_add_block("Extraction floor", Vector3(30.0, -0.4, 0), Vector3(5, 0.8, 11),
+		6.35, 8.0, FLOOR_COLOR, mosaic_texture)
+
+	_add_block("Gallery rail left", Vector3(6.5, 0.35, -5.25), Vector3(16.0, 0.7, 0.35),
+		0.0, 8.0, Color("#334457"), saltstone_texture)
+	_add_block("Gallery rail right west", Vector3(0.65, 0.35, 5.25),
+		Vector3(4.3, 0.7, 0.35), 0.0, 8.0, Color("#334457"), saltstone_texture)
+	_add_block("Gallery rail right east", Vector3(10.55, 0.35, 5.25),
+		Vector3(7.9, 0.7, 0.35), 0.0, 8.0, Color("#334457"), saltstone_texture)
+
+	_add_block("Slice stair A", Vector3(5.5, 0.65, 0), Vector3(3.0, 0.6, 4.0),
+		0.0, 2.7, PLATFORM_COLOR, saltstone_texture)
+	_add_block("Slice stair B", Vector3(9.5, 1.8, 0), Vector3(3.0, 0.6, 4.0),
+		3.3, 5.7, PHASE_COLOR, saltstone_texture)
+	_add_block("Calibration gallery landing", Vector3(13.0, 1.15, 0),
+		Vector3(3.0, 0.5, 4.0), 3.3, 5.7, Color("#66878a"), saltstone_texture)
+	_add_block("Calibration phase partition", Vector3(7.8, 1.8, 0),
+		Vector3(0.65, 3.6, 10.8), 0.0, 2.7, Color("#6a5360"), vault_texture)
+	for support_x in [4.4, 6.6]:
+		for side in [-1.0, 1.0]:
+			_add_block("Slice stair A support", Vector3(support_x, 0.175, side * 1.5),
+				Vector3(0.42, 0.35, 0.42), 0.0, 2.7, PLATFORM_COLOR, saltstone_texture)
+	for support_x in [8.4, 10.6]:
+		for side in [-1.0, 1.0]:
+			_add_block("Slice stair B support", Vector3(support_x, 0.75, side * 1.5),
+				Vector3(0.45, 1.5, 0.45), 3.3, 5.7, PHASE_COLOR, saltstone_texture)
+	for support_x in [12.0, 14.0]:
+		for side in [-1.0, 1.0]:
+			_add_block("Calibration landing support",
+				Vector3(support_x, 0.45, side * 1.5),
+				Vector3(0.45, 0.9, 0.45), 3.3, 5.7, Color("#66878a"), saltstone_texture)
+	for support_x in [5.2, 6.8]:
+		for side in [-1.0, 1.0]:
+			_add_block("Specimen shelf support",
+				Vector3(support_x, 0.475, 3.7 + side * 0.7),
+				Vector3(0.42, 0.95, 0.42), 6.2, 8.0,
+				Color("#6a7cbb"), saltstone_texture)
+	_add_relic("Gallery resonance seal", Vector3(10.2, 2.95, 0), 3.8, 5.2, false, "seal")
+
+	_add_block("Specimen shelf", Vector3(6.0, 1.2, 3.7), Vector3(2.4, 0.5, 2.4),
+		6.2, 8.0, Color("#6a7cbb"), saltstone_texture)
+	_add_relic("Curator's specimen", Vector3(6.0, 2.05, 3.7), 6.5, 7.8, true, "specimen")
+
+	_add_vault()
+	_add_block("Fold bridge low slice", Vector3(21.3, 0.45, 0), Vector3(2.8, 0.5, 5.0),
+		0.3, 3.1, Color("#698a91"), saltstone_texture)
+	_add_block("Fold bridge high slice", Vector3(21.3, 1.05, 0), Vector3(2.8, 0.5, 5.0),
+		3.0, 5.9, Color("#63b7c8"), saltstone_texture)
+	_add_dome()
+	_add_block("Bell's eastern shelf", Vector3(26.65, 1.42, 0),
+		Vector3(1.7, 0.32, 3.8), 6.35, 8.0, Color("#66878a"), saltstone_texture)
+	_add_relic("Hypersphere resonance seal", Vector3(25.0, 3.75, 0), 3.7, 4.3, false, "seal")
+	_add_extraction_portal()
+	_dress_keep()
+	_build_parallax_annex()
+	_build_orrery_wing()
+	_add_map_station(Vector3(2.0, 0.0, 3.8))
+
+
+func _add_map_station(position_3d: Vector3) -> void:
+	map_station_position = position_3d
+	var station := Node3D.new()
+	station.name = "Cartography Download Station"
+	station.position = position_3d
+	station.add_to_group("map_download_station")
+	add_child(station)
+
+	var dark_brass := _make_weathered_brass_material()
+	var screen_material := _make_material(Color("#397f87"), 1.0, false)
+	var desk := _add_visual_box(
+		station, Vector3(0.0, 0.18, 0.0), Vector3(0.92, 0.36, 0.72), dark_brass
+	)
+	desk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var console := _add_visual_box(
+		station, Vector3(0.0, 0.52, -0.08), Vector3(0.58, 0.34, 0.48), dark_brass
+	)
+	console.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var screen := _add_visual_box(
+		station, Vector3(0.0, 0.82, -0.3), Vector3(0.52, 0.42, 0.06), screen_material
+	)
+	screen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	var label := Label3D.new()
+	label.name = "Survey glyph"
+	label.text = "FIELD\nCHART"
+	label.position = Vector3(0.0, 0.81, -0.34)
+	label.rotation.y = PI
+	label.font_size = 24
+	label.modulate = Color("#d4eee5")
+	label.no_depth_test = true
+	station.add_child(label)
+
+
+func _build_parallax_annex() -> void:
+	var annex := Node3D.new()
+	annex.name = "Parallax Annex"
+	annex.add_to_group("parallax_annex")
+	add_child(annex)
+
+	var stone := _make_material(Color("#354752"), 1.0, true, saltstone_texture)
+	var brass := _make_material(Color("#bd9b68"), 1.0, true)
+	var glass := _make_material(Color("#4b8f91"), 0.56, true)
+	_add_block("Parallax annex vestibule", Vector3(4.7, -0.4, 7.2),
+		Vector3(4.8, 0.8, 4.0), 0.0, 8.0, FLOOR_COLOR, mosaic_texture
+	)
+	_add_visual_box(annex, Vector3(4.7, 0.04, 9.0),
+		Vector3(4.8, 0.08, 0.22), brass)
+	_add_block("Parallax tide step A", Vector3(4.7, 0.3, 10.5),
+		Vector3(3.0, 0.6, 3.2), 0.35, 2.7, PHASE_COLOR, saltstone_texture)
+	_add_block("Parallax tide step B", Vector3(4.7, 1.2, 13.95),
+		Vector3(3.0, 0.6, 3.2), 3.0, 5.3, Color("#718b88"), saltstone_texture)
+	_add_block("Parallax observatory dais", Vector3(4.7, 1.85, 17.5),
+		Vector3(4.2, 0.5, 3.4), 5.6, 8.0, Color("#59666b"), saltstone_texture)
+	for support_x in [3.65, 5.75]:
+		for side in [-1.0, 1.0]:
+			_add_block("Parallax step B pier",
+				Vector3(support_x, -0.55, 13.95 + side * 1.1),
+				Vector3(0.38, 3.0, 0.38), 3.0, 5.3,
+				Color("#718b88"), saltstone_texture)
+	for support_x in [3.1, 6.3]:
+		for side in [-1.0, 1.0]:
+			_add_block("Parallax observatory pier",
+				Vector3(support_x, -0.15, 17.5 + side * 1.1),
+				Vector3(0.42, 3.5, 0.42), 5.6, 8.0,
+				Color("#59666b"), saltstone_texture)
+	var portal_arch := Node3D.new()
+	portal_arch.name = "Parallax annex pointed portal"
+	portal_arch.position = Vector3(4.7, 0.0, 5.72)
+	portal_arch.rotation.y = PI * 0.5
+	annex.add_child(portal_arch)
+	_add_pointed_arch(portal_arch, Vector3.ZERO, 4.0, 5.8, 0.42, stone)
+	_add_pointed_arch(portal_arch, Vector3(0.0, 0.0, -0.08),
+		3.55, 5.35, 0.12, brass)
+	var outer_arch := Node3D.new()
+	outer_arch.name = "Parallax observatory tide arch"
+	outer_arch.position = Vector3(4.7, 0.0, 9.0)
+	outer_arch.rotation.y = PI * 0.5
+	annex.add_child(outer_arch)
+	_add_pointed_arch(outer_arch, Vector3.ZERO, 4.4, 6.5, 0.5, stone)
+
+	for side in [-1.0, 1.0]:
+		_add_visual_box(annex, Vector3(4.7 + side * 2.2, 3.25, 16.9),
+			Vector3(0.18, 5.8, 0.18), brass)
+		_add_visual_box(annex, Vector3(4.7, 6.1, 16.9),
+			Vector3(4.55, 0.16, 0.18), brass)
+		var lens_panel := _add_visual_box(annex, Vector3(4.7 + side * 2.15, 3.2, 17.45),
+			Vector3(0.045, 2.1, 2.1), glass)
+		lens_panel.name = "Parallax observatory tideglass"
+		lens_panel.add_to_group("parallax_annex_glass")
+	var chart := Label3D.new()
+	chart.name = "Four-dimensional survey inscription"
+	chart.add_to_group("parallax_annex_inscription")
+	chart.text = (
+		"VESPERGLASS SURVEY / FOUR SECTIONS, ONE KEEP\n"
+		+ "A WALL MAY END WHERE ITS SHADOW CONTINUES."
+	)
+	chart.position = Vector3(4.7, 2.55, 18.9)
+	chart.rotation.y = PI
+	chart.font_size = 18
+	chart.pixel_size = 0.004
+	chart.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	chart.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	chart.modulate = Color("#d8c99e")
+	annex.add_child(chart)
+
+	var prism_light := OmniLight3D.new()
+	prism_light.name = "Annex tideglass glow"
+	prism_light.position = Vector3(4.7, 2.7, 16.7)
+	prism_light.light_color = Color("#62bdb5")
+	prism_light.light_energy = 0.75
+	prism_light.omni_range = 9.0
+	annex.add_child(prism_light)
+	_disable_decorative_shadows(annex)
+
+
+func _build_orrery_wing() -> void:
+	# An optional wing past the Parallax Annex. Its three crossings teach what
+	# a slice really is: a tide that drifts in w, and planks slanted into w
+	# that slide through space as you shift (and can carry you).
+	var wing := Node3D.new()
+	wing.name = "Orrery Wing"
+	wing.add_to_group("orrery_wing")
+	add_child(wing)
+	var stone := _make_material(Color("#354752"), 1.0, true, saltstone_texture)
+	var brass := _make_material(KEEP_BRASS_COLOR, 1.0, true)
+	var x := 4.7
+
+	# Crossing 1: a tide stone whose w-band drifts. Follow it.
+	var tide_stone := _add_block("Tidal stepping stone", Vector3(x, 1.85, 23.4),
+		Vector3(3.0, 0.5, 3.0), 3.3, 6.3, PHASE_COLOR, saltstone_texture)
+	tide_stone.make_dynamic(Vector3.ZERO, 1.6, 10.0, PI * 0.5)
+	dynamic_blocks.append(tide_stone)
+	_add_block("Orrery island one", Vector3(x, 1.85, 30.3), Vector3(4.2, 0.5, 5.4),
+		0.35, 3.4, Color("#59666b"), saltstone_texture)
+
+	# Crossing 2: a plank slanted into w. Shift and it slides toward I2.
+	var plank_one := _add_block("Slanted span one", Vector3(x, 1.9, 34.9),
+		Vector3(3.0, 0.4, 3.6), 0.4, 5.9, VAULT_COLOR, vault_texture)
+	plank_one.make_dynamic(Vector3(0.0, 0.0, 1.25))
+	dynamic_blocks.append(plank_one)
+	_add_block("Orrery island two", Vector3(x, 1.85, 45.4), Vector3(4.2, 0.5, 3.4),
+		4.6, 8.0, Color("#59666b"), saltstone_texture)
+
+	# Crossing 3: tilted the other way. Descend and it comes to meet you.
+	var plank_two := _add_block("Slanted span two", Vector3(x, 1.9, 55.1),
+		Vector3(3.0, 0.4, 3.6), 1.4, 7.4, VAULT_COLOR, vault_texture)
+	plank_two.make_dynamic(Vector3(0.0, 0.0, -1.0))
+	dynamic_blocks.append(plank_two)
+	_add_block("Orrery chamber floor", Vector3(x, 1.85, 64.5), Vector3(13.0, 0.5, 15.0),
+		0.0, 8.0, FLOOR_COLOR, mosaic_texture)
+
+	wing_zones = [
+		{"z0": 15.8, "z1": 19.2, "w": 6.8},
+		{"z0": 27.6, "z1": 33.0, "w": 2.0},
+		{"z0": 43.7, "z1": 47.1, "w": 6.4},
+		{"z0": 57.0, "z1": 72.0, "w": 4.0}
+	]
+
+	# Piers into the sea, so every island reads as built, not floating
+	for island_z in [30.3, 45.4]:
+		for side in [-1.0, 1.0]:
+			_add_visual_box(wing, Vector3(x + side * 1.7, -3.9, island_z), Vector3(0.5, 12.0, 0.5), stone)
+		_add_visual_box(wing, Vector3(x, 1.5, island_z), Vector3(4.4, 0.18, 0.18), brass)
+	for island_z in [23.4, 30.3, 45.4]:
+		var lamp := OmniLight3D.new()
+		lamp.name = "Wing tideglass glow"
+		lamp.position = Vector3(x, 3.4, island_z)
+		lamp.light_color = Color("#62bdb5")
+		lamp.light_energy = 0.9
+		lamp.omni_range = 9.0
+		lamp.omni_attenuation = 1.4
+		wing.add_child(lamp)
+		_register_flicker(lamp, 0.05)
+
+	_add_wing_inscription(wing, "THE TIDE KEEPS NO STILL SLICE.\nSTAND WHERE IT WILL BE.", Vector3(x, 1.2, 19.1))
+	_add_wing_inscription(wing, "A PLANK LAID ACROSS THE SEAM LEANS INTO w.\nSHIFT, AND THE BRIDGE SLIDES.", Vector3(x, 3.2, 28.2))
+	_add_wing_inscription(wing, "TILTED THE OTHER WAY,\nIT MEETS YOU WHEN YOU DESCEND.", Vector3(x, 3.2, 44.0))
+
+	# The chamber: a gothic nave of rib arches around the orrery
+	for arch_z in [58.0, 64.5, 71.0]:
+		var arch := Node3D.new()
+		arch.name = "Orrery nave arch"
+		arch.position = Vector3(x, 2.1, arch_z)
+		arch.rotation.y = PI * 0.5
+		wing.add_child(arch)
+		_add_pointed_arch(arch, Vector3.ZERO, 11.0, 8.2, 0.55, stone)
+	for corner in [Vector2(-1.6, 59.0), Vector2(10.9, 59.0), Vector2(-1.6, 70.0), Vector2(10.9, 70.0)]:
+		_add_candelabrum(wing, Vector3(corner.x, 2.1, corner.y))
+	_add_wing_inscription(wing, "THE ORRERY OF DIVIDED THINGS", Vector3(x, 5.6, 57.6))
+	_add_tesseract_orrery(wing, Vector3(x, 4.7, 64.5), 1.5)
+	var records := [Vector3(0.2, 2.1, 60.5), Vector3(9.2, 2.1, 60.5), Vector3(0.2, 2.1, 67.5),
+		Vector3(9.2, 2.1, 67.5), Vector3(x, 2.1, 70.0)]
+	for index in records.size():
+		_add_record_lectern(wing, records[index], index)
+	_disable_decorative_shadows(wing)
+
+
+func _add_wing_inscription(parent: Node3D, text: String, position_3d: Vector3) -> void:
+	var label := Label3D.new()
+	label.name = "Orrery inscription"
+	label.text = text
+	label.position = position_3d
+	label.rotation.y = PI
+	label.font_size = 18
+	label.pixel_size = 0.004
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.modulate = Color("#d8c99e")
+	label.outline_size = 6
+	label.outline_modulate = Color(0.02, 0.04, 0.06, 0.9)
+	parent.add_child(label)
+
+
+func _add_record_lectern(parent: Node3D, position_3d: Vector3, record_index: int) -> void:
+	var lectern := Node3D.new()
+	lectern.name = "Record lectern %d" % (record_index + 1)
+	lectern.position = position_3d
+	lectern.set_meta("record_index", record_index)
+	lectern.add_to_group("record_lectern")
+	parent.add_child(lectern)
+	var stone := _make_material(Color("#3d4c55"), 1.0, true, saltstone_texture)
+	var brass := _make_material(KEEP_BRASS_COLOR, 1.0, true)
+	var page := _make_material(Color("#e8dcc0"), 1.0, true)
+	page.emission_enabled = true
+	page.emission = Color("#f0d9a0")
+	page.emission_energy_multiplier = 0.9
+	_add_visual_box(lectern, Vector3(0.0, 0.45, 0.0), Vector3(0.55, 0.9, 0.5), stone)
+	_add_visual_box(lectern, Vector3(0.0, 0.98, 0.0), Vector3(0.74, 0.07, 0.56), brass, Vector3(-0.45, 0.0, 0.0))
+	_add_visual_box(lectern, Vector3(0.0, 1.01, 0.02), Vector3(0.5, 0.02, 0.4), page, Vector3(-0.45, 0.0, 0.0))
+	var prompt := Label3D.new()
+	prompt.name = "Record prompt"
+	prompt.text = "F  READ"
+	prompt.position = Vector3(0.0, 1.6, 0.0)
+	prompt.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	prompt.font_size = 20
+	prompt.pixel_size = 0.004
+	prompt.modulate = Color("#f0d9a0")
+	prompt.outline_size = 6
+	prompt.visible = false
+	lectern.add_child(prompt)
+
+
+func _add_tesseract_orrery(parent: Node3D, position_3d: Vector3, radius: float) -> void:
+	# A rotating tesseract projected into 3D. Its XW rotation is tied to the
+	# player's own slice, so shifting visibly turns the hypercube.
+	var orrery := Node3D.new()
+	orrery.name = "Fourfold tesseract orrery"
+	orrery.position = position_3d
+	orrery.set_meta("radius", radius)
+	orrery.add_to_group("tesseract_orrery")
+	parent.add_child(orrery)
+
+	var corners: Array[Vector4] = []
+	for index in 16:
+		corners.append(Vector4(
+			1.0 if (index & 1) != 0 else -1.0,
+			1.0 if (index & 2) != 0 else -1.0,
+			1.0 if (index & 4) != 0 else -1.0,
+			1.0 if (index & 8) != 0 else -1.0
+		))
+	var edges: Array[Vector2i] = []
+	for first in 16:
+		for second in range(first + 1, 16):
+			var difference := first ^ second
+			if difference == 1 or difference == 2 or difference == 4 or difference == 8:
+				edges.append(Vector2i(first, second))
+	orrery.set_meta("corners", corners)
+	orrery.set_meta("edges", edges)
+
+	var rod_mesh := CylinderMesh.new()
+	rod_mesh.top_radius = 0.02 * radius
+	rod_mesh.bottom_radius = 0.02 * radius
+	rod_mesh.height = 1.0
+	rod_mesh.radial_segments = 6
+	rod_mesh.rings = 1
+	var rods: Array[MeshInstance3D] = []
+	for edge in edges:
+		var rod := MeshInstance3D.new()
+		rod.name = "Tesseract edge"
+		rod.mesh = rod_mesh
+		var rod_material := StandardMaterial3D.new()
+		rod_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		rod_material.albedo_color = Color("#4fd6cf")
+		rod.material_override = rod_material
+		rod.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		orrery.add_child(rod)
+		rods.append(rod)
+	var node_mesh := SphereMesh.new()
+	node_mesh.radius = 0.055 * radius
+	node_mesh.height = 0.11 * radius
+	node_mesh.radial_segments = 10
+	node_mesh.rings = 5
+	var node_material := _make_flame_material(Color("#ffd391"))
+	var nodes: Array[MeshInstance3D] = []
+	for corner in corners:
+		var vertex_node := MeshInstance3D.new()
+		vertex_node.name = "Tesseract vertex"
+		vertex_node.mesh = node_mesh
+		vertex_node.material_override = node_material
+		vertex_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		orrery.add_child(vertex_node)
+		nodes.append(vertex_node)
+	orrery.set_meta("rods", rods)
+	orrery.set_meta("nodes", nodes)
+
+	# Pedestal, gimbal and glow
+	var stone := _make_material(Color("#3d4c55"), 1.0, true, saltstone_texture)
+	var brass := _make_material(KEEP_BRASS_COLOR, 1.0, true)
+	var base := CylinderMesh.new()
+	base.top_radius = 0.7
+	base.bottom_radius = 0.95
+	base.height = 1.6
+	_add_mesh_instance(parent, base, Vector3(position_3d.x, 2.9, position_3d.z), stone)
+	var ring := TorusMesh.new()
+	ring.inner_radius = 1.9
+	ring.outer_radius = 2.0
+	ring.rings = 48
+	ring.ring_segments = 8
+	_add_mesh_instance(parent, ring, position_3d, brass, Vector3(0.0, 0.0, deg_to_rad(18.0)))
+	var glow := OmniLight3D.new()
+	glow.name = "Orrery glow"
+	glow.light_color = Color("#6fe0d8")
+	glow.light_energy = 1.3
+	glow.omni_range = 11.0
+	glow.omni_attenuation = 1.3
+	orrery.add_child(glow)
+	_register_flicker(glow, 0.04)
+
+
+func _update_tesseract(orrery: Node3D, clock: float) -> void:
+	var corners: Array = orrery.get_meta("corners")
+	var edges: Array = orrery.get_meta("edges")
+	var rods: Array = orrery.get_meta("rods")
+	var nodes: Array = orrery.get_meta("nodes")
+	var radius: float = orrery.get_meta("radius", 1.0)
+	var boost := 1.6 if orrery_awakened else 1.0
+	var xw_angle := (current_w - 4.0) * 0.5
+	var yz_angle := clock * 0.23 * boost
+	var zw_angle := clock * 0.17 * boost
+	var projected: Array[Vector3] = []
+	var depths: Array[float] = []
+	for corner in corners:
+		var x1: float = corner.x * cos(xw_angle) - corner.w * sin(xw_angle)
+		var w1: float = corner.x * sin(xw_angle) + corner.w * cos(xw_angle)
+		var y1: float = corner.y * cos(yz_angle) - corner.z * sin(yz_angle)
+		var z1: float = corner.y * sin(yz_angle) + corner.z * cos(yz_angle)
+		var z2: float = z1 * cos(zw_angle) - w1 * sin(zw_angle)
+		var w2: float = z1 * sin(zw_angle) + w1 * cos(zw_angle)
+		var perspective := 4.0 / (4.0 - w2)
+		projected.append(Vector3(x1, y1, z2) * perspective * radius * 0.5)
+		depths.append(w2)
+	for index in nodes.size():
+		(nodes[index] as Node3D).position = projected[index]
+	for index in edges.size():
+		var edge: Vector2i = edges[index]
+		var from_point := projected[edge.x]
+		var to_point := projected[edge.y]
+		var span := to_point - from_point
+		var length := span.length()
+		var rod := rods[index] as MeshInstance3D
+		if length < 0.001:
+			continue
+		var direction := span / length
+		var rod_basis := Basis(Quaternion(Vector3.UP, direction))
+		if direction.dot(Vector3.UP) < -0.9999:
+			rod_basis = Basis(Vector3.RIGHT, PI)
+		rod.transform = Transform3D(
+			rod_basis * Basis.from_scale(Vector3(1.0, length, 1.0)),
+			(from_point + to_point) * 0.5
+		)
+		# Colour encodes the 4th coordinate: teal near, rose far
+		var depth_mix := clampf(((depths[edge.x] + depths[edge.y]) * 0.5 + 2.0) / 4.0, 0.0, 1.0)
+		var tint := Color("#4fd6cf").lerp(Color("#f07a92"), depth_mix)
+		(rod.material_override as StandardMaterial3D).albedo_color = tint * (1.5 if orrery_awakened else 1.15)
+
+
+func _update_record_prompts() -> void:
+	for lectern_node in get_tree().get_nodes_in_group("record_lectern"):
+		var lectern := lectern_node as Node3D
+		var prompt := lectern.get_node_or_null("Record prompt") as Label3D
+		if prompt == null:
+			continue
+		var near := player.global_position.distance_to(lectern.global_position) < 3.0
+		prompt.visible = near and not (record_panel != null and record_panel.visible)
+		if near:
+			var index: int = lectern.get_meta("record_index")
+			prompt.text = "F  REREAD" if records_read.has(index) else "F  READ"
+	if record_panel != null and record_panel.visible \
+		and player.global_position.distance_to(record_anchor) > 4.5:
+		_close_record()
+
+
+func _try_read_record() -> void:
+	if record_panel != null and record_panel.visible:
+		_close_record()
+		return
+	var nearest: Node3D = null
+	var nearest_distance := 2.6
+	for lectern_node in get_tree().get_nodes_in_group("record_lectern"):
+		var lectern := lectern_node as Node3D
+		var distance := player.global_position.distance_to(lectern.global_position)
+		if distance < nearest_distance:
+			nearest_distance = distance
+			nearest = lectern
+	if nearest == null:
+		return
+	record_anchor = nearest.global_position
+	_show_record(nearest.get_meta("record_index"))
+
+
+func _ensure_record_panel() -> void:
+	if record_panel != null:
+		return
+	record_layer = CanvasLayer.new()
+	record_layer.name = "RecordLayer"
+	record_layer.layer = 12
+	add_child(record_layer)
+	var display_font := SystemFont.new()
+	display_font.font_names = PackedStringArray(
+		["Cinzel", "Trajan Pro", "Optima", "Palatino Linotype", "Book Antiqua", "Georgia", "Times New Roman", "serif"]
+	)
+	display_font.font_weight = 600
+	record_panel = PanelContainer.new()
+	record_panel.name = "RecordPanel"
+	record_panel.add_theme_stylebox_override("panel", _make_panel_style())
+	record_panel.custom_minimum_size = Vector2(640.0, 0.0)
+	record_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	record_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	record_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	record_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	record_panel.visible = false
+	record_layer.add_child(record_panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	record_panel.add_child(column)
+	record_title = Label.new()
+	record_title.add_theme_font_override("font", display_font)
+	record_title.add_theme_font_size_override("font_size", 20)
+	record_title.add_theme_color_override("font_color", Color("#e6d6a8"))
+	column.add_child(record_title)
+	var rule := ColorRect.new()
+	rule.color = Color(0.74, 0.61, 0.41, 0.7)
+	rule.custom_minimum_size = Vector2(0.0, 1.0)
+	column.add_child(rule)
+	record_body = Label.new()
+	record_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	record_body.custom_minimum_size = Vector2(600.0, 0.0)
+	record_body.add_theme_font_size_override("font_size", 15)
+	record_body.add_theme_color_override("font_color", Color("#cfdbe2"))
+	column.add_child(record_body)
+	record_footer = Label.new()
+	record_footer.add_theme_font_size_override("font_size", 12)
+	record_footer.add_theme_color_override("font_color", Color("#8fa3ad"))
+	column.add_child(record_footer)
+
+
+func _show_record(index: int) -> void:
+	_ensure_record_panel()
+	var record: Dictionary = ORRERY_RECORDS[index]
+	var first_time := not records_read.has(index)
+	if first_time:
+		records_read.append(index)
+	record_title.text = record["title"]
+	record_body.text = record["body"]
+	record_footer.text = "F / Esc  close        RECORD %d  ·  %d of %d read" % [
+		index + 1, records_read.size(), ORRERY_RECORDS.size()
+	]
+	record_panel.visible = true
+	if audio != null:
+		audio.play("record_open", -4.0)
+	if first_time:
+		_show_notice("RECORD FILED: %s  (%d / %d)" % [record["title"], records_read.size(), ORRERY_RECORDS.size()])
+		if records_read.size() == ORRERY_RECORDS.size():
+			_awaken_orrery()
+
+
+func _close_record() -> void:
+	if record_panel != null:
+		record_panel.visible = false
+
+
+func _awaken_orrery() -> void:
+	orrery_awakened = true
+	if audio != null:
+		audio.note(3, -1.0)
+		audio.play("bell_toll", -6.0)
+	_show_notice("The orrery sets itself to your slice. Far below, the fourth note answers once, and is not struck by anything.", 9.0)
+
+
+func _update_wing_checkpoint() -> void:
+	if campaign_stage != "prologue" or wing_zones.is_empty() or not player.is_on_floor():
+		return
+	var at := player.global_position
+	if absf(at.x - 4.7) > 2.4 or at.y < 1.8:
+		return
+	for zone_index in wing_zones.size():
+		var zone: Dictionary = wing_zones[zone_index]
+		if at.z < zone["z0"] or at.z > zone["z1"]:
+			continue
+		if zone_index == wing_last_zone:
+			return
+		wing_last_zone = zone_index
+		wing_checkpoint_set = true
+		wing_checkpoint_position = Vector3(4.7, 2.14, (float(zone["z0"]) + float(zone["z1"])) * 0.5)
+		wing_checkpoint_w = zone["w"]
+		if zone_index >= 1:
+			if audio != null:
+				audio.play("chime_checkpoint", -6.0)
+			_show_notice("Island anchored. If the tide takes you, it returns you here.")
+		return
+
+
+func _build_level_one() -> void:
+	exit_position = Vector3(37.4, 3.8, 0.0)
+	_add_block("Ward arrival floor", Vector3(4.0, -0.4, 0.0), Vector3(8.0, 0.8, 11.0),
+		0.0, 8.0, FLOOR_COLOR, mosaic_texture)
+	_add_block("Ward archive floor", Vector3(20.5, -0.4, 0.0), Vector3(7.0, 0.8, 11.0),
+		0.0, 8.0, FLOOR_COLOR, mosaic_texture)
+	_add_block("Gate landing floor", Vector3(25.5, -0.4, 0.0), Vector3(3.0, 0.8, 11.0),
+		0.0, 8.0, FLOOR_COLOR, mosaic_texture)
+	_add_block("Unwritten exit floor", Vector3(37.4, 2.6, 0.0), Vector3(6.0, 0.8, 11.0),
+		4.5, 8.0, FLOOR_COLOR, mosaic_texture)
+	_add_side_rails("Ward arrival", Vector3(4.0, 0.35, 0.0), 8.0)
+	_add_side_rails("Ward archive", Vector3(20.5, 0.35, 0.0), 7.0)
+	_add_side_rails("Gate landing", Vector3(25.5, 0.35, 0.0), 3.0)
+	for side in [-1, 1]:
+		_add_block("Unwritten exit rail %d" % side,
+			Vector3(37.4, 3.35, float(side) * 5.25),
+			Vector3(6.0, 0.7, 0.35), 4.5, 8.0, Color("#334457"), saltstone_texture)
+
+	_add_block("Index step low slice", Vector3(9.5, 0.45, 0.0), Vector3(1.8, 0.5, 2.6),
+		0.2, 2.2, PLATFORM_COLOR, saltstone_texture)
+	_add_block("Index step middle slice", Vector3(12.5, 1.2, 1.0), Vector3(1.8, 0.5, 2.6),
+		3.0, 4.9, PHASE_COLOR, saltstone_texture)
+	_add_block("Index step high slice", Vector3(15.5, 1.5, -0.8), Vector3(1.8, 0.5, 2.6),
+		5.5, 7.5, Color("#7389a0"), saltstone_texture)
+	_add_block("Ward phase baffle", Vector3(19.2, 2.1, 0.0), Vector3(0.7, 4.2, 8.5),
+		6.0, 7.8, Color("#a44d62"), vault_texture)
+	_add_block("Convergence perch", Vector3(21.3, 1.25, -3.2), Vector3(2.4, 0.5, 2.4),
+		5.2, 6.5, Color("#8d826c"), saltstone_texture)
+	_add_block("Echo bridge low slice", Vector3(27.8, 0.45, 0.0), Vector3(2.5, 0.5, 4.0),
+		0.2, 2.8, Color("#698a91"), saltstone_texture)
+	_add_block("Echo bridge high slice", Vector3(32.4, 1.75, 0.0), Vector3(2.0, 0.5, 4.0),
+		4.5, 7.5, PHASE_COLOR, saltstone_texture)
+
+	_add_echo_latch("Familiar latch", Vector3(4.8, 0.75, 0.0), 0.35, 1.35)
+	_add_echo_latch("Displacement latch", Vector3(12.5, 2.05, 1.0), 3.4, 4.45)
+	_add_echo_latch("Convergence latch", Vector3(21.3, 2.05, -3.2), 6.15, 7.25)
+	_add_latch_gate()
+	_add_ward_sweep()
+	_add_relic("The Ward's first voice", Vector3(38.0, 4.25, 2.7),
+		7.0, 7.8, true, "voice")
+	_add_extraction_portal()
+	_dress_keep()
+
+
+func _build_saltbreak() -> void:
+	exit_position = Vector3(50.0, 2.1, 1.5)
+	_add_block("Saltbreak departure pier", Vector3(4.0, -0.4, 0.0),
+		Vector3(8.0, 0.8, 10.0), 0.0, 8.0, FLOOR_COLOR, mosaic_texture)
+	_add_block("Saltbreak approach step", Vector3(9.0, 0.28, 0.0),
+		Vector3(3.2, 0.55, 4.4), 0.2, 2.0, PLATFORM_COLOR, saltstone_texture)
+	_add_block("Saltbreak west phase span", Vector3(14.5, 0.70, 1.35),
+		Vector3(3.4, 0.48, 3.2), 2.8, 4.1, PHASE_COLOR, saltstone_texture)
+	_add_block("Saltbreak tide isle", Vector3(21.8, 1.0, 0.0),
+		Vector3(5.8, 0.7, 8.0), 0.0, 8.0, FLOOR_COLOR, mosaic_texture)
+	_add_block("Farshore memory plinth", Vector3(22.5, 2.1, 4.6),
+		Vector3(2.4, 0.45, 2.4), 5.4, 7.7, Color("#6a7cbb"), saltstone_texture)
+	_add_block("Beacon crown stair one", Vector3(25.0, 3.5, 3.4),
+		Vector3(2.2, 0.42, 2.0), 5.8, 7.8, Color("#547a7e"), saltstone_texture)
+	_add_block("Beacon crown stair two", Vector3(28.8, 5.0, 3.4),
+		Vector3(2.4, 0.42, 2.0), 3.2, 5.0, Color("#59666e"), saltstone_texture)
+	_add_block("Beacon crown lookout", Vector3(32.8, 5.0, 3.4),
+		Vector3(2.4, 0.42, 2.0), 0.8, 2.5, Color("#647a79"), saltstone_texture)
+	_add_block("Beacon crown descent", Vector3(36.2, 3.8, 1.4),
+		Vector3(2.8, 0.42, 2.6), 2.8, 4.5, Color("#5b7275"), saltstone_texture)
+	_add_block("Undertide entry landing", Vector3(24.5, -0.35, 0.0),
+		Vector3(3.0, 0.4, 2.4), 0.0, 8.0, Color("#3d555d"), saltstone_texture)
+	_add_block("Undertide walk one", Vector3(28.0, -1.9, 0.0),
+		Vector3(3.0, 0.4, 1.7), 0.0, 8.0, Color("#405961"), saltstone_texture)
+	_add_block("Undertide walk two", Vector3(32.0, -3.7, 0.0),
+		Vector3(3.2, 0.4, 1.7), 0.0, 8.0, Color("#394f57"), saltstone_texture)
+	_add_block("Undertide record gallery", Vector3(36.2, -3.9, 0.0),
+		Vector3(3.2, 0.4, 1.7), 0.0, 8.0, Color("#435c61"), saltstone_texture)
+	_add_block("Undertide walk four", Vector3(40.4, -3.2, 0.0),
+		Vector3(3.2, 0.4, 1.7), 0.0, 8.0, Color("#394f57"), saltstone_texture)
+	_add_block("Undertide walk five", Vector3(44.6, -2.0, 0.0),
+		Vector3(3.2, 0.4, 1.7), 0.0, 8.0, Color("#405961"), saltstone_texture)
+	_add_block("Undertide ascent one", Vector3(47.0, -0.4, 0.0),
+		Vector3(2.8, 0.4, 2.4), 0.0, 8.0, Color("#4b6468"), saltstone_texture)
+	_add_block("Undertide ascent two", Vector3(49.2, 1.0, 0.0),
+		Vector3(2.6, 0.4, 3.0), 0.0, 8.0, Color("#536d70"), saltstone_texture)
+	_add_block("Fourfold helix span one", Vector3(27.8, 1.45, 0.0),
+		Vector3(3.4, 0.5, 3.2), 4.8, 6.2, Color("#668b91"), saltstone_texture)
+	_add_block("Fourfold helix span two", Vector3(32.0, 2.25, 2.8),
+		Vector3(3.4, 0.5, 3.2), 2.8, 4.1, Color("#a08069"), saltstone_texture)
+	_add_block("Fourfold helix span three", Vector3(36.2, 3.05, 0.0),
+		Vector3(3.4, 0.5, 3.2), 0.5, 1.8, Color("#7389a0"), saltstone_texture)
+	_add_block("Fourfold helix span four", Vector3(40.4, 2.25, -2.8),
+		Vector3(3.4, 0.5, 3.2), 4.2, 5.6, Color("#668b91"), saltstone_texture)
+	_add_block("Fourfold helix span five", Vector3(44.6, 1.65, 0.0),
+		Vector3(3.4, 0.5, 3.2), 2.3, 3.6, Color("#a08069"), saltstone_texture)
+	_add_block("Saltbreak beacon deck", Vector3(50.0, 1.75, 0.0),
+		Vector3(6.0, 0.7, 8.0), 0.0, 8.0, FLOOR_COLOR, mosaic_texture)
+	_add_relic("The Saltbreak Ledger", Vector3(22.5, 2.9, 4.6),
+		5.6, 7.7, true, "folio")
+	_add_relic("Undertide tally", Vector3(36.2, -2.85, 0.0),
+		0.5, 1.8, true, "folio")
+	_dress_saltbreak()
+	_add_extraction_portal()
+
+
+func _dress_saltbreak() -> void:
+	var architecture := Node3D.new()
+	architecture.name = "SaltbreakArchitecture"
+	add_child(architecture)
+
+	var stone := _make_material(Color("#53636a"), 1.0, true, saltstone_texture)
+	var shadow_stone := _make_material(Color("#26343b"), 1.0, true)
+	var brass := _make_weathered_brass_material()
+	var tide_glass := _make_material(Color("#4b9696"), 0.72, true)
+	var arch_positions: Array[float] = [
+		4.0, 9.0, 14.5, 21.8, 27.8, 32.0, 36.2, 40.4, 44.6, 50.0
+	]
+	for arch_index in range(arch_positions.size()):
+		var arch_x: float = arch_positions[arch_index]
+		var arch := Node3D.new()
+		arch.name = "Saltbreak pointed bridge frame"
+		arch.position = Vector3(arch_x, -1.65, 0.0)
+		arch.add_to_group("saltbreak_arch")
+		architecture.add_child(arch)
+		_add_pointed_arch(arch, Vector3.ZERO, 10.8, 7.5, 0.68, stone)
+		_add_visual_box(arch, Vector3(0.0, 7.4, 0.0),
+			Vector3(0.42, 0.12, 0.46), shadow_stone)
+		for side in [-1.0, 1.0]:
+			_add_saltbreak_arch_sconce(arch, side, shadow_stone, tide_glass)
+		if arch_index == 0 or arch_index == arch_positions.size() - 1:
+			var rose_relief := Node3D.new()
+			rose_relief.name = "Flush Fourfold arch inlay"
+			rose_relief.add_to_group("saltbreak_rose_relief")
+			arch.add_child(rose_relief)
+			_add_saltbreak_arch_inlay(
+				rose_relief, Vector3(0.0, 7.08, 0.38), shadow_stone
+			)
+
+	var pier_xs: Array[float] = [
+		4.0, 9.0, 14.5, 21.8, 27.8, 32.0, 36.2, 40.4, 44.6, 50.0
+	]
+	var pier_z_centers: Array[float] = [
+		0.0, 0.0, 1.35, 0.0, 0.0, 2.8, 0.0, -2.8, 0.0, 0.0
+	]
+	var pier_deck_bottoms: Array[float] = [
+		-0.8, 0.005, 0.46, 0.65, 1.2, 2.0, 2.8, 2.0, 1.4, 1.4
+	]
+	var pier_offsets: Array[float] = [4.2, 1.8, 1.3, 3.2, 1.3, 1.3, 1.3, 1.3, 1.3, 3.2]
+	for index in range(pier_xs.size()):
+		var capital_top := pier_deck_bottoms[index] - 0.04
+		var pier_top := capital_top - 0.16
+		var pier_height := pier_top + 10.4
+		for side in [-1.0, 1.0]:
+			var z: float = pier_z_centers[index] + side * pier_offsets[index]
+			_add_visual_box(architecture,
+				Vector3(pier_xs[index], (pier_top - 10.4) * 0.5, z),
+				Vector3(0.78, pier_height, 0.78), shadow_stone)
+			var capital := _add_visual_box(architecture,
+				Vector3(pier_xs[index], capital_top - 0.08, z),
+				Vector3(1.05, 0.16, 1.05), brass)
+			capital.name = "Saltbreak pier capital"
+			capital.add_to_group("saltbreak_pier_capital")
+			_add_visual_box(architecture, Vector3(pier_xs[index], -10.25, z),
+				Vector3(1.35, 0.3, 1.35), stone)
+		_add_visual_box(architecture,
+			Vector3(pier_xs[index], pier_deck_bottoms[index] - 0.32, pier_z_centers[index]),
+			Vector3(0.9, 0.28, pier_offsets[index] * 2.0 + 1.05), shadow_stone)
+		if pier_offsets[index] <= 1.4:
+			for side in [-1.0, 1.0]:
+				var brace_rise := 0.65
+				var brace_length := sqrt(
+					pier_offsets[index] * pier_offsets[index] + brace_rise * brace_rise
+				)
+				var brace := _add_visual_box(
+					architecture,
+					Vector3(
+						pier_xs[index],
+						pier_deck_bottoms[index] - 0.2 - brace_rise * 0.5,
+						pier_z_centers[index] + side * pier_offsets[index] * 0.5
+					),
+					Vector3(0.34, brace_length, 0.38),
+					shadow_stone,
+					Vector3(side * atan2(pier_offsets[index], brace_rise), 0.0, 0.0)
+				)
+				brace.add_to_group("saltbreak_underbrace")
+
+	var inlay_glass := _make_material(Color("#347c7d"), 1.0, true)
+	inlay_glass.metallic = 0.08
+	inlay_glass.roughness = 0.82
+	inlay_glass.emission_enabled = false
+	var inlay_enamel := _make_material(Color("#70414c"), 1.0, true)
+	inlay_enamel.roughness = 0.88
+	inlay_enamel.emission_enabled = false
+	var inlay_deep_glass := _make_material(Color("#24535b"), 1.0, true)
+	inlay_deep_glass.roughness = 0.86
+	inlay_deep_glass.emission_enabled = false
+	var rose_materials: Array[Material] = [
+		inlay_glass, inlay_enamel, brass, inlay_deep_glass
+	]
+	for block in slice_blocks:
+		if not block.name.begins_with("Fourfold helix span"):
+			continue
+		var bounds: AABB = block.spatial_bounds
+		var center := bounds.get_center()
+		var deck_top := bounds.end.y
+		for side in [-1.0, 1.0]:
+			var edge_inlay := _add_visual_box(
+				architecture,
+				Vector3(center.x, deck_top + 0.014,
+					center.z + side * (bounds.size.z * 0.5 - 0.12)),
+				Vector3(bounds.size.x - 0.28, 0.025, 0.045),
+				inlay_glass
+			)
+			edge_inlay.add_to_group("saltbreak_wayfinding_inlay")
+		for petal_index in range(4):
+			var petal_offset := Vector3.ZERO
+			match petal_index:
+				0:
+					petal_offset.x = -0.24
+				1:
+					petal_offset.x = 0.24
+				2:
+					petal_offset.z = -0.24
+				3:
+					petal_offset.z = 0.24
+			var petal := _add_visual_box(
+				architecture,
+				Vector3(center.x + petal_offset.x, deck_top + 0.014,
+					center.z + petal_offset.z),
+				Vector3(0.15, 0.025, 0.15),
+				rose_materials[petal_index],
+				Vector3(0.0, PI * 0.25, 0.0)
+			)
+			petal.add_to_group("saltbreak_wayfinding_inlay")
+
+	for lantern_position in [
+		Vector3(4.0, 0.0, -4.25),
+		Vector3(4.0, 0.0, 4.25),
+		Vector3(21.8, 1.35, -3.2),
+		Vector3(21.8, 1.35, 3.2),
+		Vector3(36.2, 3.3, 1.0),
+		Vector3(50.0, 2.1, 3.25)
+	]:
+		_add_saltbreak_lantern(architecture, lantern_position)
+
+	var beacon_foundation := Node3D.new()
+	beacon_foundation.name = "Outer Beacon Foundation"
+	beacon_foundation.position = Vector3(50.0, 0.0, -2.35)
+	architecture.add_child(beacon_foundation)
+	_add_farshore_beacon(
+		beacon_foundation, 2.1, 11.0, Color("#e1b977"), stone, brass
+	)
+	_dress_saltbreak_undercroft(architecture, stone, shadow_stone, tide_glass)
+	_disable_decorative_shadows(architecture)
+
+
+func _add_saltbreak_arch_sconce(
+	parent: Node3D,
+	side: float,
+	frame_material: Material,
+	glass_material: Material
+) -> void:
+	var sconce := Node3D.new()
+	sconce.name = "Mounted tide-glass arch sconce"
+	sconce.position = Vector3(0.0, 3.0, side * 3.47)
+	sconce.add_to_group("saltbreak_arch_sconce")
+	parent.add_child(sconce)
+	_add_visual_box(
+		sconce, Vector3.ZERO, Vector3(0.46, 0.88, 0.12), frame_material
+	)
+	_add_visual_box(
+		sconce, Vector3(0.0, 0.0, -side * 0.075),
+		Vector3(0.16, 0.58, 0.025), glass_material
+	)
+	for cap_y in [-0.39, 0.39]:
+		_add_visual_box(
+			sconce, Vector3(0.0, cap_y, -side * 0.085),
+			Vector3(0.3, 0.08, 0.035), frame_material
+		)
+
+
+func _dress_saltbreak_undercroft(
+	parent: Node3D,
+	stone: Material,
+	shadow_stone: Material,
+	tide_glass: Material
+) -> void:
+	var undercroft := Node3D.new()
+	undercroft.name = "Undertide Undercroft"
+	undercroft.add_to_group("saltbreak_undercroft")
+	parent.add_child(undercroft)
+
+	for block in slice_blocks:
+		if not block.name.begins_with("Undertide"):
+			continue
+		var bounds: AABB = block.spatial_bounds
+		var center := bounds.get_center()
+		var deck_top := bounds.end.y
+		var underbrace := _add_visual_box(
+			undercroft, Vector3(center.x, bounds.position.y - 0.14, center.z),
+			Vector3(bounds.size.x - 0.34, 0.18, bounds.size.z + 0.18),
+			shadow_stone
+		)
+		underbrace.add_to_group("undertide_structural_detail")
+		for side in [-1.0, 1.0]:
+			var rail_z: float = center.z + side * (bounds.size.z * 0.5 - 0.06)
+			var parapet := _add_visual_box(
+				undercroft, Vector3(center.x, deck_top + 0.32, rail_z),
+				Vector3(bounds.size.x - 0.2, 0.64, 0.12), stone
+			)
+			parapet.add_to_group("undertide_structural_detail")
+			var coping := _add_visual_box(
+				undercroft, Vector3(center.x, deck_top + 0.66, rail_z),
+				Vector3(bounds.size.x - 0.28, 0.055, 0.16), tide_glass
+			)
+			coping.add_to_group("undertide_structural_detail")
+		if block.name == "Undertide walk one" \
+			or block.name == "Undertide record gallery" \
+			or block.name == "Undertide walk five":
+			var lantern_position := Vector3(
+				center.x, deck_top, center.z - bounds.size.z * 0.5 - 0.25
+			)
+			_add_visual_box(
+				undercroft,
+				lantern_position + Vector3(0.0, 0.22, 0.2),
+				Vector3(0.42, 0.12, 0.55), shadow_stone
+			)
+			_add_undertide_lantern(undercroft, lantern_position)
+
+	var record_plaque := _add_visual_box(
+		undercroft, Vector3(36.2, -2.95, -1.02),
+		Vector3(1.05, 0.9, 0.12), shadow_stone
+	)
+	record_plaque.name = "Undertide tally plaque"
+	record_plaque.add_to_group("undertide_story_detail")
+	var record_text := Label3D.new()
+	record_text.name = "Undertide register inscription"
+	record_text.text = "UNDERTIDE\nREGISTER III"
+	record_text.position = Vector3(36.2, -2.95, -0.94)
+	record_text.font_size = 28
+	record_text.pixel_size = 0.008
+	record_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	record_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	record_text.modulate = Color("#a9bcba")
+	record_text.add_to_group("undertide_story_detail")
+	undercroft.add_child(record_text)
+
+
+func _add_undertide_lantern(parent: Node3D, position_3d: Vector3) -> void:
+	var lantern := Node3D.new()
+	lantern.name = "Undertide tideglass lantern"
+	lantern.position = position_3d
+	lantern.add_to_group("undertide_lantern")
+	parent.add_child(lantern)
+	var stone := _make_material(Color("#34434a"), 1.0, true, saltstone_texture)
+	var iron := _make_material(Color("#202d34"), 1.0, true)
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color("#397d83", 0.6)
+	glass.emission_enabled = true
+	glass.emission = Color("#397d83")
+	glass.emission_energy_multiplier = 1.3
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_add_visual_box(lantern, Vector3(0.0, 0.1, 0.0),
+		Vector3(0.46, 0.2, 0.46), stone)
+	_add_visual_box(lantern, Vector3(0.0, 0.72, 0.0),
+		Vector3(0.12, 1.05, 0.12), iron)
+	_add_visual_box(lantern, Vector3(0.0, 1.32, 0.0),
+		Vector3(0.34, 0.46, 0.34), glass)
+	for side in [-1.0, 1.0]:
+		_add_visual_box(lantern, Vector3(side * 0.2, 1.32, 0.0),
+			Vector3(0.045, 0.55, 0.045), iron)
+	var light := OmniLight3D.new()
+	light.position = Vector3(0.0, 1.35, 0.0)
+	light.light_color = Color("#68aeb0")
+	light.light_energy = 0.48
+	light.omni_range = 5.0
+	lantern.add_child(light)
+
+
+func _add_saltbreak_arch_inlay(
+	parent: Node3D,
+	center: Vector3,
+	dark_stone: Material
+) -> void:
+	var petal_materials: Array[Material] = [
+		_make_material(Color("#317b82"), 1.0, true),
+		_make_material(Color("#70414c"), 1.0, true),
+		_make_material(Color("#718b88"), 1.0, true),
+		_make_material(Color("#294c55"), 1.0, true)
+	]
+	for face in [-1.0, 1.0]:
+		var plaque := _add_visual_box(
+			parent, Vector3(face * 0.35, center.y, center.z),
+			Vector3(0.06, 0.78, 0.78), dark_stone
+		)
+		plaque.name = "Recessed slate rose plaque"
+		plaque.add_to_group("saltbreak_rose_plaque")
+		var offsets: Array[Vector2] = [
+			Vector2(0.2, 0.0), Vector2(-0.2, 0.0),
+			Vector2(0.0, 0.2), Vector2(0.0, -0.2)
+		]
+		for petal_index in range(offsets.size()):
+			var petal := _add_visual_box(
+				parent,
+				Vector3(
+					face * 0.39,
+					center.y + offsets[petal_index].x,
+					center.z + offsets[petal_index].y
+				),
+				Vector3(0.035, 0.16, 0.22),
+				petal_materials[petal_index],
+				Vector3(face * 0.18, 0.0, 0.0)
+			)
+			petal.add_to_group("saltbreak_rose_plaque")
+		var center_glyph := _add_visual_box(
+			parent, Vector3(face * 0.4, center.y, center.z),
+			Vector3(0.035, 0.1, 0.1), dark_stone
+		)
+		center_glyph.add_to_group("saltbreak_rose_plaque")
+
+
+func _add_saltbreak_lantern(parent: Node3D, position_3d: Vector3) -> void:
+	var lantern := Node3D.new()
+	lantern.name = "Saltbreak tide lantern"
+	lantern.position = position_3d
+	lantern.add_to_group("saltbreak_lantern")
+	parent.add_child(lantern)
+
+	var iron := _make_material(Color("#25333a"), 1.0, true)
+	var footing := _make_material(Color("#34434a"), 1.0, true, saltstone_texture)
+	var brass := _make_weathered_brass_material()
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color("#c18f58")
+	glass.emission_enabled = true
+	glass.emission = Color("#e0a35f")
+	glass.emission_energy_multiplier = 2.4
+	_add_visual_box(lantern, Vector3(0.0, 0.1, 0.0),
+		Vector3(0.58, 0.2, 0.58), footing)
+	_add_visual_box(lantern, Vector3(0.0, 1.15, 0.0),
+		Vector3(0.16, 2.3, 0.16), iron)
+	_add_visual_box(lantern, Vector3(0.0, 2.35, 0.0),
+		Vector3(0.46, 0.14, 0.46), brass)
+	_add_visual_box(lantern, Vector3(0.0, 2.72, 0.0),
+		Vector3(0.32, 0.62, 0.32), glass)
+	_add_visual_box(lantern, Vector3(0.0, 3.07, 0.0),
+		Vector3(0.54, 0.12, 0.54), brass)
+	var light := OmniLight3D.new()
+	light.position = Vector3(0.0, 2.7, 0.0)
+	light.light_color = Color("#e6b56f")
+	light.light_energy = 0.55
+	light.omni_range = 5.5
+	light.omni_attenuation = 1.4
+	lantern.add_child(light)
+	_register_flicker(light, 0.12)
+
+
+func _build_level_three() -> void:
+	exit_position = Vector3(50.0, 0.0, -3.8)
+	_add_block("Drowned Index floor", Vector3(26.0, -0.4, 0.0),
+		Vector3(52.0, 0.8, 12.0), 0.0, 8.0, FLOOR_COLOR, mosaic_texture)
+	_add_block("Drowned Index north parapet", Vector3(26.0, 1.8, 6.05),
+		Vector3(52.0, 3.6, 0.45), 0.0, 8.0, Color("#41545c"), saltstone_texture)
+	_add_block("Drowned Index south parapet", Vector3(26.0, 1.8, -6.05),
+		Vector3(52.0, 3.6, 0.45), 0.0, 8.0, Color("#41545c"), saltstone_texture)
+	_add_block("Drowned Index west seal", Vector3(-0.2, 1.8, 0.0),
+		Vector3(0.45, 3.6, 12.0), 0.0, 8.0, Color("#41545c"), saltstone_texture)
+	_add_block("Drowned Index east seal", Vector3(52.2, 1.8, 0.0),
+		Vector3(0.45, 3.6, 12.0), 0.0, 8.0, Color("#41545c"), saltstone_texture)
+
+	for partition_index in range(6):
+		var x := 8.0 + float(partition_index) * 7.0
+		var opens_north := partition_index % 2 == 0
+		var wall_center_z := -1.9 if opens_north else 1.9
+		var wall_length := 8.2
+		_add_block("Index maze partition %d" % (partition_index + 1),
+			Vector3(x, 1.8, wall_center_z), Vector3(0.55, 3.6, wall_length),
+			0.0, 8.0, Color("#6a5360"), saltstone_texture)
+
+	_add_block("Tidal phase baffle", Vector3(15.0, 1.8, -4.0),
+		Vector3(0.7, 3.6, 3.2), 3.1, 4.25, VAULT_COLOR, vault_texture)
+	_add_block("High-water phase baffle", Vector3(29.0, 1.8, -4.0),
+		Vector3(0.7, 3.6, 3.2), 6.0, 7.45, PHASE_COLOR, saltstone_texture)
+	index_moving_gate = SLICE_BLOCK_SCRIPT.new()
+	index_moving_gate.name = "Index oscillating cross-section"
+	add_child(index_moving_gate)
+	index_moving_gate.configure(Vector3(39.0, 1.8, 0.0),
+		Vector3(0.7, 3.6, 4.2), 1.45, 2.65, Color("#6a5360"), vault_texture)
+	index_moving_gate_bounds = index_moving_gate.spatial_bounds
+	slice_blocks.append(index_moving_gate)
+
+	_add_relic("North folio", Vector3(4.0, 0.85, -0.9), 0.6, 1.5, false, "folio")
+	_add_relic("Tidal folio", Vector3(19.0, 0.85, 3.8), 3.35, 4.15, false, "folio")
+	_add_relic("Lower folio", Vector3(40.0, 0.85, -3.8), 6.25, 7.25, false, "folio")
+	_add_seam_echo_pickup(Vector3(25.0, 0.9, 3.8), 5.0, 6.1)
+	_add_index_guard("West Index Warden",
+		[Vector3(2.0, 0.0, 0.0), Vector3(6.0, 0.0, 0.0)], 0.45, 1.6, 8.0, 58.0)
+	_add_index_guard("North Index Warden",
+		[Vector3(10.0, 0.0, 3.8), Vector3(13.0, 0.0, 3.8)], 3.0, 4.2, 8.5, 58.0)
+	_add_index_guard("Lower Index Warden",
+		[Vector3(24.0, 0.0, -3.8), Vector3(27.0, 0.0, -3.8)], 5.8, 7.3, 8.5, 58.0)
+	_add_extraction_portal()
+	_dress_drowned_index()
+
+
+func _dress_drowned_index() -> void:
+	var architecture := Node3D.new()
+	architecture.name = "DrownedIndexArchitecture"
+	add_child(architecture)
+	var stone := _make_material(KEEP_STONE_COLOR, 1.0, true, saltstone_texture)
+	var brass := _make_weathered_brass_material()
+	var glass := _make_material(Color("#397f87"), 0.72, true)
+	var dark_brass := _make_material(Color("#58616a"), 1.0, true)
+
+	var arch_positions: Array[float] = [2.0, 8.0, 15.0, 22.0, 29.0, 36.0, 43.0, 50.0]
+	for arch_x in arch_positions:
+		var arch_bay := Node3D.new()
+		arch_bay.name = "Drowned Index pointed vault bay"
+		arch_bay.add_to_group("index_vault_arch")
+		architecture.add_child(arch_bay)
+		_add_pointed_arch(arch_bay, Vector3(arch_x, 0.0, 0.0),
+			11.3, 9.25, 0.72, stone)
+		_add_pointed_arch(arch_bay, Vector3(arch_x - 0.2, 0.0, 0.0),
+			10.85, 8.95, 0.13, brass)
+		_add_visual_box(arch_bay, Vector3(arch_x, 8.92, 0.0),
+			Vector3(0.62, 0.42, 0.82), brass)
+		for side in [-1.0, 1.0]:
+			_add_visual_box(arch_bay, Vector3(arch_x, 0.24, side * 5.55),
+				Vector3(1.25, 0.48, 1.05), brass)
+
+	for z in [-4.6, -2.3, 0.0, 2.3, 4.6]:
+		_add_visual_box(architecture, Vector3(26.0, 9.18, z),
+			Vector3(49.5, 0.14, 0.16), stone)
+		_add_visual_box(architecture, Vector3(26.0, 9.28, z),
+			Vector3(49.0, 0.045, 0.19), brass)
+
+	for index in range(9):
+		var x := 3.0 + float(index) * 5.7
+		for side in [-1.0, 1.0]:
+			var z: float = side * 5.25
+			_add_visual_box(architecture, Vector3(x, 1.3, z),
+				Vector3(2.3, 2.6, 0.55), stone)
+			_add_visual_box(architecture, Vector3(x, 2.72, z),
+				Vector3(2.55, 0.16, 0.72), brass)
+			for shelf_y in [0.65, 1.3, 1.95]:
+				_add_visual_box(architecture, Vector3(x, shelf_y, z + side * 0.31),
+					Vector3(2.05, 0.09, 0.1), dark_brass)
+			for book_index in range(3):
+				var book_color := Color("#73546a") if book_index % 2 == 0 else Color("#517f80")
+				_add_visual_box(architecture,
+					Vector3(x - 0.6 + float(book_index) * 0.58, 1.67, z + side * 0.38),
+					Vector3(0.32, 0.58, 0.12), _make_material(book_color, 1.0, true))
+			_add_visual_box(architecture, Vector3(x, 3.02, z),
+				Vector3(1.05, 0.12, 0.78), brass)
+			for shelf_pin in [-0.78, 0.78]:
+				_add_visual_box(architecture, Vector3(x + shelf_pin, 1.38, z + side * 0.34),
+					Vector3(0.08, 2.25, 0.1), brass)
+
+	for x in [6.0, 20.0, 34.0, 48.0]:
+		for side in [-1.0, 1.0]:
+			var column := Node3D.new()
+			column.position = Vector3(x, 0.0, side * 4.85)
+			architecture.add_child(column)
+			_add_visual_box(column, Vector3(0.0, 1.8, 0.0),
+				Vector3(0.55, 3.6, 0.55), stone)
+			_add_visual_box(column, Vector3(0.0, 3.68, 0.0),
+				Vector3(0.9, 0.18, 0.9), brass)
+			var lamp := OmniLight3D.new()
+			lamp.position = Vector3(0.0, 3.1, -side * 0.6)
+			lamp.light_color = Color("#e0a35f")
+			lamp.light_energy = 0.85
+			lamp.omni_range = 6.5
+			lamp.omni_attenuation = 1.4
+			column.add_child(lamp)
+			_register_flicker(lamp, 0.14)
+
+	for pool_x in [11.5, 26.0, 40.5]:
+		_add_visual_box(architecture, Vector3(pool_x, 0.012, 0.0),
+			Vector3(4.2, 0.025, 0.3), glass)
+	for beam_x in [10.5, 24.5, 38.5]:
+		_add_visual_box(architecture, Vector3(beam_x, 5.1, 0.0),
+			Vector3(0.18, 0.18, 10.2), brass)
+		for chain_z in [-3.8, 3.8]:
+			_add_visual_box(architecture, Vector3(beam_x, 3.85, chain_z),
+				Vector3(0.08, 2.5, 0.08), dark_brass)
+
+	for chandelier_x in [4.5, 18.5, 32.5, 46.5]:
+		_add_chandelier(architecture, Vector3(chandelier_x, 6.9, 0.0))
+	_add_index_plaque(architecture, Vector3(4.0, 3.7, -5.77), "TIDE REGISTER")
+	_add_index_plaque(architecture, Vector3(26.0, 3.7, 5.77), "THE DROWNED INDEX")
+	_add_index_plaque(architecture, Vector3(48.0, 3.7, -5.77), "LOWER ARCHIVE")
+	_add_stained_glass_window(architecture,
+		Vector3(17.5, 4.5, -5.72), Vector2(3.4, 4.0))
+	_add_lit_wall_sprite(architecture, BANNER_TEXTURE_PATH,
+		Vector3(35.0, 4.6, 5.72), Vector2(1.7, 3.5))
+
+
+func _add_index_plaque(parent: Node3D, position_3d: Vector3, inscription: String) -> void:
+	var plaque := Node3D.new()
+	plaque.name = "Carved archive inscription"
+	plaque.position = position_3d
+	if position_3d.z < 0.0:
+		plaque.rotation.y = PI
+	parent.add_child(plaque)
+	_add_visual_box(plaque, Vector3.ZERO, Vector3(3.6, 0.72, 0.12),
+		_make_material(Color("#26343a"), 1.0, true))
+	_add_visual_box(plaque, Vector3(0.0, 0.35, -0.07),
+		Vector3(3.8, 0.055, 0.06), _make_material(KEEP_BRASS_COLOR, 1.0, true))
+	_add_visual_box(plaque, Vector3(0.0, -0.35, -0.07),
+		Vector3(3.8, 0.055, 0.06), _make_material(KEEP_BRASS_COLOR, 1.0, true))
+	var label := Label3D.new()
+	label.name = "Index inscription"
+	label.text = inscription
+	label.position = Vector3(0.0, -0.08, -0.08)
+	label.font_size = 32
+	label.pixel_size = 0.004
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.modulate = Color("#e0c58f")
+	plaque.add_child(label)
+
+
+func _add_side_rails(section_name: String, center: Vector3, length: float) -> void:
+	for side in [-1, 1]:
+		_add_block("%s rail %d" % [section_name, side],
+			center + Vector3(0.0, 0.0, float(side) * 5.25),
+			Vector3(length, 0.7, 0.35), 0.0, 8.0, Color("#334457"), saltstone_texture)
+
+
+func _add_echo_latch(latch_name: String, position_3d: Vector3, minimum_w: float, maximum_w: float) -> void:
+	var holder := Node3D.new()
+	holder.name = latch_name
+	holder.position = position_3d
+	add_child(holder)
+
+	var pedestal := CylinderMesh.new()
+	pedestal.top_radius = 0.28
+	pedestal.bottom_radius = 0.42
+	pedestal.height = 0.24
+	_add_mesh_instance(holder, pedestal, Vector3(0.0, -0.58, 0.0),
+		_make_material(KEEP_STONE_COLOR, 1.0, true, saltstone_texture))
+
+	var active_mark := _make_latch_mark(1.0)
+	var ghost_mark := _make_latch_mark(0.22)
+	active_mark.visible = false
+	holder.add_child(active_mark)
+	ghost_mark.visible = true
+	holder.add_child(ghost_mark)
+	echo_latches.append({
+		"name": latch_name,
+		"position": position_3d,
+		"w_min": minimum_w,
+		"w_max": maximum_w,
+		"activated": false,
+		"active_mark": active_mark,
+		"ghost_mark": ghost_mark
+	})
+
+
+func _make_latch_mark(alpha: float) -> Node3D:
+	var mark := Node3D.new()
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.035
+	ring.outer_radius = 0.38
+	ring.rings = 20
+	ring.ring_segments = 8
+	_add_mesh_instance(mark, ring, Vector3.ZERO,
+		_make_material(Color("#65d6c6"), alpha, alpha >= 1.0))
+	var core := SphereMesh.new()
+	core.radius = 0.13
+	core.height = 0.26
+	core.radial_segments = 8
+	core.rings = 3
+	_add_mesh_instance(mark, core, Vector3.ZERO,
+		_make_material(Color("#e2c78e"), alpha, alpha >= 1.0))
+	return mark
+
+
+func _add_latch_gate() -> void:
+	var gate_position := Vector3(23.5, 0.0, 0.0)
+	latch_gate_visual = Node3D.new()
+	latch_gate_visual.name = "Chord Gate Visual"
+	latch_gate_visual.position = gate_position
+	add_child(latch_gate_visual)
+	var gate_material := _make_material(Color("#713e51"), 1.0, true)
+	for z_offset in [-4.6, -2.8, -0.9, 0.9, 2.8, 4.6]:
+		_add_visual_box(latch_gate_visual, Vector3(0.0, 2.6, z_offset),
+			Vector3(0.22, 5.2, 0.12), gate_material)
+	for y_offset in [0.8, 2.6, 4.4]:
+		_add_visual_box(latch_gate_visual, Vector3(0.0, y_offset, 0.0),
+			Vector3(0.22, 0.12, 9.5), gate_material)
+
+	var gate_body := StaticBody3D.new()
+	gate_body.name = "Chord Gate Collision"
+	gate_body.position = gate_position
+	add_child(gate_body)
+	latch_gate_collision = CollisionShape3D.new()
+	var gate_shape := BoxShape3D.new()
+	gate_shape.size = Vector3(0.5, 5.4, 10.5)
+	latch_gate_collision.shape = gate_shape
+	gate_body.add_child(latch_gate_collision)
+
+
+func _add_ward_sweep() -> void:
+	var sweep := Node3D.new()
+	sweep.name = "Ward resonance sweep"
+	sweep.position = Vector3(27.3, 0.0, 0.0)
+	add_child(sweep)
+
+	ward_sweep_open_visual = Node3D.new()
+	ward_sweep_open_visual.name = "Rest interval visual"
+	sweep.add_child(ward_sweep_open_visual)
+	var open_material := _make_material(Color("#317b82"), 0.68, true)
+	for side in [-1.0, 1.0]:
+		_add_visual_box(ward_sweep_open_visual, Vector3(0.0, 1.25, side * 4.1),
+			Vector3(0.16, 2.5, 0.16), open_material)
+	for height in [0.12, 2.38]:
+		_add_visual_box(ward_sweep_open_visual, Vector3(0.0, height, 0.0),
+			Vector3(0.16, 0.12, 8.3), open_material)
+
+	ward_sweep_active_visual = Node3D.new()
+	ward_sweep_active_visual.name = "Resonance wall visual"
+	ward_sweep_active_visual.visible = false
+	sweep.add_child(ward_sweep_active_visual)
+	var pulse_material := _make_material(Color("#a44d62"), 0.78, true)
+	var brass_material := _make_material(KEEP_BRASS_COLOR, 0.95, true)
+	_add_visual_box(ward_sweep_active_visual, Vector3(0.0, 1.35, 0.0),
+		Vector3(0.18, 2.7, 8.4), pulse_material)
+	for side in [-1.0, 1.0]:
+		_add_visual_box(ward_sweep_active_visual, Vector3(-0.02, 1.35, side * 4.0),
+			Vector3(0.3, 2.85, 0.22), brass_material)
+	var pulse_light := OmniLight3D.new()
+	pulse_light.name = "Resonance warning light"
+	pulse_light.position = Vector3(0.0, 1.5, 0.0)
+	pulse_light.light_color = Color("#d65e72")
+	pulse_light.light_energy = 1.0
+	pulse_light.omni_range = 5.0
+	ward_sweep_active_visual.add_child(pulse_light)
+
+	var sweep_body := StaticBody3D.new()
+	sweep_body.name = "Resonance wall collision"
+	sweep.add_child(sweep_body)
+	ward_sweep_collision = CollisionShape3D.new()
+	var sweep_shape := BoxShape3D.new()
+	sweep_shape.size = Vector3(0.48, 2.8, 8.5)
+	ward_sweep_collision.shape = sweep_shape
+	ward_sweep_collision.disabled = true
+	sweep_body.add_child(ward_sweep_collision)
+
+
+func _dress_keep() -> void:
+	var architecture := Node3D.new()
+	architecture.name = "KeepArchitecture"
+	add_child(architecture)
+
+	var stone_material := _make_material(KEEP_STONE_COLOR, 1.0, true, saltstone_texture)
+	var trim_material := _make_material(KEEP_BRASS_COLOR, 1.0, true)
+	_dress_floor_footings(architecture, stone_material, trim_material)
+	var keep_length := 43.0 if campaign_stage == "level_one" else 35.5
+	var keep_center_x := 19.0 if campaign_stage == "level_one" else 15.5
+	_dress_inner_wall_bays(architecture, keep_length, keep_center_x, stone_material, trim_material)
+	_dress_vault_ribs(architecture, keep_length, keep_center_x, stone_material, trim_material)
+	_dress_keep_pilaster_details(
+		architecture, keep_length, keep_center_x, stone_material, trim_material
+	)
+	for side in [-1, 1]:
+		var side_offset := float(side)
+		if campaign_stage == "prologue" and side == 1:
+			_add_visual_box(architecture, Vector3(0.275, 4.25, 5.85),
+				Vector3(5.05, 8.5, 0.65), stone_material)
+			_add_visual_box(architecture, Vector3(19.925, 4.25, 5.85),
+				Vector3(26.65, 8.5, 0.65), stone_material)
+			_add_visual_box(architecture, Vector3(4.7, 7.25, 5.85),
+				Vector3(3.8, 2.5, 0.65), stone_material)
+			_add_visual_box(architecture, Vector3(0.65, 0.42, 5.43),
+				Vector3(4.3, 0.22, 0.16), trim_material)
+			_add_visual_box(architecture, Vector3(19.55, 0.42, 5.43),
+				Vector3(25.9, 0.22, 0.16), trim_material)
+		else:
+			_add_visual_box(architecture, Vector3(keep_center_x, 4.25, side_offset * 5.85),
+				Vector3(keep_length, 8.5, 0.65), stone_material)
+			_add_visual_box(architecture, Vector3(keep_center_x, 0.42, side_offset * 5.43),
+				Vector3(keep_length - 1.5, 0.22, 0.16), trim_material)
+
+	var arch_positions := [1.2, 6.7, 12.2, 17.7, 23.2, 28.7]
+	if campaign_stage == "level_one":
+		arch_positions.append(34.7)
+	for arch_x in arch_positions:
+		_add_pointed_arch(architecture, Vector3(arch_x, 0.0, 0.0),
+			10.4, 8.1, 0.52, stone_material)
+		_add_pointed_arch(architecture, Vector3(arch_x - 0.34, 0.0, 0.0),
+			9.9, 7.8, 0.12, trim_material)
+
+	var window_positions := [3.8, 9.5, 15.0, 21.0, 27.0]
+	if campaign_stage == "prologue":
+		window_positions.erase(3.8)
+	if campaign_stage == "level_one":
+		window_positions.append(35.0)
+	for window_x in window_positions:
+		for side in [-1, 1]:
+			_add_stained_glass_window(architecture,
+				Vector3(window_x, 4.1, float(side) * 5.49), Vector2(3.9, 4.6))
+	_dress_window_tracery(architecture, window_positions)
+
+	for banner_x in [6.8, 23.0]:
+		for side in [-1, 1]:
+			_add_lit_wall_sprite(architecture, BANNER_TEXTURE_PATH,
+				Vector3(banner_x, 6.0, float(side) * 5.48), Vector2(1.35, 2.7))
+
+	for side in [-1, 1]:
+		_add_textured_wall_sprite(architecture, BELL_LEDGER_PATH,
+			Vector3(18.1, 5.6, float(side) * 5.48), Vector2(1.8, 2.4))
+
+	var lamp_positions := [1.5, 8.0, 14.5, 21.0, 28.0]
+	if campaign_stage == "level_one":
+		lamp_positions.append(36.5)
+	for lamp_x in lamp_positions:
+		for side in [-1, 1]:
+			_add_wall_candle(
+				architecture,
+				Vector3(lamp_x, 6.3, float(side) * 5.05),
+				float(side)
+			)
+
+	var chandelier_positions := [5.0, 14.5, 25.5]
+	if campaign_stage == "level_one":
+		chandelier_positions.append(36.0)
+	for chandelier_x in chandelier_positions:
+		_add_chandelier(architecture, Vector3(chandelier_x, 6.0, 0.0))
+
+	var candelabra_positions: Array[Vector3]
+	if campaign_stage == "level_one":
+		candelabra_positions = [
+			Vector3(2.0, 0.0, 3.7),
+			Vector3(6.0, 0.0, -3.7),
+			Vector3(19.2, 0.0, 3.7),
+			Vector3(25.5, 0.0, -3.7),
+			Vector3(37.4, 3.0, 3.7)
+		]
+	else:
+		candelabra_positions = [
+			Vector3(2.0, 0.0, 3.7),
+			Vector3(9.0, 0.0, -3.7),
+			Vector3(17.0, 0.0, 3.7),
+			Vector3(15.8, 0.0, -3.7)
+		]
+	for candelabra_position in candelabra_positions:
+		_add_candelabrum(architecture, candelabra_position)
+
+	if campaign_stage != "level_one":
+		_add_museum_vitrine(architecture, Vector3(5.5, 0.0, -3.8),
+			"Bell Without a Tongue", "bell")
+		_add_museum_vitrine(architecture, Vector3(12.0, 0.0, 3.8),
+			"Salt Pilgrim Mask", "mask")
+		_add_museum_vitrine(architecture, Vector3(19.0, 0.0, -3.8),
+			"Counterfeit Fourfold Rose", "rose")
+
+	for side in [-1, 1]:
+		var side_offset := float(side)
+		_add_visual_box(architecture, Vector3(21.3, 0.79, side_offset * 2.65),
+			Vector3(2.9, 0.12, 0.16), trim_material)
+		_add_visual_box(architecture, Vector3(21.3, 1.4, side_offset * 2.65),
+			Vector3(2.9, 0.12, 0.16), trim_material)
+	_add_visual_box(architecture, Vector3(5.5, 0.99, 0.0),
+		Vector3(2.9, 0.07, 0.12), trim_material)
+	_add_visual_box(architecture, Vector3(9.5, 2.14, 0.0),
+		Vector3(2.9, 0.07, 0.12), trim_material)
+
+	if campaign_stage != "level_one":
+		_dress_doorless_vault(architecture)
+	var centerline_x := 19.0 if campaign_stage == "level_one" else 15.5
+	var centerline_length := 42.0 if campaign_stage == "level_one" else 32.0
+	_add_visual_box(architecture, Vector3(centerline_x, 0.025, 0.0),
+		Vector3(centerline_length, 0.025, 0.11), trim_material)
+	if campaign_stage == "level_one":
+		_dress_unwritten_ward(architecture)
+	elif campaign_stage == "prologue":
+		_dress_bell_chamber(architecture)
+	_add_dust_motes(
+		architecture,
+		Vector3(keep_center_x, 3.4, 0.0),
+		Vector3(keep_length * 0.5 - 1.0, 3.2, 4.6)
+	)
+	if campaign_stage == "prologue":
+		_add_armillary_sphere(architecture, Vector3(1.5, 0.0, -3.8))
+		_add_window_light_shafts(architecture, window_positions)
+
+
+func _dress_bell_chamber(parent: Node3D) -> void:
+	var chamber := Node3D.new()
+	chamber.name = "Bell Chamber Cartography"
+	chamber.add_to_group("bell_chamber_architecture")
+	parent.add_child(chamber)
+
+	var stone := _make_material(Color("#3d4c55"), 1.0, true, saltstone_texture)
+	var cut_stone := _make_material(Color("#59666b"), 1.0, true, saltstone_texture)
+	var dark_inlay := _make_material(Color("#273940"), 1.0, true)
+	dark_inlay.emission_enabled = false
+	var tidal_glass := _make_material(Color("#34757a"), 0.44, false)
+	var deep_glass := _make_material(Color("#653e50"), 0.58, false)
+	var pale_glass := _make_material(Color("#718b88"), 0.5, false)
+
+	for side in [-1, 1]:
+		var side_sign := float(side)
+		var recess := Node3D.new()
+		recess.name = "Bellward cartographer's wall recess"
+		recess.position = Vector3(24.0, 0.0, side_sign * 5.56)
+		recess.rotation.y = side_sign * PI * 0.5
+		recess.add_to_group("bell_chamber_recess")
+		chamber.add_child(recess)
+		_add_pointed_arch(recess, Vector3.ZERO, 1.9, 5.15, 0.32, stone)
+		_add_pointed_arch(recess, Vector3(0.2, 0.0, 0.0),
+			1.58, 4.85, 0.1, cut_stone)
+
+		var glass_panel := _add_visual_box(
+			chamber, Vector3(24.0, 2.45, side_sign * 5.47),
+			Vector3(0.64, 2.35, 0.045), tidal_glass
+		)
+		glass_panel.name = "Fourfold cartography glass"
+		glass_panel.add_to_group("bell_chamber_glass")
+		for panel in [
+			[Vector3(23.84, 2.45, side_sign * 5.425), Vector3(0.24, 1.78, 0.035), deep_glass],
+			[Vector3(24.16, 2.45, side_sign * 5.425), Vector3(0.24, 1.78, 0.035), pale_glass],
+			[Vector3(24.0, 1.95, side_sign * 5.415), Vector3(0.56, 0.055, 0.035), dark_inlay],
+			[Vector3(24.0, 2.45, side_sign * 5.415), Vector3(0.56, 0.055, 0.035), dark_inlay],
+			[Vector3(24.0, 2.95, side_sign * 5.415), Vector3(0.56, 0.055, 0.035), dark_inlay]
+		]:
+			var panel_piece := _add_visual_box(
+				chamber, panel[0], panel[1], panel[2]
+			)
+			panel_piece.add_to_group("bell_chamber_glass_detail")
+
+		var legend := _add_visual_box(
+			chamber, Vector3(24.0, 0.72, side_sign * 5.43),
+			Vector3(1.48, 0.42, 0.12), dark_inlay
+		)
+		legend.name = "Carved slice register"
+		legend.add_to_group("bell_chamber_detail")
+		var legend_text := Label3D.new()
+		legend_text.name = "Cartographer's slice register"
+		legend_text.text = "BELLWARD / W-04" if side_sign < 0.0 else "THE ROOM IS NOT THE MAP"
+		legend_text.position = Vector3(24.0, 0.72, side_sign * 5.35)
+		legend_text.rotation.y = PI if side_sign > 0.0 else 0.0
+		legend_text.font_size = 16
+		legend_text.pixel_size = 0.0035
+		legend_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		legend_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		legend_text.modulate = Color("#a9bcba")
+		legend_text.add_to_group("bell_chamber_detail")
+		chamber.add_child(legend_text)
+
+	for side in [-1.0, 1.0]:
+		for marker_x in [22.8, 27.8]:
+			var marker := _add_visual_box(
+				chamber, Vector3(marker_x, 0.018, side * 4.1),
+				Vector3(0.82, 0.035, 0.48), dark_inlay
+			)
+			marker.name = "Floor chart index"
+			marker.add_to_group("bell_chamber_floor_inlay")
+			for tick_offset in [-0.24, 0.0, 0.24]:
+				var tick := _add_visual_box(
+					chamber,
+					Vector3(marker_x + tick_offset, 0.04, side * 4.1),
+					Vector3(0.035, 0.012, 0.3),
+					cut_stone
+				)
+				tick.add_to_group("bell_chamber_floor_inlay")
+
+	_disable_decorative_shadows(chamber)
+
+
+func _dress_floor_footings(parent: Node3D, stone: Material, trim: Material) -> void:
+	var sections: Array[Vector3]
+	if campaign_stage == "level_one":
+		sections = [
+			Vector3(4.0, 8.0, 0.0),
+			Vector3(20.5, 7.0, 0.0),
+			Vector3(25.5, 3.0, 0.0),
+			Vector3(37.4, 6.0, 0.0)
+		]
+	else:
+		sections = [
+			Vector3(6.5, 16.0, 0.0),
+			Vector3(17.5, 6.0, 0.0),
+			Vector3(30.0, 5.0, 0.0)
+		]
+	for section in sections:
+		_add_visual_box(parent, Vector3(section.x, -1.0, section.z),
+			Vector3(section.y, 0.48, 11.35), stone)
+		_add_visual_box(parent, Vector3(section.x, -1.27, section.z),
+			Vector3(section.y + 0.24, 0.12, 11.55), trim)
+
+
+func _add_candelabrum(parent: Node3D, position_3d: Vector3) -> void:
+	var stand := Node3D.new()
+	stand.name = "Freestanding brass candelabrum"
+	stand.position = position_3d
+	stand.add_to_group("level_candelabrum")
+	parent.add_child(stand)
+
+	var iron := _make_material(Color("#18232b"), 1.0, true)
+	var brass := _make_material(KEEP_BRASS_COLOR, 1.0, true)
+	var wax := _make_material(Color("#e1d4b8"), 1.0, true)
+	var flame := _make_flame_material(Color("#ffb45f"))
+	var foot := CylinderMesh.new()
+	foot.top_radius = 0.34
+	foot.bottom_radius = 0.48
+	foot.height = 0.2
+	_add_mesh_instance(stand, foot, Vector3(0.0, 0.12, 0.0), iron)
+	var foot_trim := TorusMesh.new()
+	foot_trim.inner_radius = 0.03
+	foot_trim.outer_radius = 0.39
+	_add_mesh_instance(stand, foot_trim, Vector3(0.0, 0.24, 0.0), brass)
+
+	var stem := CylinderMesh.new()
+	stem.top_radius = 0.075
+	stem.bottom_radius = 0.15
+	stem.height = 1.72
+	_add_mesh_instance(stand, stem, Vector3(0.0, 1.1, 0.0), brass)
+	for collar_y in [0.42, 1.72, 1.98]:
+		var collar := CylinderMesh.new()
+		collar.top_radius = 0.19
+		collar.bottom_radius = 0.19
+		collar.height = 0.09
+		_add_mesh_instance(stand, collar, Vector3(0.0, collar_y, 0.0), iron)
+
+	var crossbar_x := BoxMesh.new()
+	crossbar_x.size = Vector3(1.22, 0.1, 0.1)
+	_add_mesh_instance(stand, crossbar_x, Vector3(0.0, 2.0, 0.0), brass)
+	var crossbar_z := BoxMesh.new()
+	crossbar_z.size = Vector3(0.1, 0.1, 1.22)
+	_add_mesh_instance(stand, crossbar_z, Vector3(0.0, 2.0, 0.0), brass)
+
+	for candle_position in [
+		Vector3(0.48, 2.24, 0.0),
+		Vector3(-0.48, 2.24, 0.0),
+		Vector3(0.0, 2.24, 0.48),
+		Vector3(0.0, 2.24, -0.48)
+	]:
+		var cup := CylinderMesh.new()
+		cup.top_radius = 0.13
+		cup.bottom_radius = 0.08
+		cup.height = 0.14
+		_add_mesh_instance(stand, cup, candle_position - Vector3(0.0, 0.1, 0.0), iron)
+		var candle := CylinderMesh.new()
+		candle.top_radius = 0.065
+		candle.bottom_radius = 0.075
+		candle.height = 0.38
+		_add_mesh_instance(stand, candle, candle_position, wax)
+		var flame_mesh := SphereMesh.new()
+		flame_mesh.radius = 0.052
+		flame_mesh.height = 0.27
+		_add_mesh_instance(stand, flame_mesh,
+			candle_position + Vector3(0.0, 0.29, 0.0), flame)
+
+	var warm_light := OmniLight3D.new()
+	warm_light.name = "Warm candlelight"
+	warm_light.position = Vector3(0.0, 2.56, 0.0)
+	warm_light.light_color = Color("#ffab5e")
+	warm_light.light_energy = 1.7
+	warm_light.omni_range = 9.5
+	warm_light.omni_attenuation = 1.5
+	stand.add_child(warm_light)
+	_register_flicker(warm_light, 0.12)
+
+
+func _add_museum_vitrine(
+	parent: Node3D,
+	position_3d: Vector3,
+	display_name: String,
+	artifact_kind: String
+) -> void:
+	var display := Node3D.new()
+	display.name = "Museum display - %s" % display_name
+	display.position = position_3d
+	display.add_to_group("museum_display")
+	parent.add_child(display)
+
+	var stone := _make_material(KEEP_STONE_COLOR, 1.0, true, saltstone_texture)
+	var brass := _make_material(KEEP_BRASS_COLOR, 1.0, true)
+	var glass := _make_material(Color("#81bcc0"), 0.13, false)
+	_add_visual_box(display, Vector3(0.0, 0.17, 0.0),
+		Vector3(1.1, 0.34, 0.92), stone)
+	var column := CylinderMesh.new()
+	column.top_radius = 0.32
+	column.bottom_radius = 0.39
+	column.height = 0.42
+	_add_mesh_instance(display, column, Vector3(0.0, 0.55, 0.0), stone)
+	_add_visual_box(display, Vector3(0.0, 0.8, 0.0),
+		Vector3(1.04, 0.12, 0.88), brass)
+
+	for side in [-1.0, 1.0]:
+		for depth in [-1.0, 1.0]:
+			_add_visual_box(display, Vector3(side * 0.48, 1.55, depth * 0.4),
+				Vector3(0.045, 1.35, 0.045), brass)
+		_add_visual_box(display, Vector3(side * 0.48, 1.55, 0.0),
+			Vector3(0.018, 1.24, 0.72), glass)
+		_add_visual_box(display, Vector3(0.0, 1.55, side * 0.4),
+			Vector3(0.88, 1.24, 0.018), glass)
+	_add_visual_box(display, Vector3(0.0, 0.94, 0.0),
+		Vector3(0.98, 0.06, 0.82), brass)
+	_add_visual_box(display, Vector3(0.0, 2.17, 0.0),
+		Vector3(1.04, 0.1, 0.88), brass)
+	_add_visual_box(display, Vector3(0.0, 0.78, 0.47),
+		Vector3(0.68, 0.13, 0.06), brass)
+	var placard := Label3D.new()
+	placard.name = "Museum placard"
+	placard.text = display_name.to_upper()
+	placard.position = Vector3(0.0, 0.77, 0.51)
+	placard.font_size = 24
+	placard.pixel_size = 0.002
+	placard.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	placard.modulate = Color("#f0dfb8")
+	display.add_child(placard)
+	_add_display_artifact(display, artifact_kind)
+
+
+func _add_display_artifact(parent: Node3D, artifact_kind: String) -> void:
+	var brass := _make_material(Color("#c8a46c"), 1.0, true)
+	var specimen := _make_material(Color("#88b8c2"), 1.0, true)
+	var dark := _make_material(Color("#24313c"), 1.0, true)
+	if artifact_kind == "bell":
+		var bell := CylinderMesh.new()
+		bell.top_radius = 0.13
+		bell.bottom_radius = 0.31
+		bell.height = 0.43
+		_add_mesh_instance(parent, bell, Vector3(0.0, 1.55, 0.0), brass)
+		var bell_neck := CylinderMesh.new()
+		bell_neck.top_radius = 0.09
+		bell_neck.bottom_radius = 0.12
+		bell_neck.height = 0.23
+		_add_mesh_instance(parent, bell_neck, Vector3(0.0, 1.88, 0.0), dark)
+		var clapper := SphereMesh.new()
+		clapper.radius = 0.075
+		clapper.height = 0.15
+		_add_mesh_instance(parent, clapper, Vector3(0.0, 1.28, 0.0), brass)
+	elif artifact_kind == "mask":
+		var face := SphereMesh.new()
+		face.radius = 0.34
+		face.height = 0.68
+		face.radial_segments = 8
+		face.rings = 4
+		var face_instance := _add_mesh_instance(parent, face, Vector3(0.0, 1.55, 0.0), specimen)
+		face_instance.scale = Vector3(0.82, 1.0, 0.38)
+		for eye_side in [-1.0, 1.0]:
+			var eye := SphereMesh.new()
+			eye.radius = 0.07
+			eye.height = 0.09
+			_add_mesh_instance(parent, eye, Vector3(eye_side * 0.14, 1.59, 0.12), dark)
+		var nose := BoxMesh.new()
+		nose.size = Vector3(0.08, 0.2, 0.09)
+		_add_mesh_instance(parent, nose, Vector3(0.0, 1.43, 0.14), brass)
+	elif artifact_kind == "rose":
+		var center := SphereMesh.new()
+		center.radius = 0.09
+		center.height = 0.18
+		_add_mesh_instance(parent, center, Vector3(0.0, 1.55, 0.12), brass)
+		var petal := BoxMesh.new()
+		petal.size = Vector3(0.17, 0.39, 0.07)
+		for petal_position in [
+			[Vector3(0.0, 1.78, 0.12), 0.0],
+			[Vector3(0.0, 1.32, 0.12), PI],
+			[Vector3(-0.23, 1.55, 0.12), PI * 0.5],
+			[Vector3(0.23, 1.55, 0.12), -PI * 0.5]
+		]:
+			_add_mesh_instance(parent, petal, petal_position[0], specimen,
+				Vector3(0.0, 0.0, float(petal_position[1])))
+
+
+func _dress_unwritten_ward(parent: Node3D) -> void:
+	var brass_material := _make_material(Color("#d4b77a"), 0.58, true)
+	var stone_material := _make_material(Color("#3a4850"), 1.0, true, saltstone_texture)
+	var seam_material := _make_material(Color("#65c5c0"), 0.48, true)
+	_add_ward_cross_rings(parent, seam_material, brass_material)
+	for arch_x in [6.7, 17.7, 28.7]:
+		var splice := Node3D.new()
+		splice.name = "Fractured Ward arch crown"
+		splice.position = Vector3(arch_x, 0.0, 0.0)
+		splice.add_to_group("ward_anomaly")
+		parent.add_child(splice)
+
+		for side in [-1.0, 1.0]:
+			_add_visual_box(splice, Vector3(0.0, 6.85, side * 1.35),
+				Vector3(0.62, 0.48, 2.2), stone_material,
+				Vector3(-side * 0.12, 0.0, 0.0))
+			_add_visual_box(splice, Vector3(0.0, 5.95, side * 4.35),
+				Vector3(0.58, 1.25, 0.66), brass_material,
+				Vector3(0.0, 0.0, side * 0.08))
+		_add_visual_box(splice, Vector3(0.0, 6.25, 0.0),
+			Vector3(0.09, 1.5, 0.12), seam_material)
+	for x in [6.7, 17.7, 28.7]:
+		_add_visual_box(parent, Vector3(x + 0.42, 7.45, 0.0),
+			Vector3(0.72, 0.34, 0.78), brass_material, Vector3(0.0, 0.0, 0.18))
+	if campaign_stage == "level_one":
+		for x in [35.0, 39.0]:
+			for side in [-1.0, 1.0]:
+				_add_visual_box(parent, Vector3(x, 1.1, side * 4.45),
+					Vector3(0.72, 2.2, 0.72), stone_material)
+				_add_visual_box(parent, Vector3(x, 2.28, side * 4.45),
+					Vector3(0.95, 0.12, 0.95), brass_material)
+
+
+func _dress_inner_wall_bays(
+	parent: Node3D,
+	keep_length: float,
+	keep_center_x: float,
+	stone: Material,
+	trim: Material
+) -> void:
+	var start_x := keep_center_x - keep_length * 0.5 + 1.0
+	var end_x := keep_center_x + keep_length * 0.5 - 1.0
+	for x in [0.9, 6.6, 12.3, 18.0, 24.0, 31.0, 39.0]:
+		if x < start_x or x > end_x:
+			continue
+		for side in [-1.0, 1.0]:
+			var z: float = side * 5.49
+			_add_visual_box(parent, Vector3(x, 4.1, z),
+				Vector3(0.48, 8.1, 0.18), stone)
+			for y in [0.48, 7.88]:
+				_add_visual_box(parent, Vector3(x, y, z - side * 0.015),
+					Vector3(0.82, 0.32, 0.27), trim)
+			_add_visual_box(parent, Vector3(x, 4.35, z - side * 0.012),
+				Vector3(0.62, 0.10, 0.23), trim)
+
+	for side in [-1.0, 1.0]:
+		var z: float = side * 5.49
+		for y in [0.88, 7.82]:
+			_add_visual_box(parent, Vector3(keep_center_x, y, z),
+				Vector3(keep_length - 0.8, 0.12, 0.12), trim)
+		_add_visual_box(parent, Vector3(keep_center_x, 4.55, z),
+			Vector3(keep_length - 1.1, 0.055, 0.075), trim)
+
+
+func _dress_keep_pilaster_details(
+	parent: Node3D,
+	keep_length: float,
+	keep_center_x: float,
+	stone: Material,
+	trim: Material
+) -> void:
+	var start_x := keep_center_x - keep_length * 0.5 + 1.0
+	var end_x := keep_center_x + keep_length * 0.5 - 1.0
+	for x in [0.9, 6.6, 12.3, 18.0, 24.0, 31.0, 39.0]:
+		if x < start_x or x > end_x:
+			continue
+		for side in [-1.0, 1.0]:
+			var buttress := Node3D.new()
+			buttress.name = "Saltstone wall buttress"
+			buttress.add_to_group("keep_structural_buttress")
+			parent.add_child(buttress)
+			var z: float = side * 5.18
+			_add_visual_box(buttress, Vector3(x, 0.32, z),
+				Vector3(0.96, 0.42, 0.68), stone)
+			_add_visual_box(buttress, Vector3(x, 0.56, z - side * 0.05),
+				Vector3(1.05, 0.1, 0.73), trim)
+			_add_visual_box(buttress, Vector3(x, 3.92, z),
+				Vector3(0.56, 6.55, 0.38), stone)
+			for y in [0.92, 6.92, 7.18]:
+				_add_visual_box(buttress, Vector3(x, y, z - side * 0.22),
+					Vector3(0.82, 0.24, 0.55), trim)
+			for offset in [-0.12, 0.12]:
+				_add_visual_box(buttress, Vector3(x + offset, 3.9, z - side * 0.24),
+					Vector3(0.035, 5.5, 0.045), trim)
+
+
+func _dress_vault_ribs(
+	parent: Node3D,
+	keep_length: float,
+	keep_center_x: float,
+	stone: Material,
+	trim: Material
+) -> void:
+	for z in [-4.65, -3.1, -1.55, 0.0, 1.55, 3.1, 4.65]:
+		_add_visual_box(parent, Vector3(keep_center_x, 8.2, z),
+			Vector3(keep_length - 0.8, 0.16, 0.16), stone)
+		_add_visual_box(parent, Vector3(keep_center_x, 8.29, z),
+			Vector3(keep_length - 1.0, 0.045, 0.19), trim)
+
+	var arch_positions := [1.2, 6.7, 12.2, 17.7, 23.2, 28.7]
+	if campaign_stage == "level_one":
+		arch_positions.append(34.7)
+	for x in arch_positions:
+		var boss := CylinderMesh.new()
+		boss.top_radius = 0.27
+		boss.bottom_radius = 0.27
+		boss.height = 0.13
+		boss.radial_segments = 8
+		_add_mesh_instance(parent, boss, Vector3(x, 8.2, 0.0), trim)
+		var boss_core := SphereMesh.new()
+		boss_core.radius = 0.105
+		boss_core.height = 0.21
+		_add_mesh_instance(parent, boss_core, Vector3(x, 8.3, 0.0),
+			_make_material(Color("#317b82"), 1.0, true))
+
+
+func _dress_window_tracery(parent: Node3D, window_positions: Array) -> void:
+	var brass := _make_material(KEEP_BRASS_COLOR, 1.0, true)
+	var oxblood := _make_material(Color("#a44d62"), 1.0, true)
+	for window_x in window_positions:
+		for side in [-1.0, 1.0]:
+			var z := 5.57 if side > 0.0 else -5.46
+			for x_offset in [-1.98, 1.98]:
+				_add_visual_box(parent, Vector3(window_x + x_offset, 4.1, z),
+					Vector3(0.105, 4.78, 0.11), brass)
+			for y in [1.76, 6.44]:
+				_add_visual_box(parent, Vector3(window_x, y, z),
+					Vector3(4.05, 0.105, 0.11), brass)
+			_add_visual_box(parent, Vector3(window_x, 4.1, z - side * 0.012),
+				Vector3(0.075, 4.45, 0.075), brass)
+			_add_visual_box(parent, Vector3(window_x, 4.1, z - side * 0.022),
+				Vector3(3.78, 0.07, 0.075), oxblood)
+
+
+func _dress_doorless_vault(parent: Node3D) -> void:
+	var facade := Node3D.new()
+	facade.name = "Doorless Vault heraldic facade"
+	facade.add_to_group("doorless_vault_heraldry")
+	parent.add_child(facade)
+	var stone := _make_material(KEEP_STONE_COLOR, 1.0, true, saltstone_texture)
+	var brass := _make_material(KEEP_BRASS_COLOR, 1.0, true)
+	var oxblood := _make_material(Color("#a44d62"), 1.0, true)
+	for side in [-1.0, 1.0]:
+		var x: float = 17.5 + side * 3.25
+		_add_visual_box(facade, Vector3(x, 2.25, 3.13),
+			Vector3(0.36, 4.85, 0.25), stone)
+		_add_visual_box(facade, Vector3(x, 0.43, 3.13),
+			Vector3(0.72, 0.32, 0.36), brass)
+		_add_visual_box(facade, Vector3(x, 4.55, 3.13),
+			Vector3(0.68, 0.28, 0.34), brass)
+	_add_visual_box(facade, Vector3(17.5, 4.78, 3.13),
+		Vector3(6.9, 0.28, 0.28), brass)
+	_add_visual_box(facade, Vector3(17.5, 0.20, 3.13),
+		Vector3(6.9, 0.22, 0.28), brass)
+	_add_visual_box(facade, Vector3(17.5, 3.95, 3.105),
+		Vector3(5.55, 0.075, 0.12), oxblood)
+	_add_fourfold_wall_medallion(facade, Vector3(17.5, 3.0, 3.19))
+
+
+func _add_fourfold_wall_medallion(
+	parent: Node3D,
+	center: Vector3,
+	alpha: float = 1.0
+) -> void:
+	var brass := _make_weathered_brass_material(alpha)
+	var petal_materials: Array[Material] = [
+		_make_material(Color("#317b82"), 0.96 * alpha, true),
+		_make_material(Color("#a44d62"), 0.96 * alpha, true),
+		_make_material(Color("#d9c99f"), 0.96 * alpha, true),
+		_make_material(Color("#24535b"), 0.96 * alpha, true)
+	]
+	var outer_ring := TorusMesh.new()
+	outer_ring.inner_radius = 0.61
+	outer_ring.outer_radius = 0.70
+	outer_ring.rings = 28
+	outer_ring.ring_segments = 10
+	_add_mesh_instance(parent, outer_ring, center, brass, Vector3(PI * 0.5, 0.0, 0.0))
+
+	var petal_mesh := SphereMesh.new()
+	petal_mesh.radius = 0.22
+	petal_mesh.height = 0.44
+	petal_mesh.radial_segments = 10
+	petal_mesh.rings = 5
+	var offsets: Array[Vector3] = [
+		Vector3(0.0, 0.245, 0.055), Vector3(0.0, -0.245, 0.055),
+		Vector3(-0.245, 0.0, 0.055), Vector3(0.245, 0.0, 0.055)
+	]
+	var rotations: Array[float] = [0.0, PI, -PI * 0.5, PI * 0.5]
+	for index in range(offsets.size()):
+		var petal := _add_mesh_instance(parent, petal_mesh, center + offsets[index],
+			petal_materials[index], Vector3(0.0, 0.0, rotations[index]))
+		petal.scale = Vector3(0.72, 1.0, 0.24)
+
+	for offset in [
+		Vector3(0.0, 0.68, 0.07), Vector3(0.0, -0.68, 0.07),
+		Vector3(-0.68, 0.0, 0.07), Vector3(0.68, 0.0, 0.07)
+	]:
+		var stud := SphereMesh.new()
+		stud.radius = 0.055
+		stud.height = 0.11
+		_add_mesh_instance(parent, stud, center + offset, brass)
+
+
+func _add_ward_cross_rings(
+	parent: Node3D,
+	seam_material: Material,
+	brass_material: Material
+) -> void:
+	var positions: Array[Vector3] = [
+		Vector3(10.4, 4.0, -2.2),
+		Vector3(22.8, 5.1, 1.9),
+		Vector3(33.4, 3.25, -1.65)
+	]
+	var radii: Array[float] = [1.25, 1.55, 1.15]
+	for index in range(positions.size()):
+		var holder := Node3D.new()
+		holder.name = "Fractured cross-section"
+		holder.position = positions[index]
+		holder.add_to_group("ward_cross_ring")
+		parent.add_child(holder)
+		var radius := radii[index]
+		for rotation in [
+			Vector3.ZERO, Vector3(PI * 0.5, 0.0, 0.0),
+			Vector3(0.0, 0.0, PI * 0.5)
+		]:
+			var ring := TorusMesh.new()
+			ring.inner_radius = radius * 0.91
+			ring.outer_radius = radius
+			ring.rings = 28
+			ring.ring_segments = 8
+			_add_mesh_instance(holder, ring, Vector3.ZERO, seam_material, rotation)
+		var keystone := BoxMesh.new()
+		keystone.size = Vector3(0.34, 0.42, 0.25)
+		_add_mesh_instance(holder, keystone, Vector3(0.0, radius * 0.78, 0.0),
+			brass_material)
+
+
+func _add_pointed_arch(
+	parent: Node3D,
+	center: Vector3,
+	width: float,
+	height: float,
+	depth: float,
+	material: Material
+) -> void:
+	var shoulder_height := height * 0.69
+	var half_span := width * 0.5
+	var rise := height - shoulder_height
+	var beam_length := sqrt(half_span * half_span + rise * rise)
+	var beam_angle := atan2(half_span, rise)
+	var joint_alpha := 1.0
+	if material is StandardMaterial3D:
+		joint_alpha = (material as StandardMaterial3D).albedo_color.a
+	var joint_material := _make_material(Color("#43515a"), joint_alpha, true)
+	joint_material.roughness = 0.94
+	for side in [-1, 1]:
+		var side_offset := float(side)
+		_add_visual_box(parent,
+			center + Vector3(0.0, shoulder_height * 0.5, side_offset * half_span),
+			Vector3(depth, shoulder_height, 0.56), material)
+		for joint_index in range(1, 4):
+			var joint_y := shoulder_height * float(joint_index) * 0.25
+			var vertical_joint := _add_visual_box(parent,
+				center + Vector3(0.0, joint_y, side_offset * half_span),
+				Vector3(depth + 0.035, 0.045, 0.59), joint_material)
+			vertical_joint.name = "Saltstone arch ashlar joint"
+			vertical_joint.add_to_group("saltstone_arch_joint")
+		_add_visual_box(parent,
+			center + Vector3(0.0, (height + shoulder_height) * 0.5, side_offset * width * 0.25),
+			Vector3(depth, beam_length, 0.56), material,
+			Vector3(-side_offset * beam_angle, 0.0, 0.0))
+		for joint_index in range(1, 5):
+			var fraction := float(joint_index) * 0.2
+			var beam_joint := _add_visual_box(
+				parent,
+				center + Vector3(
+					0.0,
+					lerpf(shoulder_height, height, fraction),
+					side_offset * half_span * (1.0 - fraction)
+				),
+				Vector3(depth + 0.035, 0.055, 0.59),
+				joint_material,
+				Vector3(-side_offset * beam_angle, 0.0, 0.0)
+			)
+			beam_joint.name = "Saltstone arch voussoir joint"
+			beam_joint.add_to_group("saltstone_arch_joint")
+
+
+func _add_chandelier(parent: Node3D, position_3d: Vector3) -> void:
+	var fixture := Node3D.new()
+	fixture.name = "Fourfold chandelier"
+	fixture.add_to_group("level_chandelier")
+	fixture.position = position_3d
+	parent.add_child(fixture)
+
+	var iron := _make_material(Color("#17232c"), 1.0, true)
+	var brass := _make_material(KEEP_BRASS_COLOR, 1.0, true)
+	var wax := _make_material(Color("#d8c99e"), 1.0, true)
+	var flame := _make_flame_material(Color("#ffc36b"))
+
+	var chain := CylinderMesh.new()
+	chain.top_radius = 0.035
+	chain.bottom_radius = 0.035
+	chain.height = 1.85
+	_add_mesh_instance(fixture, chain, Vector3(0.0, 1.0, 0.0), iron)
+
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.045
+	ring.outer_radius = 0.78
+	ring.rings = 24
+	ring.ring_segments = 8
+	_add_mesh_instance(fixture, ring, Vector3.ZERO, brass)
+
+	var crossbar_x := BoxMesh.new()
+	crossbar_x.size = Vector3(1.45, 0.08, 0.08)
+	_add_mesh_instance(fixture, crossbar_x, Vector3.ZERO, iron)
+	var crossbar_z := BoxMesh.new()
+	crossbar_z.size = Vector3(0.08, 0.08, 1.45)
+	_add_mesh_instance(fixture, crossbar_z, Vector3.ZERO, iron)
+
+	var candle_positions := [
+		Vector3(0.58, 0.18, 0.0),
+		Vector3(-0.58, 0.18, 0.0),
+		Vector3(0.0, 0.18, 0.58),
+		Vector3(0.0, 0.18, -0.58)
+	]
+	for candle_position in candle_positions:
+		var candle := CylinderMesh.new()
+		candle.top_radius = 0.07
+		candle.bottom_radius = 0.09
+		candle.height = 0.38
+		_add_mesh_instance(fixture, candle, candle_position, wax)
+		var fire_mesh := SphereMesh.new()
+		fire_mesh.radius = 0.048
+		fire_mesh.height = 0.25
+		_add_mesh_instance(
+			fixture,
+			fire_mesh,
+			candle_position + Vector3(0.0, 0.28, 0.0),
+			flame
+		)
+
+	var light := OmniLight3D.new()
+	light.position = Vector3(0.0, 0.45, 0.0)
+	light.light_color = Color("#f0a85e")
+	light.light_energy = 1.6
+	light.omni_range = 13.0
+	light.omni_attenuation = 1.4
+	fixture.add_child(light)
+	_register_flicker(light, 0.09)
+
+
+func _add_wall_candle(parent: Node3D, position_3d: Vector3, wall_side: float) -> void:
+	var sconce := Node3D.new()
+	sconce.name = "Saltglass wall candle"
+	sconce.add_to_group("level_candle_sconce")
+	sconce.position = position_3d
+	parent.add_child(sconce)
+
+	var iron := _make_material(Color("#17232c"), 1.0, true)
+	var wax := _make_material(Color("#d8c99e"), 1.0, true)
+	var flame := _make_flame_material(Color("#ffc36b"))
+	var plate := BoxMesh.new()
+	plate.size = Vector3(0.34, 0.3, 0.12)
+	_add_mesh_instance(sconce, plate, Vector3(0.0, -0.08, wall_side * 0.18), iron)
+	var arm := BoxMesh.new()
+	arm.size = Vector3(0.09, 0.09, 0.34)
+	_add_mesh_instance(sconce, arm, Vector3(0.0, 0.0, wall_side * 0.09), iron)
+
+	var candle := CylinderMesh.new()
+	candle.top_radius = 0.07
+	candle.bottom_radius = 0.09
+	candle.height = 0.48
+	_add_mesh_instance(sconce, candle, Vector3(0.0, 0.31, 0.0), wax)
+	var fire_mesh := SphereMesh.new()
+	fire_mesh.radius = 0.05
+	fire_mesh.height = 0.26
+	_add_mesh_instance(sconce, fire_mesh, Vector3(0.0, 0.62, 0.0), flame)
+
+	var light := OmniLight3D.new()
+	light.position = Vector3(0.0, 0.64, 0.0)
+	light.light_color = Color("#f0a85e")
+	light.light_energy = 0.95
+	light.omni_range = 7.5
+	light.omni_attenuation = 1.5
+	sconce.add_child(light)
+	_register_flicker(light, 0.16)
+
+
+func _add_visual_box(
+	parent: Node3D,
+	position_3d: Vector3,
+	size: Vector3,
+	material: Material,
+	rotation: Vector3 = Vector3.ZERO
+) -> MeshInstance3D:
+	var box := BoxMesh.new()
+	box.size = size
+	return _add_mesh_instance(parent, box, position_3d, material, rotation)
+
+
+func _add_mesh_instance(
+	parent: Node3D,
+	mesh: Mesh,
+	position_3d: Vector3,
+	material: Material,
+	rotation: Vector3 = Vector3.ZERO
+) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	instance.position = position_3d
+	instance.rotation = rotation
+	instance.material_override = material
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	parent.add_child(instance)
+	return instance
+
+
+func _add_character_mesh(
+	parent: Node3D,
+	mesh: Mesh,
+	position_3d: Vector3,
+	material: Material,
+	instance_name: String,
+	rotation: Vector3 = Vector3.ZERO
+) -> MeshInstance3D:
+	var instance := _add_mesh_instance(parent, mesh, position_3d, material, rotation)
+	instance.name = instance_name
+	instance.add_to_group("sera_character_detail")
+	return instance
+
+
+func _add_stained_glass_window(
+	parent: Node3D,
+	position_3d: Vector3,
+	size: Vector2
+) -> void:
+	var texture := _load_optional_texture(STAINED_WINDOW_PATH)
+	if texture == null:
+		_add_textured_wall_sprite(parent, ROSE_WINDOW_PATH, position_3d, size)
+		return
+	var quad := QuadMesh.new()
+	quad.size = size
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = texture
+	# Backlit glass is drawn unshaded: candle and moon light can no longer
+	# bleach it, so each pane keeps its true jewel colour (lead cames stay dark).
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = Color(0.72, 0.72, 0.72)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var window := MeshInstance3D.new()
+	window.name = "Stained glass window"
+	window.mesh = quad
+	window.position = position_3d
+	window.material_override = material
+	window.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	window.add_to_group("stained_glass_window")
+	parent.add_child(window)
+
+
+func _add_lit_wall_sprite(
+	parent: Node3D,
+	texture_path: String,
+	position_3d: Vector3,
+	size: Vector2
+) -> void:
+	var texture := _load_optional_texture(texture_path)
+	if texture == null:
+		_add_textured_wall_sprite(parent, KEEP_BANNER_PATH, position_3d, size)
+		return
+	var quad := QuadMesh.new()
+	quad.size = size
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = texture
+	material.roughness = 0.92
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	material.alpha_scissor_threshold = 0.5
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var sprite := MeshInstance3D.new()
+	sprite.name = "Lit heraldic banner"
+	sprite.mesh = quad
+	sprite.position = position_3d
+	sprite.material_override = material
+	sprite.add_to_group("lit_banner")
+	parent.add_child(sprite)
+
+
+func _add_window_light_shafts(parent: Node3D, window_positions: Array) -> void:
+	# Moonlight enters from the +z side, so those windows throw shafts and a
+	# coloured pool across the gallery floor.
+	var travel := -_moon_direction()
+	for window_x in window_positions:
+		var origin := Vector3(float(window_x), 3.9, 5.05)
+		var drop := origin.y / maxf(-travel.y, 0.2)
+		var floor_hit := origin + travel * drop
+		_add_light_shaft(parent, origin, floor_hit, 0.55, 1.6)
+		if floor_hit.x > 0.5 and floor_hit.x < 19.0:
+			_add_window_floor_patch(parent, floor_hit)
+
+
+func _add_light_shaft(
+	parent: Node3D,
+	origin: Vector3,
+	target: Vector3,
+	top_radius: float,
+	bottom_radius: float
+) -> void:
+	var direction := target - origin
+	var length := direction.length()
+	if length < 0.1:
+		return
+	if light_shaft_shader == null:
+		light_shaft_shader = Shader.new()
+		light_shaft_shader.code = LIGHT_SHAFT_SHADER
+	var material := ShaderMaterial.new()
+	material.shader = light_shaft_shader
+	var cone := CylinderMesh.new()
+	cone.top_radius = top_radius
+	cone.bottom_radius = bottom_radius
+	cone.height = length
+	cone.radial_segments = 14
+	cone.rings = 1
+	cone.cap_top = false
+	cone.cap_bottom = false
+	var shaft := MeshInstance3D.new()
+	shaft.name = "Moonlight shaft"
+	shaft.mesh = cone
+	shaft.material_override = material
+	shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shaft.position = origin + direction * 0.5
+	shaft.basis = Basis(Quaternion(Vector3.UP, direction.normalized()))
+	shaft.add_to_group("light_shaft")
+	parent.add_child(shaft)
+
+
+func _add_window_floor_patch(parent: Node3D, center: Vector3) -> void:
+	var texture := _load_optional_texture(STAINED_WINDOW_PATH)
+	if texture == null:
+		return
+	var quad := QuadMesh.new()
+	quad.size = Vector2(3.3, 4.2)
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	material.albedo_texture = texture
+	material.albedo_color = Color(0.2, 0.2, 0.2, 1.0)
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var patch := MeshInstance3D.new()
+	patch.name = "Stained glass light pool"
+	patch.mesh = quad
+	patch.position = Vector3(center.x, 0.014, center.z)
+	patch.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
+	patch.material_override = material
+	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	patch.add_to_group("window_light_pool")
+	parent.add_child(patch)
+
+
+func _add_dust_motes(parent: Node3D, center: Vector3, extents: Vector3) -> void:
+	var dot_gradient := Gradient.new()
+	dot_gradient.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	dot_gradient.colors = PackedColorArray([
+		Color(1.0, 1.0, 1.0, 1.0),
+		Color(1.0, 1.0, 1.0, 0.4),
+		Color(1.0, 1.0, 1.0, 0.0)
+	])
+	var dot := GradientTexture2D.new()
+	dot.gradient = dot_gradient
+	dot.fill = GradientTexture2D.FILL_RADIAL
+	dot.fill_from = Vector2(0.5, 0.5)
+	dot.fill_to = Vector2(1.0, 0.5)
+	dot.width = 32
+	dot.height = 32
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	material.albedo_texture = dot
+	material.vertex_color_use_as_albedo = true
+	material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1.0, 1.0)
+	var fade := Gradient.new()
+	fade.offsets = PackedFloat32Array([0.0, 0.2, 0.8, 1.0])
+	fade.colors = PackedColorArray([
+		Color(0.95, 0.88, 0.7, 0.0),
+		Color(0.95, 0.88, 0.7, 0.55),
+		Color(0.95, 0.88, 0.7, 0.55),
+		Color(0.95, 0.88, 0.7, 0.0)
+	])
+	var motes := CPUParticles3D.new()
+	motes.name = "Dust motes"
+	motes.position = center
+	motes.amount = 90
+	motes.lifetime = 10.0
+	motes.preprocess = 10.0
+	motes.mesh = quad
+	motes.material_override = material
+	motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	motes.emission_box_extents = extents
+	motes.direction = Vector3(0.3, 1.0, 0.1)
+	motes.spread = 180.0
+	motes.gravity = Vector3.ZERO
+	motes.initial_velocity_min = 0.03
+	motes.initial_velocity_max = 0.14
+	motes.scale_amount_min = 0.018
+	motes.scale_amount_max = 0.045
+	motes.color_ramp = fade
+	motes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(motes)
+
+
+func _add_armillary_sphere(parent: Node3D, position_3d: Vector3) -> void:
+	var armillary := Node3D.new()
+	armillary.name = "Brass armillary sphere"
+	armillary.position = position_3d
+	armillary.add_to_group("level_armillary")
+	parent.add_child(armillary)
+
+	var stone := _make_material(KEEP_STONE_COLOR, 1.0, true, saltstone_texture)
+	var brass := _make_material(KEEP_BRASS_COLOR, 1.0, true)
+	var core_material := _make_flame_material(Color("#ffc36b"))
+	_add_visual_box(armillary, Vector3(0.0, 0.45, 0.0), Vector3(0.74, 0.9, 0.74), stone)
+	_add_visual_box(armillary, Vector3(0.0, 0.94, 0.0), Vector3(0.94, 0.1, 0.94), brass)
+	var stem := CylinderMesh.new()
+	stem.top_radius = 0.06
+	stem.bottom_radius = 0.1
+	stem.height = 0.55
+	_add_mesh_instance(armillary, stem, Vector3(0.0, 1.25, 0.0), brass)
+
+	# Tilted gimbal carrying the rings, like the mood board's instrument
+	var gimbal := Node3D.new()
+	gimbal.name = "Armillary gimbal"
+	gimbal.position = Vector3(0.0, 1.95, 0.0)
+	gimbal.rotation = Vector3(0.0, 0.0, deg_to_rad(23.5))
+	armillary.add_child(gimbal)
+
+	var axis := CylinderMesh.new()
+	axis.top_radius = 0.025
+	axis.bottom_radius = 0.025
+	axis.height = 1.9
+	_add_mesh_instance(gimbal, axis, Vector3.ZERO, brass)
+	var equator := TorusMesh.new()
+	equator.inner_radius = 0.75
+	equator.outer_radius = 0.81
+	equator.rings = 40
+	equator.ring_segments = 8
+	_add_mesh_instance(gimbal, equator, Vector3.ZERO, brass)
+	var inner_ring := TorusMesh.new()
+	inner_ring.inner_radius = 0.43
+	inner_ring.outer_radius = 0.48
+	inner_ring.rings = 32
+	inner_ring.ring_segments = 8
+	_add_mesh_instance(gimbal, inner_ring, Vector3.ZERO, brass, Vector3(0.45, 0.0, 0.3))
+
+	for spec in [[0.78, 0.0, 0.24], [0.6, PI * 0.5, -0.17]]:
+		var pivot := Node3D.new()
+		pivot.name = "Armillary meridian"
+		pivot.rotation = Vector3(0.0, float(spec[1]), 0.0)
+		pivot.set_meta("spin_speed", float(spec[2]))
+		pivot.add_to_group("armillary_ring")
+		gimbal.add_child(pivot)
+		var meridian := TorusMesh.new()
+		meridian.inner_radius = float(spec[0]) - 0.03
+		meridian.outer_radius = float(spec[0]) + 0.03
+		meridian.rings = 40
+		meridian.ring_segments = 8
+		_add_mesh_instance(pivot, meridian, Vector3.ZERO, brass, Vector3(PI * 0.5, 0.0, 0.0))
+
+	var core := SphereMesh.new()
+	core.radius = 0.11
+	core.height = 0.22
+	_add_mesh_instance(gimbal, core, Vector3.ZERO, core_material)
+	for angle in [0.5, 2.6, 4.4]:
+		var planet := SphereMesh.new()
+		planet.radius = 0.05
+		planet.height = 0.1
+		_add_mesh_instance(gimbal, planet,
+			Vector3(cos(angle) * 0.78, 0.0, sin(angle) * 0.78), brass)
+
+	var glow := OmniLight3D.new()
+	glow.name = "Armillary glow"
+	glow.position = Vector3(0.0, 1.95, 0.0)
+	glow.light_color = Color("#ffc27a")
+	glow.light_energy = 1.2
+	glow.omni_range = 6.0
+	glow.omni_attenuation = 1.4
+	armillary.add_child(glow)
+	_register_flicker(glow, 0.07)
+
+
+func _add_textured_wall_sprite(
+	parent: Node3D,
+	texture_path: String,
+	position_3d: Vector3,
+	size: Vector2
+) -> void:
+	var texture := load(texture_path) as Texture2D
+	if texture == null:
+		push_error("Could not load environment sprite: %s" % texture_path)
+		return
+
+	var quad := QuadMesh.new()
+	quad.size = size
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = texture
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.emission_enabled = true
+	material.emission = Color(0.28, 0.28, 0.28)
+	var sprite := MeshInstance3D.new()
+	sprite.mesh = quad
+	sprite.position = position_3d
+	sprite.material_override = material
+	sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(sprite)
+
+
+func _load_environment_texture(texture_path: String) -> Texture2D:
+	var texture := load(texture_path) as Texture2D
+	if texture == null:
+		push_error("Could not load environment texture: %s" % texture_path)
+	return texture
+
+
+func _add_vault() -> void:
+	var minimum_w := 3.0
+	var maximum_w := 6.0
+	_add_block("Vault left wall", Vector3(14.8, 2.15, 0), Vector3(0.55, 4.3, 5.5),
+		minimum_w, maximum_w, VAULT_COLOR, vault_texture)
+	_add_block("Vault right wall", Vector3(20.2, 2.15, 0), Vector3(0.55, 4.3, 5.5),
+		minimum_w, maximum_w, VAULT_COLOR, vault_texture)
+	_add_block("Vault rear wall", Vector3(17.5, 2.15, -2.75), Vector3(6.0, 4.3, 0.55),
+		minimum_w, maximum_w, VAULT_COLOR, vault_texture)
+	_add_block("Vault front wall", Vector3(17.5, 2.15, 2.75), Vector3(6.0, 4.3, 0.55),
+		minimum_w, maximum_w, VAULT_COLOR, vault_texture)
+	_add_block("Vault ceiling", Vector3(17.5, 4.25, 0), Vector3(6.0, 0.55, 5.5),
+		minimum_w, maximum_w, VAULT_COLOR, vault_texture)
+	_add_relic("The Folded Heart", Vector3(17.5, 1.1, 0), 4.2, 4.8, false, "heart")
+
+
+func _add_block(
+	block_name: String,
+	center: Vector3,
+	size: Vector3,
+	minimum_w: float,
+	maximum_w: float,
+	color: Color,
+	surface_texture: Texture2D = null
+) -> SliceBlock:
+	var block: SliceBlock = SLICE_BLOCK_SCRIPT.new()
+	block.name = block_name
+	add_child(block)
+	block.configure(
+		center, size, minimum_w, maximum_w, color, surface_texture,
+		_make_block_material(color, surface_texture)
+	)
+	slice_blocks.append(block)
+	return block
+
+
+func _make_block_material(color: Color, surface_texture: Texture2D) -> StandardMaterial3D:
+	var material := _make_material(color, 1.0, true, surface_texture)
+	# The PBR textures now carry the surface colour, so the palette colour only
+	# nudges the hue; a lifted tint keeps floors and platforms readable at night.
+	material.albedo_color = Color.WHITE.lerp(color, 0.4)
+	# Saturated slice blocks keep a soft glow ("reserve bright colour for the
+	# Seamfinder's slice feedback"); neutral stone is lit by the world only.
+	material.emission_enabled = true
+	material.emission = color
+	material.emission_energy_multiplier = 0.3 if color.s > 0.35 else 0.08
+	return material
+
+
+func _add_index_guard(
+	guard_name: String,
+	patrol_route: Array[Vector3],
+	minimum_w: float,
+	maximum_w: float,
+	view_range: float,
+	view_angle_degrees: float
+) -> void:
+	var root_node := Node3D.new()
+	root_node.name = guard_name
+	root_node.position = patrol_route[0]
+	add_child(root_node)
+
+	var active_visual := Node3D.new()
+	active_visual.name = "Resolved w-slice"
+	root_node.add_child(active_visual)
+	_build_warden_figure(active_visual, 1.0)
+	var ghost_visual := Node3D.new()
+	ghost_visual.name = "Off-slice w-silhouette"
+	ghost_visual.visible = false
+	root_node.add_child(ghost_visual)
+	_build_warden_figure(ghost_visual, 0.22)
+
+	var initial_forward := (patrol_route[1] - patrol_route[0]).normalized()
+	index_guards.append({
+		"name": guard_name,
+		"root": root_node,
+		"active_visual": active_visual,
+		"ghost_visual": ghost_visual,
+		"route": patrol_route,
+		"target_index": 1,
+		"forward": initial_forward,
+		"w_min": minimum_w,
+		"w_max": maximum_w,
+		"view_range": view_range,
+		"view_angle": view_angle_degrees,
+		"speed": 1.1
+	})
+	_sync_index_guards()
+
+
+func _build_warden_figure(parent: Node3D, alpha: float) -> void:
+	var coat := _make_material(Color("#202a35"), alpha, alpha >= 1.0)
+	var hood_material := _make_material(Color("#543e50"), alpha, alpha >= 1.0)
+	var brass := _make_material(KEEP_BRASS_COLOR, alpha, alpha >= 1.0)
+	var lantern_glass := _make_material(Color("#e49b58"), alpha, true)
+	var body := CapsuleMesh.new()
+	body.radius = 0.31
+	body.height = 1.55
+	_add_mesh_instance(parent, body, Vector3(0.0, 0.82, 0.0), coat)
+	var hood := SphereMesh.new()
+	hood.radius = 0.28
+	hood.height = 0.4
+	_add_mesh_instance(parent, hood, Vector3(0.0, 1.7, 0.0), hood_material)
+	var mask := BoxMesh.new()
+	mask.size = Vector3(0.28, 0.12, 0.08)
+	_add_mesh_instance(parent, mask, Vector3(0.0, 1.67, -0.24), brass)
+	var lantern := BoxMesh.new()
+	lantern.size = Vector3(0.22, 0.3, 0.2)
+	_add_mesh_instance(parent, lantern, Vector3(-0.43, 1.12, -0.08), lantern_glass)
+	if alpha >= 1.0:
+		var lantern_light := OmniLight3D.new()
+		lantern_light.position = Vector3(-0.43, 1.12, -0.08)
+		lantern_light.light_color = Color("#d59458")
+		lantern_light.light_energy = 0.4
+		lantern_light.omni_range = 4.0
+		parent.add_child(lantern_light)
+
+
+func _add_seam_echo_pickup(position_3d: Vector3, minimum_w: float, maximum_w: float) -> void:
+	seam_echo_w_min = minimum_w
+	seam_echo_w_max = maximum_w
+	seam_echo_holder = Node3D.new()
+	seam_echo_holder.name = "Seam Echo charge"
+	seam_echo_holder.position = position_3d
+	add_child(seam_echo_holder)
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.08
+	ring.outer_radius = 0.48
+	ring.rings = 24
+	ring.ring_segments = 8
+	_add_mesh_instance(seam_echo_holder, ring, Vector3.ZERO,
+		_make_material(Color("#65d6c6"), 1.0, true))
+	var prism := SphereMesh.new()
+	prism.radius = 0.3
+	prism.height = 0.6
+	prism.radial_segments = 6
+	prism.rings = 3
+	_add_mesh_instance(seam_echo_holder, prism, Vector3.ZERO,
+		_make_material(Color("#e0c58f"), 1.0, true))
+	seam_echo_visual = Node3D.new()
+	seam_echo_visual.name = "Projected Seam Echo"
+	seam_echo_visual.visible = false
+	add_child(seam_echo_visual)
+	var echo_ring := TorusMesh.new()
+	echo_ring.inner_radius = 0.035
+	echo_ring.outer_radius = 0.8
+	echo_ring.rings = 24
+	echo_ring.ring_segments = 8
+	_add_mesh_instance(seam_echo_visual, echo_ring, Vector3.ZERO,
+		_make_material(Color("#67e0ce"), 0.7, true))
+	var echo_core := SphereMesh.new()
+	echo_core.radius = 0.4
+	echo_core.height = 0.8
+	echo_core.radial_segments = 6
+	echo_core.rings = 3
+	_add_mesh_instance(seam_echo_visual, echo_core, Vector3(0.0, 0.9, 0.0),
+		_make_material(Color("#dfc58e"), 0.78, true))
+
+
+func _update_seam_echo_pickup() -> void:
+	if campaign_stage != "level_three" or seam_echo_available or seam_echo_holder == null:
+		return
+	if not _w_intersects(seam_echo_w_min, seam_echo_w_max):
+		return
+	if player.global_position.distance_to(seam_echo_holder.position) > 1.4:
+		return
+	seam_echo_available = true
+	seam_echo_holder.visible = false
+	_show_notice("SEAM ECHO acquired. Press F to cast a false cross-section and distract nearby Wardens.")
+	_update_objective_hud()
+
+
+func _use_seam_echo() -> void:
+	if not seam_echo_available:
+		_show_notice("No Seam Echo charge. Find the prism in the central catalogue aisle.")
+		return
+	seam_echo_available = false
+	seam_echo_active = true
+	seam_echo_timer = 4.5
+	seam_echo_w = current_w
+	var forward := -player.global_basis.z
+	forward.y = 0.0
+	if forward.length_squared() < 0.01:
+		forward = Vector3.FORWARD
+	seam_echo_position = player.global_position + forward.normalized() * 4.0
+	seam_echo_position.y = 0.0
+	seam_echo_visual.global_position = seam_echo_position
+	seam_echo_visual.visible = true
+	_show_notice("The Seam Echo rings out. Nearby Wardens turn toward its false slice for a few seconds.")
+	_update_objective_hud()
+
+
+func _update_seam_echo(delta: float) -> void:
+	if not seam_echo_active:
+		return
+	seam_echo_timer = maxf(0.0, seam_echo_timer - delta)
+	if seam_echo_timer > 0.0:
+		seam_echo_visual.rotate_y(delta * 2.4)
+		return
+	seam_echo_active = false
+	seam_echo_visual.visible = false
+	_update_objective_hud()
+
+
+func _update_index_guards(delta: float) -> bool:
+	if campaign_stage != "level_three":
+		return false
+	for guard in index_guards:
+		var guard_root: Node3D = guard["root"]
+		if _guard_is_distracted(guard):
+			var echo_direction: Vector3 = seam_echo_position - guard_root.global_position
+			echo_direction.y = 0.0
+			if echo_direction.length_squared() > 0.01:
+				guard["forward"] = echo_direction.normalized()
+		else:
+			var route: Array = guard["route"]
+			var target: Vector3 = route[int(guard["target_index"])]
+			var direction := target - guard_root.position
+			direction.y = 0.0
+			var distance := direction.length()
+			if distance <= float(guard["speed"]) * delta:
+				guard_root.position = target
+				guard["target_index"] = (int(guard["target_index"]) + 1) % route.size()
+				target = route[int(guard["target_index"])]
+				direction = target - guard_root.position
+				direction.y = 0.0
+			if direction.length_squared() > 0.01:
+				guard["forward"] = direction.normalized()
+				guard_root.position += direction.normalized() * float(guard["speed"]) * delta
+
+		var facing: Vector3 = guard["forward"]
+		guard_root.rotation.y = atan2(-facing.x, -facing.z)
+		if _guard_can_see_player(guard):
+			_handle_index_guard_spotted(String(guard["name"]))
+			return true
+	return false
+
+
+func _guard_can_see_player(guard: Dictionary) -> bool:
+	if not _w_intersects(float(guard["w_min"]), float(guard["w_max"])):
+		return false
+	if _guard_is_distracted(guard):
+		return false
+	var guard_root: Node3D = guard["root"]
+	var eye_position := guard_root.global_position + Vector3(0.0, 1.55, 0.0)
+	var target_position := player.global_position + Vector3(0.0, 0.9, 0.0)
+	var to_player := target_position - eye_position
+	var distance := to_player.length()
+	if distance > float(guard["view_range"]) or distance < 0.01:
+		return false
+	var facing: Vector3 = guard["forward"]
+	if facing.dot(to_player / distance) < cos(deg_to_rad(float(guard["view_angle"]) * 0.5)):
+		return false
+	var query := PhysicsRayQueryParameters3D.create(eye_position, target_position)
+	query.exclude = [player.get_rid()]
+	var obstruction := get_world_3d().direct_space_state.intersect_ray(query)
+	return obstruction.is_empty()
+
+
+func _guard_is_distracted(guard: Dictionary) -> bool:
+	if not seam_echo_active:
+		return false
+	if not _w_intersects_at(
+		seam_echo_w, float(guard["w_min"]), float(guard["w_max"])
+	):
+		return false
+	var guard_root: Node3D = guard["root"]
+	return guard_root.global_position.distance_to(seam_echo_position) <= 11.0
+
+
+func _handle_index_guard_spotted(guard_name: String) -> void:
+	if audio != null:
+		audio.play("warden_alert", -2.0)
+	_reset_demo()
+	_show_notice("%s spotted Sera. The Index resets; the job starts again at the drowned threshold." % guard_name)
+
+
+func _sync_index_guards() -> void:
+	for guard in index_guards:
+		var in_slice := _w_intersects(float(guard["w_min"]), float(guard["w_max"]))
+		guard["active_visual"].visible = in_slice
+		guard["ghost_visual"].visible = not in_slice
+
+
+func _add_relic(
+	relic_name: String,
+	position_3d: Vector3,
+	minimum_w: float,
+	maximum_w: float,
+	optional: bool,
+	kind: String
+) -> void:
+	var holder := Node3D.new()
+	holder.name = "%s relic" % relic_name
+	holder.position = position_3d
+	add_child(holder)
+	if kind == "heart":
+		_add_heart_pedestal(position_3d)
+
+	var active_mesh := _make_relic_visual(kind, optional, 1.0)
+	holder.add_child(active_mesh)
+	var ghost_mesh := _make_relic_visual(kind, optional, 0.22)
+	ghost_mesh.visible = false
+	holder.add_child(ghost_mesh)
+
+	relics.append({
+		"name": relic_name,
+		"position": position_3d,
+		"base_y": position_3d.y,
+		"w_min": minimum_w,
+		"w_max": maximum_w,
+		"optional": optional,
+		"kind": kind,
+		"taken": false,
+		"phase": float(relics.size()) * 1.7,
+		"holder": holder,
+		"active_mesh": active_mesh,
+		"ghost_mesh": ghost_mesh
+	})
+
+
+func _make_relic_visual(kind: String, optional: bool, alpha: float) -> Node3D:
+	var visual := Node3D.new()
+	var relic_color := Color("#9aafff") if optional else RELIC_COLOR
+	if kind == "heart":
+		relic_color = Color("#f0a63c")
+	elif kind == "seal":
+		relic_color = Color("#4bb5c7")
+	elif kind == "voice":
+		relic_color = Color("#a6ced0")
+	elif kind == "folio":
+		relic_color = Color("#d9c99f")
+	var gem_material := _make_material(relic_color, alpha, alpha >= 1.0)
+	if alpha >= 1.0:
+		gem_material.emission_enabled = true
+		gem_material.emission = relic_color
+		gem_material.emission_energy_multiplier = 1.2
+	var trim_material := _make_material(KEEP_BRASS_COLOR, alpha, alpha >= 1.0)
+	if kind == "heart":
+		var heart_point := CylinderMesh.new()
+		heart_point.top_radius = 0.34
+		heart_point.bottom_radius = 0.015
+		heart_point.height = 0.68
+		heart_point.radial_segments = 7
+		var point_instance := _add_mesh_instance(visual, heart_point,
+			Vector3(0.0, -0.07, 0.0), gem_material)
+		point_instance.name = "Faceted heart point"
+		for side in [-1.0, 1.0]:
+			var lobe := SphereMesh.new()
+			lobe.radius = 0.23
+			lobe.height = 0.42
+			lobe.radial_segments = 8
+			lobe.rings = 4
+			var lobe_instance := _add_mesh_instance(visual, lobe,
+				Vector3(side * 0.17, 0.2, 0.0), gem_material)
+			lobe_instance.name = "Heart lobe"
+			lobe_instance.scale = Vector3(1.0, 0.86, 0.82)
+		for ring_rotation in [
+			Vector3.ZERO,
+			Vector3(PI * 0.5, 0.0, 0.0),
+			Vector3(0.0, 0.0, PI * 0.5)
+		]:
+			var ring := TorusMesh.new()
+			ring.inner_radius = 0.018
+			ring.outer_radius = 0.46
+			ring.rings = 20
+			ring.ring_segments = 6
+			var cage := _add_mesh_instance(visual, ring, Vector3.ZERO, trim_material, ring_rotation)
+			cage.name = "Fourfold heart cage"
+	elif kind == "seal":
+		var medal := CylinderMesh.new()
+		medal.top_radius = 0.3
+		medal.bottom_radius = 0.3
+		medal.height = 0.09
+		medal.radial_segments = 12
+		var medal_instance := _add_mesh_instance(visual, medal, Vector3.ZERO,
+			_make_material(KEEP_BRASS_COLOR, alpha, alpha >= 1.0),
+			Vector3(PI * 0.5, 0.0, 0.0))
+		medal_instance.name = "Brass seal medallion"
+		var seal_ring := TorusMesh.new()
+		seal_ring.inner_radius = 0.025
+		seal_ring.outer_radius = 0.37
+		seal_ring.rings = 20
+		seal_ring.ring_segments = 6
+		var rim := _add_mesh_instance(visual, seal_ring, Vector3.ZERO, trim_material)
+		rim.name = "Raised seal rim"
+		var sigil_material := _make_material(relic_color, alpha, alpha >= 1.0)
+		for petal in [
+			[Vector3(0.0, 0.17, 0.065), 0.0],
+			[Vector3(0.0, -0.17, 0.065), PI],
+			[Vector3(-0.17, 0.0, 0.065), PI * 0.5],
+			[Vector3(0.17, 0.0, 0.065), -PI * 0.5]
+		]:
+			var facet := BoxMesh.new()
+			facet.size = Vector3(0.13, 0.23, 0.055)
+			var facet_instance := _add_mesh_instance(visual, facet, petal[0],
+				sigil_material, Vector3(0.0, 0.0, float(petal[1])))
+			facet_instance.name = "Fourfold seal petal"
+		var seal_core := SphereMesh.new()
+		seal_core.radius = 0.1
+		seal_core.height = 0.2
+		var core_instance := _add_mesh_instance(visual, seal_core,
+			Vector3(0.0, 0.0, 0.12), gem_material)
+		core_instance.name = "Seal's central stone"
+	elif kind == "specimen":
+		var vial_glass := _make_material(
+			Color("#9ecbd3"), minf(0.38, alpha), alpha >= 1.0
+		)
+		var vial := CylinderMesh.new()
+		vial.top_radius = 0.16
+		vial.bottom_radius = 0.13
+		vial.height = 0.42
+		vial.radial_segments = 10
+		var vial_instance := _add_mesh_instance(visual, vial, Vector3.ZERO, vial_glass)
+		vial_instance.name = "Preservation vial"
+		var neck := CylinderMesh.new()
+		neck.top_radius = 0.085
+		neck.bottom_radius = 0.1
+		neck.height = 0.12
+		var neck_instance := _add_mesh_instance(visual, neck, Vector3(0.0, 0.26, 0.0), trim_material)
+		neck_instance.name = "Vial brass neck"
+		var stopper := SphereMesh.new()
+		stopper.radius = 0.095
+		stopper.height = 0.16
+		var stopper_instance := _add_mesh_instance(visual, stopper,
+			Vector3(0.0, 0.36, 0.0), trim_material)
+		stopper_instance.name = "Sealed stopper"
+		var preserved_sample := SphereMesh.new()
+		preserved_sample.radius = 0.085
+		preserved_sample.height = 0.24
+		preserved_sample.radial_segments = 6
+		preserved_sample.rings = 3
+		var sample_instance := _add_mesh_instance(visual, preserved_sample,
+			Vector3(0.0, -0.015, 0.0),
+			_make_material(Color("#9c7bc8"), alpha, alpha >= 1.0))
+		sample_instance.name = "Preserved specimen"
+	elif kind == "voice":
+		var bell_body := CylinderMesh.new()
+		bell_body.top_radius = 0.15
+		bell_body.bottom_radius = 0.31
+		bell_body.height = 0.4
+		bell_body.radial_segments = 10
+		var bell_instance := _add_mesh_instance(visual, bell_body,
+			Vector3(0.0, -0.04, 0.0), gem_material)
+		bell_instance.name = "Ward's first bell"
+		var bell_neck := CylinderMesh.new()
+		bell_neck.top_radius = 0.08
+		bell_neck.bottom_radius = 0.12
+		bell_neck.height = 0.2
+		var neck_instance := _add_mesh_instance(visual, bell_neck,
+			Vector3(0.0, 0.25, 0.0), trim_material)
+		neck_instance.name = "Bell handle"
+		var clapper := SphereMesh.new()
+		clapper.radius = 0.07
+		clapper.height = 0.14
+		var clapper_instance := _add_mesh_instance(visual, clapper,
+			Vector3(0.0, -0.31, 0.0), trim_material)
+		clapper_instance.name = "Bell clapper"
+		var echo_ring := TorusMesh.new()
+		echo_ring.inner_radius = 0.02
+		echo_ring.outer_radius = 0.43
+		echo_ring.rings = 20
+		echo_ring.ring_segments = 6
+		var echo := _add_mesh_instance(visual, echo_ring, Vector3.ZERO,
+			_make_material(Color("#65d6c6"), alpha, alpha >= 1.0))
+		echo.name = "Sounding ring"
+	elif kind == "folio":
+		var page := BoxMesh.new()
+		page.size = Vector3(0.52, 0.68, 0.09)
+		var page_instance := _add_mesh_instance(visual, page, Vector3.ZERO, gem_material)
+		page_instance.name = "Index folio leaf"
+		var spine := BoxMesh.new()
+		spine.size = Vector3(0.12, 0.72, 0.14)
+		var spine_instance := _add_mesh_instance(visual, spine,
+			Vector3(-0.2, 0.0, 0.02), trim_material)
+		spine_instance.name = "Brass folio spine"
+		for line_y in [-0.16, 0.0, 0.16]:
+			var line := BoxMesh.new()
+			line.size = Vector3(0.24, 0.025, 0.015)
+			_add_mesh_instance(visual, line, Vector3(0.06, line_y, 0.056), trim_material)
+	else:
+		push_error("Unknown relic visual kind: %s" % kind)
+	return visual
+
+
+func _add_heart_pedestal(position_3d: Vector3) -> void:
+	var pedestal := Node3D.new()
+	pedestal.name = "Heart plinth"
+	pedestal.position = Vector3(position_3d.x, 0.0, position_3d.z)
+	add_child(pedestal)
+	_add_visual_box(pedestal, Vector3(0.0, 0.28, 0.0),
+		Vector3(1.65, 0.56, 1.65),
+		_make_material(KEEP_STONE_COLOR, 1.0, true, saltstone_texture))
+	_add_visual_box(pedestal, Vector3(0.0, 0.66, 0.0),
+		Vector3(1.12, 0.24, 1.12), _make_material(KEEP_BRASS_COLOR, 1.0, true))
+	_add_visual_box(pedestal, Vector3(0.0, 0.83, 0.0),
+		Vector3(1.45, 0.12, 1.45),
+		_make_material(KEEP_STONE_COLOR, 1.0, true, saltstone_texture))
+
+
+func _add_dome() -> void:
+	dome_body = StaticBody3D.new()
+	dome_body.name = "Hypersphere cross-section"
+	dome_body.position = DOME_CENTER
+	add_child(dome_body)
+
+	var shell_material := StandardMaterial3D.new()
+	shell_material.albedo_color = Color("#397d83", 0.28)
+	shell_material.metallic = 0.08
+	shell_material.roughness = 0.2
+	shell_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shell_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	dome_mesh = MeshInstance3D.new()
+	dome_mesh.name = "Translucent hypersphere shell"
+	dome_mesh.material_override = shell_material
+	dome_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	dome_body.add_child(dome_mesh)
+
+	var glass_lead_material := _make_material(Color("#476c70"), 1.0, true)
+	glass_lead_material.metallic = 0.16
+	glass_lead_material.roughness = 0.58
+	glass_lead_material.emission_enabled = false
+	var ring_rotations: Array[Vector3] = [
+		Vector3.ZERO,
+		Vector3(PI * 0.5, 0.0, 0.0),
+		Vector3(0.0, 0.0, PI * 0.5)
+	]
+	for ring_index in range(ring_rotations.size()):
+		var lead_ring := TorusMesh.new()
+		lead_ring.inner_radius = 0.99
+		lead_ring.outer_radius = 0.999
+		lead_ring.rings = 40
+		lead_ring.ring_segments = 8
+		var ring := _add_mesh_instance(
+			dome_body, lead_ring, Vector3.ZERO,
+			glass_lead_material,
+			ring_rotations[ring_index]
+		)
+		ring.name = "Embedded hypersphere meridian"
+		ring.add_to_group("hypersphere_leadwork")
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		dome_leadwork.append(ring)
+
+	dome_collision = CollisionShape3D.new()
+	dome_body.add_child(dome_collision)
+
+	var cradle := Node3D.new()
+	cradle.name = "Bell's Throat glass cradle"
+	cradle.position = DOME_CENTER
+	cradle.add_to_group("hypersphere_architecture")
+	add_child(cradle)
+	var stone_material := _make_material(Color("#46545a"), 1.0, true, saltstone_texture)
+	var outer_cradle := TorusMesh.new()
+	outer_cradle.inner_radius = 3.12
+	outer_cradle.outer_radius = 3.34
+	outer_cradle.rings = 64
+	outer_cradle.ring_segments = 10
+	var stone_ring := _add_mesh_instance(
+		cradle, outer_cradle, Vector3(0.0, 0.08, 0.0), stone_material
+	)
+	stone_ring.name = "Carved saltstone sphere curb"
+	stone_ring.add_to_group("hypersphere_arch_detail")
+	for direction in [
+		Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK
+	]:
+		var support_position: Vector3 = direction * 3.25
+		var footing := _add_visual_box(
+			cradle, Vector3(support_position.x, 0.12, support_position.z),
+			Vector3(0.68, 0.24, 0.68), stone_material
+		)
+		footing.add_to_group("hypersphere_arch_detail")
+		var support_mesh := CylinderMesh.new()
+		support_mesh.top_radius = 0.19
+		support_mesh.bottom_radius = 0.3
+		support_mesh.height = 0.94
+		support_mesh.radial_segments = 8
+		var support := _add_mesh_instance(
+			cradle, support_mesh,
+			Vector3(support_position.x, 0.69, support_position.z),
+			stone_material
+		)
+		support.add_to_group("hypersphere_arch_detail")
+		var capital_mesh := CylinderMesh.new()
+		capital_mesh.top_radius = 0.31
+		capital_mesh.bottom_radius = 0.27
+		capital_mesh.height = 0.18
+		capital_mesh.radial_segments = 8
+		var capital := _add_mesh_instance(
+			cradle, capital_mesh,
+			Vector3(support_position.x, 1.2, support_position.z),
+			_make_material(Color("#59666b"), 1.0, true, saltstone_texture)
+		)
+		capital.add_to_group("hypersphere_arch_detail")
+
+	var inscription := Node3D.new()
+	inscription.name = "Curator's Bell's Throat inscription"
+	inscription.position = Vector3(0.0, 2.48, 4.48)
+	inscription.rotation.y = PI
+	inscription.add_to_group("hypersphere_architecture")
+	cradle.add_child(inscription)
+	_add_visual_box(inscription, Vector3.ZERO, Vector3(3.8, 0.82, 0.14),
+		_make_material(Color("#26343b"), 1.0, true, saltstone_texture))
+	for side in [-1.0, 1.0]:
+		_add_visual_box(inscription, Vector3(side * 1.55, -1.32, 0.0),
+			Vector3(0.18, 2.65, 0.2), stone_material)
+		_add_visual_box(inscription, Vector3(side * 1.55, -0.05, 0.0),
+			Vector3(0.34, 0.12, 0.34), _make_weathered_brass_material())
+	var inscription_text := Label3D.new()
+	inscription_text.name = "Hypersphere story inscription"
+	inscription_text.text = "THE BELL'S THROAT\nA SLICE IS NOT A SHRINKING"
+	inscription_text.position = Vector3(0.0, 0.0, -0.085)
+	inscription_text.font_size = 24
+	inscription_text.pixel_size = 0.0045
+	inscription_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	inscription_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	inscription_text.modulate = Color("#e1d4b8")
+	inscription_text.add_to_group("hypersphere_story_inscription")
+	inscription_text.visible = false
+	inscription.add_child(inscription_text)
+	dome_story_inscriptions.append(inscription_text)
+	var remembered_inscription := Label3D.new()
+	remembered_inscription.name = "Hypersphere remembered inscription"
+	remembered_inscription.text = "SERA VEY\nYOU HAVE WALKED HERE BEFORE"
+	remembered_inscription.position = inscription_text.position
+	remembered_inscription.font_size = inscription_text.font_size
+	remembered_inscription.pixel_size = inscription_text.pixel_size
+	remembered_inscription.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	remembered_inscription.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	remembered_inscription.modulate = Color("#e1d4b8")
+	remembered_inscription.visible = false
+	remembered_inscription.add_to_group("hypersphere_story_inscription")
+	inscription.add_child(remembered_inscription)
+	dome_story_inscriptions.append(remembered_inscription)
+	_disable_decorative_shadows(cradle)
+	_refresh_dome(true)
+
+
+func _refresh_dome(force: bool = false) -> void:
+	if dome_mesh == null or dome_collision == null:
+		return
+	var quantized_w := snappedf(current_w, 0.12)
+	if not force and is_equal_approx(quantized_w, last_dome_slice):
+		return
+	last_dome_slice = quantized_w
+	var distance_w := absf(quantized_w - DOME_W_CENTER)
+	var radius_squared := DOME_RADIUS * DOME_RADIUS - distance_w * distance_w
+	if radius_squared <= 0.04:
+		dome_mesh.visible = false
+		for ring in dome_leadwork:
+			ring.visible = false
+		dome_collision.set_deferred("disabled", true)
+		return
+
+	var radius := sqrt(radius_squared)
+	var mesh := _make_dome_mesh(radius)
+	dome_mesh.mesh = mesh
+	dome_mesh.visible = true
+	for index in range(dome_leadwork.size()):
+		var ring := dome_leadwork[index]
+		ring.scale = Vector3.ONE * radius * dome_leadwork_scales[index]
+		ring.position.y = radius * dome_leadwork_heights[index]
+		ring.visible = true
+	var collision_sphere := SphereShape3D.new()
+	collision_sphere.radius = radius
+	dome_collision.set_deferred("shape", collision_sphere)
+	dome_collision.set_deferred("disabled", false)
+
+
+func _update_dome_inscriptions() -> void:
+	if dome_story_inscriptions.size() < 2 or player == null:
+		return
+	var near_bell := campaign_stage == "prologue" and player.global_position.x >= 22.0
+	dome_story_inscriptions[0].visible = (
+		near_bell and current_w >= 3.4 and current_w <= 4.7
+	)
+	dome_story_inscriptions[1].visible = (
+		near_bell and seals_collected >= 2 and current_w >= 6.35
+	)
+
+
+func _make_dome_mesh(radius: float) -> SphereMesh:
+	var sphere := SphereMesh.new()
+	sphere.radius = radius
+	sphere.height = radius * 2.0
+	sphere.radial_segments = 48
+	sphere.rings = 32
+	return sphere
+
+
+func _build_player() -> void:
+	player = CharacterBody3D.new()
+	player.name = "Thief"
+	player.position = Vector3(1.0, 0.02, 0.0)
+	player.floor_max_angle = deg_to_rad(88.0)
+	player.floor_snap_length = 0.28
+	player.safe_margin = 0.02
+	add_child(player)
+
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.34
+	capsule.height = 1.75
+	var collision := CollisionShape3D.new()
+	collision.position.y = 0.88
+	collision.shape = capsule
+	player.add_child(collision)
+
+	character_arm_pivots.clear()
+	character_leg_pivots.clear()
+	character_motion_clock = 0.0
+	character_gait_weight = 0.0
+	var costume := Node3D.new()
+	costume.name = "Sera Vey"
+	costume.add_to_group("sera_character_model")
+	costume.visible = false
+	player.add_child(costume)
+
+	var coat_material := _make_material(Color("#263643"), 1.0, true)
+	coat_material.roughness = 0.86
+	var cloak_material := _make_material(Color("#4b303a"), 1.0, true)
+	cloak_material.roughness = 0.9
+	var leather_material := _make_material(Color("#382d2a"), 1.0, true)
+	leather_material.roughness = 0.92
+	var brass_material := _make_weathered_brass_material()
+	var seamfinder_material := _make_material(Color("#55d5c6"), 1.0, true)
+	var skin_material := _make_material(Color("#947b68"), 1.0, true)
+	skin_material.roughness = 0.9
+
+	var torso := CylinderMesh.new()
+	torso.top_radius = 0.25
+	torso.bottom_radius = 0.34
+	torso.height = 0.78
+	torso.radial_segments = 12
+	_add_character_mesh(
+		costume, torso, Vector3(0.0, 0.96, 0.0), coat_material, "Tailored saltcoat"
+	)
+	var collar := CylinderMesh.new()
+	collar.top_radius = 0.23
+	collar.bottom_radius = 0.29
+	collar.height = 0.17
+	collar.radial_segments = 12
+	_add_character_mesh(
+		costume, collar, Vector3(0.0, 1.34, 0.0), cloak_material, "Raised storm collar"
+	)
+
+	var belt := CylinderMesh.new()
+	belt.top_radius = 0.3
+	belt.bottom_radius = 0.34
+	belt.height = 0.12
+	belt.radial_segments = 12
+	_add_character_mesh(
+		costume, belt, Vector3(0.0, 0.69, 0.0), leather_material, "Utility belt"
+	)
+	var belt_buckle := BoxMesh.new()
+	belt_buckle.size = Vector3(0.14, 0.11, 0.045)
+	_add_character_mesh(
+		costume, belt_buckle, Vector3(0.0, 0.7, -0.33),
+		brass_material, "Fourfold belt clasp"
+	)
+	for side in [-1, 1]:
+		var side_sign := float(side)
+		var pouch := BoxMesh.new()
+		pouch.size = Vector3(0.17, 0.2, 0.16)
+		_add_character_mesh(
+			costume, pouch, Vector3(side_sign * 0.27, 0.67, -0.17),
+			leather_material, "Belt tool pouch"
+		)
+
+	var cloak := BoxMesh.new()
+	cloak.size = Vector3(0.58, 0.78, 0.14)
+	_add_character_mesh(
+		costume, cloak, Vector3(0.0, 0.78, 0.28), cloak_material, "Tide-worn half cloak"
+	)
+	var cloak_mantle := BoxMesh.new()
+	cloak_mantle.size = Vector3(0.64, 0.15, 0.19)
+	_add_character_mesh(
+		costume, cloak_mantle, Vector3(0.0, 1.28, 0.13),
+		cloak_material, "Clasped shoulder mantle"
+	)
+	var cloak_hem := BoxMesh.new()
+	cloak_hem.size = Vector3(0.59, 0.07, 0.15)
+	_add_character_mesh(
+		costume, cloak_hem, Vector3(0.0, 0.4, 0.29),
+		leather_material, "Cloak weighted hem"
+	)
+
+	for side in [-1, 1]:
+		var side_sign := float(side)
+		var leg_pivot := Node3D.new()
+		leg_pivot.name = "Leg pivot"
+		leg_pivot.position = Vector3(side_sign * 0.15, 0.61, 0.0)
+		costume.add_child(leg_pivot)
+		character_leg_pivots.append(leg_pivot)
+		var leg := CapsuleMesh.new()
+		leg.radius = 0.115
+		leg.height = 0.52
+		leg.radial_segments = 10
+		_add_character_mesh(
+			leg_pivot, leg, Vector3(0.0, -0.27, 0.0),
+			leather_material, "Saltproof trouser leg"
+		)
+		var boot := BoxMesh.new()
+		boot.size = Vector3(0.27, 0.17, 0.38)
+		_add_character_mesh(
+			leg_pivot, boot, Vector3(0.0, -0.52, -0.055),
+			_make_material(Color("#18232b"), 1.0, true), "Reinforced tide boot"
+		)
+
+		var arm_pivot := Node3D.new()
+		arm_pivot.name = "Arm pivot"
+		arm_pivot.position = Vector3(side_sign * 0.32, 1.23, 0.0)
+		costume.add_child(arm_pivot)
+		character_arm_pivots.append(arm_pivot)
+		var shoulder := SphereMesh.new()
+		shoulder.radius = 0.13
+		shoulder.height = 0.2
+		shoulder.radial_segments = 10
+		shoulder.rings = 6
+		_add_character_mesh(
+			arm_pivot, shoulder, Vector3(0.0, -0.015, 0.015),
+			cloak_material, "Layered shoulder guard"
+		)
+		var arm := CapsuleMesh.new()
+		arm.radius = 0.095
+		arm.height = 0.58
+		arm.radial_segments = 10
+		_add_character_mesh(
+			arm_pivot, arm, Vector3(0.0, -0.29, 0.0),
+			coat_material, "Stormcoat sleeve"
+		)
+		var cuff := CylinderMesh.new()
+		cuff.top_radius = 0.098
+		cuff.bottom_radius = 0.098
+		cuff.height = 0.09
+		cuff.radial_segments = 10
+		_add_character_mesh(
+			arm_pivot, cuff, Vector3(0.0, -0.48, -0.005),
+			leather_material, "Leather wrist cuff"
+		)
+		var glove := SphereMesh.new()
+		glove.radius = 0.085
+		glove.height = 0.15
+		glove.radial_segments = 8
+		glove.rings = 5
+		_add_character_mesh(
+			arm_pivot, glove, Vector3(0.0, -0.57, -0.015),
+			leather_material, "Fitted glove"
+		)
+
+	var harness_material := _make_material(Color("#514439"), 1.0, true)
+	harness_material.roughness = 0.9
+	for side in [-1, 1]:
+		var strap := BoxMesh.new()
+		strap.size = Vector3(0.065, 0.52, 0.035)
+		_add_character_mesh(
+			costume, strap, Vector3(float(side) * 0.1, 1.0, -0.3),
+			harness_material, "Cross-body instrument strap",
+			Vector3(0.0, 0.0, float(side) * 0.32)
+		)
+
+	var hood := SphereMesh.new()
+	hood.radius = 0.27
+	hood.height = 0.42
+	hood.radial_segments = 12
+	hood.rings = 8
+	_add_character_mesh(
+		costume, hood, Vector3(0.0, 1.53, 0.035), cloak_material, "Deep tide hood"
+	)
+	var face := SphereMesh.new()
+	face.radius = 0.16
+	face.height = 0.29
+	face.radial_segments = 10
+	face.rings = 6
+	_add_character_mesh(
+		costume, face, Vector3(0.0, 1.52, -0.18), skin_material, "Shadowed face"
+	)
+	var mask := BoxMesh.new()
+	mask.size = Vector3(0.23, 0.11, 0.045)
+	_add_character_mesh(
+		costume, mask, Vector3(0.0, 1.44, -0.323),
+		leather_material, "Salt-filter half mask"
+	)
+
+	var visor := MeshInstance3D.new()
+	var visor_mesh := BoxMesh.new()
+	visor_mesh.size = Vector3(0.38, 0.09, 0.075)
+	visor.mesh = visor_mesh
+	visor.position = Vector3(0.0, 1.53, -0.32)
+	visor.material_override = brass_material
+	visor.name = "Seamfinder brass visor"
+	visor.add_to_group("sera_character_detail")
+	costume.add_child(visor)
+	var lens := BoxMesh.new()
+	lens.size = Vector3(0.23, 0.045, 0.035)
+	_add_character_mesh(
+		costume, lens, Vector3(0.0, 1.53, -0.365),
+		seamfinder_material, "Tidal glass visor lens"
+	)
+
+	var seamfinder := BoxMesh.new()
+	seamfinder.size = Vector3(0.16, 0.22, 0.13)
+	_add_character_mesh(
+		character_arm_pivots[0], seamfinder, Vector3(-0.035, -0.47, -0.095),
+		_make_material(Color("#16232e"), 1.0, true), "Seamfinder wrist housing"
+	)
+	var seamfinder_lens := SphereMesh.new()
+	seamfinder_lens.radius = 0.065
+	seamfinder_lens.height = 0.13
+	seamfinder_lens.radial_segments = 10
+	seamfinder_lens.rings = 6
+	_add_character_mesh(
+		character_arm_pivots[0], seamfinder_lens, Vector3(-0.035, -0.47, -0.17),
+		seamfinder_material, "Seamfinder crystal"
+	)
+
+
+func _update_character_animation(delta: float) -> void:
+	if player == null:
+		return
+	var horizontal_speed := Vector2(player.velocity.x, player.velocity.z).length()
+	var walking := player.is_on_floor() and horizontal_speed > 0.2
+	character_gait_weight = move_toward(character_gait_weight, 1.0 if walking else 0.0, delta * 6.0)
+	if walking:
+		character_motion_clock += delta * 11.0
+	var swing := sin(character_motion_clock) * 0.36 * character_gait_weight
+	for index in range(character_arm_pivots.size()):
+		var side := 1.0 if index == 0 else -1.0
+		character_arm_pivots[index].rotation.x = swing * side
+	for index in range(character_leg_pivots.size()):
+		var side := 1.0 if index == 0 else -1.0
+		character_leg_pivots[index].rotation.x = -swing * side
+
+
+func _build_camera() -> void:
+	follow_camera = Camera3D.new()
+	follow_camera.name = "GoggleView"
+	follow_camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	follow_camera.fov = 78.0
+	follow_camera.near = 0.05
+	follow_camera.far = 360.0
+	add_child(follow_camera)
+	_build_first_person_hands()
+	_update_camera(1.0)
+	follow_camera.current = true
+
+
+func _build_first_person_hands() -> void:
+	var view_model := Node3D.new()
+	view_model.name = "Goggle View Model"
+	follow_camera.add_child(view_model)
+	view_model_root = view_model
+
+	var sleeve := _make_material(Color("#2a3d4d"), 1.0, true)
+	sleeve.roughness = 0.9
+	var leather := _make_material(Color("#4a3a33"), 1.0, true)
+	leather.roughness = 0.62
+	var brass := _make_weathered_brass_material()
+	var lens := StandardMaterial3D.new()
+	lens.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lens.albedo_color = Color("#6fe6d6")
+	for side in [-1.0, 1.0]:
+		var elbow := Vector3(side * 0.40, -0.60, -0.14)
+		var wrist := Vector3(side * 0.205, -0.375, -0.62)
+		var direction := (wrist - elbow).normalized()
+		_add_limb(view_model, elbow, wrist, 0.052, sleeve)
+		_add_ring(view_model, wrist - direction * 0.025, direction, 0.058, 0.05, brass)
+		_add_ring(view_model, wrist - direction * 0.075, direction, 0.057, 0.014, brass)
+
+		var hand := Node3D.new()
+		hand.name = "Hand"
+		hand.transform = Transform3D(Basis.looking_at(direction, Vector3.UP), wrist)
+		view_model.add_child(hand)
+		var palm := SphereMesh.new()
+		palm.radius = 0.5
+		palm.height = 1.0
+		palm.radial_segments = 14
+		palm.rings = 8
+		var palm_node := _add_mesh_instance(hand, palm, Vector3(0.0, -0.002, -0.062), leather)
+		palm_node.scale = Vector3(0.088, 0.04, 0.105)
+		for finger in 4:
+			var x := (float(finger) - 1.5) * 0.0215
+			var length_scale := 1.0 - 0.07 * absf(float(finger) - 1.5)
+			var knuckle := Vector3(x, -0.002, -0.108)
+			var joint := knuckle + Vector3(0.0, -0.012, -0.05 * length_scale)
+			var tip := joint + Vector3(0.0, -0.035, -0.022 * length_scale)
+			_add_limb(hand, knuckle, joint, 0.0125, leather)
+			_add_limb(hand, joint, tip, 0.0115, leather)
+		var thumb_root := Vector3(-side * 0.04, -0.004, -0.045)
+		var thumb_mid := thumb_root + Vector3(-side * 0.026, -0.004, -0.04)
+		var thumb_tip := thumb_mid + Vector3(-side * 0.012, -0.016, -0.03)
+		_add_limb(hand, thumb_root, thumb_mid, 0.0145, leather)
+		_add_limb(hand, thumb_mid, thumb_tip, 0.0125, leather)
+		if side < 0.0:
+			# Seamfinder: a brass-bound glass lens on the back of the left wrist
+			var disc := CylinderMesh.new()
+			disc.top_radius = 0.046
+			disc.bottom_radius = 0.05
+			disc.height = 0.02
+			disc.radial_segments = 20
+			_add_mesh_instance(hand, disc, Vector3(0.0, 0.038, -0.01), brass)
+			var glass := CylinderMesh.new()
+			glass.top_radius = 0.032
+			glass.bottom_radius = 0.032
+			glass.height = 0.006
+			glass.radial_segments = 20
+			_add_mesh_instance(hand, glass, Vector3(0.0, 0.051, -0.01), lens)
+	_disable_decorative_shadows(view_model)
+
+
+func _add_limb(parent: Node3D, from: Vector3, to: Vector3, radius: float, material: Material) -> MeshInstance3D:
+	var span := to - from
+	var length := span.length()
+	var capsule := CapsuleMesh.new()
+	capsule.radius = radius
+	capsule.height = length + radius * 2.0
+	capsule.radial_segments = 12
+	capsule.rings = 4
+	var instance := _add_mesh_instance(parent, capsule, (from + to) * 0.5, material)
+	instance.basis = Basis(Quaternion(Vector3.UP, span / maxf(length, 0.0001)))
+	return instance
+
+
+func _add_ring(parent: Node3D, center: Vector3, axis: Vector3, radius: float, thickness: float, material: Material) -> MeshInstance3D:
+	var cylinder := CylinderMesh.new()
+	cylinder.top_radius = radius
+	cylinder.bottom_radius = radius
+	cylinder.height = thickness
+	cylinder.radial_segments = 16
+	var instance := _add_mesh_instance(parent, cylinder, center, material)
+	instance.basis = Basis(Quaternion(Vector3.UP, axis.normalized()))
+	return instance
+
+
+func _animate_view_model(delta: float) -> void:
+	if view_model_root == null or player == null:
+		return
+	var speed := Vector2(player.velocity.x, player.velocity.z).length()
+	var walking := player.is_on_floor() and speed > 0.4
+	view_bob += delta * (7.5 if walking else 1.4)
+	var amount := 0.012 if walking else 0.0035
+	view_model_root.position = Vector3(
+		sin(view_bob * 0.5) * amount,
+		absf(sin(view_bob)) * -amount * (1.6 if walking else 0.4),
+		0.0
+	)
+	view_model_root.rotation = Vector3(0.0, 0.0, sin(view_bob * 0.5) * amount * 0.6)
+
+
+func _update_camera(_delta: float) -> void:
+	if player == null or follow_camera == null:
+		return
+	follow_camera.global_position = player.global_position + Vector3(0.0, 1.56, 0.0)
+	follow_camera.global_rotation = Vector3(camera_pitch, camera_yaw, 0.0)
+	player.rotation.y = camera_yaw
+
+
+func _build_hud() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+
+	var overlay := Control.new()
+	overlay.name = "GoggleOverlay"
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(overlay)
+	var vignette := TextureRect.new()
+	vignette.name = "ScreenVignette"
+	vignette.texture = _make_vignette_texture()
+	vignette.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	vignette.stretch_mode = TextureRect.STRETCH_SCALE
+	vignette.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.add_child(vignette)
+	_add_goggle_bracket(overlay, 0.0, 0.0, 1.0, 1.0)
+	_add_goggle_bracket(overlay, 1.0, 0.0, -1.0, 1.0)
+	_add_goggle_bracket(overlay, 0.0, 1.0, 1.0, -1.0)
+	_add_goggle_bracket(overlay, 1.0, 1.0, -1.0, -1.0)
+
+	var panel := PanelContainer.new()
+	panel.name = "SeamfinderLens"
+	panel.position = Vector2(20, 18)
+	panel.custom_minimum_size = Vector2(396, 326)
+	panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.025, 0.045, 0.075, 0.62)))
+	layer.add_child(panel)
+
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 7)
+	panel.add_child(content)
+
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 10)
+	content.add_child(header)
+	var sigil := TextureRect.new()
+	sigil.name = "Seamfinder Rose"
+	sigil.add_to_group("hud_seamfinder_sigil")
+	sigil.texture = load(ROSE_WINDOW_PATH) as Texture2D
+	sigil.custom_minimum_size = Vector2(42, 42)
+	sigil.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	sigil.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	header.add_child(sigil)
+
+	var heading := VBoxContainer.new()
+	heading.add_theme_constant_override("separation", 1)
+	header.add_child(heading)
+	var title := Label.new()
+	title.text = "SEAMFINDER / LENS 04"
+	title.add_theme_font_size_override("font_size", 18)
+	title.add_theme_color_override("font_color", Color("#79d5ca"))
+	heading.add_child(title)
+	stage_label = Label.new()
+	if campaign_stage == "level_one":
+		stage_label.text = "CHAPTER 01 / THE UNWRITTEN WARD"
+	elif campaign_stage == "level_two":
+		stage_label.text = "CHAPTER 02 / THE SALTBREAK CAUSEWAY"
+	elif campaign_stage == "level_three":
+		stage_label.text = "CHAPTER 03 / THE DROWNED INDEX"
+	else:
+		stage_label.text = "PROLOGUE / VESPERGLASS KEEP"
+	stage_label.add_theme_font_size_override("font_size", 12)
+	stage_label.add_theme_color_override("font_color", Color("#e8dfc7"))
+	heading.add_child(stage_label)
+
+	var divider := HSeparator.new()
+	content.add_child(divider)
+	var directive := Label.new()
+	directive.text = "FIELD DIRECTIVE"
+	directive.add_theme_font_size_override("font_size", 11)
+	directive.add_theme_color_override("font_color", Color("#8da8b7"))
+	content.add_child(directive)
+	objective_label = Label.new()
+	objective_label.custom_minimum_size = Vector2(370, 64)
+	objective_label.add_theme_font_size_override("font_size", 14)
+	objective_label.add_theme_color_override("font_color", Color("#f3dfad"))
+	objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(objective_label)
+
+	var slice_row := HBoxContainer.new()
+	content.add_child(slice_row)
+	slice_label = Label.new()
+	slice_label.add_theme_font_size_override("font_size", 21)
+	slice_label.add_theme_color_override("font_color", Color("#b7f2e6"))
+	slice_row.add_child(slice_label)
+	slice_status_label = Label.new()
+	slice_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slice_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	slice_status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	slice_status_label.add_theme_font_size_override("font_size", 11)
+	slice_status_label.add_theme_color_override("font_color", Color("#9cb8c8"))
+	slice_row.add_child(slice_status_label)
+
+	slice_bar = ProgressBar.new()
+	slice_bar.min_value = 0.0
+	slice_bar.max_value = 8.0
+	slice_bar.show_percentage = false
+	slice_bar.custom_minimum_size = Vector2(370, 17)
+	slice_bar.add_theme_stylebox_override("background",
+		_make_gauge_style(Color("#101924"), Color("#506272")))
+	slice_bar.add_theme_stylebox_override("fill",
+		_make_gauge_style(Color("#47b9b0"), Color("#9be8d5")))
+	content.add_child(slice_bar)
+
+	var gauge_scale := HBoxContainer.new()
+	var low_mark := Label.new()
+	low_mark.text = "W 0  /  NEAR"
+	low_mark.add_theme_font_size_override("font_size", 10)
+	low_mark.add_theme_color_override("font_color", Color("#8ca2af"))
+	gauge_scale.add_child(low_mark)
+	var high_mark := Label.new()
+	high_mark.text = "FAR  /  W 8"
+	high_mark.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	high_mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	high_mark.add_theme_font_size_override("font_size", 10)
+	high_mark.add_theme_color_override("font_color", Color("#8ca2af"))
+	gauge_scale.add_child(high_mark)
+	content.add_child(gauge_scale)
+
+	_build_reticle(overlay)
+
+	var controls := Label.new()
+	controls.text = (
+		"LOOK MOUSE  /  MOVE WASD  /  JUMP SPACE/J  /  SHIFT Q/E\n"
+		+ "PRISM G  /  SPOOL T  /  ANCHOR C  /  MAP M  /  LOG H\n"
+		+ "N DOWNLOADS A FULL CHART AT A CARTOGRAPHY STATION"
+	)
+	if campaign_stage == "level_one":
+		controls.text += "\nTUNE LATCH F"
+	elif campaign_stage == "level_three":
+		controls.text += "\nCAST SEAM ECHO F"
+	controls.text += "  /  RESTART R  /  ESC RELEASE / CLOSE"
+	controls.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	controls.add_theme_font_size_override("font_size", 11)
+	controls.add_theme_color_override("font_color", Color("#aab8c5"))
+	content.add_child(controls)
+	map_station_label = Label.new()
+	map_station_label.custom_minimum_size = Vector2(370.0, 28.0)
+	map_station_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	map_station_label.add_theme_font_size_override("font_size", 11)
+	map_station_label.add_theme_color_override("font_color", Color("#d6c28f"))
+	content.add_child(map_station_label)
+
+	var prism_panel := PanelContainer.new()
+	prism_panel.name = "ParallaxPrismReadout"
+	prism_panel.add_to_group("parallax_prism_readout")
+	prism_panel.anchor_left = 1.0
+	prism_panel.anchor_right = 1.0
+	prism_panel.offset_left = -342.0
+	prism_panel.offset_right = -20.0
+	prism_panel.offset_top = 18.0
+	prism_panel.custom_minimum_size = Vector2(322.0, 250.0)
+	prism_panel.add_theme_stylebox_override(
+		"panel", _make_panel_style(Color(0.025, 0.045, 0.075, 0.52))
+	)
+	layer.add_child(prism_panel)
+	var prism_content := VBoxContainer.new()
+	prism_content.add_theme_constant_override("separation", 6)
+	prism_panel.add_child(prism_content)
+	prism_status_label = Label.new()
+	prism_status_label.add_theme_font_size_override("font_size", 13)
+	prism_status_label.add_theme_color_override("font_color", Color("#79d5ca"))
+	prism_content.add_child(prism_status_label)
+	prism_readout_label = Label.new()
+	prism_readout_label.custom_minimum_size = Vector2(296.0, 58.0)
+	prism_readout_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	prism_readout_label.add_theme_font_size_override("font_size", 11)
+	prism_readout_label.add_theme_color_override("font_color", Color("#d5e0e2"))
+	prism_content.add_child(prism_readout_label)
+	prism_content.add_child(HSeparator.new())
+	spool_status_label = Label.new()
+	spool_status_label.add_theme_font_size_override("font_size", 12)
+	spool_status_label.add_theme_color_override("font_color", Color("#e6c58e"))
+	prism_content.add_child(spool_status_label)
+	spool_readout_label = Label.new()
+	spool_readout_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	spool_readout_label.add_theme_font_size_override("font_size", 10)
+	spool_readout_label.add_theme_color_override("font_color", Color("#d5e0e2"))
+	prism_content.add_child(spool_readout_label)
+	anchor_status_label = Label.new()
+	anchor_status_label.add_theme_font_size_override("font_size", 12)
+	anchor_status_label.add_theme_color_override("font_color", Color("#91d8cb"))
+	prism_content.add_child(anchor_status_label)
+	anchor_readout_label = Label.new()
+	anchor_readout_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	anchor_readout_label.add_theme_font_size_override("font_size", 10)
+	anchor_readout_label.add_theme_color_override("font_color", Color("#d5e0e2"))
+	prism_content.add_child(anchor_readout_label)
+	_update_parallax_prism(0.0)
+	_update_goggle_tool_readouts()
+
+	notice_label = Label.new()
+	notice_label.anchor_left = 0.5
+	notice_label.anchor_right = 0.5
+	notice_label.anchor_top = 1.0
+	notice_label.anchor_bottom = 1.0
+	notice_label.offset_left = -330.0
+	notice_label.offset_right = 330.0
+	notice_label.offset_top = -176.0
+	notice_label.offset_bottom = -96.0
+	notice_label.custom_minimum_size = Vector2(660, 80)
+	notice_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	notice_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	notice_label.add_theme_font_size_override("font_size", 16)
+	notice_label.add_theme_color_override("font_color", Color("#f3f7ff"))
+	notice_label.add_theme_stylebox_override("normal", _make_panel_style())
+	layer.add_child(notice_label)
+
+	story_panel = PanelContainer.new()
+	story_panel.name = "StoryPanel"
+	story_panel.anchor_left = 0.5
+	story_panel.anchor_right = 0.5
+	story_panel.anchor_top = 1.0
+	story_panel.anchor_bottom = 1.0
+	story_panel.offset_left = -330.0
+	story_panel.offset_right = 330.0
+	story_panel.offset_top = -272.0
+	story_panel.offset_bottom = -192.0
+	story_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	story_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	story_panel.visible = false
+	story_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.015, 0.03, 0.05, 0.78)))
+	layer.add_child(story_panel)
+	var story_column := VBoxContainer.new()
+	story_column.add_theme_constant_override("separation", 3)
+	story_panel.add_child(story_column)
+	story_speaker = Label.new()
+	story_speaker.add_theme_font_size_override("font_size", 11)
+	story_column.add_child(story_speaker)
+	story_text = Label.new()
+	story_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	story_text.custom_minimum_size = Vector2(620.0, 0.0)
+	story_text.add_theme_font_size_override("font_size", 15)
+	story_text.add_theme_color_override("font_color", Color("#e9eef2"))
+	story_column.add_child(story_text)
+
+	win_panel = PanelContainer.new()
+	win_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	win_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.025, 0.04, 0.08, 0.94)))
+	win_panel.visible = false
+	layer.add_child(win_panel)
+
+	win_label = Label.new()
+	win_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	win_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	win_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	win_label.add_theme_font_size_override("font_size", 30)
+	win_label.add_theme_color_override("font_color", Color("#eafff5"))
+	win_panel.add_child(win_label)
+
+	map_panel = PanelContainer.new()
+	map_panel.name = "SeamfinderFieldMap"
+	map_panel.add_to_group("tactical_map_panel")
+	map_panel.anchor_left = 0.5
+	map_panel.anchor_right = 0.5
+	map_panel.anchor_top = 0.5
+	map_panel.anchor_bottom = 0.5
+	map_panel.offset_left = -390.0
+	map_panel.offset_right = 390.0
+	map_panel.offset_top = -310.0
+	map_panel.offset_bottom = 310.0
+	map_panel.visible = false
+	map_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	map_panel.add_theme_stylebox_override(
+		"panel", _make_panel_style(Color(0.025, 0.045, 0.075, 0.94))
+	)
+	layer.add_child(map_panel)
+	var map_content := VBoxContainer.new()
+	map_content.add_theme_constant_override("separation", 6)
+	map_panel.add_child(map_content)
+	var map_title := Label.new()
+	map_title.text = "SEAMFINDER / FIELD MAP"
+	map_title.add_theme_font_size_override("font_size", 18)
+	map_title.add_theme_color_override("font_color", Color("#79d5ca"))
+	map_content.add_child(map_title)
+	var map_instructions := Label.new()
+	map_instructions.text = (
+		"Explore to fill the map, or approach a cartography station and press N "
+		+ "to download the full chart. M / Esc closes the map.\n"
+		+ "Pale teal: current slice  |  Amber: another slice"
+	)
+	map_instructions.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	map_instructions.add_theme_font_size_override("font_size", 12)
+	map_instructions.add_theme_color_override("font_color", Color("#d5e0e2"))
+	map_content.add_child(map_instructions)
+	tactical_map_view = Control.new()
+	tactical_map_view.name = "TacticalMapCanvas"
+	tactical_map_view.add_to_group("tactical_map_canvas")
+	tactical_map_view.set_script(TACTICAL_MAP_SCRIPT)
+	tactical_map_view.custom_minimum_size = Vector2(730.0, 520.0)
+	tactical_map_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tactical_map_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	map_content.add_child(tactical_map_view)
+
+	message_history_panel = PanelContainer.new()
+	message_history_panel.name = "SeamfinderMessageHistory"
+	message_history_panel.add_to_group("message_history_panel")
+	message_history_panel.anchor_left = 0.5
+	message_history_panel.anchor_right = 0.5
+	message_history_panel.anchor_top = 0.5
+	message_history_panel.anchor_bottom = 0.5
+	message_history_panel.offset_left = -370.0
+	message_history_panel.offset_right = 370.0
+	message_history_panel.offset_top = -280.0
+	message_history_panel.offset_bottom = 280.0
+	message_history_panel.visible = false
+	message_history_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	message_history_panel.add_theme_stylebox_override(
+		"panel", _make_panel_style(Color(0.025, 0.045, 0.075, 0.96))
+	)
+	layer.add_child(message_history_panel)
+	var history_content := VBoxContainer.new()
+	history_content.add_theme_constant_override("separation", 8)
+	message_history_panel.add_child(history_content)
+	var history_title := Label.new()
+	history_title.text = "SEAMFINDER / FIELD LOG"
+	history_title.add_theme_font_size_override("font_size", 18)
+	history_title.add_theme_color_override("font_color", Color("#79d5ca"))
+	history_content.add_child(history_title)
+	var history_instructions := Label.new()
+	history_instructions.text = "Newest first. Scroll to review earlier field messages. H / Esc closes."
+	history_instructions.add_theme_font_size_override("font_size", 12)
+	history_instructions.add_theme_color_override("font_color", Color("#d5e0e2"))
+	history_content.add_child(history_instructions)
+	message_history_scroll = ScrollContainer.new()
+	message_history_scroll.name = "FieldLogScroll"
+	message_history_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	message_history_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	history_content.add_child(message_history_scroll)
+	message_history_entries = VBoxContainer.new()
+	message_history_entries.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	message_history_entries.add_theme_constant_override("separation", 10)
+	message_history_scroll.add_child(message_history_entries)
+	_update_message_history()
+
+
+func _add_goggle_bracket(
+	parent: Control,
+	anchor_x: float,
+	anchor_y: float,
+	horizontal_direction: float,
+	vertical_direction: float
+) -> void:
+	var color := Color(0.36, 0.82, 0.77, 0.62)
+	var horizontal := ColorRect.new()
+	horizontal.color = color
+	horizontal.anchor_left = anchor_x
+	horizontal.anchor_right = anchor_x
+	horizontal.anchor_top = anchor_y
+	horizontal.anchor_bottom = anchor_y
+	horizontal.offset_left = 22.0 if horizontal_direction > 0.0 else -82.0
+	horizontal.offset_right = 82.0 if horizontal_direction > 0.0 else -22.0
+	horizontal.offset_top = 22.0 if vertical_direction > 0.0 else -24.0
+	horizontal.offset_bottom = 24.0 if vertical_direction > 0.0 else -22.0
+	horizontal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(horizontal)
+
+	var vertical := ColorRect.new()
+	vertical.color = color
+	vertical.anchor_left = anchor_x
+	vertical.anchor_right = anchor_x
+	vertical.anchor_top = anchor_y
+	vertical.anchor_bottom = anchor_y
+	vertical.offset_left = 22.0 if horizontal_direction > 0.0 else -24.0
+	vertical.offset_right = 24.0 if horizontal_direction > 0.0 else -22.0
+	vertical.offset_top = 22.0 if vertical_direction > 0.0 else -82.0
+	vertical.offset_bottom = 82.0 if vertical_direction > 0.0 else -22.0
+	vertical.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(vertical)
+
+
+func _build_reticle(overlay: Control) -> void:
+	# A small, quiet dot-and-ticks crosshair. When you look at an off-slice
+	# (ghost) structure it names its w-band and tells you which way to shift.
+	reticle_root = Control.new()
+	reticle_root.name = "GoggleReticle"
+	reticle_root.add_to_group("goggle_reticle")
+	reticle_root.set_anchors_preset(Control.PRESET_CENTER)
+	reticle_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.add_child(reticle_root)
+	reticle_parts.clear()
+	var shadow := Color(0.0, 0.0, 0.0, 0.55)
+	var specs := [
+		[Vector2(-1.5, -1.5), Vector2(3.0, 3.0)],
+		[Vector2(-1.0, -13.0), Vector2(2.0, 6.0)],
+		[Vector2(-1.0, 7.0), Vector2(2.0, 6.0)],
+		[Vector2(-13.0, -1.0), Vector2(6.0, 2.0)],
+		[Vector2(7.0, -1.0), Vector2(6.0, 2.0)]
+	]
+	for spec in specs:
+		var origin: Vector2 = spec[0]
+		var extent: Vector2 = spec[1]
+		var back := ColorRect.new()
+		back.color = shadow
+		back.position = origin - Vector2(1.0, 1.0)
+		back.size = extent + Vector2(2.0, 2.0)
+		back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		reticle_root.add_child(back)
+		var part := ColorRect.new()
+		part.position = origin
+		part.size = extent
+		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		reticle_root.add_child(part)
+		reticle_parts.append(part)
+	reticle_label = Label.new()
+	reticle_label.name = "ReticleReadout"
+	reticle_label.position = Vector2(-140.0, 20.0)
+	reticle_label.size = Vector2(280.0, 40.0)
+	reticle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	reticle_label.add_theme_font_size_override("font_size", 12)
+	reticle_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.85))
+	reticle_label.add_theme_constant_override("outline_size", 4)
+	reticle_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	reticle_root.add_child(reticle_label)
+	_set_reticle_state(Color(0.72, 0.95, 0.9, 0.55), "")
+
+
+func _set_reticle_state(color: Color, readout: String) -> void:
+	for part in reticle_parts:
+		part.color = color
+	if reticle_label != null:
+		reticle_label.text = readout
+		reticle_label.add_theme_color_override("font_color", Color(color.r, color.g, color.b, 1.0))
+
+
+func _update_reticle() -> void:
+	if reticle_root == null or follow_camera == null:
+		return
+	var origin := follow_camera.global_position
+	var direction := -follow_camera.global_basis.z
+	var best: SliceBlock = null
+	var best_distance := 28.0
+	for block in slice_blocks:
+		if block.w_intersects(current_w, PLAYER_W_HALF_WIDTH):
+			continue
+		var hit: Variant = block.spatial_bounds.intersects_ray(origin, direction)
+		if hit == null:
+			continue
+		var distance := origin.distance_to(hit as Vector3)
+		if distance < best_distance:
+			best_distance = distance
+			best = block
+	if best == null:
+		_set_reticle_state(Color(0.72, 0.95, 0.9, 0.55), "")
+		return
+	var shift_needed := 0.0
+	var arrow := "E  >"
+	if current_w + PLAYER_W_HALF_WIDTH <= best.w_min:
+		shift_needed = best.w_min + PLAYER_W_HALF_WIDTH - current_w + 0.05
+	else:
+		shift_needed = current_w - (best.w_max - PLAYER_W_HALF_WIDTH) + 0.05
+		arrow = "<  Q"
+	_set_reticle_state(
+		Color("#f1c987"),
+		"OFF-SLICE  w %.1f to %.1f\nSHIFT  %s  %.1f" % [best.w_min, best.w_max, arrow, shift_needed]
+	)
+
+
+func _make_vignette_texture() -> GradientTexture2D:
+	var gradient := Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0, 0.6, 1.0])
+	gradient.colors = PackedColorArray([
+		Color(0.0, 0.0, 0.0, 0.0),
+		Color(0.01, 0.02, 0.03, 0.0),
+		Color(0.01, 0.015, 0.03, 0.6)
+	])
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5, 0.5)
+	texture.fill_to = Vector2(1.15, 0.5)
+	texture.width = 128
+	texture.height = 128
+	return texture
+
+
+func _make_gauge_style(background: Color, border: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = background
+	style.border_color = border
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(2)
+	return style
+
+
+func _make_panel_style(color: Color = Color(0.035, 0.055, 0.09, 0.88)) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.border_color = Color(0.74, 0.61, 0.41, 0.62)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(2)
+	style.set_content_margin_all(12)
+	style.shadow_color = Color(0.0, 0.0, 0.0, 0.4)
+	style.shadow_size = 6
+	return style
+
+
+func _update_objective_hud() -> void:
+	if objective_label == null:
+		return
+	if campaign_stage == "level_one":
+		var gate_status := "OPEN" if echo_latches_activated == 3 else "SEALED"
+		var sweep_status := "DORMANT"
+		if ward_sweep_armed:
+			sweep_status = "SWEEP" if ward_sweep_active else "REST"
+		objective_label.text = (
+			"PRIMARY  Tune the Echo Latches; reach the Ward's exit\n"
+			+ "LATCHES  %d / 3     CHORD GATE  %s\n"
+			+ "BELL  %s     OPTIONAL  Ward voice  %d / 1"
+		) % [echo_latches_activated, gate_status, sweep_status, specimens_collected]
+	elif campaign_stage == "level_two":
+		var checkpoint_status := "SET" if saltbreak_checkpoint_activated else "AHEAD"
+		objective_label.text = (
+			"PRIMARY  Cross the fractured spans; reach the Outer Beacon\n"
+			+ "TIDE ISLE  %s     OPTIONAL RECORDS  %d / 2"
+		) % [checkpoint_status, specimens_collected]
+	elif campaign_stage == "level_three":
+		var echo_status := "ACTIVE" if seam_echo_active else (
+			"READY" if seam_echo_available else "NOT FOUND"
+		)
+		var exit_status := "OPEN" if relics_collected == 3 else "SEALED"
+		objective_label.text = (
+			"PRIMARY  Recover the Index folios; reach the lower archive\n"
+			+ "FOLIOS  %d / 3     EXIT  %s\n"
+			+ "SEAM ECHO  %s     WARDENS  evade or shift out of their slice"
+		) % [relics_collected, exit_status, echo_status]
+	else:
+		var heart_status := "SECURED" if heart_stolen else "MISSING"
+		var exit_status := "OPEN" if relics_collected == 3 and seals_collected == 2 else "SEALED"
+		var prologue_objective := "PRIMARY  Steal the Heart; recover both resonance seals"
+		if not seen_prologue_calibration_complete:
+			prologue_objective = "CALIBRATION  Find the slice that opens the gallery partition"
+		objective_label.text = (
+			prologue_objective + "\n"
+			+ "SEALS  %d / 2     HEART  %s     EXIT  %s\n"
+			+ "OPTIONAL  Curator specimen  %d / 1"
+		) % [seals_collected, heart_status, exit_status, specimens_collected]
+
+	slice_label.text = "W  %.2f" % current_w
+	if campaign_stage == "level_three":
+		if current_w < 2.7:
+			slice_status_label.text = "LOW / WEST WATCH"
+		elif current_w < 5.7:
+			slice_status_label.text = "MID / INDEX AISLES"
+		else:
+			slice_status_label.text = "HIGH / LOWER ARCHIVE"
+	elif campaign_stage == "level_two":
+		if current_w < 2.7:
+			slice_status_label.text = "LOW / NEAR SPAN"
+		elif current_w < 5.7:
+			slice_status_label.text = "MID / TIDE CROSSING"
+		else:
+			slice_status_label.text = "HIGH / OUTER BEACON"
+	elif current_w < 2.7:
+		slice_status_label.text = "LOW / ENTRY"
+	elif current_w < 5.7:
+		slice_status_label.text = "MID / BELL BAND"
+	else:
+		slice_status_label.text = "HIGH / EXIT"
+	slice_bar.value = current_w
+
+
+func _show_notice(message: String, duration: float = 6.0) -> void:
+	notice_text = message
+	notice_timer = duration
+	notice_label.text = message
+	notice_label.visible = true
+	if audio != null:
+		audio.ui_notice()
+	notice_history.append(message)
+	if notice_history.size() > 40:
+		notice_history.pop_front()
+	get_tree().root.set_meta(FIELD_LOG_ROOT_META, notice_history.duplicate())
+	_update_message_history()
+
+
+func _add_extraction_portal() -> void:
+	var portal_position := exit_position
+	portal_position.y = _exit_floor_height()
+	exit_active_visual = _make_portal_visual(Color("#4e9b91"), 1.0)
+	exit_ghost_visual = _make_portal_visual(Color("#4e9b91"), 0.18)
+	exit_active_visual.position = portal_position
+	exit_ghost_visual.position = portal_position
+	add_child(exit_active_visual)
+	add_child(exit_ghost_visual)
+	if audio != null:
+		audio.place_portal(portal_position + Vector3(0.0, 1.0, 0.0))
+	_update_exit_visual()
+
+
+func _exit_floor_height() -> float:
+	var floor_height := exit_position.y
+	var found_floor := false
+	for block in slice_blocks:
+		var bounds: AABB = block.spatial_bounds
+		if (
+			exit_position.x < bounds.position.x
+			or exit_position.x > bounds.end.x
+			or exit_position.z < bounds.position.z
+			or exit_position.z > bounds.end.z
+			or bounds.end.y > exit_position.y + 0.25
+		):
+			continue
+		if not found_floor or bounds.end.y > floor_height:
+			floor_height = bounds.end.y
+			found_floor = true
+	return floor_height
+
+
+func _make_portal_visual(color: Color, alpha: float) -> Node3D:
+	var portal := Node3D.new()
+	portal.name = "Pointed extraction fold"
+	portal.add_to_group("architectural_exit")
+	var stone := _make_material(Color("#53636a"), alpha, true, saltstone_texture)
+	var stone_edge := _make_material(Color("#708087"), alpha, true)
+	stone_edge.roughness = 0.82
+	var brass := _make_material(Color("#927b59"), alpha, true)
+	brass.metallic = 0.38
+	brass.roughness = 0.66
+	brass.emission_enabled = false
+	var iron := _make_material(Color("#28353a"), alpha, true)
+
+	var outer_arch := Node3D.new()
+	outer_arch.name = "Saltstone pointed portal arch"
+	outer_arch.add_to_group("exit_portal_arch")
+	portal.add_child(outer_arch)
+	_add_pointed_arch(outer_arch, Vector3.ZERO, 2.9, 3.8, 0.78, stone)
+	var inner_arch := Node3D.new()
+	inner_arch.name = "Weathered brass reveal"
+	outer_arch.add_child(inner_arch)
+	_add_pointed_arch(inner_arch, Vector3(-0.42, 0.0, 0.0), 2.46, 3.42, 0.11, brass)
+	for side in [-1.0, 1.0]:
+		_add_visual_box(outer_arch, Vector3(0.0, 0.22, side * 1.48),
+			Vector3(0.94, 0.44, 0.94), stone_edge)
+		_add_visual_box(outer_arch, Vector3(0.0, 2.52, side * 1.48),
+			Vector3(0.86, 0.22, 0.86), brass)
+	var threshold := _add_visual_box(
+		portal, Vector3(0.0, 0.045, 0.0),
+		Vector3(0.9, 0.09, 2.5), iron
+	)
+	threshold.name = "Worn portal threshold"
+	threshold.add_to_group("exit_portal_detail")
+
+	var aperture := MeshInstance3D.new()
+	aperture.name = "Pointed tidal-glass aperture"
+	aperture.mesh = _make_portal_aperture_mesh()
+	var aperture_material := StandardMaterial3D.new()
+	aperture_material.albedo_color = Color(color.r, color.g, color.b, alpha * 0.26)
+	aperture_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	aperture_material.metallic = 0.12
+	aperture_material.roughness = 0.3
+	aperture_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	aperture.material_override = aperture_material
+	aperture.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	aperture.add_to_group("exit_portal_detail")
+	portal.add_child(aperture)
+
+	var story_plate := _add_visual_box(
+		portal, Vector3(-0.48, 3.56, 0.0),
+		Vector3(0.12, 0.28, 2.0), iron
+	)
+	story_plate.name = "Engraved chapter lintel"
+	story_plate.add_to_group("exit_portal_detail")
+	var inscription := Label3D.new()
+	inscription.name = "Portal story inscription"
+	inscription.add_to_group("exit_portal_inscription")
+	inscription.text = _exit_story_inscription()
+	inscription.position = Vector3(-0.555, 3.56, 0.0)
+	inscription.rotation.y = -PI * 0.5
+	inscription.font_size = 24
+	inscription.pixel_size = 0.004
+	inscription.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	inscription.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	inscription.modulate = Color(0.85, 0.79, 0.62, alpha)
+	portal.add_child(inscription)
+
+	var seal_mount := Node3D.new()
+	seal_mount.name = "Fourfold portal seal"
+	seal_mount.position = Vector3(-0.46, 3.12, 0.0)
+	seal_mount.rotation.y = -PI * 0.5
+	seal_mount.scale = Vector3.ONE * 0.43
+	seal_mount.add_to_group("exit_portal_detail")
+	portal.add_child(seal_mount)
+	_add_fourfold_wall_medallion(seal_mount, Vector3.ZERO, alpha)
+	return portal
+
+
+func _make_portal_aperture_mesh() -> ArrayMesh:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var points: Array[Vector3] = [
+		Vector3(0.0, 0.08, -0.97),
+		Vector3(0.0, 2.3, -0.97),
+		Vector3(0.0, 3.08, 0.0),
+		Vector3(0.0, 2.3, 0.97),
+		Vector3(0.0, 0.08, 0.97)
+	]
+	var center := Vector3(0.0, 1.42, 0.0)
+	for index in range(points.size()):
+		surface.add_vertex(center)
+		surface.add_vertex(points[index])
+		surface.add_vertex(points[(index + 1) % points.size()])
+	surface.generate_normals()
+	return surface.commit()
+
+
+func _exit_story_inscription() -> String:
+	if campaign_stage == "level_one":
+		return "SERA VEY / THE WARD REMEMBERS"
+	if campaign_stage == "level_two":
+		return "THE BEACON IS A MAP"
+	if campaign_stage == "level_three":
+		return "THE INDEX REMEMBERS"
+	return "FOUR NOTES / ONE HEART"
+
+
+func _update_player_audio(delta: float) -> void:
+	if audio == null:
+		return
+	var grounded := player.is_on_floor()
+	audio.footsteps(delta, grounded, Vector2(player.velocity.x, player.velocity.z).length())
+	if grounded and not was_grounded:
+		audio.land(absf(fall_peak_speed))
+		fall_peak_speed = 0.0
+	elif not grounded:
+		fall_peak_speed = minf(fall_peak_speed, player.velocity.y)
+		if was_grounded and player.velocity.y > 2.0:
+			audio.jump()
+	was_grounded = grounded
+	var shifted := absf(current_w - last_audio_w) > 0.0005
+	if shifted and not was_shifting:
+		audio.shift_started(1 if current_w > last_audio_w else -1)
+	was_shifting = shifted
+	last_audio_w = current_w
+	audio.update_seam(current_w, shifted, delta)
+
+
+func _story_tick(delta: float) -> void:
+	story_clock += delta
+	var key := "p"
+	match campaign_stage:
+		"level_one":
+			key = "l1"
+		"level_two":
+			key = "l2"
+		"level_three":
+			key = "l3"
+	if story_clock > 3.5:
+		_fire_story(key + "_open")
+	var at := player.global_position
+	match campaign_stage:
+		"prologue":
+			if absf(current_w - 0.5) > 1.0:
+				_fire_story("p_shift")
+			if at.z > 20.0:
+				_fire_story("p_wing")
+			if heart_stolen:
+				_fire_story("p_heart")
+			if seals_collected >= 2:
+				_fire_story("p_seals")
+		"level_one":
+			if echo_latches_activated >= 1:
+				_fire_story("l1_latch1")
+			if echo_latches_activated >= 3:
+				_fire_story("l1_gate")
+		"level_two":
+			if saltbreak_checkpoint_activated:
+				_fire_story("l2_isle")
+			if at.y < -0.5 and at.x > 22.0:
+				_fire_story("l2_under")
+		"level_three":
+			if relics_collected >= 1:
+				_fire_story("l3_folio")
+			if relics_collected >= 3:
+				_fire_story("l3_all")
+	_story_advance(delta)
+
+
+func _fire_story(beat: String) -> void:
+	if story_seen.has(beat) or not STORY_LINES.has(beat):
+		return
+	story_seen[beat] = true
+	for line in STORY_LINES[beat]:
+		story_queue.append(line)
+
+
+func _story_advance(delta: float) -> void:
+	if story_panel == null:
+		return
+	if story_active:
+		story_elapsed += delta
+		story_text.visible_characters = int(story_elapsed * 46.0)
+		if story_elapsed >= story_duration:
+			story_active = false
+			if story_queue.is_empty():
+				story_panel.visible = false
+		return
+	if story_queue.is_empty():
+		return
+	var line: Array = story_queue.pop_front()
+	var speaker: String = line[0]
+	var text: String = line[1]
+	story_speaker.text = "CLIENT  /  RADIO" if speaker == "CLIENT" else "SERA VEY"
+	story_speaker.add_theme_color_override(
+		"font_color", Color("#e6a98a") if speaker == "CLIENT" else Color("#7fe0d4")
+	)
+	story_text.text = text
+	story_text.visible_characters = 0
+	story_elapsed = 0.0
+	story_duration = float(text.length()) / 46.0 + 2.2
+	story_active = true
+	story_panel.visible = true
+	if audio != null and speaker == "CLIENT":
+		audio.play("radio_blip", -4.0)
+
+
+func _try_shift_w(delta: float) -> void:
+	var direction := int(Input.is_key_pressed(KEY_E)) - int(Input.is_key_pressed(KEY_Q))
+	if direction == 0:
+		return
+	var candidate := clampf(current_w + float(direction) * W_SPEED * delta, W_MIN, W_MAX)
+	if is_equal_approx(candidate, current_w):
+		return
+	var player_bounds := _player_bounds()
+	for block in slice_blocks:
+		if block.overlaps_player_at(player_bounds, candidate, PLAYER_W_HALF_WIDTH):
+			if blocked_notice_cooldown <= 0.0:
+				_show_notice("A solid occupies that slice here. Move around it in 3D, then shift w.")
+				blocked_notice_cooldown = 1.5
+			return
+	current_w = candidate
+	_refresh_dome()
+
+
+func _player_bounds() -> AABB:
+	var origin := player.global_position + Vector3(-0.35, 0.04, -0.35)
+	return AABB(origin, Vector3(0.7, 1.68, 0.7))
+
+
+func _step_dynamic_blocks(delta: float) -> void:
+	if dynamic_blocks.is_empty():
+		return
+	dynamic_clock += delta
+	var bounds := _player_bounds()
+	var strongest_motion := 0.0
+	for block in dynamic_blocks:
+		var rider := block.is_active() and _player_stands_on(block, bounds)
+		var moved: Vector3 = block.step_motion(
+			dynamic_clock, current_w, PLAYER_W_HALF_WIDTH, bounds
+		)
+		if rider and moved != Vector3.ZERO:
+			# Standing on a slanted plank while shifting carries you with it.
+			player.move_and_collide(moved)
+			bounds = _player_bounds()
+		var centre: Vector3 = block.spatial_bounds.get_center()
+		var closeness := clampf(1.0 - player.global_position.distance_to(centre) / 22.0, 0.0, 1.0)
+		strongest_motion = maxf(strongest_motion, minf(moved.length() / maxf(delta, 0.001) / 4.0, 1.0) * closeness)
+	if audio != null:
+		audio.set_grind(strongest_motion)
+
+
+func _player_stands_on(block: SliceBlock, bounds: AABB) -> bool:
+	var top: AABB = block.spatial_bounds
+	var feet := bounds.position.y - 0.04
+	var centre := bounds.get_center()
+	return (
+		absf(feet - top.end.y) < 0.2
+		and centre.x > top.position.x and centre.x < top.end.x
+		and centre.z > top.position.z and centre.z < top.end.z
+	)
+
+
+func _sync_slice_objects() -> void:
+	for block in slice_blocks:
+		if not block.is_dynamic():
+			block.update_slice(current_w, PLAYER_W_HALF_WIDTH)
+		block.set_spool_highlight(
+			echo_spool_set
+			and not block.w_intersects(current_w, PLAYER_W_HALF_WIDTH)
+			and block.w_intersects(echo_spool_w, PLAYER_W_HALF_WIDTH)
+		)
+	for relic in relics:
+		var active: bool = _w_intersects(relic["w_min"], relic["w_max"])
+		relic["active_mesh"].visible = active
+		relic["ghost_mesh"].visible = not active
+	_sync_echo_latches()
+	_sync_index_guards()
+	_update_exit_visual()
+
+
+func _pulse_parallax_prism() -> void:
+	if audio != null:
+		audio.play("prism_ping", -4.0)
+	prism_pulse_timer = PRISM_PULSE_DURATION
+	prism_refresh_timer = 0.0
+	_update_parallax_prism(0.0)
+	_show_notice("PARALLAX PRISM: nearby ghost structures are tagged with their w-band and bearing.")
+
+
+func _record_echo_spool() -> void:
+	echo_spool_w = current_w
+	echo_spool_set = true
+	_sync_slice_objects()
+	_update_goggle_tool_readouts()
+	_show_notice(
+		"ECHO SPOOL: recorded W %.1f. Shift slices to see its remembered structures in amber."
+		% echo_spool_w
+	)
+
+
+func _clear_echo_spool() -> void:
+	echo_spool_set = false
+	_sync_slice_objects()
+	_update_goggle_tool_readouts()
+	_show_notice("ECHO SPOOL: stored cross-section cleared.")
+
+
+func _toggle_tactical_map() -> void:
+	if map_panel == null:
+		return
+	if message_history_panel != null and message_history_panel.visible:
+		message_history_panel.visible = false
+		Input.mouse_mode = history_mouse_mode_before_open
+	map_panel.visible = not map_panel.visible
+	if map_panel.visible:
+		_refresh_tactical_map(0.0, true)
+
+
+func _toggle_message_history() -> void:
+	if message_history_panel == null:
+		return
+	if message_history_panel.visible:
+		message_history_panel.visible = false
+		Input.mouse_mode = history_mouse_mode_before_open
+		return
+	if map_panel != null:
+		map_panel.visible = false
+	history_mouse_mode_before_open = Input.mouse_mode
+	message_history_panel.visible = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_update_message_history()
+
+
+func _update_message_history() -> void:
+	if message_history_entries == null:
+		return
+	for entry in message_history_entries.get_children():
+		message_history_entries.remove_child(entry)
+		entry.queue_free()
+	if notice_history.is_empty():
+		var empty_label := Label.new()
+		empty_label.text = "No field messages yet. New guidance and story notices will appear here."
+		empty_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		empty_label.add_theme_color_override("font_color", Color("#aab8c5"))
+		message_history_entries.add_child(empty_label)
+		return
+	for index in range(notice_history.size() - 1, -1, -1):
+		var entry := Label.new()
+		entry.text = "%02d  %s" % [index + 1, notice_history[index]]
+		entry.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		entry.custom_minimum_size = Vector2(680.0, 0.0)
+		entry.add_theme_font_size_override("font_size", 14)
+		entry.add_theme_color_override(
+			"font_color", Color("#f3dfad") if index == notice_history.size() - 1
+				else Color("#d5e0e2")
+		)
+		message_history_entries.add_child(entry)
+	if message_history_scroll != null:
+		message_history_scroll.scroll_vertical = 0
+
+
+func _download_local_map() -> void:
+	if player.global_position.distance_to(map_station_position) > MAP_STATION_USE_RANGE:
+		_show_notice("No cartography station in reach. Find a marked survey console to download the full chart.")
+		return
+	if map_chart_downloaded:
+		_show_notice("FIELD CHART: this level's survey is already stored. Press M to review it.")
+		return
+	map_chart_downloaded = true
+	_refresh_tactical_map(0.0, true)
+	_update_map_station_status()
+	_show_notice("FIELD CHART DOWNLOADED: the full level layout is now available from the Seamfinder map.")
+
+
+func _update_map_station_status() -> void:
+	if map_station_label == null:
+		return
+	var was_nearby := map_station_nearby
+	map_station_nearby = (
+		player.global_position.distance_to(map_station_position) <= MAP_STATION_USE_RANGE
+	)
+	if map_station_nearby and not was_nearby and not map_chart_downloaded:
+		_show_notice(
+			"CARTOGRAPHY STATION: press N to download the full chart, then M to open it.",
+			8.0
+		)
+	if map_station_nearby and not map_chart_downloaded:
+		map_station_label.text = "STATION IN REACH  /  N DOWNLOADS FULL CHART  /  M OPENS MAP"
+	elif map_chart_downloaded:
+		map_station_label.text = "FIELD CHART STORED  /  M OPENS THE MAP"
+	else:
+		map_station_label.text = "M MAP MEMORY  /  EXPLORED SPACE ONLY  /  N AT A STATION"
+
+
+func _refresh_tactical_map(delta: float, force: bool = false) -> void:
+	if tactical_map_view == null:
+		return
+	map_update_timer = maxf(0.0, map_update_timer - delta)
+	if not force and map_update_timer > 0.0:
+		return
+	map_update_timer = MAP_UPDATE_INTERVAL
+
+	var first_cell_x := floori((player.global_position.x - MAP_DISCOVERY_RADIUS) / MAP_CELL_SIZE)
+	var last_cell_x := floori((player.global_position.x + MAP_DISCOVERY_RADIUS) / MAP_CELL_SIZE)
+	var first_cell_z := floori((player.global_position.z - MAP_DISCOVERY_RADIUS) / MAP_CELL_SIZE)
+	var last_cell_z := floori((player.global_position.z + MAP_DISCOVERY_RADIUS) / MAP_CELL_SIZE)
+	for cell_x in range(first_cell_x, last_cell_x + 1):
+		for cell_z in range(first_cell_z, last_cell_z + 1):
+			var cell_center := Vector2(
+				(float(cell_x) + 0.5) * MAP_CELL_SIZE,
+				(float(cell_z) + 0.5) * MAP_CELL_SIZE
+			)
+			var player_xz := Vector2(player.global_position.x, player.global_position.z)
+			if cell_center.distance_to(player_xz) <= MAP_DISCOVERY_RADIUS:
+				explored_map_cells["%d:%d" % [cell_x, cell_z]] = true
+
+	var map_blocks: Array[Dictionary] = []
+	for block in slice_blocks:
+		map_blocks.append({
+			"bounds": block.spatial_bounds,
+			"w_min": block.w_min,
+			"w_max": block.w_max
+		})
+	var heading := -follow_camera.global_basis.z
+	heading.y = 0.0
+	heading = heading.normalized()
+	tactical_map_view.call(
+		"update_map",
+		map_blocks,
+		explored_map_cells,
+		player.global_position,
+		heading,
+		current_w,
+		PLAYER_W_HALF_WIDTH,
+		map_chart_downloaded
+	)
+
+
+func _place_phase_anchor() -> void:
+	if not player.is_on_floor():
+		_show_notice("PHASE ANCHOR: stable footing required. Find a solid surface before marking it.")
+		return
+
+	phase_anchor_position = player.global_position
+	phase_anchor_w = current_w
+	phase_anchor_set = true
+	if phase_anchor_visual == null:
+		_build_phase_anchor_visual()
+	phase_anchor_visual.global_position = phase_anchor_position
+	phase_anchor_visual.visible = true
+	var anchor_label := phase_anchor_visual.get_node("Anchor W") as Label3D
+	anchor_label.text = "PHASE ANCHOR  /  W %.1f" % phase_anchor_w
+	_update_goggle_tool_readouts()
+	_show_notice(
+		"PHASE ANCHOR: safe footing marked at W %.1f. It guides you here; it does not teleport."
+		% phase_anchor_w
+	)
+
+
+func _build_phase_anchor_visual() -> void:
+	phase_anchor_visual = Node3D.new()
+	phase_anchor_visual.name = "Phase Anchor"
+	phase_anchor_visual.add_to_group("phase_anchor_visual")
+	add_child(phase_anchor_visual)
+
+	var brass_material := _make_material(Color("#d4bd87"), 0.72, false)
+	var glass_material := _make_material(Color("#77cfc1"), 0.42, false)
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.42
+	ring.outer_radius = 0.5
+	var ring_mesh := _add_mesh_instance(
+		phase_anchor_visual, ring, Vector3(0.0, 0.08, 0.0), brass_material,
+		Vector3(PI * 0.5, 0.0, 0.0)
+	)
+	ring_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var beacon := CylinderMesh.new()
+	beacon.top_radius = 0.045
+	beacon.bottom_radius = 0.11
+	beacon.height = 1.65
+	var beacon_mesh := _add_mesh_instance(
+		phase_anchor_visual, beacon, Vector3(0.0, 0.9, 0.0), glass_material
+	)
+	beacon_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var crown := SphereMesh.new()
+	crown.radius = 0.16
+	crown.height = 0.32
+	var crown_mesh := _add_mesh_instance(
+		phase_anchor_visual, crown, Vector3(0.0, 1.82, 0.0), brass_material
+	)
+	crown_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var anchor_label := Label3D.new()
+	anchor_label.name = "Anchor W"
+	anchor_label.position = Vector3(0.0, 2.15, 0.0)
+	anchor_label.font_size = 24
+	anchor_label.modulate = Color("#d9ead9")
+	phase_anchor_visual.add_child(anchor_label)
+
+
+func _update_goggle_tool_readouts() -> void:
+	if spool_status_label != null:
+		if echo_spool_set:
+			spool_status_label.text = "ECHO SPOOL / W %.1f  |  T RE-SPOOL" % echo_spool_w
+			spool_readout_label.text = (
+				"Amber ghosts recall this cross-section. Backspace clears the memory."
+			)
+		else:
+			spool_status_label.text = "ECHO SPOOL / EMPTY  [T]"
+			spool_readout_label.text = "Record a slice, then shift to compare it."
+
+	if anchor_status_label != null:
+		if phase_anchor_set:
+			var distance := player.global_position.distance_to(phase_anchor_position)
+			var bearing := "AT MARK" if distance < 1.0 else _bearing_to(phase_anchor_position)
+			anchor_status_label.text = "PHASE ANCHOR / %.0fm %s" % [distance, bearing]
+			var w_offset := phase_anchor_w - current_w
+			anchor_readout_label.text = "MARK W %.1f  |  ΔW %+.1f  |  C REPLANT" % [
+				phase_anchor_w, w_offset
+			]
+		else:
+			anchor_status_label.text = "PHASE ANCHOR / UNSET  [C]"
+			anchor_readout_label.text = "Mark stable ground; bearing guides, never teleports."
+
+
+func _bearing_to(target: Vector3) -> String:
+	var offset := target - player.global_position
+	var forward := -follow_camera.global_basis.z
+	forward.y = 0.0
+	forward = forward.normalized()
+	var right := follow_camera.global_basis.x
+	right.y = 0.0
+	right = right.normalized()
+	var direction := "AHEAD" if offset.dot(forward) >= 0.0 else "BEHIND"
+	direction += "-RIGHT" if offset.dot(right) >= 0.0 else "-LEFT"
+	return direction
+
+
+func _update_parallax_prism(delta: float) -> void:
+	if prism_status_label == null or prism_readout_label == null:
+		return
+	var was_active := prism_pulse_timer > 0.0
+	prism_pulse_timer = maxf(0.0, prism_pulse_timer - delta)
+	if prism_pulse_timer <= 0.0:
+		if was_active:
+			for block in slice_blocks:
+				block.set_prism_highlight(false)
+			prism_refresh_timer = 0.0
+		prism_status_label.text = "PARALLAX PRISM / READY  [G]"
+		prism_readout_label.text = "Pulse to compare nearby ghosts across w."
+		return
+	prism_status_label.text = "PARALLAX PRISM / %.1f s" % prism_pulse_timer
+	prism_refresh_timer = maxf(0.0, prism_refresh_timer - delta)
+	if delta > 0.0 and prism_refresh_timer > 0.0:
+		return
+	prism_refresh_timer = 0.12
+
+	var candidates: Array[Dictionary] = []
+	for block in slice_blocks:
+		var bounds: AABB = block.spatial_bounds
+		var nearest_point := Vector3(
+			clampf(player.global_position.x, bounds.position.x, bounds.end.x),
+			clampf(player.global_position.y, bounds.position.y, bounds.end.y),
+			clampf(player.global_position.z, bounds.position.z, bounds.end.z)
+		)
+		var distance := player.global_position.distance_to(nearest_point)
+		var off_slice: bool = not block.w_intersects(current_w, PLAYER_W_HALF_WIDTH)
+		var highlighted: bool = prism_pulse_timer > 0.0 and off_slice \
+			and distance <= PRISM_SCAN_RANGE
+		block.set_prism_highlight(highlighted)
+		if not highlighted:
+			continue
+		candidates.append({
+			"name": block.name,
+			"w_min": block.w_min,
+			"w_max": block.w_max,
+			"distance": distance,
+			"direction": _bearing_to(bounds.get_center())
+		})
+	candidates.sort_custom(
+		func(a: Dictionary, b: Dictionary) -> bool:
+			return float(a["distance"]) < float(b["distance"])
+	)
+	if candidates.is_empty():
+		prism_readout_label.text = "No off-slice structures nearby. Turn to sweep the room."
+		return
+	var lines: Array[String] = []
+	for index in range(mini(3, candidates.size())):
+		var candidate: Dictionary = candidates[index]
+		lines.append(
+			"%s  |  W %.1f..%.1f  |  %s  %.0fm"
+			% [
+				candidate["name"],
+				candidate["w_min"],
+				candidate["w_max"],
+				candidate["direction"],
+				candidate["distance"]
+			]
+		)
+	prism_readout_label.text = "\n".join(lines)
+
+
+func _sync_echo_latches() -> void:
+	for latch in echo_latches:
+		var active: bool = latch["activated"] or _w_intersects(latch["w_min"], latch["w_max"])
+		latch["active_mark"].visible = active
+		latch["ghost_mark"].visible = not active
+
+
+func _try_activate_echo_latch() -> void:
+	if campaign_stage != "level_one":
+		return
+	var nearest: Dictionary = {}
+	var nearest_distance := 1.8
+	for latch in echo_latches:
+		if latch["activated"]:
+			continue
+		var distance: float = player.global_position.distance_to(latch["position"])
+		if distance < nearest_distance:
+			nearest = latch
+			nearest_distance = distance
+	if nearest.is_empty():
+		_show_notice("No unlit Echo Latch is close enough to tune.")
+		return
+	if not _w_intersects(nearest["w_min"], nearest["w_max"]):
+		_show_notice("The latch is only a ghost here. Shift until its mark resolves, then press F.")
+		return
+
+	nearest["activated"] = true
+	echo_latches_activated += 1
+	if audio != null:
+		audio.note(echo_latches_activated - 1)
+		audio.play("chime_checkpoint", -6.0)
+	checkpoint_position = player.global_position
+	checkpoint_w = current_w
+	_sync_echo_latches()
+	if echo_latches_activated == 3:
+		latch_gate_collision.set_deferred("disabled", true)
+		latch_gate_visual.visible = false
+		ward_sweep_armed = true
+		ward_sweep_clock = WARD_SWEEP_REST_DURATION
+		_update_ward_sweep(0.0)
+		_show_notice("The Chord Gate dissolves. A measured pulse wakes beyond it: cross during REST. The Seamfinder marks each sweep.")
+	else:
+		_show_notice("%s tuned. %d of 3 Echo Latches answer." % [
+			nearest["name"], echo_latches_activated
+		])
+	_update_objective_hud()
+	_update_exit_visual()
+
+
+func _opening_briefing() -> String:
+	if campaign_stage == "level_one":
+		return LEVEL_ONE_BRIEFING
+	if campaign_stage == "level_two":
+		return SALTBREAK_BRIEFING
+	if campaign_stage == "level_three":
+		return LEVEL_THREE_BRIEFING
+	return OPENING_BRIEFING
+
+
+func _update_ward_sweep(delta: float) -> void:
+	if not ward_sweep_armed or ward_sweep_collision == null:
+		return
+	ward_sweep_clock = fposmod(ward_sweep_clock + delta, WARD_SWEEP_PERIOD)
+	var should_be_active := ward_sweep_clock >= WARD_SWEEP_REST_DURATION
+	if should_be_active and WARD_SWEEP_BOUNDS.intersects(_player_bounds()):
+		should_be_active = false
+	if should_be_active == ward_sweep_active:
+		return
+	ward_sweep_active = should_be_active
+	ward_sweep_active_visual.visible = ward_sweep_active
+	ward_sweep_open_visual.visible = not ward_sweep_active
+	ward_sweep_collision.set_deferred("disabled", not ward_sweep_active)
+	_update_objective_hud()
+
+
+func _w_intersects(minimum_w: float, maximum_w: float) -> bool:
+	return current_w + PLAYER_W_HALF_WIDTH > minimum_w \
+		and current_w - PLAYER_W_HALF_WIDTH < maximum_w
+
+
+func _w_intersects_at(center_w: float, minimum_w: float, maximum_w: float) -> bool:
+	return center_w + PLAYER_W_HALF_WIDTH > minimum_w \
+		and center_w - PLAYER_W_HALF_WIDTH < maximum_w
+
+
+func _update_relics() -> void:
+	for relic in relics:
+		if relic["taken"] or not _w_intersects(relic["w_min"], relic["w_max"]):
+			continue
+		var target: Vector3 = relic["position"]
+		target.y = relic["holder"].position.y
+		if player.global_position.distance_to(target) > 1.25:
+			continue
+		relic["taken"] = true
+		relic["holder"].visible = false
+		if audio != null:
+			var pickup_kind: String = relic.get("kind", "")
+			if pickup_kind == "heart":
+				audio.play("chime_heart", -2.0)
+			elif pickup_kind == "seal":
+				audio.play("chime_seal", -2.0)
+			else:
+				audio.play("chime_pickup", -3.0)
+		if relic["optional"]:
+			specimens_collected += 1
+			if campaign_stage == "level_one":
+				_show_notice("Ledger playback: \"Sera Vey. If you have the Heart again, the Ward is still waiting.\" You have never held it before.")
+			elif campaign_stage == "level_two":
+				if relic["name"] == "Undertide tally":
+					_show_notice("Undertide tally recovered: the piers record a road beneath the causeway, kept above the tide for the returning cartographers.")
+				else:
+					_show_notice("Saltbreak chart recovered: the beacon chain is not a coastline. It marks a route through slices the Keep's builders could not map.")
+			else:
+				_show_notice("Curator's specimen catalogued. Optional objective complete.")
+		else:
+			relics_collected += 1
+			if relic["kind"] == "folio":
+				_show_notice("Index folio recovered. %d of 3." % relics_collected)
+			elif relic["kind"] == "seal":
+				seals_collected += 1
+				if relic["name"] == "Hypersphere resonance seal":
+					_show_notice(
+						"The second seal rings against the glass: \"A slice is not a shrinking.\""
+					)
+				else:
+					_show_notice("Resonance seal recovered. %d of 2." % seals_collected)
+			elif relic["kind"] == "heart":
+				heart_stolen = true
+				_show_notice("The Heart answers with a fourth note. Find both resonance seals and wake the extraction fold.")
+			if relics_collected == 3:
+				_show_notice("All three relics resonate. The extraction fold is awake.")
+	_update_objective_hud()
+
+
+func _check_level_hints() -> void:
+	if campaign_stage == "level_three":
+		if player.global_position.x > 7.0 and not seen_index_hint:
+			seen_index_hint = true
+			_show_notice("THE INDEX MAZE: the partitions repeat with small differences. Read the shelves and lanterns, and notice when a Warden's outline fades.")
+		elif player.global_position.x > 37.0 and not seen_index_gate_hint:
+			seen_index_gate_hint = true
+			_show_notice("THE SLIDING INDEX: this barrier does not stay where its ghost appears. Watch its rhythm and compare the moving shape with the active slice.")
+		return
+	if campaign_stage == "level_two":
+		if player.global_position.y > 3.8 \
+			and player.global_position.x > 23.0 \
+			and not seen_saltbreak_upper_hint:
+			seen_saltbreak_upper_hint = true
+			_show_notice("BEACON CROWN: old cartographers marked the high stones. Follow their signs; the upper road eventually turns back toward the causeway.")
+		elif player.global_position.y < -0.5 \
+			and player.global_position.x > 22.0 \
+			and not seen_saltbreak_underwake_hint:
+			seen_saltbreak_underwake_hint = true
+			_show_notice("UNDERTIDE GALLERY: the low lanterns are older than the bridge. Their sequence may lead somewhere worth searching.")
+		elif player.global_position.x > 7.0 and not seen_saltbreak_span_hint:
+			seen_saltbreak_span_hint = true
+			_show_notice("THE SALTBREAK SPAN: each ghost deck is a real bridge section in another slice. Shift while moving, and aim for the beacon-lit landings.")
+		elif player.global_position.x > 18.5 and not seen_saltbreak_checkpoint_hint:
+			seen_saltbreak_checkpoint_hint = true
+			_show_notice("TIDE ISLE: the broad platform is stable across slices. Land there to secure a checkpoint before the outer crossing.")
+		elif player.global_position.x > 26.0 \
+			and player.global_position.y >= 0.0 \
+			and not seen_saltbreak_beacon_hint:
+			seen_saltbreak_beacon_hint = true
+			_show_notice("THE FOURFOLD HELIX: the bridge folds through several slices. Study the next ghost landing; you may need to change slices in midair.")
+		return
+	if campaign_stage == "level_one":
+		if player.global_position.x > 7.0 and not seen_vault_hint:
+			seen_vault_hint = true
+			_show_notice("LATCH I / RECOGNITION: the Familiar mark is only an echo. Bring it into your slice, then tune it nearby with F.")
+		elif player.global_position.x > 16.5 and not seen_baffle_hint:
+			seen_baffle_hint = true
+			_show_notice("LATCH II / DISPLACEMENT: the stair and the red baffle disagree across slices. Read their ghosts and find a route that fits both.")
+		elif player.global_position.x > 19.8 and not seen_convergence_hint:
+			seen_convergence_hint = true
+			_show_notice("LATCH III / CONVERGENCE: the perch and mark share only a narrow slice. Search for their overlap; small shifts may matter.")
+		elif player.global_position.x > 22.2 and not seen_latch_hint:
+			seen_latch_hint = true
+			_show_notice("THE CHORD GATE: three tuned notes answer the lock. The marks are scattered through different slices.")
+		elif player.global_position.x > 27.0 and not seen_bridge_hint:
+			seen_bridge_hint = true
+			_show_notice("BELL SWEEP: the pulse alternates between warning and rest. Watch its rhythm, then study the ghost of the far landing before you commit.")
+		return
+	if campaign_stage == "prologue":
+		if player.global_position.x > 2.8 and not seen_prologue_shift_hint:
+			seen_prologue_shift_hint = true
+			if not _w_intersects(0.0, 2.7):
+				_show_notice("CALIBRATION: the partition is out of this slice. Follow its ghosted outline through the arch.")
+			else:
+				_show_notice("CALIBRATION: the partition seals this slice. Follow its ghosted outline; hold E to shift until the passage opens.")
+			return
+		elif player.global_position.x > 7.0 \
+			and not _w_intersects(0.0, 2.7) \
+			and not seen_prologue_gate_hint:
+			seen_prologue_gate_hint = true
+			_show_notice("CALIBRATION: the partition has dissolved. Walk through, then watch the raised steps resolve in their own slices.")
+			return
+		elif player.global_position.x > 10.8 \
+			and not _w_intersects(0.0, 2.7) \
+			and not seen_prologue_calibration_complete:
+			seen_prologue_calibration_complete = true
+			_update_objective_hud()
+			_show_notice("SEAMFINDER CALIBRATED: the floor continues beneath the gallery, but its stairs and relics belong to different slices. Explore what changes.")
+			return
+	if (
+		campaign_stage == "prologue"
+		and seals_collected >= 2
+		and player.global_position.x >= 24.0
+		and current_w >= 6.35
+		and not seen_dome_revelation
+	):
+		seen_dome_revelation = true
+		var revelation := (
+			"The far rim withdraws. A saltstone shelf resolves, and the Curator's "
+			+ "second line names Sera: \"You have walked here before.\""
+		)
+		_show_notice(revelation)
+		return
+	if player.global_position.x > 13.0 and not seen_vault_hint:
+		seen_vault_hint = true
+		_show_notice("THE DOORLESS VAULT: the wall is not the same in every slice. Study its edges; the opening is easier to see than to name.")
+	elif player.global_position.x > 22.0 and not seen_dome_hint:
+		seen_dome_hint = true
+		_show_notice("THE BELL'S THROAT: the glass is one body, not a dome. Its eastern shadow has another edge; follow the ghosted stone when the rim recedes.")
+
+
+func _update_saltbreak_checkpoint() -> void:
+	if (
+		campaign_stage != "level_two"
+		or saltbreak_checkpoint_activated
+		or not player.is_on_floor()
+	):
+		return
+	var position_3d := player.global_position
+	if (
+		position_3d.x < 19.5
+		or position_3d.x > 24.0
+		or position_3d.y < 1.2
+		or position_3d.y > 1.8
+		or absf(position_3d.z) > 3.2
+	):
+		return
+	saltbreak_checkpoint_activated = true
+	if audio != null:
+		audio.play("chime_checkpoint", -3.0)
+	checkpoint_position = Vector3(21.8, 1.37, 0.0)
+	checkpoint_w = current_w
+	_show_notice("Tide Isle reached. Your checkpoint is secure; the chart will survive a fall.")
+	_update_objective_hud()
+
+
+func _update_exit_visual() -> void:
+	if exit_active_visual == null:
+		return
+	var ready := false
+	if campaign_stage == "level_one":
+		ready = echo_latches_activated == 3
+	elif campaign_stage == "level_two":
+		ready = true
+	elif campaign_stage == "level_three":
+		ready = relics_collected == 3
+	else:
+		ready = relics_collected == 3 and heart_stolen and seals_collected == 2
+	var in_exit_slice := _w_intersects(EXIT_W_MIN, EXIT_W_MAX)
+	exit_active_visual.visible = ready and in_exit_slice
+	exit_ghost_visual.visible = not exit_active_visual.visible
+
+
+func _check_extraction() -> void:
+	var player_center := player.global_position + Vector3(0, 0.85, 0)
+	if player_center.distance_to(exit_position + Vector3(0, 0.5, 0)) > 1.6:
+		return
+	if campaign_stage == "level_one" and echo_latches_activated < 3:
+		if notice_timer <= 0.0:
+			_show_notice("The Ward's exit is silent. Tune all three Echo Latches first.")
+		return
+	if campaign_stage == "prologue" and (
+		relics_collected < 3 or not heart_stolen or seals_collected < 2
+	):
+		if notice_timer <= 0.0:
+			_show_notice("Extraction locked. Steal the Folded Heart and recover both resonance seals.")
+		return
+	if campaign_stage == "level_three" and relics_collected < 3:
+		if notice_timer <= 0.0:
+			_show_notice("The lower archive remains sealed. Recover all three Index folios.")
+		return
+	if not _w_intersects(EXIT_W_MIN, EXIT_W_MAX):
+		if notice_timer <= 0.0:
+			_show_notice("The fold is open, but not in this w-slice. Shift toward w=7.")
+		return
+	won = true
+	if audio != null:
+		audio.play("bell_toll", -3.0)
+		audio.play("chime_heart", -8.0)
+	if campaign_stage == "prologue":
+		win_label.text = (
+			"THE BELL UNDER THE KEEP / PROLOGUE COMPLETE\n\n"
+			+ "You were hired to steal a jewel. The Folded Heart is instead one note "
+			+ "of a structure deliberately divided across w-slices. Its fourth note "
+			+ "reveals the Unwritten Ward: a whole district missing from every 3D map.\n\n"
+			+ "The client knew your Seamfinder could find it. Reuniting the other notes "
+			+ "may restore what was erased—or tear open routes no one can close. The "
+			+ "Heart has made your choice impossible to postpone.\n\n"
+			+ "Optional Curator specimens: %d / 1\n\n"
+			+ "Press Enter to descend into Level One: The Unwritten Ward."
+		) % specimens_collected
+	elif campaign_stage == "level_one":
+		win_label.text = (
+			"LEVEL ONE COMPLETE / THE WARD ANSWERS\n\n"
+			+ "The final note writes SERA VEY across the Seamfinder—then a second route appears beneath the Ward. "
+			+ "The client did not send you to an unknown place. They knew it was waiting.\n\n"
+			+ "The bell answers from below. Whatever was divided across the slices is not dormant, and the Heart was never merely a jewel.\n\n"
+			+ "Optional memories: %d / 1\n\nPress Enter to cross into Chapter Two: The Saltbreak Causeway."
+		) % specimens_collected
+	elif campaign_stage == "level_two":
+		win_label.text = (
+			"CHAPTER TWO COMPLETE / THE SALTBREAK BEACON\n\n"
+			+ "The lantern resolves into four notes, then turns toward a stair hidden beneath the tide. "
+			+ "The Keep was never an island fortress; it was a marker in a much larger route.\n\n"
+			+ "The chart you found names the next place: the Drowned Index.\n\n"
+			+ "Optional records recovered: %d / 2\n\n"
+			+ "Press Enter to descend into Chapter Three: The Drowned Index."
+		) % specimens_collected
+	else:
+		win_label.text = (
+			"LEVEL THREE COMPLETE / THE INDEX REMEMBERS\n\n"
+			+ "The three folios describe a district that was not destroyed, but deliberately "
+			+ "removed from every ordinary map. Their margins name Sera as the witness who "
+			+ "will one day choose whether the hidden routes are restored.\n\n"
+			+ "The client did not merely know the Index was here. They knew what it had recorded."
+		)
+	if campaign_stage == "prologue":
+		win_label.text = win_label.text.replace(
+			"Press Enter to descend",
+			"Orrery records read: %d / %d\n\nPress Enter to descend" % [records_read.size(), ORRERY_RECORDS.size()]
+		)
+	win_panel.visible = true
+
+
+func _handle_fall_death() -> bool:
+	if player.global_position.y >= FALL_DEATH_Y:
+		return false
+	if audio != null:
+		audio.play("fall_splash", -3.0)
+	if campaign_stage == "level_one" or campaign_stage == "level_two":
+		current_w = checkpoint_w
+		player.global_position = checkpoint_position
+		player.velocity = Vector3.ZERO
+		won = false
+		win_panel.visible = false
+		if campaign_stage == "level_one" and latch_gate_collision != null:
+			latch_gate_collision.set_deferred("disabled", echo_latches_activated == 3)
+		if campaign_stage == "level_one" and latch_gate_visual != null:
+			latch_gate_visual.visible = echo_latches_activated < 3
+		_sync_slice_objects()
+		_update_objective_hud()
+		if campaign_stage == "level_one":
+			_show_notice("The Ward returns you to the last tuned latch. Your progress is preserved.")
+		elif saltbreak_checkpoint_activated:
+			_show_notice("The tide returns you to the safe isle. Your chart and checkpoint remain.")
+		else:
+			_show_notice("The tide returns you to the departure pier. The crossing remains unchanged.")
+		return true
+	if campaign_stage == "prologue" and wing_checkpoint_set and player.global_position.z > 20.0:
+		current_w = wing_checkpoint_w
+		player.global_position = wing_checkpoint_position
+		player.velocity = Vector3.ZERO
+		_sync_slice_objects()
+		_show_notice("The tide returns you to the last island. The Orrery Wing remembers where you stood.")
+		return true
+	_reset_demo()
+	_show_notice("You fell out of the museum. The heist restarts from the entrance.")
+	return true
+
+
+func _reset_demo() -> void:
+	current_w = 0.5
+	wing_checkpoint_set = false
+	wing_last_zone = -1
+	prism_pulse_timer = 0.0
+	for block in slice_blocks:
+		block.set_prism_highlight(false)
+	relics_collected = 0
+	seals_collected = 0
+	heart_stolen = false
+	specimens_collected = 0
+	echo_latches_activated = 0
+	won = false
+	seen_vault_hint = false
+	seen_dome_hint = false
+	seen_dome_revelation = false
+	seen_prologue_shift_hint = false
+	seen_prologue_gate_hint = false
+	seen_prologue_calibration_complete = false
+	seen_bridge_hint = false
+	seen_baffle_hint = false
+	seen_convergence_hint = false
+	seen_latch_hint = false
+	seen_index_hint = false
+	seen_index_gate_hint = false
+	seen_saltbreak_span_hint = false
+	seen_saltbreak_checkpoint_hint = false
+	seen_saltbreak_beacon_hint = false
+	seen_saltbreak_upper_hint = false
+	seen_saltbreak_underwake_hint = false
+	saltbreak_checkpoint_activated = false
+	index_gate_clock = 0.0
+	if index_moving_gate != null:
+		index_moving_gate.position = Vector3.ZERO
+		index_moving_gate.spatial_bounds = index_moving_gate_bounds
+	for relic in relics:
+		relic["taken"] = false
+		relic["holder"].visible = true
+	for latch in echo_latches:
+		latch["activated"] = false
+	if latch_gate_collision != null:
+		latch_gate_collision.set_deferred("disabled", false)
+	if latch_gate_visual != null:
+		latch_gate_visual.visible = true
+	ward_sweep_armed = false
+	ward_sweep_active = false
+	ward_sweep_clock = 0.0
+	seam_echo_available = false
+	seam_echo_active = false
+	seam_echo_timer = 0.0
+	if seam_echo_holder != null:
+		seam_echo_holder.visible = true
+	if seam_echo_visual != null:
+		seam_echo_visual.visible = false
+	for guard in index_guards:
+		var route: Array = guard["route"]
+		var guard_root: Node3D = guard["root"]
+		guard_root.position = route[0]
+		guard["target_index"] = 1
+		guard["forward"] = (route[1] - route[0]).normalized()
+		guard_root.rotation.y = atan2(
+			-float(guard["forward"].x), -float(guard["forward"].z)
+		)
+	if ward_sweep_collision != null:
+		ward_sweep_collision.set_deferred("disabled", true)
+		ward_sweep_active_visual.visible = false
+		ward_sweep_open_visual.visible = true
+	player.global_position = Vector3(1.0, 0.02, 0.0)
+	player.velocity = Vector3.ZERO
+	_update_camera(0.0)
+	checkpoint_position = player.global_position
+	checkpoint_w = current_w
+	win_panel.visible = false
+	notice_timer = 0.0
+	notice_label.visible = false
+	last_dome_slice = -100.0
+	_refresh_dome(true)
+	_sync_slice_objects()
+	_update_parallax_prism(0.0)
+	_update_objective_hud()
+	_update_dome_inscriptions()
+	_show_notice(_opening_briefing())
+
+
+func _make_material(
+	color: Color,
+	alpha: float,
+	lit: bool,
+	surface_texture: Texture2D = null
+) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(color.r, color.g, color.b, alpha)
+	material.albedo_texture = surface_texture
+	var is_brass := color.is_equal_approx(KEEP_BRASS_COLOR) \
+		or color.is_equal_approx(Color("#c8a46c"))
+	if is_brass:
+		material.metallic = 0.62
+		material.roughness = 0.34
+	elif surface_texture != null:
+		material.metallic = 0.04
+		material.roughness = 0.88
+	elif alpha < 1.0:
+		material.metallic = 0.12
+		material.roughness = 0.24
+	else:
+		material.roughness = 0.62
+	if surface_texture != null:
+		material.uv1_triplanar = true
+		material.uv1_scale = Vector3(0.4, 0.4, 0.4)
+		_apply_pbr(material, surface_texture)
+	elif is_brass and brass_texture != null:
+		material.albedo_texture = brass_texture
+		material.uv1_triplanar = true
+		_apply_pbr(material, brass_texture)
+	if alpha < 1.0:
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	if not lit:
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	elif alpha < 1.0:
+		# Glass keeps a faint inner glow; stone and brass are lit only by the world.
+		material.emission_enabled = true
+		material.emission = color
+		material.emission_energy_multiplier = 0.22
+	elif surface_texture == null and not is_brass and color.s > 0.5:
+		# Saturated accents (tide-glass bosses, enamel) stay legible in the dark.
+		material.emission_enabled = true
+		material.emission = color
+		material.emission_energy_multiplier = 0.14
+	return material
+
+
+func _make_weathered_brass_material(alpha: float = 1.0) -> StandardMaterial3D:
+	var material := _make_material(Color("#927b59"), alpha, true)
+	material.metallic = 0.38
+	material.roughness = 0.66
+	material.emission_enabled = false
+	if brass_texture != null:
+		material.albedo_texture = brass_texture
+		material.uv1_triplanar = true
+		_apply_pbr(material, brass_texture)
+		material.roughness = 1.0
+	return material
+
+
+func _make_flame_material(color: Color = Color("#ffb45f")) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = Color(1.0, 0.78, 0.45)
+	material.emission_enabled = true
+	material.emission = color
+	material.emission_energy_multiplier = 3.2
+	return material
+
+
+func _register_pbr(
+	albedo: Texture2D,
+	normal_path: String,
+	rough_path: String,
+	metal_path: String,
+	uv_scale: float
+) -> void:
+	if albedo == null:
+		return
+	var entry := {"uv_scale": uv_scale}
+	entry["normal"] = _load_optional_texture(normal_path)
+	entry["rough"] = _load_optional_texture(rough_path)
+	entry["metal"] = _load_optional_texture(metal_path)
+	pbr_maps[albedo.resource_path] = entry
+
+
+func _apply_pbr(material: StandardMaterial3D, albedo: Texture2D) -> void:
+	if albedo == null:
+		return
+	var entry: Dictionary = pbr_maps.get(albedo.resource_path, {})
+	if entry.is_empty():
+		return
+	var uv_scale: float = entry.get("uv_scale", 0.4)
+	material.uv1_triplanar = true
+	material.uv1_scale = Vector3(uv_scale, uv_scale, uv_scale)
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var normal_map: Texture2D = entry.get("normal")
+	if normal_map != null:
+		material.normal_enabled = true
+		material.normal_texture = normal_map
+		material.normal_scale = 1.0
+	var rough_map: Texture2D = entry.get("rough")
+	if rough_map != null:
+		material.roughness_texture = rough_map
+		material.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+		material.roughness = 1.0
+	var metal_map: Texture2D = entry.get("metal")
+	if metal_map != null:
+		material.metallic_texture = metal_map
+		material.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+		material.metallic = 1.0
+
+
+func _load_optional_texture(texture_path: String) -> Texture2D:
+	if texture_path.is_empty() or not ResourceLoader.exists(texture_path):
+		return null
+	return load(texture_path) as Texture2D

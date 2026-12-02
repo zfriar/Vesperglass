@@ -1,0 +1,229 @@
+extends Node3D
+class_name SliceBlock
+
+var w_min := 0.0
+var w_max := 0.0
+var spatial_bounds := AABB()
+
+# Ghost volumes render as translucent teal glass with glowing edges, the
+# mood board's "Ghost Geometry" language, instead of a flat tinted box.
+const GHOST_SHADER_CODE := """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_back;
+
+uniform vec4 tint : source_color = vec4(0.19, 0.48, 0.51, 0.16);
+uniform vec3 half_size = vec3(1.0, 1.0, 1.0);
+uniform float edge_width = 0.05;
+uniform float edge_alpha = 0.85;
+
+varying vec3 local_pos;
+
+void vertex() {
+	local_pos = VERTEX;
+}
+
+void fragment() {
+	vec3 d = (half_size - abs(local_pos)) / max(edge_width, 0.0001);
+	vec3 near_face = vec3(1.0) - clamp(d, vec3(0.0), vec3(1.0));
+	float edge = max(max(near_face.x * near_face.y, near_face.y * near_face.z), near_face.x * near_face.z);
+	float scan = 0.5 + 0.5 * sin(TIME * 1.6 + (local_pos.y + local_pos.x * 0.7) * 2.5);
+	float fill = tint.a * (0.8 + 0.4 * scan);
+	ALBEDO = tint.rgb * (1.0 + 0.7 * edge);
+	ALPHA = clamp(fill + edge * edge_alpha * (0.55 + 0.45 * scan), 0.0, 0.95);
+}
+"""
+
+static var _shared_ghost_shader: Shader
+
+var _body: StaticBody3D
+var _collision: CollisionShape3D
+var _ghost: MeshInstance3D
+var _ghost_material: ShaderMaterial
+var _ghost_base_color := Color.WHITE
+var _active := false
+var prism_highlighted := false
+var spool_highlighted := false
+
+# --- Four-dimensional motion -------------------------------------------------
+# drift: the block's whole w-band slides back and forth over time (a "tide").
+# shear: the block is slanted into w, so its 3D position slides as w changes
+#        (offset = shear * (w - band_start)); a rider is carried by main.gd.
+var base_w_min := 0.0
+var base_w_max := 0.0
+var shear := Vector3.ZERO
+var drift_amplitude := 0.0
+var drift_period := 8.0
+var drift_phase := 0.0
+var _base_bounds := AABB()
+var _offset := Vector3.ZERO
+
+
+func configure(
+	center: Vector3,
+	size: Vector3,
+	minimum_w: float,
+	maximum_w: float,
+	color: Color,
+	surface_texture: Texture2D = null,
+	solid_material: Material = null
+) -> void:
+	w_min = minimum_w
+	w_max = maximum_w
+	spatial_bounds = AABB(center - size * 0.5, size)
+
+	var box_mesh := BoxMesh.new()
+	box_mesh.size = size
+
+	_body = StaticBody3D.new()
+	_body.position = center
+	add_child(_body)
+
+	var solid_mesh := MeshInstance3D.new()
+	solid_mesh.mesh = box_mesh
+	if solid_material != null:
+		solid_mesh.material_override = solid_material
+	else:
+		solid_mesh.material_override = _make_material(color, 1.0, true, surface_texture)
+	_body.add_child(solid_mesh)
+
+	_collision = CollisionShape3D.new()
+	var box_shape := BoxShape3D.new()
+	box_shape.size = size
+	_collision.shape = box_shape
+	_collision.disabled = true
+	_body.add_child(_collision)
+	_body.visible = false
+
+	_ghost = MeshInstance3D.new()
+	_ghost.position = center
+	_ghost.mesh = box_mesh
+	if _shared_ghost_shader == null:
+		_shared_ghost_shader = Shader.new()
+		_shared_ghost_shader.code = GHOST_SHADER_CODE
+	_ghost_material = ShaderMaterial.new()
+	_ghost_material.shader = _shared_ghost_shader
+	_ghost_base_color = Color(color.r, color.g, color.b, 0.16)
+	_ghost_material.set_shader_parameter("tint", _ghost_base_color)
+	_ghost_material.set_shader_parameter("half_size", size * 0.5)
+	_ghost_material.set_shader_parameter("edge_width", clampf(minf(size.x, minf(size.y, size.z)) * 0.25, 0.03, 0.07))
+	_ghost.material_override = _ghost_material
+	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ghost.visible = true
+	add_child(_ghost)
+	base_w_min = minimum_w
+	base_w_max = maximum_w
+	_base_bounds = spatial_bounds
+
+
+func make_dynamic(
+	shear_per_w: Vector3,
+	amplitude: float = 0.0,
+	period: float = 8.0,
+	phase: float = 0.0
+) -> void:
+	shear = shear_per_w
+	drift_amplitude = amplitude
+	drift_period = maxf(period, 0.5)
+	drift_phase = phase
+
+
+func is_dynamic() -> bool:
+	return shear != Vector3.ZERO or drift_amplitude != 0.0
+
+
+func is_active() -> bool:
+	return _active
+
+
+func current_offset() -> Vector3:
+	return _offset
+
+
+func w_range_at(clock: float) -> Vector2:
+	var drift := drift_amplitude * sin(TAU * clock / drift_period + drift_phase)
+	return Vector2(base_w_min + drift, base_w_max + drift)
+
+
+# Advance this block's motion; returns how far it moved in space this step so a
+# rider can be carried. A block never becomes solid while overlapping the player.
+func step_motion(clock: float, w_center: float, w_half_width: float, player_bounds: AABB) -> Vector3:
+	var previous := _offset
+	var band := w_range_at(clock)
+	w_min = band.x
+	w_max = band.y
+	if shear != Vector3.ZERO:
+		_offset = shear * (clampf(w_center, band.x, band.y) - band.x)
+	position = _offset
+	spatial_bounds = AABB(_base_bounds.position + _offset, _base_bounds.size)
+	var would_overlap := not _active and overlaps_player_at(player_bounds, w_center, w_half_width)
+	update_slice(w_center, w_half_width, would_overlap)
+	return _offset - previous
+
+
+func update_slice(w_center: float, w_half_width: float, blocked: bool = false) -> void:
+	var active := w_intersects(w_center, w_half_width) and not blocked
+	if active == _active:
+		return
+	_active = active
+	_body.visible = active
+	_ghost.visible = not active
+	_collision.set_deferred("disabled", not active)
+
+
+func w_intersects(w_center: float, w_half_width: float) -> bool:
+	return w_center + w_half_width > w_min and w_center - w_half_width < w_max
+
+
+func set_prism_highlight(enabled: bool) -> void:
+	if prism_highlighted == enabled:
+		return
+	prism_highlighted = enabled
+	_refresh_ghost_tint()
+
+
+func set_spool_highlight(enabled: bool) -> void:
+	if spool_highlighted == enabled:
+		return
+	spool_highlighted = enabled
+	_refresh_ghost_tint()
+
+
+func _refresh_ghost_tint() -> void:
+	if prism_highlighted:
+		_ghost_material.set_shader_parameter("tint", Color("#c2fff0", 0.58))
+	elif spool_highlighted:
+		_ghost_material.set_shader_parameter("tint", Color("#f1c987", 0.48))
+	else:
+		_ghost_material.set_shader_parameter("tint", _ghost_base_color)
+
+
+func overlaps_player_at(player_bounds: AABB, w_center: float, w_half_width: float) -> bool:
+	if not w_intersects(w_center, w_half_width):
+		return false
+	var other_end := spatial_bounds.end
+	var player_end := player_bounds.end
+	return (
+		player_bounds.position.x < other_end.x and player_end.x > spatial_bounds.position.x
+		and player_bounds.position.y < other_end.y and player_end.y > spatial_bounds.position.y
+		and player_bounds.position.z < other_end.z and player_end.z > spatial_bounds.position.z
+	)
+
+
+func _make_material(
+	color: Color,
+	alpha: float,
+	lit: bool,
+	surface_texture: Texture2D = null
+) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(color.r, color.g, color.b, alpha)
+	material.albedo_texture = surface_texture
+	material.roughness = 0.72
+	if surface_texture != null:
+		material.uv1_triplanar = true
+		material.uv1_scale = Vector3(0.4, 0.4, 0.4)
+	if alpha < 1.0:
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	if not lit:
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return material
