@@ -238,6 +238,15 @@ func _run_tests() -> void:
 	demo._update_reticle()
 	_check(demo.reticle_label.text.is_empty(),
 		"The crosshair should stay quiet when nothing off-slice is in view.")
+	# spec: HUD-1, HUD-2. Stair B (off-slice) lies behind the solid calibration partition.
+	demo.follow_camera.global_position = Vector3(5.0, 1.8, 0.0)
+	demo.follow_camera.global_basis = Basis.looking_at(Vector3(1.0, 0.0, 0.0), Vector3.UP)
+	demo._update_reticle()
+	_check(demo.reticle_label.text.is_empty(),
+		"The crosshair must not name a ghost hidden behind a solid wall.")
+	_check(demo.reticle_label.get_theme_font_size("font_size") >= 14
+		and demo.reticle_label.get_theme_constant("outline_size") >= 4,
+		"The crosshair readout should be large and outlined enough to read at 720p.")
 	demo.follow_camera.global_transform = saved_camera
 
 	# --- Orrery Wing: moving slices and the records ---------------------------
@@ -276,6 +285,7 @@ func _run_tests() -> void:
 	demo._story_advance(30.0)
 	_check(not demo.story_panel.visible,
 		"Subtitles should clear themselves once the line has been read.")
+	await _test_subtitle_layout(demo)
 	var saved_notices: Array[String] = demo.notice_history.duplicate()
 	for record_index in demo.ORRERY_RECORDS.size():
 		demo._show_record(record_index)
@@ -1442,6 +1452,74 @@ func _test_bell_throat_sequence() -> void:
 
 	demo.queue_free()
 	await process_frame
+
+
+# spec: HUD-3, HUD-5, AUD-7
+func _test_subtitle_layout(demo: Node) -> void:
+	var longest_line := ""
+	for beat in demo.STORY_LINES:
+		for line in demo.STORY_LINES[beat]:
+			if String(line[1]).length() > longest_line.length():
+				longest_line = line[1]
+	var longest_notice := ""
+	for briefing in [demo.OPENING_BRIEFING, demo.LEVEL_ONE_BRIEFING,
+			demo.SALTBREAK_BRIEFING, demo.LEVEL_THREE_BRIEFING]:
+		if String(briefing).length() > longest_notice.length():
+			longest_notice = briefing
+
+	demo.story_queue.clear()
+	demo.story_active = false
+	demo.story_queue.append(["CLIENT", longest_line])
+	demo.story_queue.append(["SERA", "Second line waits its turn."])
+	demo._story_advance(0.0)
+	demo._show_notice(longest_notice)
+	await process_frame
+	await process_frame
+	var panels := {
+		"story subtitle": demo.story_panel.get_global_rect(),
+		"notice": demo.notice_label.get_global_rect(),
+		"seamfinder lens": (demo.find_child("SeamfinderLens", true, false) as Control).get_global_rect(),
+		"prism readout": (demo.find_child("ParallaxPrismReadout", true, false) as Control).get_global_rect(),
+	}
+	var screen: Rect2 = demo.get_viewport().get_visible_rect()
+	var names := panels.keys()
+	for i in names.size():
+		_check(screen.encloses(panels[names[i]]),
+			"%s should stay fully on screen: %s" % [names[i], panels[names[i]]])
+		for j in range(i + 1, names.size()):
+			_check(not panels[names[i]].intersects(panels[names[j]]),
+				"%s %s must not overlap %s %s." % [names[i], panels[names[i]],
+					names[j], panels[names[j]]])
+
+	var readable_for := 2.5 + 0.06 * longest_line.length()
+	# The awaits above let a couple of physics frames run; measure from the line's start.
+	_advance_story_frames(demo, readable_for - demo.story_elapsed - 0.05)
+	_check(demo.story_panel.visible and demo.story_text.text == longest_line
+		and (demo.story_text.visible_characters < 0
+			or demo.story_text.visible_characters >= longest_line.length()),
+		"The longest subtitle should stay fully shown for %.1f s (%d chars)."
+			% [readable_for, longest_line.length()])
+	_check(demo.story_text.text == longest_line,
+		"A queued line must not replace the current subtitle before it has been read.")
+	_advance_story_frames(demo, 30.0, true)
+	_check(demo.story_text.text == "Second line waits its turn.",
+		"The next queued line should follow once the current one clears.")
+	demo._story_advance(60.0)
+	demo.story_queue.clear()
+	demo.story_active = false
+	demo.story_panel.visible = false
+	demo.notice_label.visible = false
+	demo.notice_timer = 0.0
+
+
+# Steps the subtitles like the game does: small per-frame deltas.
+func _advance_story_frames(demo: Node, seconds: float, until_next_line := false) -> void:
+	var first_text: String = demo.story_text.text
+	var steps := int(ceil(seconds * 60.0))
+	for step in steps:
+		demo._story_advance(1.0 / 60.0)
+		if until_next_line and demo.story_text.text != first_text:
+			return
 
 
 func _find_block(demo: Node, block_name: String):

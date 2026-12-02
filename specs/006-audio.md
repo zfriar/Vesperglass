@@ -11,4 +11,4 @@ All audio is synthesised by `tools/gen_audio.py`; mix levels live in
 | AUD-4 | The grind layer is silent with no moving slice nearby and fades in with slice motion. | `tests/demo_smoke.gd` | proposed |
 | AUD-5 | Footsteps fire while walking on the ground and stop in the air; landing fires once per landing. | `tests/demo_smoke.gd` | proposed |
 | AUD-6 | Mix: SFX never mask the score; the master bus does not clip in a real run. | real-run bus peak log + listening review | proposed |
-| AUD-7 | Subtitles stay on screen long enough to read (>= 2.5 s + 60 ms per character) and never overlap each other or notices. | `tests/demo_smoke.gd` | proposed |
+| AUD-7 | Subtitles stay on screen long enough to read (>= 2.5 s + 60 ms per character) and never overlap each other or notices. | `tests/demo_smoke.gd` | verified |

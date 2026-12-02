@@ -136,6 +136,12 @@ const STORY_LINES := {
 		["SERA", "No. First I want to know what I'm a witness to."]
 	]
 }
+const RETICLE_RANGE := 28.0
+const BOTTOM_STACK_HALF_WIDTH := 380.0
+const BOTTOM_STACK_MARGIN := 20.0
+const BOTTOM_STACK_GAP := 10.0
+const SUBTITLE_MIN_SECONDS := 2.5
+const SUBTITLE_SECONDS_PER_CHAR := 0.06
 const BRIGHTNESS_META := "vesperglass_brightness"
 const BRIGHTNESS_STEP := 1.12
 const BRIGHTNESS_LIMIT := 4
@@ -469,6 +475,7 @@ func _physics_process(delta: float) -> void:
 func _process(delta: float) -> void:
 	if notice_timer <= 0.0 and not notice_text.is_empty():
 		notice_label.visible = false
+	_layout_bottom_stack()
 	_animate_atmosphere(delta)
 	_animate_view_model(delta)
 	if campaign_stage == "prologue" and player != null:
@@ -498,6 +505,20 @@ func _process(delta: float) -> void:
 		var moving_bounds: AABB = index_moving_gate_bounds
 		moving_bounds.position.z += offset
 		index_moving_gate.spatial_bounds = moving_bounds
+
+
+func _layout_bottom_stack() -> void:
+	# The subtitle sits directly above the notice when both are showing.
+	if story_panel == null or notice_label == null:
+		return
+	# Sized from minimum sizes so a shorter message shrinks the stack again.
+	var bottom := -BOTTOM_STACK_MARGIN
+	notice_label.offset_bottom = bottom
+	notice_label.offset_top = bottom - notice_label.get_combined_minimum_size().y
+	if notice_label.visible:
+		bottom = notice_label.offset_top - BOTTOM_STACK_GAP
+	story_panel.offset_bottom = bottom
+	story_panel.offset_top = bottom - story_panel.get_combined_minimum_size().y
 
 
 func _animate_atmosphere(delta: float) -> void:
@@ -4962,11 +4983,14 @@ func _build_hud() -> void:
 	notice_label.anchor_right = 0.5
 	notice_label.anchor_top = 1.0
 	notice_label.anchor_bottom = 1.0
-	notice_label.offset_left = -330.0
-	notice_label.offset_right = 330.0
-	notice_label.offset_top = -176.0
-	notice_label.offset_bottom = -96.0
-	notice_label.custom_minimum_size = Vector2(660, 80)
+	# Notices and subtitles form one bottom-centre stack that grows upward, so
+	# long text can never run off-screen or into the other panel.
+	notice_label.offset_left = -BOTTOM_STACK_HALF_WIDTH
+	notice_label.offset_right = BOTTOM_STACK_HALF_WIDTH
+	notice_label.offset_top = -BOTTOM_STACK_MARGIN - 80.0
+	notice_label.offset_bottom = -BOTTOM_STACK_MARGIN
+	notice_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	notice_label.custom_minimum_size = Vector2(BOTTOM_STACK_HALF_WIDTH * 2.0, 80)
 	notice_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	notice_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -4981,10 +5005,10 @@ func _build_hud() -> void:
 	story_panel.anchor_right = 0.5
 	story_panel.anchor_top = 1.0
 	story_panel.anchor_bottom = 1.0
-	story_panel.offset_left = -330.0
-	story_panel.offset_right = 330.0
-	story_panel.offset_top = -272.0
-	story_panel.offset_bottom = -192.0
+	story_panel.offset_left = -BOTTOM_STACK_HALF_WIDTH
+	story_panel.offset_right = BOTTOM_STACK_HALF_WIDTH
+	story_panel.offset_top = -BOTTOM_STACK_MARGIN - 80.0
+	story_panel.offset_bottom = -BOTTOM_STACK_MARGIN
 	story_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	story_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	story_panel.visible = false
@@ -4998,7 +5022,7 @@ func _build_hud() -> void:
 	story_column.add_child(story_speaker)
 	story_text = Label.new()
 	story_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	story_text.custom_minimum_size = Vector2(620.0, 0.0)
+	story_text.custom_minimum_size = Vector2(BOTTOM_STACK_HALF_WIDTH * 2.0 - 40.0, 0.0)
 	story_text.add_theme_font_size_override("font_size", 15)
 	story_text.add_theme_color_override("font_color", Color("#e9eef2"))
 	story_column.add_child(story_text)
@@ -5176,9 +5200,9 @@ func _build_reticle(overlay: Control) -> void:
 	reticle_label.position = Vector2(-140.0, 20.0)
 	reticle_label.size = Vector2(280.0, 40.0)
 	reticle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	reticle_label.add_theme_font_size_override("font_size", 12)
-	reticle_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.85))
-	reticle_label.add_theme_constant_override("outline_size", 4)
+	reticle_label.add_theme_font_size_override("font_size", 14)
+	reticle_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.9))
+	reticle_label.add_theme_constant_override("outline_size", 5)
 	reticle_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	reticle_root.add_child(reticle_label)
 	_set_reticle_state(Color(0.72, 0.95, 0.9, 0.55), "")
@@ -5198,7 +5222,14 @@ func _update_reticle() -> void:
 	var origin := follow_camera.global_position
 	var direction := -follow_camera.global_basis.z
 	var best: SliceBlock = null
-	var best_distance := 28.0
+	var best_distance := RETICLE_RANGE
+	# Only name ghosts in front of the first solid surface the ray reaches.
+	if player != null and is_inside_tree():
+		var query := PhysicsRayQueryParameters3D.create(origin, origin + direction * RETICLE_RANGE)
+		query.exclude = [player.get_rid()]
+		var solid_hit := get_world_3d().direct_space_state.intersect_ray(query)
+		if not solid_hit.is_empty():
+			best_distance = origin.distance_to(solid_hit["position"]) + 0.05
 	for block in slice_blocks:
 		if block.w_intersects(current_w, PLAYER_W_HALF_WIDTH):
 			continue
@@ -5576,7 +5607,8 @@ func _story_advance(delta: float) -> void:
 	story_text.text = text
 	story_text.visible_characters = 0
 	story_elapsed = 0.0
-	story_duration = float(text.length()) / 46.0 + 2.2
+	# Readable at ~16 characters per second, after a 2.5 s floor.
+	story_duration = SUBTITLE_MIN_SECONDS + SUBTITLE_SECONDS_PER_CHAR * float(text.length())
 	story_active = true
 	story_panel.visible = true
 	if audio != null and speaker == "CLIENT":
