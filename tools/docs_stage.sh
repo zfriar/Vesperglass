@@ -15,4 +15,4 @@ cp prototype/cpp-console/LEARNING.md .docs-src/prototype/cpp-console/
 grep -ohE '\]\((assets/[^)#]+)\)' .docs-src/*.md | sed -E 's/^\]\(|\)$//g' | sort -u |
   while read -r asset; do mkdir -p ".docs-src/$(dirname "$asset")"; cp "$asset" ".docs-src/$asset"; done
 # index.md is the README: its links to README.md must point at index.md.
-sed -i 's/(README\.md)/(index.md)/g' .docs-src/index.md
+sed -i 's/(README\.md)/(index.md)/g; s#(docs/#(#g' .docs-src/index.md

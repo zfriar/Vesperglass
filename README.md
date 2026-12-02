@@ -4,6 +4,27 @@
 > Expect breaking changes on `main` until the first tag. See
 > [CONTRIBUTING.md](CONTRIBUTING.md) and the [specs](specs/README.md).
 
+## How Vesperglass is made
+
+Vesperglass is an attempt at a genuinely good indie game, made in the open by
+one person and an AI working together.
+
+The maintainer sets the direction, plays every build and makes the calls, and
+is the first to say they are not an artist. Claude, Anthropic's AI model,
+working through Claude Code, writes most of the code, the tests, the
+documentation and the generators in `tools/` that produce the game's textures,
+skies, stained glass and sound. Every asset in the game can be traced to code
+you can read, run and change.
+
+It is also an experiment in how far careful process can carry a human and AI
+team: written specs with measured evidence ([specs](specs/README.md)), bots
+that play the levels with real inputs to prove they can be finished, and a
+record of every significant decision and why it was made
+([decision records](docs/adr/README.md)). That record includes what went wrong.
+
+Contributions are welcome from anyone, in any role: playtesting notes, level
+ideas, art direction, music, code. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
+
 The Godot 4 game follows Sera Vey, a jewel thief who can move through a fourth
 spatial dimension. Move normally in `x`, `y`, and `z`, then shift in `w` to
 change the three-dimensional slice of the world around you. The Seamfinder HUD
