@@ -18,6 +18,7 @@ var demo: Node3D
 var failures := 0
 var overlap_violations := 0
 var frames := 0
+var frame_probe := Callable()  # optional per-frame observer
 var route_log: Array[String] = []
 
 
@@ -32,6 +33,12 @@ func _run() -> void:
 	await _test_prologue_critical_path()
 	await _test_prologue_fall_restarts_heist()
 	await _test_shift_sweeps_never_trap()
+	await _test_player_audio()
+	# The audio thread frees stopped playbacks on its own real-time mix cycle;
+	# fixed-fps frames run faster than that, so give it wall-clock time to drain.
+	OS.delay_msec(300)
+	for i in 3:
+		await process_frame
 	for line in route_log:
 		print(line)
 	if failures == 0:
@@ -59,6 +66,8 @@ func _frames(count: int) -> void:
 		await physics_frame
 		frames += 1
 		_check_no_solid_inside_player()
+		if frame_probe.is_valid():
+			frame_probe.call()
 
 
 # spec: TRV-6. No active slice block may ever overlap the player's body. Tested
@@ -294,7 +303,18 @@ func _test_orrery_wing() -> void:
 	if not await _walk_to(Vector3(4.7, 2.1, 34.6), "onto slanted span one"): return
 	var span_one: SliceBlock = _block("Slanted span one")
 	var z_before := _position().z
+	# AUD-4: the span grinds while it slides under Sera, and falls silent when it stops.
+	demo.audio.enabled = true
+	var loudest := [-80.0]
+	frame_probe = func():
+		if demo.audio._grind.playing:
+			loudest[0] = maxf(loudest[0], demo.audio._grind.volume_db)
 	if not await _shift_to(5.85, "ride span one up in w"): return
+	frame_probe = Callable()
+	await _frames(5)
+	_check(loudest[0] > -30.0, "AUD-4 grind should be loud while riding span one (peak %.1f dB)" % loudest[0])
+	_check(not demo.audio._grind.playing, "AUD-4 grind should stop when the span stops")
+	demo.audio.enabled = false
 	_check(_position().z > z_before + 6.0 and _stand_check(2.1, "TRV-5 riding span one"),
 		"TRV-5 span one should carry Sera about 6.8 m (moved %.2f)" % (_position().z - z_before))
 	if not await _walk_to(Vector3(4.7, 2.1, 45.4), "onto island two"): return
@@ -508,3 +528,62 @@ func _try_walk(target: Vector3) -> bool:
 	_key(KEY_W, false)
 	await _frames(1)
 	return _flat_distance(target) <= 0.2
+
+
+# --- Player audio (spec: AUD-3, AUD-4, AUD-5) --------------------------------
+
+func _test_player_audio() -> void:
+	await _load_prologue()
+	demo.audio.enabled = true  # headless disables audio; the dummy driver still plays
+	var heard: Array[String] = []
+	demo.audio.played.connect(func(sound: String): heard.append(sound))
+
+	# AUD-4: no moving slice within earshot of the gallery spawn: silence.
+	await _frames(30)
+	_check(not demo.audio._grind.playing, "AUD-4 grind plays at the gallery spawn with nothing moving nearby")
+
+	# AUD-3: the hum's pitch rises with w and falls back with it.
+	var pitches: Array[float] = []
+	var sample := func(): pitches.append(demo.audio._hum.pitch_scale)
+	_key(KEY_E, true)
+	for i in int(1.4 / STEP):
+		await _frames(1)
+		sample.call()
+	_release_all()
+	var rising := pitches.duplicate()
+	pitches.clear()
+	_key(KEY_Q, true)
+	for i in int(1.4 / STEP):
+		await _frames(1)
+		sample.call()
+	_release_all()
+	for i in range(1, rising.size()):
+		_check(rising[i] >= rising[i - 1], "AUD-3 hum pitch fell while w rose (%.3f -> %.3f)" % [rising[i - 1], rising[i]])
+	for i in range(1, pitches.size()):
+		_check(pitches[i] <= pitches[i - 1], "AUD-3 hum pitch rose while w fell (%.3f -> %.3f)" % [pitches[i - 1], pitches[i]])
+	_check(rising.back() - rising.front() > 0.3, "AUD-3 hum pitch should span audibly with w (%.2f -> %.2f)"
+		% [rising.front(), rising.back()])
+
+	# AUD-5: footsteps while walking, none in the air, one landing per landing.
+	heard.clear()
+	if not await _walk_to(Vector3(1.0, 0.0, 3.2), "walk for footsteps"): return
+	var steps := heard.filter(func(s): return s.begins_with("step_stone")).size()
+	_check(steps >= 1, "AUD-5 no footsteps over a 3 m walk")
+	heard.clear()
+	var airborne_steps := [0]
+	demo.audio.played.connect(func(sound: String):
+		if sound.begins_with("step_stone") and not demo.player.is_on_floor():
+			airborne_steps[0] += 1)
+	_face(Vector3(1.0, 0.0, -3.0))
+	_key(KEY_SPACE, true)
+	await _frames(2)
+	_key(KEY_SPACE, false)
+	await _frames(int(1.5 / STEP))
+	_check(airborne_steps[0] == 0, "AUD-5 %d footsteps played in the air" % airborne_steps[0])
+	_check(heard.count("jump_whoosh") == 1, "AUD-5 expected one jump sound, heard %d" % heard.count("jump_whoosh"))
+	_check(heard.count("land_thud") == 1, "AUD-5 expected one landing, heard %d" % heard.count("land_thud"))
+	demo.audio.enabled = false
+	demo.queue_free()
+	demo = null
+	for i in 10:
+		await process_frame

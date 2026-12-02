@@ -15,6 +15,9 @@ const POOL_SIZE := 10
 const W_LOW := 0.35
 const W_HIGH := 7.65
 
+## Emitted for every one-shot that actually plays (tests listen to this).
+signal played(sound_name: String)
+
 var _cache: Dictionary = {}
 var _pool: Array[AudioStreamPlayer] = []
 var _ambience: AudioStreamPlayer
@@ -67,6 +70,16 @@ func _ensure_buses() -> void:
 		reverb.wet = 0.14
 		reverb.dry = 1.0
 		AudioServer.add_bus_effect(sfx_index, reverb)
+	# A limiter on Master keeps rare coincident one-shots (heart, bell, seal and a
+	# hard landing together) from clipping; normal play stays well below it.
+	var master := AudioServer.get_bus_index("Master")
+	var limited := false
+	for i in AudioServer.get_bus_effect_count(master):
+		limited = limited or AudioServer.get_bus_effect(master, i) is AudioEffectHardLimiter
+	if not limited:
+		var limiter := AudioEffectHardLimiter.new()
+		limiter.ceiling_db = -1.0
+		AudioServer.add_bus_effect(master, limiter)
 	var music_index := AudioServer.get_bus_index(MUSIC_BUS)
 	if music_index != -1:
 		AudioServer.set_bus_volume_db(music_index, -3.0)
@@ -124,6 +137,7 @@ func play(sound_name: String, volume_db: float = 0.0, pitch: float = 1.0) -> voi
 	voice.volume_db = volume_db
 	voice.pitch_scale = pitch
 	voice.play()
+	played.emit(sound_name)
 
 
 func note(index: int, volume_db: float = -3.0) -> void:
