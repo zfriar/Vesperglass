@@ -7,7 +7,7 @@ PROTOTYPE := $(PROTOTYPE_DIR)/jewel4d
 PROTOTYPE_SOURCES := $(PROTOTYPE_DIR)/main.cpp $(PROTOTYPE_DIR)/game.cpp $(PROTOTYPE_DIR)/level.cpp
 PROTOTYPE_HEADERS := $(PROTOTYPE_DIR)/game.h $(PROTOTYPE_DIR)/vec4.h
 
-.PHONY: all help run godot level-one level-two level-three check-godot import art test prototype prototype-run prototype-demo prototype-lab prototype-test shots clean
+.PHONY: all help run godot level-one level-two level-three check-godot import art test prototype prototype-run prototype-demo prototype-lab prototype-test learn shots clean
 
 all: help
 
@@ -30,6 +30,7 @@ help:
 		'  prototype-demo    Run its scripted demo' \
 		'  prototype-lab     Run its 4D math lab' \
 		'  prototype-test    Run prototype smoke tests' \
+		'  learn             Build and run the C++ learning-track lessons (CMake + Catch2)' \
 		'  clean             Remove the compiled prototype' \
 		'  help              Show this help' \
 		'' \
@@ -129,5 +130,13 @@ prototype-test: $(PROTOTYPE)
 	./$(PROTOTYPE) demo > /dev/null
 	@echo "C++ prototype smoke tests passed."
 
+LEARN_BUILD := $(PROTOTYPE_DIR)/build
+
+learn:
+	cmake -S $(PROTOTYPE_DIR) -B $(LEARN_BUILD)
+	cmake --build $(LEARN_BUILD) -j
+	ctest --test-dir $(LEARN_BUILD) --output-on-failure
+
 clean:
 	rm -f $(PROTOTYPE)
+	rm -rf $(LEARN_BUILD)

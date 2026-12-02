@@ -1,0 +1,25 @@
+# Learning track: four dimensions in seven lessons
+
+The console prototype is the smallest complete model of Vesperglass. Each
+lesson in `tests/lessons/` is a Catch2 file that teaches one idea by asserting
+it. Read the header comment, read the code it points to, run it, then do the
+exercise at the top by adding your own `TEST_CASE`.
+
+```sh
+make learn                                   # configure, build, run every lesson
+./prototype/cpp-console/build/lessons "[lesson-03]"   # run one lesson
+```
+
+| Lesson | Idea | Prototype code | Godot counterpart |
+| --- | --- | --- | --- |
+| 01 vectors | A 4D point is one more number | `vec4.h` | `current_w` in `main.gd` |
+| 02 rotation | Rotate in a plane; six planes in 4D | `rotateInPlane` | the Orrery tesseract |
+| 03 slices | Boxes touch only if all four ranges overlap | `Box4` | `SliceBlock.w_intersects` |
+| 04 hypersphere | A slice of a 4-ball is a dome that grows and shrinks | `Dome::topAt` | the Bell's Throat |
+| 05 collision | Move and resolve one axis at a time; w is a fourth pass | `World::step` | `_try_shift_w` |
+| 06 level | A level is data you can check | `buildLevel` | `_add_block` vs. decoration |
+| 07 properties | State a rule, check it on generated cases | `rotateInPlane`, `World::step` | `tests/property_test.gd` |
+
+Requires CMake >= 3.16 and a C++17 compiler. Catch2 v3 is used if installed,
+otherwise fetched at the pinned tag v3.7.1. Build output lives in `build/` and
+is not committed. Spec: [specs/100-cpp-learning-track.md](../../specs/100-cpp-learning-track.md).

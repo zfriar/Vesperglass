@@ -230,6 +230,11 @@ make prototype
 make prototype-run
 make prototype-demo
 make prototype-test
+make learn          # CMake + Catch2 learning-track lessons
 ```
+
+The prototype doubles as a learning track: six Catch2 lessons that teach the
+4D model step by step. See
+[prototype/cpp-console/LEARNING.md](prototype/cpp-console/LEARNING.md).
 
 Run `make help` to see all available targets.
