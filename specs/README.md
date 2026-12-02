@@ -1,0 +1,49 @@
+# Specs
+
+Vesperglass is developed spec-first. A change starts here: write or amend the
+spec, then make the code and tests satisfy it. Tests and tools name the spec
+IDs they prove (e.g. `# spec: ORR-3`), so `grep -rn "ORR-3"` finds the evidence.
+
+## Elephant and goldfish
+
+Two kinds of project memory, kept apart on purpose.
+
+- **Elephant** memory never forgets. It is the durable record a new session (or
+  a new person) needs to continue the work: `specs/`, `HANDOFF.md`, `README.md`,
+  `ART_DIRECTION.md`, generators in `tools/`, tests, and the before/after contact
+  sheets in `shots/`. Elephant files are committed, reviewed, and changed only
+  deliberately, with the reason in the commit or the spec.
+- **Goldfish** memory is allowed to forget. It is working state for one session:
+  raw captures (`shots/*/`), logs, scratch scripts, profiler dumps, `.godot/`.
+  It is regenerated on demand (`make shots`, `make test`) and is never committed.
+  If something learned in goldfish memory matters later, promote it: write it
+  into a spec or `HANDOFF.md`.
+
+Rule of thumb: if losing it would make the next session repeat an investigation,
+it is elephant.
+
+## Spec format
+
+Each file is one area. Every requirement has:
+
+- an **ID** (`AREA-n`), never reused or renumbered;
+- a one-line **requirement** stated so it can be checked;
+- its **evidence**: the test, tool, or review that proves it;
+- a **status**: `proposed`, `verified`, or `decision-needed`.
+
+Requirements that need a design decision (not a bug fix) are marked
+`decision-needed` and also listed in `HANDOFF.md` under "Decisions needed".
+
+## Index
+
+| File | Area |
+| --- | --- |
+| [000-vision.md](000-vision.md) | North star, pillars, milestones and the feedback loop |
+| [001-vertical-slice.md](001-vertical-slice.md) | Definition of done for the Prologue slice |
+| [002-renderer.md](002-renderer.md) | Compatibility renderer feature contract and light budget |
+| [003-look.md](003-look.md) | Measurable visual targets and the shot set |
+| [004-hud.md](004-hud.md) | HUD, crosshair, hands, notices, subtitles |
+| [005-traversal.md](005-traversal.md) | Prologue critical path and Orrery Wing completability |
+| [006-audio.md](006-audio.md) | Mix, loops, reactive layers |
+| [007-performance.md](007-performance.md) | Frame-time budget |
+| [100-cpp-learning-track.md](100-cpp-learning-track.md) | C++ prototype as a tested learning track |
