@@ -33,6 +33,7 @@ nav:
       - Audio: specs/006-audio.md
       - Performance: specs/007-performance.md
       - Quality: specs/008-quality.md
+      - Level design: specs/009-level-design.md
       - C++ learning track: specs/100-cpp-learning-track.md
   - Learning track:
       - Lessons: prototype/cpp-console/LEARNING.md
