@@ -1312,6 +1312,7 @@ func _build_prologue_hub() -> void:
 	_build_calibration_gallery()
 	HubBuilder.new(self).build()
 	_dress_hub_gallery()
+	_merge_static_dressing(HUB_STATIC_ROOTS)
 	# Sera arrives on the clerestory roof, facing east along the walk.
 	spawn_position = Vector3(0.9, 9.02, -8.6)
 	checkpoint_position = spawn_position
@@ -1371,6 +1372,60 @@ func _dress_hub_gallery() -> void:
 	_add_dust_motes(architecture, Vector3(centre_x, 3.4, 0.0), Vector3(6.5, 3.2, 4.6))
 	_add_armillary_sphere(architecture, Vector3(2.4, 0.0, -4.5))  # under the window walk
 	_add_window_light_shafts(architecture, windows)
+
+
+# PRO-7: the hub's dressing is thousands of small primitive meshes; these roots
+# hold only static ones, so they are baked into one mesh per material.
+const HUB_STATIC_ROOTS := ["KeepArchitecture", "Keep foundations", "Loft rose facade",
+	"Clerestory roof dressing", "Chart Hall dressing", "Tide engine dressing", "Sea gate dressing",
+	"Vault dressing", "Balcony dressing", "Loft dressing", "Stair flight", "Tidal Keep Exterior"]
+# Tag groups that mark static scenery (read by the corridor's smoke checks only).
+const MERGEABLE_GROUPS := ["saltstone_arch_joint", "keep_exterior_arch", "farshore_breakwater",
+	"farshore_island", "farshore_beacon", "farshore_causeway", "keep_exterior_tower",
+	"keep_tower_window", "keep_tower_detail"]
+
+
+## Bakes static primitive meshes under the named roots into one mesh per
+## material. Skips anything in a group, or under a node in a group: groups mark
+## what moves, flickers, is interactive, or is checked by a test.
+func _merge_static_dressing(root_names: Array) -> void:
+	for root_node in get_children():
+		var root := root_node as Node3D
+		if root == null or not root_names.any(func(n: String): return String(root.name).begins_with(n)):
+			continue
+		var tools := {}  # Material -> SurfaceTool
+		var merged_away: Array[MeshInstance3D] = []
+		for found in root.find_children("*", "MeshInstance3D", true, false):
+			var mesh_instance := found as MeshInstance3D
+			if not mesh_instance.mesh is PrimitiveMesh or mesh_instance.material_override == null \
+					or not mesh_instance.visible or mesh_instance.get_child_count() > 0 \
+					or _grouped_between(mesh_instance, root):
+				continue
+			var material := mesh_instance.material_override
+			if not tools.has(material):
+				tools[material] = SurfaceTool.new()
+			var local := root.global_transform.affine_inverse() * mesh_instance.global_transform
+			(tools[material] as SurfaceTool).append_from(mesh_instance.mesh, 0, local)
+			merged_away.append(mesh_instance)
+		for material in tools:
+			var merged := MeshInstance3D.new()
+			merged.name = "Merged %s" % root.name
+			merged.mesh = (tools[material] as SurfaceTool).commit()
+			merged.material_override = material
+			root.add_child(merged)
+		for mesh_instance in merged_away:
+			mesh_instance.get_parent().remove_child(mesh_instance)
+			mesh_instance.free()
+
+
+func _grouped_between(node: Node, root: Node) -> bool:
+	var at := node
+	while at != null and at != root:
+		for group in at.get_groups():
+			if not String(group).begins_with("_") and not String(group) in MERGEABLE_GROUPS:
+				return true
+		at = at.get_parent()
+	return false
 
 
 func _hub_gate_open(gate: String) -> bool:

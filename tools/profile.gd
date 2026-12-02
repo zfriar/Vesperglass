@@ -12,6 +12,10 @@ const WARMUP_FRAMES := 120
 const VIEWPOINTS := [
 	{"name": "keep_gallery", "scene": "res://main.tscn",
 		"eye": Vector3(1.0, 1.57, 0.0), "look": Vector3(15.0, 2.6, 4.0), "w": 0.5},
+	{"name": "roof_arrival", "scene": "res://main.tscn",
+		"eye": Vector3(0.9, 10.58, -8.6), "look": Vector3(16.0, 10.0, -2.0), "w": 0.5},
+	{"name": "chart_hall", "scene": "res://main.tscn",
+		"eye": Vector3(16.2, 1.7, -6.8), "look": Vector3(26.0, 5.2, 4.0), "w": 4.5},
 	{"name": "orrery_chamber", "scene": "res://main.tscn",
 		"eye": Vector3(4.7, 3.7, 57.8), "look": Vector3(4.7, 4.7, 64.5), "w": 4.0},
 ]
