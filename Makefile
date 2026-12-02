@@ -59,7 +59,7 @@ import: check-godot
 
 # Regenerate every procedural texture, the sky, window, banner and title art.
 art:
-	cd tools && python3 gen_textures.py && python3 gen_sky.py && python3 gen_glass_banner.py && python3 gen_title.py && python3 gen_audio.py
+	cd tools && python3 gen_textures.py && python3 gen_sky.py && python3 gen_glass_banner.py && python3 gen_title.py && python3 gen_audio.py && python3 write_imports.py
 
 godot: import
 	$(GODOT) --path .
@@ -75,34 +75,28 @@ level-two: import
 level-three: import
 	$(GODOT) --path . res://level_three.tscn
 
+# Runs Godot with the given arguments; fails on a non-zero exit or any error/warning.
+define godot_clean
+	@set -eu; \
+	log=$$(mktemp); \
+	if ! $(GODOT) $(1) > "$$log" 2>&1; then \
+		cat "$$log"; rm -f "$$log"; exit 1; \
+	fi; \
+	if grep -qE 'SCRIPT ERROR:|Parse Error:|ERROR:|WARNING:' "$$log"; then \
+		cat "$$log"; rm -f "$$log"; exit 1; \
+	fi; \
+	grep -E 'passed' "$$log" || true; \
+	rm -f "$$log"
+endef
+
 test: check-godot
-	@set -eu; \
-	log=$$(mktemp); \
-	if ! $(GODOT) --headless --path . --editor --quit > "$$log" 2>&1; then \
-		cat "$$log"; rm -f "$$log"; exit 1; \
-	fi; \
-	if grep -E 'SCRIPT ERROR:|Parse Error:|ERROR:' "$$log"; then \
-		cat "$$log"; rm -f "$$log"; exit 1; \
-	fi; \
-	cat "$$log"; rm -f "$$log"
-	@set -eu; \
-	log=$$(mktemp); \
-	if ! $(GODOT) --headless --path . --quit-after 3 > "$$log" 2>&1; then \
-		cat "$$log"; rm -f "$$log"; exit 1; \
-	fi; \
-	if grep -E 'SCRIPT ERROR:|Parse Error:|ERROR:' "$$log"; then \
-		cat "$$log"; rm -f "$$log"; exit 1; \
-	fi; \
-	cat "$$log"; rm -f "$$log"
-	@set -eu; \
-	log=$$(mktemp); \
-	if ! $(GODOT) --headless --path . --script tests/demo_smoke.gd > "$$log" 2>&1; then \
-		cat "$$log"; rm -f "$$log"; exit 1; \
-	fi; \
-	if grep -E 'SCRIPT ERROR:|Parse Error:|ERROR:' "$$log"; then \
-		cat "$$log"; rm -f "$$log"; exit 1; \
-	fi; \
-	cat "$$log"; rm -f "$$log"
+	$(call godot_clean,--headless --path . --editor --quit)
+	$(call godot_clean,--headless --path . res://title_screen.tscn --quit-after 300)
+	$(call godot_clean,--headless --path . res://main.tscn --quit-after 300)
+	$(call godot_clean,--headless --path . res://level_one.tscn --quit-after 300)
+	$(call godot_clean,--headless --path . res://level_two.tscn --quit-after 300)
+	$(call godot_clean,--headless --path . res://level_three.tscn --quit-after 300)
+	$(call godot_clean,--headless --path . --script tests/demo_smoke.gd)
 	@echo "Godot smoke tests passed."
 
 $(PROTOTYPE): $(PROTOTYPE_SOURCES) $(PROTOTYPE_HEADERS)

@@ -67,7 +67,9 @@ FLAT = ["assets/sky/vesperglass_sky.png", "assets/sprites/vesperglass_title.png"
 
 def make_uid(rel: str) -> str:
     rng = random.Random(rel)                       # stable across runs
-    return "uid://" + rng.choice("abcd") + "".join(rng.choice(ALPHABET) for _ in range(12))
+    digits = rng.choice("abcd") + "".join(rng.choice(ALPHABET) for _ in range(12))
+    # 'a' is the zero digit; Godot rewrites UIDs with leading zeros, so strip them.
+    return "uid://" + (digits.lstrip("a") or "a")
 
 
 def write(rel: str, mips: bool) -> None:

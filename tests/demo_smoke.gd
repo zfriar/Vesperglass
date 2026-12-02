@@ -227,14 +227,14 @@ func _run_tests() -> void:
 		"The four resonance notes and the score should exist.")
 
 	# The crosshair names an off-slice structure and the shift needed to reach it.
-	var saved_camera := demo.follow_camera.global_transform
+	var saved_camera: Transform3D = demo.follow_camera.global_transform
 	demo.follow_camera.global_position = Vector3(9.5, 1.8, 3.2)
 	demo.follow_camera.global_basis = Basis.looking_at(Vector3(0.0, 0.0, -1.0), Vector3.UP)
 	demo._update_reticle()
 	_check(demo.reticle_label.text.contains("OFF-SLICE") and demo.reticle_label.text.contains("SHIFT"),
 		"Looking at a ghost stair should show its w-band and the shift needed.")
 	demo.follow_camera.global_position = Vector3(9.5, 30.0, 3.2)
-	demo.follow_camera.global_basis = Basis.looking_at(Vector3(0.0, 1.0, 0.0), Vector3.UP)
+	demo.follow_camera.global_basis = Basis.looking_at(Vector3(0.0, 1.0, 0.0), Vector3.BACK)
 	demo._update_reticle()
 	_check(demo.reticle_label.text.is_empty(),
 		"The crosshair should stay quiet when nothing off-slice is in view.")
@@ -348,7 +348,8 @@ func _run_tests() -> void:
 					"The gallery floor should use its original mosaic texture.")
 	var gallery_floor_sections := [
 		floor_block,
-		vault_floor
+		vault_floor,
+		_find_block(demo, "Orrery chamber floor")
 	]
 	for group_name in ["level_candelabrum", "museum_display"]:
 		for fixture in demo.get_tree().get_nodes_in_group(group_name):
