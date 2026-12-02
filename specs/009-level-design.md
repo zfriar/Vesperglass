@@ -110,8 +110,9 @@ hall balcony), the sea-gate glow (tide-engine arches, vault grilles).
 
 ### Build order
 
-1. Layout as data for the Prologue (room table read by the builder, the bots and
-   a route-graph tool), with no visible change; traversal and shots unchanged.
+1. **Done:** the hub's room graph as data (`levels/prologue_hub.gd`), proven by
+   `tests/level_graph_test.gd` before any geometry (LD-1, LD-2, LD-3, LD-5 on paper).
+   The builder and the bots will read the same table.
 2. Chart Hall with four doorways and the oculus, joined to the gallery, annex and vault.
 3. Arrival through the roof and a cut opening text wall (M2).
 4. Bell loft and the oculus drop.
