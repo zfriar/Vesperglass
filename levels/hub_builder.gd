@@ -44,6 +44,8 @@ func build() -> void:
 		_build_light(name, room)
 	for link in PrologueHub.LINKS:
 		_build_stair_for(link["from"], link["to"])
+	_dress_chart_hall(rooms["hall"])
+	_hang_bell(rooms["loft"])
 
 
 # --- geometry helpers ---------------------------------------------------------
@@ -258,3 +260,131 @@ func _stair_beside_mezzanine(low: Dictionary, high: Dictionary) -> void:
 		var x := r.end.x - (steps - i) * STEP_RUN + STEP_RUN * 0.5
 		_solid("stair step", Vector3(x, _floor_y(low) + (top - _floor_y(low)) * 0.5, inner_z),
 			Vector3(STEP_RUN, top - _floor_y(low), STAIR_WIDTH), main.PLATFORM_COLOR, main.saltstone_texture)
+
+
+# --- the Chart Hall: the Keep's identity ---------------------------------------
+
+func _dress_chart_hall(room: Dictionary) -> void:
+	var r := _rect(room)
+	var c := r.get_center()
+	var y := _floor_y(room)
+	var hall := Node3D.new()
+	hall.name = "Chart Hall dressing"
+	main.add_child(hall)
+	var stone: Material = main._make_material(main.KEEP_STONE_COLOR, 1.0, true, main.saltstone_texture)
+	var brass: Material = main._make_material(main.KEEP_BRASS_COLOR, 1.0, true)
+
+	# Transverse pointed arches, the gallery's language carried into the hall.
+	for x in [r.position.x + 1.0, c.x - 3.2, c.x + 3.2, r.end.x - 1.0]:
+		main._add_pointed_arch(hall, Vector3(x, y, c.y), r.size.y - 0.2, room.get("walls", 8.0) - 0.4, 0.5, stone)
+	# Brass skirting band around the walls.
+	for side: float in [-1.0, 1.0]:
+		main._add_visual_box(hall, Vector3(c.x, y + 0.42, c.y + side * (r.size.y * 0.5 - 0.08)),
+			Vector3(r.size.x - 0.4, 0.22, 0.16), brass)
+	# High jewel windows over the balcony (north) and the tide stair (south).
+	for x in [c.x - 4.8, c.x + 4.8]:
+		main._add_stained_glass_window(hall, Vector3(x, y + 5.7, r.end.y - 0.03), Vector2(2.6, 3.4))
+		main._add_stained_glass_window(hall, Vector3(x, y + 5.2, r.position.y + 0.03), Vector2(2.6, 3.4))
+
+	_build_chart_of_four_waters(hall, Vector3(c.x, y, c.y))
+
+
+# The Keep's map table: the Keep drawn as four stacked glass plates, one for
+# each quarter of w. The cartographers read the building a slice at a time.
+func _build_chart_of_four_waters(parent: Node3D, base: Vector3) -> void:
+	var table := Node3D.new()
+	table.name = "Chart of Four Waters"
+	table.position = base
+	parent.add_child(table)
+	var stone: Material = main._make_material(main.KEEP_STONE_COLOR, 1.0, true, main.saltstone_texture)
+	var brass: Material = main._make_material(main.KEEP_BRASS_COLOR, 1.0, true)
+	var plinth := CylinderMesh.new()
+	plinth.top_radius = 1.35
+	plinth.bottom_radius = 1.6
+	plinth.height = 0.9
+	main._add_mesh_instance(table, plinth, Vector3(0.0, 0.45, 0.0), stone)
+	var rim := TorusMesh.new()
+	rim.inner_radius = 1.3
+	rim.outer_radius = 1.45
+	main._add_mesh_instance(table, rim, Vector3(0.0, 0.92, 0.0), brass)
+	# The table is solid to walk around and to stand beside, not on.
+	_solid("Chart of Four Waters plinth", base + Vector3(0.0, 0.45, 0.0), Vector3(2.6, 0.9, 2.6),
+		main.KEEP_STONE_COLOR, main.saltstone_texture)
+	var tints := [Color("#2f8f95"), Color("#c9a04a"), Color("#8a3f6e"), Color("#3f5fa8")]
+	for i in tints.size():
+		var plate := CylinderMesh.new()
+		plate.top_radius = 1.15 - i * 0.1
+		plate.bottom_radius = plate.top_radius
+		plate.height = 0.02
+		var glass := StandardMaterial3D.new()
+		glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		glass.albedo_color = Color(tints[i], 0.42)
+		glass.emission_enabled = true
+		glass.emission = tints[i]
+		glass.emission_energy_multiplier = 0.55
+		glass.roughness = 0.15
+		var instance: MeshInstance3D = main._add_mesh_instance(table, plate, Vector3(0.0, 1.12 + i * 0.32, 0.0), glass)
+		instance.name = "Plate of w %d-%d" % [i * 2, i * 2 + 2]
+		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		instance.rotation.y = i * 0.35
+	for post in 4:
+		var angle := TAU * post / 4.0 + PI * 0.25
+		var rod := CylinderMesh.new()
+		rod.top_radius = 0.025
+		rod.bottom_radius = 0.025
+		rod.height = 1.35
+		main._add_mesh_instance(table, rod, Vector3(cos(angle) * 1.2, 1.55, sin(angle) * 1.2), brass)
+	# A low warm lamp pools on the chart; the oculus adds cool moonlight from above.
+	var lamp := OmniLight3D.new()
+	lamp.name = "Chart lamp"
+	lamp.position = Vector3(0.0, 2.6, 0.0)
+	lamp.light_color = Color("#ffb46a")
+	lamp.light_energy = 1.3
+	lamp.omni_range = 6.5
+	lamp.omni_attenuation = 1.6
+	table.add_child(lamp)
+	main._register_flicker(lamp, 0.06)
+
+
+# The Bell Without a Tongue hangs in the loft over the oculus: the landmark
+# every room of the hub is meant to see.
+func _hang_bell(room: Dictionary) -> void:
+	var c := _rect(room).get_center()
+	var floor_y := _floor_y(room)
+	var bell := Node3D.new()
+	bell.name = "Bell Without a Tongue"
+	# Low enough that its skirt drops through the oculus into the Chart Hall below.
+	bell.position = Vector3(c.x, floor_y + 1.7, c.y)
+	main.add_child(bell)
+	var bronze := StandardMaterial3D.new()
+	# Compatibility has no reflections, so a fully metallic bell renders black:
+	# keep it mostly diffuse so lamps and the moon model its form.
+	bronze.albedo_color = Color("#a8814c")
+	bronze.metallic = 0.35
+	bronze.roughness = 0.5
+	var brass: Material = main._make_material(main.KEEP_BRASS_COLOR, 1.0, true)
+	var body := CylinderMesh.new()
+	body.top_radius = 0.9
+	body.bottom_radius = 1.75
+	body.height = 2.4
+	body.radial_segments = 32
+	main._add_mesh_instance(bell, body, Vector3(0.0, -1.2, 0.0), bronze)
+	var shoulder := SphereMesh.new()
+	shoulder.radius = 0.92
+	shoulder.height = 1.0
+	main._add_mesh_instance(bell, shoulder, Vector3(0.0, 0.0, 0.0), bronze)
+	var lip := TorusMesh.new()
+	lip.inner_radius = 1.62
+	lip.outer_radius = 1.88
+	lip.rings = 32
+	main._add_mesh_instance(bell, lip, Vector3(0.0, -2.38, 0.0), bronze)
+	# Headstock beam across the loft.
+	main._add_visual_box(bell, Vector3(0.0, 0.75, 0.0), Vector3(_rect(room).size.x - 1.2, 0.5, 0.55), brass)
+	# A faint teal seam glows where the tongue should be.
+	var seam := OmniLight3D.new()
+	seam.name = "Tongueless seam glow"
+	seam.position = Vector3(0.0, -1.6, 0.0)
+	seam.light_color = Color("#5fd3d0")
+	seam.light_energy = 0.9
+	seam.omni_range = 5.0
+	bell.add_child(seam)

@@ -7,7 +7,7 @@ PROTOTYPE := $(PROTOTYPE_DIR)/jewel4d
 PROTOTYPE_SOURCES := $(PROTOTYPE_DIR)/main.cpp $(PROTOTYPE_DIR)/game.cpp $(PROTOTYPE_DIR)/level.cpp
 PROTOTYPE_HEADERS := $(PROTOTYPE_DIR)/game.h $(PROTOTYPE_DIR)/vec4.h
 
-.PHONY: all help run godot level-one level-two level-three check-godot import art test prototype prototype-run prototype-demo prototype-lab prototype-test learn shots profile renderer-check hooks venv tools-test docs clean
+.PHONY: all help run godot level-one level-two level-three check-godot import art test prototype prototype-run prototype-demo prototype-lab prototype-test hub learn shots profile renderer-check hooks venv tools-test docs clean
 
 all: help
 
@@ -27,6 +27,7 @@ help:
 		'  venv              Create .venv with the Python dev tools' \
 		'  tools-test        Python tool unit and Hypothesis property tests' \
 		'  docs              Build the MkDocs site into site/' \
+		'  hub               Walk the Prologue hub rebuild in progress' \
 		'  profile           Frame times and master-bus peak (needs a window)' \
 		'  renderer-check    Toggle each renderer feature and check it shows (needs a window)' \
 		'  hooks             Install the pre-commit secret and personal-info scan' \
@@ -131,6 +132,10 @@ tools-test: venv
 docs: venv
 	tools/docs_stage.sh
 	$(PY) -m mkdocs build --strict
+
+# Walk the Prologue hub rebuild in progress (specs/009-level-design.md).
+hub: import
+	$(GODOT) --path . res://prologue_hub.tscn
 
 # Frame times at the gallery and Orrery chamber, and the master-bus peak (needs a window).
 profile: import
