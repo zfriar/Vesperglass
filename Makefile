@@ -7,7 +7,7 @@ PROTOTYPE := $(PROTOTYPE_DIR)/jewel4d
 PROTOTYPE_SOURCES := $(PROTOTYPE_DIR)/main.cpp $(PROTOTYPE_DIR)/game.cpp $(PROTOTYPE_DIR)/level.cpp
 PROTOTYPE_HEADERS := $(PROTOTYPE_DIR)/game.h $(PROTOTYPE_DIR)/vec4.h
 
-.PHONY: all help run godot level-one level-two level-three check-godot import art test prototype prototype-run prototype-demo prototype-lab prototype-test learn shots hooks venv tools-test docs clean
+.PHONY: all help run godot level-one level-two level-three check-godot import art test prototype prototype-run prototype-demo prototype-lab prototype-test learn shots profile renderer-check hooks venv tools-test docs clean
 
 all: help
 
@@ -27,6 +27,8 @@ help:
 		'  venv              Create .venv with the Python dev tools' \
 		'  tools-test        Python tool unit and Hypothesis property tests' \
 		'  docs              Build the MkDocs site into site/' \
+		'  profile           Frame times and master-bus peak (needs a window)' \
+		'  renderer-check    Toggle each renderer feature and check it shows (needs a window)' \
 		'  hooks             Install the pre-commit secret and personal-info scan' \
 		'  shots             Capture the viewpoint screenshots and image stats (needs a display)' \
 		'  prototype         Compile the original C++ terminal prototype' \
@@ -127,6 +129,14 @@ tools-test: venv
 docs: venv
 	tools/docs_stage.sh
 	$(PY) -m mkdocs build --strict
+
+# Frame times at the gallery and Orrery chamber, and the master-bus peak (needs a window).
+profile: import
+	$(GODOT) --path . --script tools/profile.gd
+
+# REN-1: each environment feature visibly changes the frame (needs a window).
+renderer-check: import
+	$(GODOT) --path . --script tools/renderer_check.gd
 
 # Point git at the versioned hooks (pre-commit secret and personal-info scan).
 hooks:

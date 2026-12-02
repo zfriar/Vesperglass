@@ -62,9 +62,24 @@ func _report(path: String, scene: Node) -> void:
 			var nearest := centre.clamp(bounds.position, bounds.end)
 			if nearest.distance_to(centre) <= reach:
 				count += 1
-		worst.append([count, String(mesh.get_path()).get_file(), bounds.size])
+		worst.append([count, "%s/%s" % [mesh.get_parent().name, mesh.name], bounds.size])
 	worst.sort_custom(func(a, b): return a[0] > b[0])
 	var over := worst.filter(func(entry): return entry[0] > 8).size()
 	print("  meshes touched by >8 lights: %d" % over)
-	for entry in worst.slice(0, 6):
+	# REN-2: past max_lights_per_object (12) Compatibility drops lights silently.
+	# Thin strips (two dimensions under 0.3 m) only lose a glint; surfaces lose pools.
+	var cap: int = ProjectSettings.get_setting("rendering/limits/opengl/max_lights_per_object", 12)
+	var trims := 0
+	var surfaces: Array = []
+	for entry in worst:
+		if entry[0] <= cap:
+			continue
+		var dims: Vector3 = entry[2]
+		var thin := int(dims.x < 0.3) + int(dims.y < 0.3) + int(dims.z < 0.3)
+		if thin >= 2:
+			trims += 1
+		else:
+			surfaces.append(entry)
+	print("  over the %d-light cap: %d thin trims, %d surfaces" % [cap, trims, surfaces.size()])
+	for entry in surfaces.slice(0, 8):
 		print("  %2d lights  %s  size=%s" % entry)
