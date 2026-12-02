@@ -7,3 +7,5 @@ shots/*/
 prototype/cpp-console/build/
 .venv/
 site/
+.docs-src/
+.claude/settings.local.json

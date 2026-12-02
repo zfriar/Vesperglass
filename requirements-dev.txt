@@ -5,7 +5,7 @@ scipy>=1.10
 pillow>=10.0
 hypothesis>=6.100
 pytest>=8.0
-mkdocs>=1.6
+mkdocs>=1.6,<2
 mkdocs-material>=9.5
 # `make art` also renders the title art with playwright (+ Chromium):
 playwright>=1.40

@@ -124,6 +124,7 @@ tools-test: venv
 
 # Build the docs site into site/ (strict: broken links fail).
 docs: venv
+	tools/docs_stage.sh
 	$(PY) -m mkdocs build --strict
 
 # Point git at the versioned hooks (pre-commit secret and personal-info scan).

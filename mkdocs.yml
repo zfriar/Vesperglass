@@ -1,0 +1,38 @@
+site_name: "Vesperglass: The Fourth Seam"
+site_description: A first-person heist through a fourth spatial dimension (work in progress).
+docs_dir: .docs-src
+site_dir: site
+strict: true
+theme:
+  name: material
+  palette:
+    scheme: slate
+    primary: blue grey
+    accent: amber
+  features:
+    - navigation.sections
+    - content.code.copy
+markdown_extensions:
+  - tables
+  - admonition
+  - toc:
+      permalink: true
+nav:
+  - Home: index.md
+  - Contributing: CONTRIBUTING.md
+  - Handoff: HANDOFF.md
+  - Art direction: ART_DIRECTION.md
+  - Specs:
+      - Overview: specs/README.md
+      - Vision: specs/000-vision.md
+      - Vertical slice: specs/001-vertical-slice.md
+      - Renderer: specs/002-renderer.md
+      - Look: specs/003-look.md
+      - HUD: specs/004-hud.md
+      - Traversal: specs/005-traversal.md
+      - Audio: specs/006-audio.md
+      - Performance: specs/007-performance.md
+      - Quality: specs/008-quality.md
+      - C++ learning track: specs/100-cpp-learning-track.md
+  - Learning track:
+      - Lessons: prototype/cpp-console/LEARNING.md

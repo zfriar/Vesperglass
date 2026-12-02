@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Stage the repo's markdown into .docs-src/ for MkDocs (goldfish: never committed).
+# The markdown stays where it lives in the repo; this only copies it, keeping paths
+# so relative links work the same on GitHub and on the docs site.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+rm -rf .docs-src && mkdir -p .docs-src/assets .docs-src/prototype/cpp-console
+touch .docs-src/.gdignore
+cp README.md .docs-src/index.md
+cp CONTRIBUTING.md HANDOFF.md ART_DIRECTION.md .docs-src/
+cp -r specs .docs-src/specs
+cp prototype/cpp-console/LEARNING.md .docs-src/prototype/cpp-console/
+# Copy every repo file the markdown links to (images, SVGs), keeping its path.
+grep -ohE '\]\((assets/[^)#]+)\)' .docs-src/*.md | sed -E 's/^\]\(|\)$//g' | sort -u |
+  while read -r asset; do mkdir -p ".docs-src/$(dirname "$asset")"; cp "$asset" ".docs-src/$asset"; done
+# index.md is the README: its links to README.md must point at index.md.
+sed -i 's/(README\.md)/(index.md)/g' .docs-src/index.md
