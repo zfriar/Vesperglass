@@ -23,7 +23,7 @@ feel) in [000](000-vision.md). Run the `grill-me` skill on the plan before build
 
 | ID | Requirement | Evidence | Status |
 | --- | --- | --- | --- |
-| LD-1 | Each chapter's walkable space is a graph with loops, not a line: at least two cycles, and at least one point with three or more exits. | `tools/route_graph.gd` (rooms and connections extracted from blocks and doors) | proposed |
+| LD-1 | Each chapter's walkable space is a graph with loops, not a line: at least two cycles, and at least one point with three or more exits. | the authored room table (rooms + connections, build step 1), checked by a test; a surface-level graph from blocks was tried and rejected because a floor and the stairs on it form trivial "loops" (the straight Prologue scored 11) | proposed |
 | LD-2 | Progression reopens space: every chapter has a shortcut or gate opened from the far side, and at least one earlier room changes meaning once a later 4D idea is learned (for example, a ghost bridge you could not read becomes your way back). | traversal bot routes before/after the unlock | proposed |
 | LD-3 | Landmarks orient the player: the Bell tower, the Orrery dome and the extraction fold are each visible from at least three rooms, and every room shows at least one of them through a window or opening. | capture viewpoints + visibility rays | proposed |
 | LD-4 | The Keep reads as a real building with history: each room has a fiction purpose (chart hall, tide-engine gallery, bell loft, archive, quarters) with props that say so, built from the mood-board palette (saltstone, slate, worn brass, jewel glass, warm lantern pools, teal ghosts). | review against `assets/moodboard.png` and `ART_DIRECTION.md`; contact sheets | proposed |
@@ -42,3 +42,77 @@ feel) in [000](000-vision.md). Run the `grill-me` skill on the plan before build
 3. **Rebuild the Prologue as a hub.** A central chart hall under the Bell with
    the gallery, vault, Orrery Wing and bell loft around it, linked by loops and
    one-way shortcuts, instead of a line.
+
+## Draft: the Prologue as a hub (for review)
+
+Vesperglass Keep sits on a sea stack. The Bell tower is its spine: every room
+sees it. Sera crosses the Keep's working rooms around one central **Chart Hall**
+under the Bell, instead of walking a corridor.
+
+```
+                         N  Orrery dome (optional wing, landmark)
+                                 |
+                         [Parallax Annex]
+                                 |
+ [Clerestory ledge +3.5] --- [ENTRY GALLERY] ==== [CHART HALL 0.0] ==== [VAULT]
+          |  (high w)            |  calibration      |   oculus ^     \\   (Heart)
+          +----------------------+                   |   [BELL LOFT +8]  \\
+                                                     |    hypersphere     \\ flooded service run
+                                              [TIDE-ENGINE GALLERY -2.5]---+  (solid only at low w;
+                                                     |                         opened from the vault side)
+                                               [SEA GATE: extraction fold]  S
+```
+
+| Room | Height | Fiction | 4D idea taught | Exits |
+| --- | --- | --- | --- | --- |
+| Entry gallery | 0 / +3.5 | the surveyors' gallery, glass of old charts | slice (calibration) | hall, annex, clerestory ledge |
+| Clerestory ledge | +3.5 | window-walk for glaziers | slice + height | gallery (drop), hall balcony |
+| Chart Hall | 0 | the map table of the Keep; the Bell overhead | (hub) | gallery, vault, tide engine, loft stair |
+| Parallax Annex / Orrery | +2 .. +4 | observatory | drift, shear, rotation | gallery; dais shortcut back to the hall balcony |
+| Vault | 0 | treasury of the Folded Heart | combine slice + drift | hall, service run |
+| Bell loft | +8 | the Bell's Throat | hypersphere | hall (stair), oculus drop (one-way) |
+| Tide-engine gallery | -2.5 | the machines that move the slices | drift as machinery | hall, service run, sea gate |
+| Sea gate | -2.5 | the tide door | extraction fold | the end |
+
+**Loops (LD-1):** gallery - ledge - hall balcony - hall - gallery; hall - vault -
+service run - tide engine - hall. **Shortcuts (LD-2):** the oculus drop from the
+loft into the hall; the service run, which can only be read and used once the
+Orrery or tide engine has taught drift. **Landmarks (LD-3):** the Bell (oculus,
+gallery windows, tide-engine arches), the Orrery dome (gallery north windows,
+hall balcony), the sea-gate glow (tide-engine arches, vault grilles).
+
+### Grill (self-review before building)
+
+- *Can a new player get lost?* The hub has four exits; the Bell overhead and
+  the objective readout give orientation. Each spoke shows its landmark from the
+  hall door.
+- *Does it break proven traversal?* Yes, by design: the routes change, so
+  TRV-1..8 are re-proven on the new routes (LD-7) before the old layout is deleted.
+- *Smallest version that can be judged:* the Chart Hall with its four doorways
+  and the oculus, joined to the existing gallery and vault; then the loft; then
+  the tide engine and service run. Each step is playable and tested.
+- *Risk:* draw calls (2,900 already in the gallery). Build hub rooms from merged
+  static meshes from the start.
+- *Out of scope here:* wardens (M5) and new art generators; reuse current materials.
+
+### Decisions (maintainer, 2026-12-01)
+
+1. **Arrival through the roof.** Sera lowers in through the clerestory window at
+   night, sees the Bell tower and the Chart Hall below, and lands on the gallery
+   ledge (+3.5). Wordless; it shows the hub's layout before play starts (LD-8, M2).
+2. **Compact interior hub,** about 60 x 60 m: every spoke visible from the Chart
+   Hall, the Bell always overhead, merged static meshes from the start.
+3. **The Orrery is required.** Its lessons (drift, shear) are a knowledge gate on
+   the critical path: the tide engine, and the service run back from the vault,
+   can only be read and crossed with what the Orrery teaches. So the Orrery's
+   difficulty (TRV-9) is now on the critical path, and its first crossing must
+   be a safe place to fail (LD-6).
+
+### Build order
+
+1. Layout as data for the Prologue (room table read by the builder, the bots and
+   a route-graph tool), with no visible change; traversal and shots unchanged.
+2. Chart Hall with four doorways and the oculus, joined to the gallery, annex and vault.
+3. Arrival through the roof and a cut opening text wall (M2).
+4. Bell loft and the oculus drop.
+5. Tide-engine gallery, service run (Orrery-gated) and the sea gate; retire the old east corridor.

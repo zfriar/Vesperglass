@@ -1,7 +1,7 @@
 # Handoff
 
-Status on 2026-12-01: **M1 (verified slice) is done**, apart from one human
-listening pass. The Prologue and the optional Orrery Wing run, look right by
+Status on 2026-12-01: **M1 (verified slice) is done.** The maintainer listened to the audio and
+approved it (polish later if needed). The Prologue and the optional Orrery Wing run, look right by
 measurement, and are proven completable by input-driven bots. The next
 milestone is the level design itself ([specs/009](specs/009-level-design.md)):
 the slice works but its architecture is a straight line and does not yet feel
@@ -67,7 +67,6 @@ make hooks           # once: pre-commit secret and personal-info scan
 - **CI and Pages are unrun.** The workflows are written and the Godot download is
   checksum-pinned, but they first run on the first push. The gitleaks binary was
   not run locally; a pattern scan of the full history was.
-- **Audio mix is unheard.** Levels are measured, not listened to.
 - **Level geometry lives in `main.gd` builders** (about 6,000 lines). Level
   design work will be slow until layout becomes data (009 "Approach").
 
@@ -82,8 +81,8 @@ make hooks           # once: pre-commit secret and personal-info scan
 3. **Calibration jump** needs a mid-air shift (stairs A/B share only 0.10 of
    `w`). That is fine as a skill gate, but it is the first jump of the game.
    Keep it, or widen the overlap and teach the mid-air shift later?
-4. **Prologue as a hub (009).** Is rebuilding the Prologue around a central chart
-   hall under the Bell the right direction for the Keep?
+4. ~~Prologue as a hub~~ decided: compact hub, arrival through the roof, the
+   Orrery a required knowledge gate (see 009 Decisions).
 
 ## Next milestone, in priority order
 
@@ -96,7 +95,7 @@ make hooks           # once: pre-commit secret and personal-info scan
    patrols, tuned against the traversal bots.
 5. **Devlog (PUB-4):** say in the README that this is a Claude-assisted
    experiment, and add a dated devlog to the docs site.
-6. Merge static decoration meshes (draw calls); human audio listening pass.
+6. Merge static decoration meshes (draw calls).
 
 ## Regenerating art and audio
 

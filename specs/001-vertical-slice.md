@@ -10,7 +10,7 @@ playable vertical slice on Godot 4.7, Compatibility renderer.
 | VS-3 | `make shots` produces the full shot set listed in LOOK-1. | `make shots` | verified |
 | VS-4 | Prologue critical path and Orrery Wing are proven completable by automated tests. | TRV-* | verified |
 | VS-5 | Levels 1-3 smoke paths do not regress. | `tests/demo_smoke.gd` | verified |
-| VS-6 | Audio reviewed in a real (non-headless) run; performance numbers recorded. | AUD-*, PERF-* | partial: perf recorded, no clipping; a human listening pass is still needed |
+| VS-6 | Audio reviewed in a real (non-headless) run; performance numbers recorded. | AUD-*, PERF-* | verified (perf recorded; audio approved by maintainer) |
 | VS-7 | `HANDOFF.md` records what was verified, changed and why, risks, and next steps. | review | verified |
 Constraints: art and audio stay original and procedural; generators in `tools/`
 are the source of truth (`make art`); small commits with tests passing at each.
