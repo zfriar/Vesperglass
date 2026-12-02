@@ -7,7 +7,7 @@ PROTOTYPE := $(PROTOTYPE_DIR)/jewel4d
 PROTOTYPE_SOURCES := $(PROTOTYPE_DIR)/main.cpp $(PROTOTYPE_DIR)/game.cpp $(PROTOTYPE_DIR)/level.cpp
 PROTOTYPE_HEADERS := $(PROTOTYPE_DIR)/game.h $(PROTOTYPE_DIR)/vec4.h
 
-.PHONY: all help run godot level-one level-two level-three check-godot import art test prototype prototype-run prototype-demo prototype-lab prototype-test learn shots web profile renderer-check hooks venv tools-test docs clean
+.PHONY: all help run godot level-one level-two level-three check-godot import art test prototype prototype-run prototype-demo prototype-lab prototype-test learn shots web ci profile renderer-check hooks venv tools-test docs clean
 
 all: help
 
@@ -24,6 +24,7 @@ help:
 		'  import            Import new art (runs automatically before launching)' \
 		'  art               Regenerate procedural art (python3, numpy, scipy, pillow, playwright)' \
 		'  test              Validate and smoke-test the Godot project' \
+		'  ci                Everything CI runs (the pre-push hook runs this)' \
 		'  venv              Create .venv with the Python dev tools' \
 		'  tools-test        Python tool unit and Hypothesis property tests' \
 		'  docs              Build the MkDocs site into site/' \
@@ -31,7 +32,7 @@ help:
 		'  hub               Walk the Prologue hub rebuild in progress' \
 		'  profile           Frame times and master-bus peak (needs a window)' \
 		'  renderer-check    Toggle each renderer feature and check it shows (needs a window)' \
-		'  hooks             Install the pre-commit secret and personal-info scan' \
+		'  hooks             Install the git hooks: leak scan, CI checks, commit format' \
 		'  shots             Capture the viewpoint screenshots and image stats (needs a display)' \
 		'  prototype         Compile the original C++ terminal prototype' \
 		'  prototype-run     Run the C++ terminal prototype' \
@@ -148,10 +149,20 @@ profile: import
 renderer-check: import
 	$(GODOT) --path . --script tools/renderer_check.gd
 
-# Point git at the versioned hooks (pre-commit secret and personal-info scan).
+# Point git at the versioned hooks: pre-commit (leak scan + affected checks),
+# commit-msg (conventional one-liner), pre-push (make ci on the pushed commit).
 hooks:
 	git config core.hooksPath tools/hooks
-	@echo "Installed tools/hooks (pre-commit scan)."
+	@echo "Installed tools/hooks: pre-commit, commit-msg, pre-push."
+
+WEB_TEMPLATE := $(HOME)/.local/share/godot/export_templates/4.7.2.stable/web_nothreads_release.zip
+
+# Everything the CI and docs workflows run. The web export runs when its
+# template is installed (CI always installs it).
+ci: test prototype-test learn tools-test docs
+	@if [ -f "$(WEB_TEMPLATE)" ]; then $(MAKE) --no-print-directory web; \
+	else echo "ci: skipped the web export (no web template; CI still builds it)."; fi
+	@echo "All CI checks passed."
 
 SHOTS ?= shots/current
 

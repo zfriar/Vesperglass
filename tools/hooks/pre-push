@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Full gate before anything reaches GitHub: every check CI runs (`make ci`) on
+# exactly the commit being pushed, a leak scan of every outgoing commit, and
+# noreply identities. main changes only through a squash-merged pull request.
+# A direct push to main (maintainer only, e.g. the switch to branches) still
+# runs every check: VESPERGLASS_PUSH_MAIN=1 git push origin main.
+# Install once with `make hooks`. Bypass only knowingly: git push --no-verify.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+zero=0000000000000000000000000000000000000000
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$local_sha" = "$zero" ] && continue  # deleting a remote branch
+  if [ "$remote_ref" = "refs/heads/main" ] && [ "${VESPERGLASS_PUSH_MAIN:-}" != 1 ]; then
+    printf 'pre-push: main changes through a squash-merged pull request; push a feature branch.\n' >&2
+    exit 1
+  fi
+  if [ "$local_sha" != "$(git rev-parse HEAD)" ] || [ -n "$(git status --porcelain)" ]; then
+    printf 'pre-push: check out %s with a clean tree so the checks test what is pushed.\n' "$local_ref" >&2
+    exit 1
+  fi
+  if [ "$remote_sha" = "$zero" ]; then
+    range="origin/main..$local_sha"
+    git rev-parse -q --verify origin/main >/dev/null || range="$local_sha"
+  else
+    range="$remote_sha..$local_sha"
+  fi
+  bad="$(git log --format='%ae%n%ce' "$range" | sort -u | grep -vE '@users\.noreply\.github\.com$|^noreply@github\.com$' || true)"
+  if [ -n "$bad" ]; then
+    printf 'pre-push: an outgoing commit has a non-noreply identity.\n' >&2
+    exit 1
+  fi
+  git log -p --no-color --unified=0 "$range" -- . ':(exclude)tools/hooks/leak_scan.sh' \
+    | tools/hooks/leak_scan.sh
+  printf 'pre-push: make ci (everything CI runs)\n' >&2
+  make --no-print-directory ci
+done

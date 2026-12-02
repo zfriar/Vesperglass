@@ -5,10 +5,10 @@ Vesperglass is a work in progress. Development is spec-first: read
 
 ## Branches and history
 
-- **Before the first tag:** commit directly to `main`.
-- **After the first tag:** work on a feature branch (`feat/...`, `fix/...`) and
-  **squash and merge** into `main`. One feature, one commit on `main`.
-- Keep `main` linear and green: every commit passes `make test`.
+- Work on a feature branch (`feat/...`, `fix/...`, `docs/...`) and **squash
+  and merge** it into `main` through a pull request. One feature, one commit on
+  `main` ([ADR 0009](docs/adr/0009-feature-branches-and-local-gates.md)).
+- Keep `main` linear and green: CI must pass before a merge.
 
 ## Commits
 
@@ -24,7 +24,8 @@ Types in use: `feat`, `fix`, `test`, `docs`, `build`, `ci`, `chore`, `refactor`,
 ## Before you commit
 
 ```sh
-make hooks   # once: install the pre-commit secret and personal-info scan
+make hooks   # once: leak scan + affected checks on commit, `make ci` on push
+make ci      # everything CI runs (the pre-push hook runs it for you)
 make test    # Godot import, scene boots, smoke and traversal tests
 make learn   # C++ learning-track lessons
 make shots   # only for look changes; add a before/after contact sheet

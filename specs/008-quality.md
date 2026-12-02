@@ -10,13 +10,14 @@ The repository will be public. These rules hold for every change.
 | QA-2 | **Integration tests** run real scenes end to end: smoke checks, input-driven traversal, scene boots with a clean console. | `make test` | verified |
 | QA-3 | **Property-based tests** check invariants over many generated cases, with a fixed seed so failures reproduce: rotations preserve length and compose orthonormally; a block never becomes active inside the player; column overlap implies box overlap; image statistics are bounded. GDScript uses a seeded generator; C++ uses Catch2 `GENERATE(random(...))`; Python tools use Hypothesis. | `tests/property_test.gd`, lessons, `tools/tests/` | verified (mutation-checked) |
 | QA-4 | Every acceptance criterion names the test that proves it; a spec row cannot be `verified` without one (or an explicit review note). | review | verified |
+| QA-5 | Local git hooks run what CI runs: pre-commit runs the leak scan and the checks the staged files affect; commit-msg enforces a one-line Conventional Commit; pre-push runs `make ci` on the pushed commit and refuses direct pushes to `main` ([ADR 0009](../docs/adr/0009-feature-branches-and-local-gates.md)). | `make hooks`, `make ci`, hook dry runs | verified (bad subjects and a planted email and credential are rejected; pre-push dry run passes `make ci`) |
 
 ## Never leak
 
 | ID | Requirement | Evidence | Status |
 | --- | --- | --- | --- |
 | SEC-1 | No secrets or personal information in any tracked file, commit message or author field: no personal emails, home paths, usernames, tokens, keys, machine names. Commits use the GitHub noreply address. | `tools/hooks/pre-commit`, CI secret scan | verified (full-history pattern scan clean; noreply author) |
-| SEC-2 | A local pre-commit hook scans the staged diff and blocks a commit that matches a secret or PII pattern. | `make hooks` | verified (`make hooks`; blocks emails, home paths, keys, tokens, non-noreply author) |
+| SEC-2 | A local pre-commit hook scans the staged diff (and pre-push every outgoing commit) and blocks a commit that matches a secret or PII pattern. | `make hooks` | verified (`make hooks`; blocks emails, home paths, keys, tokens, non-noreply author) |
 | SEC-3 | CI runs a secret scanner over the full history on every push and pull request. | `.github/workflows/ci.yml` | implemented (first push: Godot, C++, leaks pass; Python tools fixed to run the audio check in the venv) |
 | SEC-4 | Agents never push, add remotes or open pull requests; the maintainer publishes. | process | verified |
 

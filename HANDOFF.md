@@ -175,8 +175,15 @@ make hooks           # once: pre-commit secret and personal-info scan
    Orrery as an SO(4) alignment puzzle; lessons for both.
 6. **4D-native feel (M3):** `w` audible and visible without the gauge.
 
-**Push reminder:** the clean `main` was pushed on 2026-12-02. Later commits
-push normally with `git push origin main`.
+**Branches from now on** ([ADR 0009](docs/adr/0009-feature-branches-and-local-gates.md)):
+work lands on a feature branch, `git push -u origin <branch>`, a pull request,
+and a squash merge once CI is green. The pre-push hook runs `make ci` and
+refuses direct pushes to `main`; for the one-time push of the hook commit
+itself: `VESPERGLASS_PUSH_MAIN=1 git push origin main` (all checks still run).
+Two one-time GitHub settings, both free on a public repo:
+Settings > Pages > Source: **GitHub Actions** (the docs deploy 404s until
+then), and Settings > Rules > a ruleset on `main` requiring a pull request and
+the `ci` checks (`godot`, `cpp`, `python`, `leaks`).
 
 ## Regenerating art and audio
 

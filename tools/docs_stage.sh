@@ -22,4 +22,4 @@ sed -i 's#(\.\./docs/#(../#g' .docs-src/specs/*.md
 mkdir -p .docs-src/shots && cp shots/contact_*.jpg .docs-src/shots/
 sed -i 's#(\.\./\.\./#(../#g' .docs-src/devlog/*.md
 # HANDOFF sits at the root like the README: its docs/ links point one level up on the site.
-sed -i 's#(docs/#(#g' .docs-src/HANDOFF.md
+sed -i 's#(docs/#(#g' .docs-src/HANDOFF.md .docs-src/CONTRIBUTING.md

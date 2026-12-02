@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# One-line Conventional Commit subject (CONTRIBUTING.md "Commits").
+set -euo pipefail
+subject="$(grep -vE '^#' "$1" | sed -n '1p')"
+types='feat|fix|test|docs|build|ci|chore|refactor|perf|style|revert'
+if ! printf '%s' "$subject" | grep -qE "^(${types})(\([a-z0-9._/-]+\))?!?: [^ ].{0,98}$"; then
+  printf 'commit-msg: subject must be "type(scope): summary", at most 100 characters.\n' >&2
+  printf 'commit-msg: types: %s\n' "${types//|/, }" >&2
+  printf 'commit-msg: got: %s\n' "$subject" >&2
+  exit 1
+fi

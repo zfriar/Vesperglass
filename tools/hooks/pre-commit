@@ -1,39 +1,39 @@
 #!/usr/bin/env bash
-# Blocks commits that would leak secrets or personal information (specs/008-quality.md, SEC-1/2).
-# Install once with `make hooks` (sets core.hooksPath to tools/hooks).
+# Fast gate on every commit: the leak scan, then only the checks the staged
+# files can affect (the same make targets CI runs). The full suite runs on
+# push (tools/hooks/pre-push). Install once with `make hooks`.
+# Note: checks run on the working tree; pre-push re-checks the exact commit.
 set -euo pipefail
-
-fail=0
-report() { printf 'pre-commit: %s\n' "$1" >&2; fail=1; }
+cd "$(git rev-parse --show-toplevel)"
 
 # The commit author must be a noreply address, never a personal mailbox.
 email="$(git config user.email || true)"
 case "$email" in
   *@users.noreply.github.com) ;;
-  *) report "user.email '$email' is not a GitHub noreply address (see CONTRIBUTING.md)" ;;
+  *) printf 'pre-commit: user.email is not a GitHub noreply address (see CONTRIBUTING.md)\n' >&2; exit 1 ;;
 esac
 
-# Only lines being added in this commit; binary files are skipped by git diff.
-added="$(git diff --cached --no-color --unified=0 --diff-filter=ACMR -- . ':(exclude)tools/hooks/pre-commit' \
-  | grep -E '^\+[^+]' || true)"
+git diff --cached --no-color --unified=0 --diff-filter=ACMR -- . ':(exclude)tools/hooks/leak_scan.sh' \
+  | tools/hooks/leak_scan.sh
 
-check() {  # name, extended regex
-  local hits
-  hits="$(printf '%s\n' "$added" | grep -nE -- "$2" | grep -vE 'noreply@|example\.(com|org)' || true)"
-  if [ -n "$hits" ]; then
-    report "possible $1 in staged changes:"
-    printf '%s\n' "$hits" | head -5 >&2
+staged="$(git diff --cached --name-only --diff-filter=ACMRD)"
+touches() { printf '%s\n' "$staged" | grep -qE -- "$1"; }
+
+targets=()
+touches '\.(gd|tscn|tres|gdshader|cfg|godot)$|^assets/|^levels/|^agents/|^tests/' && targets+=(test)
+touches '^prototype/' && targets+=(prototype-test learn)
+touches '^tools/.*\.py$|^tools/tests/|^assets/audio/|^requirements-dev\.txt$' && targets+=(tools-test)
+touches '\.md$|^mkdocs\.yml$|^docs/|^shots/contact_|^tools/docs_stage\.sh$|^assets/' && targets+=(docs)
+touches '^Makefile$|^\.github/' && targets=(test prototype-test learn tools-test docs)
+
+if [ "${#targets[@]}" -gt 0 ]; then
+  printf 'pre-commit: make %s\n' "${targets[*]}" >&2
+  log="$(mktemp)"
+  if ! make --no-print-directory "${targets[@]}" >"$log" 2>&1; then
+    tail -40 "$log" >&2
+    rm -f "$log"
+    printf 'pre-commit: blocked, a check CI runs failed (full log above).\n' >&2
+    exit 1
   fi
-}
-
-check "email address"   '[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}'
-check "home directory"  '(/home/|/Users/|C:\\Users\\)[A-Za-z0-9._-]+'
-check "private key"     '-----BEGIN [A-Z ]*PRIVATE KEY-----'
-check "cloud key"       'AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}'
-check "access token"    '(ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|sk-[A-Za-z0-9_-]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}'
-check "credential"      '(password|passwd|secret|api[_-]?key|token)[[:space:]]*[:=][[:space:]]*["'"'"'][^"'"'"']{8,}'
-
-if [ "$fail" -ne 0 ]; then
-  printf 'pre-commit: commit blocked. Remove the value, or if it is a false positive, explain it in review.\n' >&2
-  exit 1
+  rm -f "$log"
 fi
