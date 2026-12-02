@@ -1,0 +1,11 @@
+# Python dev tools for Vesperglass: image/audio tools, tests and docs.
+# Install into a local venv: make venv
+numpy>=1.24
+scipy>=1.10
+pillow>=10.0
+hypothesis>=6.100
+pytest>=8.0
+mkdocs>=1.6
+mkdocs-material>=9.5
+# `make art` also renders the title art with playwright (+ Chromium):
+playwright>=1.40

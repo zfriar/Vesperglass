@@ -18,6 +18,13 @@ interface) speaks `w`. The player should leave able to *think* in slices.
    a voice outside the world.
 4. **A whole game.** Chapters connect into one heist with an arc, an ending,
    and the comforts of a finished game (options, continue, accessibility).
+5. **Mood board fidelity.** Every scene is judged against `assets/moodboard.png`
+   (Tide-Gothic Cartography): deep slate and saltstone, worn brass, jewel glass,
+   warm local lantern pools, teal ghost geometry. Measured by [003](003-look.md).
+6. **Real mathematics, honestly used.** The 4D geometry is exact (rotations in
+   planes, hypersphere slices, projection), and the adversaries are genuine
+   agents (belief, planning, learning), not scripted paths dressed up. Fun is
+   balanced against realism, and the realism is something a player can learn.
 
 ## Milestones (chunks)
 
@@ -30,7 +37,8 @@ playable. Exit criteria are measurable where possible.
 | M2 Arrival | The first three minutes bring the player into the Keep and into `w`. | No on-screen text block over 2 lines before the first player-made shift; the full control list is shown on demand (H / first use), not permanently; first shift happens within 60 s in a scripted run; playtest: new player shifts unprompted. |
 | M3 4D-native feel | `w` is perceptible without the gauge. | Hum pitch, ghost glow, wrist lens tint and fog tint all vary with `w` (tested); each chapter introduces one named 4D idea and reuses an earlier one; playtest: player predicts what a shift changes before doing it. |
 | M4 Whole game | One continuous heist. | Title -> Prologue -> L1 -> L2 -> L3 -> ending, with continue/save, options (volume, brightness, sensitivity), and a written ending beat. |
-| M5 Polish | Finished feel. | 60 fps on the reference iGPU, accessibility pass (subtitle size, colour-blind-safe slice cues), audio mix sign-off. |
+| M5 Adversaries and deep puzzles | People to avoid who reason in 4D, and puzzles with real depth. | Wardens are partially-observing agents: they cannot see `w` directly and keep a belief over Sera's slice (particle filter over (x, z, w), updated from sight lines and the seam hum's audible pitch); patrols are planned (value iteration or MCTS over the slice graph) and can be tuned with RL against the traversal bot. Puzzles use non-commuting plane rotations (the Orrery as an SO(4) alignment puzzle), hypersphere and tesseract cross-sections, and projection shadows. Property tests prove the maths (rotations orthonormal, Bellman backups contract, belief stays a distribution). |
+| M6 Polish | Finished feel. | 60 fps on the reference iGPU, accessibility pass (subtitle size, colour-blind-safe slice cues), audio mix sign-off. |
 
 ## The feedback loop
 

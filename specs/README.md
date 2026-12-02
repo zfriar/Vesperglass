@@ -46,4 +46,5 @@ Requirements that need a design decision (not a bug fix) are marked
 | [005-traversal.md](005-traversal.md) | Prologue critical path and Orrery Wing completability |
 | [006-audio.md](006-audio.md) | Mix, loops, reactive layers |
 | [007-performance.md](007-performance.md) | Frame-time budget |
+| [008-quality.md](008-quality.md) | Unit, integration and property tests; never leak; CI and docs |
 | [100-cpp-learning-track.md](100-cpp-learning-track.md) | C++ prototype as a tested learning track |

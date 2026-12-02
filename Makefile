@@ -7,7 +7,7 @@ PROTOTYPE := $(PROTOTYPE_DIR)/jewel4d
 PROTOTYPE_SOURCES := $(PROTOTYPE_DIR)/main.cpp $(PROTOTYPE_DIR)/game.cpp $(PROTOTYPE_DIR)/level.cpp
 PROTOTYPE_HEADERS := $(PROTOTYPE_DIR)/game.h $(PROTOTYPE_DIR)/vec4.h
 
-.PHONY: all help run godot level-one level-two level-three check-godot import art test prototype prototype-run prototype-demo prototype-lab prototype-test learn shots clean
+.PHONY: all help run godot level-one level-two level-three check-godot import art test prototype prototype-run prototype-demo prototype-lab prototype-test learn shots hooks venv tools-test docs clean
 
 all: help
 
@@ -24,6 +24,10 @@ help:
 		'  import            Import new art (runs automatically before launching)' \
 		'  art               Regenerate procedural art (python3, numpy, scipy, pillow, playwright)' \
 		'  test              Validate and smoke-test the Godot project' \
+		'  venv              Create .venv with the Python dev tools' \
+		'  tools-test        Python tool unit and Hypothesis property tests' \
+		'  docs              Build the MkDocs site into site/' \
+		'  hooks             Install the pre-commit secret and personal-info scan' \
 		'  shots             Capture the viewpoint screenshots and image stats (needs a display)' \
 		'  prototype         Compile the original C++ terminal prototype' \
 		'  prototype-run     Run the C++ terminal prototype' \
@@ -98,9 +102,34 @@ test: check-godot
 	$(call godot_clean,--headless --path . res://level_one.tscn --quit-after 300)
 	$(call godot_clean,--headless --path . res://level_two.tscn --quit-after 300)
 	$(call godot_clean,--headless --path . res://level_three.tscn --quit-after 300)
+	$(call godot_clean,--headless --path . --script tests/unit_test.gd)
+	$(call godot_clean,--headless --path . --script tests/property_test.gd)
 	$(call godot_clean,--headless --path . --script tests/demo_smoke.gd)
 	$(call godot_clean,--headless --fixed-fps 60 --path . --script tests/traversal_test.gd)
 	@echo "Godot smoke tests passed."
+
+VENV ?= .venv
+PY := $(VENV)/bin/python
+
+# Local Python dev environment (goldfish: .venv is never committed).
+venv: $(VENV)/.installed
+$(VENV)/.installed: requirements-dev.txt
+	test -d $(VENV) || python3 -m venv $(VENV) || virtualenv -q $(VENV)
+	$(PY) -m pip install -q -r requirements-dev.txt
+	touch $@
+
+# Unit and Hypothesis property tests for the Python tools.
+tools-test: venv
+	$(PY) -m pytest -q tools/tests
+
+# Build the docs site into site/ (strict: broken links fail).
+docs: venv
+	$(PY) -m mkdocs build --strict
+
+# Point git at the versioned hooks (pre-commit secret and personal-info scan).
+hooks:
+	git config core.hooksPath tools/hooks
+	@echo "Installed tools/hooks (pre-commit scan)."
 
 SHOTS ?= shots/current
 

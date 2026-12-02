@@ -1,5 +1,9 @@
 # Vesperglass: The Fourth Seam
 
+> **Work in progress.** Vesperglass is an in-development game, not a release.
+> Expect breaking changes on `main` until the first tag. See
+> [CONTRIBUTING.md](CONTRIBUTING.md) and the [specs](specs/README.md).
+
 The Godot 4 game follows Sera Vey, a jewel thief who can move through a fourth
 spatial dimension. Move normally in `x`, `y`, and `z`, then shift in `w` to
 change the three-dimensional slice of the world around you. The Seamfinder HUD
