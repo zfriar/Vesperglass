@@ -155,7 +155,7 @@ func step_motion(clock: float, w_center: float, w_half_width: float, player_boun
 		_offset = shear * (clampf(w_center, band.x, band.y) - band.x)
 	position = _offset
 	spatial_bounds = AABB(_base_bounds.position + _offset, _base_bounds.size)
-	var would_overlap := not _active and overlaps_player_at(player_bounds, w_center, w_half_width)
+	var would_overlap := not _active and overlaps_player_column_at(player_bounds, w_center, w_half_width)
 	update_slice(w_center, w_half_width, would_overlap)
 	return _offset - previous
 
@@ -207,6 +207,21 @@ func overlaps_player_at(player_bounds: AABB, w_center: float, w_half_width: floa
 		and player_bounds.position.y < other_end.y and player_end.y > spatial_bounds.position.y
 		and player_bounds.position.z < other_end.z and player_end.z > spatial_bounds.position.z
 	)
+
+
+# The player is a vertical capsule, so test a vertical cylinder inscribed in
+# player_bounds (circle vs. rectangle in x/z, plus a height overlap) rather than
+# the box. A box overlaps at outside corners the capsule never touches.
+func overlaps_player_column_at(player_bounds: AABB, w_center: float, w_half_width: float) -> bool:
+	if not w_intersects(w_center, w_half_width):
+		return false
+	if player_bounds.position.y >= spatial_bounds.end.y or player_bounds.end.y <= spatial_bounds.position.y:
+		return false
+	var centre := player_bounds.get_center()
+	var radius := minf(player_bounds.size.x, player_bounds.size.z) * 0.5
+	var nearest_x := clampf(centre.x, spatial_bounds.position.x, spatial_bounds.end.x)
+	var nearest_z := clampf(centre.z, spatial_bounds.position.z, spatial_bounds.end.z)
+	return Vector2(centre.x - nearest_x, centre.z - nearest_z).length_squared() < radius * radius
 
 
 func _make_material(

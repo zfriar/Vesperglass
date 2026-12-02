@@ -5629,7 +5629,11 @@ func _try_shift_w(delta: float) -> void:
 		return
 	var player_bounds := _player_bounds()
 	for block in slice_blocks:
-		if block.overlaps_player_at(player_bounds, candidate, PLAYER_W_HALF_WIDTH):
+		# Only a block that would newly become solid can trap Sera. Blocks already
+		# solid here are walls she is touching; they must not freeze the shift.
+		if block.is_active():
+			continue
+		if block.overlaps_player_column_at(player_bounds, candidate, PLAYER_W_HALF_WIDTH):
 			if blocked_notice_cooldown <= 0.0:
 				_show_notice("A solid occupies that slice here. Move around it in 3D, then shift w.")
 				blocked_notice_cooldown = 1.5

@@ -99,6 +99,7 @@ test: check-godot
 	$(call godot_clean,--headless --path . res://level_two.tscn --quit-after 300)
 	$(call godot_clean,--headless --path . res://level_three.tscn --quit-after 300)
 	$(call godot_clean,--headless --path . --script tests/demo_smoke.gd)
+	$(call godot_clean,--headless --fixed-fps 60 --path . --script tests/traversal_test.gd)
 	@echo "Godot smoke tests passed."
 
 SHOTS ?= shots/current

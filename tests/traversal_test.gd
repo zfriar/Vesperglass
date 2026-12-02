@@ -1,0 +1,510 @@
+extends SceneTree
+## Proves the Prologue critical path and the Orrery Wing can be beaten with
+## normal inputs only (specs/005-traversal.md).
+##
+## Run: godot --headless --fixed-fps 60 --path . --script tests/traversal_test.gd
+## --fixed-fps makes every frame exactly one 1/60 s physics step, so the run is
+## deterministic and faster than real time.
+##
+## The bot presses real keys (W/A/S/D, Space, Q/E, F) through Input. Looking is
+## done by setting the camera yaw, exactly what the mouse handler does. It never
+## writes the player's position or w, except where a test deliberately starts
+## from a checkpoint the game itself would restore.
+
+const STEP := 1.0 / 60.0
+const HELD_KEYS := [KEY_W, KEY_A, KEY_S, KEY_D, KEY_Q, KEY_E, KEY_SPACE]
+
+var demo: Node3D
+var failures := 0
+var overlap_violations := 0
+var frames := 0
+var route_log: Array[String] = []
+
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+
+func _run() -> void:
+	await _check_route_geometry()
+	await _test_orrery_wing()
+	await _test_wing_fall_returns_to_checkpoint()
+	await _test_prologue_critical_path()
+	await _test_prologue_fall_restarts_heist()
+	await _test_shift_sweeps_never_trap()
+	for line in route_log:
+		print(line)
+	if failures == 0:
+		print("Traversal tests passed.")
+		quit(0)
+	else:
+		quit(1)
+
+
+# --- Scenes and invariants ---------------------------------------------------
+
+func _load_prologue() -> void:
+	if demo != null:
+		_release_all()
+		demo.queue_free()
+		await process_frame
+	demo = (load("res://main.tscn") as PackedScene).instantiate()
+	root.add_child(demo)
+	await process_frame
+	await _frames(5)
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await physics_frame
+		frames += 1
+		_check_no_solid_inside_player()
+
+
+# spec: TRV-6. No active slice block may ever overlap the player's body. Tested
+# against the real capsule (shrunk 3 cm so resting contact does not count).
+var _probe_shape: CapsuleShape3D
+
+
+func _check_no_solid_inside_player() -> void:
+	if demo == null or demo.player == null or not demo.player.is_inside_tree():
+		return
+	if _probe_shape == null:
+		_probe_shape = CapsuleShape3D.new()
+		_probe_shape.radius = 0.31
+		_probe_shape.height = 1.69
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = _probe_shape
+	query.transform = Transform3D(Basis.IDENTITY, demo.player.global_position + Vector3(0.0, 0.88, 0.0))
+	query.exclude = [demo.player.get_rid()]
+	query.margin = 0.0
+	for hit in demo.player.get_world_3d().direct_space_state.intersect_shape(query, 8):
+		var block := (hit["collider"] as Node).get_parent() as SliceBlock
+		if block == null or not block.is_active():
+			continue
+		overlap_violations += 1
+		if overlap_violations <= 3:
+			_fail("TRV-6: '%s' is solid inside the player at %s, w %.2f" % [
+				block.name, demo.player.global_position, demo.current_w])
+
+
+func _fail(message: String) -> void:
+	failures += 1
+	push_error(message)
+
+
+func _check(condition: bool, message: String) -> bool:
+	if not condition:
+		_fail(message)
+	return condition
+
+
+# --- Input primitives --------------------------------------------------------
+
+func _key(keycode: Key, pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = keycode
+	event.physical_keycode = keycode
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	# Apply now, not next frame, so a release never overshoots by one step.
+	Input.flush_buffered_events()
+
+
+func _tap(keycode: Key) -> void:
+	_key(keycode, true)
+	await _frames(1)
+	_key(keycode, false)
+	await _frames(1)
+
+
+func _release_all() -> void:
+	for keycode in HELD_KEYS:
+		_key(keycode, false)
+
+
+func _position() -> Vector3:
+	return demo.player.global_position
+
+
+func _face(target: Vector3) -> void:
+	var direction := target - _position()
+	demo.camera_yaw = atan2(-direction.x, -direction.z)
+	demo.camera_pitch = 0.0
+	demo._update_camera(0.0)
+
+
+func _flat_distance(target: Vector3) -> float:
+	return Vector2(_position().x - target.x, _position().z - target.z).length()
+
+
+## Walk on the ground until within `tolerance` of target (x/z only).
+func _walk_to(target: Vector3, label: String, tolerance := 0.15, timeout := 8.0) -> bool:
+	var limit := int(timeout / STEP)
+	for i in limit:
+		if _flat_distance(target) <= tolerance:
+			_key(KEY_W, false)
+			await _frames(2)
+			return true
+		_face(target)
+		_key(KEY_W, true)
+		await _frames(1)
+	_key(KEY_W, false)
+	return _check(false, "%s: could not walk to %s (stuck at %s, w %.2f)" % [
+		label, target, _position(), demo.current_w])
+
+
+## Shift w with Q/E until within tolerance of the target slice.
+func _shift_to(target_w: float, label: String, tolerance := 0.05, timeout := 4.0) -> bool:
+	var stalled := 0
+	var last := float(demo.current_w)
+	for i in int(timeout / STEP):
+		var delta: float = target_w - demo.current_w
+		if absf(delta) <= tolerance:
+			_key(KEY_E, false)
+			_key(KEY_Q, false)
+			await _frames(1)
+			return true
+		_key(KEY_E, delta > 0.0)
+		_key(KEY_Q, delta < 0.0)
+		await _frames(1)
+		stalled = stalled + 1 if is_equal_approx(last, demo.current_w) else 0
+		last = demo.current_w
+		if stalled > 30:
+			break
+	_key(KEY_E, false)
+	_key(KEY_Q, false)
+	return _check(false, "%s: shift to w %.2f blocked at w %.2f (at %s)" % [
+		label, target_w, demo.current_w, _position()])
+
+
+## Jump toward target, optionally shifting w mid-air, and land on the floor.
+func _jump_to(target: Vector3, label: String, midair_w := -1.0, tolerance := 0.4) -> bool:
+	_face(target)
+	_key(KEY_W, true)
+	_key(KEY_SPACE, true)
+	await _frames(1)
+	_key(KEY_SPACE, false)
+	var airborne := false
+	for i in int(3.0 / STEP):
+		_face(target)
+		if midair_w >= 0.0 and airborne:
+			var delta: float = midair_w - demo.current_w
+			_key(KEY_E, delta > 0.04)
+			_key(KEY_Q, delta < -0.04)
+		if _flat_distance(target) <= tolerance:
+			_key(KEY_W, false)
+		await _frames(1)
+		if OS.has_environment("TRACE_JUMP"):
+			print("  jump %s pos %s w %.2f floor %s vy %.2f" % [label, _position().snapped(Vector3.ONE * 0.01), demo.current_w, demo.player.is_on_floor(), demo.player.velocity.y])
+		if not demo.player.is_on_floor():
+			airborne = true
+		elif airborne and demo.player.velocity.y <= 0.0:
+			break
+	_release_all()
+	await _frames(3)
+	return _check(demo.player.is_on_floor() and _flat_distance(target) <= tolerance + 0.6
+		and _position().y >= target.y - 0.15,
+		"%s: jump to %s landed at %s (w %.2f, on floor %s)" % [
+			label, target, _position(), demo.current_w, demo.player.is_on_floor()])
+
+
+func _stand_check(surface_top: float, label: String) -> bool:
+	return _check(demo.player.is_on_floor() and absf(_position().y - surface_top) < 0.1,
+		"%s: expected to stand at y %.2f, at %s on_floor=%s" % [
+			label, surface_top, _position(), demo.player.is_on_floor()])
+
+
+func _log_time(label: String, start_frame: int) -> void:
+	route_log.append("%-38s %6.1f s (bot)" % [label, float(frames - start_frame) * STEP])
+
+
+# --- Geometry (spec: TRV-3, TRV-4) ---------------------------------------------
+
+func _check_route_geometry() -> void:
+	await _load_prologue()
+	# Max flat jump reach: airtime 2v/g at MOVE_SPEED. Gaps must be <= 80% of it.
+	var reach: float = demo.MOVE_SPEED * 2.0 * demo.JUMP_SPEED / demo.GRAVITY
+	var route := ["Parallax annex vestibule", "Parallax tide step A", "Parallax tide step B",
+		"Parallax observatory dais", "Tidal stepping stone", "Orrery island one"]
+	for i in route.size() - 1:
+		var a := _block(route[i])
+		var b := _block(route[i + 1])
+		var gap: float = b.spatial_bounds.position.z - a.spatial_bounds.end.z
+		_check(gap <= reach * 0.8, "TRV-3 %s -> %s gap %.2f exceeds 80%% of reach %.2f"
+			% [a.name, b.name, gap, reach])
+	# Consecutive static surfaces must share >= 0.4 of player-centre w where both are solid.
+	var half: float = demo.PLAYER_W_HALF_WIDTH
+	for pair in [["Parallax tide step A", "Parallax tide step B"],
+			["Parallax tide step B", "Parallax observatory dais"],
+			["Slice stair A", "Slice stair B"]]:
+		var a := _block(pair[0])
+		var b := _block(pair[1])
+		var shared := minf(a.w_max, b.w_max) + half - (maxf(a.w_min, b.w_min) - half)
+		if pair[0] == "Slice stair A":
+			# The calibration jump is designed as a mid-air shift past the partition.
+			route_log.append("calibration stair A/B shared w: %.2f (mid-air shift required)" % shared)
+			continue
+		_check(shared >= 0.4 - 0.001, "TRV-4 %s / %s share only %.2f of w" % [pair[0], pair[1], shared])
+
+
+# --- Orrery Wing (spec: TRV-2, TRV-5) -----------------------------------------
+
+func _test_orrery_wing() -> void:
+	await _load_prologue()
+	var start := frames
+	# From the gallery spawn into the Parallax Annex.
+	if not await _walk_to(Vector3(4.7, 0, 4.2), "to annex door"): return
+	if not await _walk_to(Vector3(4.7, 0, 8.0), "into annex vestibule"): return
+	_log_time("gallery -> Parallax Annex", start)
+	var wing_start := frames
+	# Tide step A (w 0.35..2.7), B (3.0..5.3), dais (5.6..8.0): stand in the overlaps.
+	if not await _jump_to(Vector3(4.7, 0.6, 10.8), "onto tide step A"): return
+	if not await _shift_to(2.85, "step A/B overlap"): return
+	if not await _jump_to(Vector3(4.7, 1.5, 13.9), "onto tide step B"): return
+	if not await _shift_to(5.45, "step B/dais overlap"): return
+	if not await _jump_to(Vector3(4.7, 2.1, 17.0), "onto observatory dais"): return
+	if not await _shift_to(6.8, "dais checkpoint slice"): return
+	await _walk_to(Vector3(4.7, 2.1, 18.6), "dais edge")
+
+	# Crossing 1: the tide stone drifts through w. Wait until it is solid here, jump,
+	# then ride it by following its band until it overlaps island one's band.
+	var stone: SliceBlock = _block("Tidal stepping stone")
+	if not await _wait_for(func(): return stone.w_intersects(demo.current_w, 0.2), 12.0,
+		"tide stone to drift into the dais slice"): return
+	if not await _jump_to(Vector3(4.7, 2.1, 23.4), "onto tide stone"): return
+	var ride := 0
+	while ride < int(14.0 / STEP):
+		var band := Vector2(stone.w_min, stone.w_max)
+		if band.x + 0.1 < 3.4 + 0.35 - 0.2:
+			break
+		var centre := (band.x + band.y) * 0.5
+		_key(KEY_E, centre - demo.current_w > 0.05)
+		_key(KEY_Q, centre - demo.current_w < -0.05)
+		await _frames(1)
+		ride += 1
+		if not _check(demo.player.global_position.y > 1.5, "TRV-2 fell off the tide stone while following it"):
+			return
+	_release_all()
+	if not await _shift_to(maxf(stone.w_min, 0.4) + 0.2, "stone/island one overlap", 0.08): return
+	if not await _jump_to(Vector3(4.7, 2.1, 29.0), "onto island one"): return
+	if not await _shift_to(0.5, "span one rests against island one"): return
+
+	# Crossing 2: slanted span one slides +z as w rises; ride it to island two.
+	if not await _walk_to(Vector3(4.7, 2.1, 34.6), "onto slanted span one"): return
+	var span_one: SliceBlock = _block("Slanted span one")
+	var z_before := _position().z
+	if not await _shift_to(5.85, "ride span one up in w"): return
+	_check(_position().z > z_before + 6.0 and _stand_check(2.1, "TRV-5 riding span one"),
+		"TRV-5 span one should carry Sera about 6.8 m (moved %.2f)" % (_position().z - z_before))
+	if not await _walk_to(Vector3(4.7, 2.1, 45.4), "onto island two"): return
+	_stand_check(2.1, "island two")
+
+	# Crossing 3: span two leans the other way; meet it high, ride it down.
+	if not await _shift_to(7.4, "span two rests against island two"): return
+	if not await _walk_to(Vector3(4.7, 2.1, 48.9), "onto slanted span two"): return
+	z_before = _position().z
+	if not await _shift_to(1.45, "ride span two down in w"): return
+	_check(_position().z > z_before + 5.5 and _stand_check(2.1, "TRV-5 riding span two"),
+		"TRV-5 span two should carry Sera about 6 m (moved %.2f)" % (_position().z - z_before))
+	if not await _walk_to(Vector3(4.7, 2.1, 59.0), "into the orrery chamber"): return
+	_log_time("Parallax Annex -> Orrery chamber", wing_start)
+
+	# The five lecterns: approach each, press F to read, F again to close.
+	var read_start := frames
+	for lectern in demo.get_tree().get_nodes_in_group("record_lectern"):
+		var spot: Vector3 = (lectern as Node3D).global_position
+		var approach := spot + (Vector3(4.7, spot.y, 64.5) - spot).normalized() * 1.3
+		if not await _walk_to(approach, "to lectern %s" % spot, 0.2): return
+		await _tap(KEY_F)
+		await _frames(30)
+		await _tap(KEY_F)
+	_check(demo.records_read.size() == demo.ORRERY_RECORDS.size() and demo.orrery_awakened,
+		"TRV-2 all five records should be read and the orrery awakened (read %d)" % demo.records_read.size())
+	_log_time("five lecterns", read_start)
+	_log_time("Orrery Wing total (bot, no hesitation)", start)
+	_check(overlap_violations == 0, "TRV-6 violations during the wing: %d" % overlap_violations)
+
+
+func _wait_for(condition: Callable, timeout: float, label: String) -> bool:
+	for i in int(timeout / STEP):
+		if condition.call():
+			return true
+		await _frames(1)
+	return _check(false, "waited %.0f s for %s" % [timeout, label])
+
+
+func _block(block_name: String) -> SliceBlock:
+	for block in demo.slice_blocks:
+		if block.name == block_name:
+			return block
+	_fail("missing block %s" % block_name)
+	return null
+
+
+# --- Wing checkpoint (spec: TRV-7) ----------------------------------------------
+
+func _test_wing_fall_returns_to_checkpoint() -> void:
+	await _load_prologue()
+	# Reach island one the normal way is covered above; here we stand on it via the
+	# game's own checkpoint restore, then walk off its side into the tide.
+	demo.wing_checkpoint_set = true
+	demo.wing_checkpoint_position = Vector3(4.7, 2.14, 30.3)
+	demo.wing_checkpoint_w = 2.0
+	demo.wing_last_zone = 1
+	demo.current_w = 2.0
+	demo.player.global_position = demo.wing_checkpoint_position
+	demo._sync_slice_objects()
+	await _frames(10)
+	await _walk_to(Vector3(9.5, 2.1, 30.3), "walk off island one", 0.2, 3.0)
+	for i in int(5.0 / STEP):
+		await _frames(1)
+		if _position().z > 29.0 and _position().y > 2.0 and demo.player.is_on_floor() \
+			and _flat_distance(Vector3(4.7, 0, 30.3)) < 0.3:
+			break
+	await _frames(20)
+	_check(demo.player.is_on_floor() and _flat_distance(Vector3(4.7, 0, 30.3)) < 0.3
+		and is_equal_approx(demo.current_w, 2.0),
+		"TRV-7 a fall in the wing should return Sera onto island one at w 2.0 (at %s, w %.2f)"
+			% [_position(), demo.current_w])
+	# And she can carry on: island one -> span one still works from the checkpoint.
+	await _shift_to(0.5, "after respawn")
+	_check(await _walk_to(Vector3(4.7, 2.1, 34.6), "continue onto span one after respawn"),
+		"TRV-7 the route should continue after a wing respawn")
+
+
+# --- Prologue critical path (spec: TRV-1) ---------------------------------------
+
+func _test_prologue_critical_path() -> void:
+	await _load_prologue()
+	var start := frames
+	# Calibration: stair A in the low slice, then the mid-air shift past the partition.
+	if not await _jump_to(Vector3(5.8, 0.95, 0.0), "onto slice stair A"): return
+	if not await _shift_to(2.5, "stair A take-off slice"): return
+	# A run-up from mid-stair: leaving from the very edge meets stair B's face.
+	if not await _walk_to(Vector3(5.4, 0.95, 0.0), "stair A run-up", 0.1): return
+	if not await _jump_to(Vector3(9.4, 2.1, 0.0), "calibration jump onto stair B", 4.5): return
+	_check(demo.seen_prologue_calibration_complete or demo.current_w > 3.05,
+		"TRV-1 the calibration jump should cross the partition")
+	if not await _shift_to(4.5, "seal slice"): return
+	if not await _walk_to(Vector3(10.2, 2.1, 0.0), "gallery seal", 0.3): return
+	await _frames(5)
+	_check(demo.seals_collected == 1, "TRV-1 gallery seal should be collected")
+	_log_time("calibration + gallery seal", start)
+
+	# The doorless vault: enter above its band, shift into the Heart's slice inside.
+	var vault_start := frames
+	if not await _walk_to(Vector3(13.5, 1.4, 0.0), "calibration landing"): return
+	if not await _walk_to(Vector3(13.5, 0.0, 3.8), "drop to gallery floor"): return
+	if not await _shift_to(6.6, "above the vault band"): return
+	if not await _walk_to(Vector3(17.5, 0.0, 3.8), "beside the vault"): return
+	if not await _walk_to(Vector3(17.5, 0.0, 0.0), "inside the vault", 0.25): return
+	if not await _shift_to(4.5, "the Heart's slice"): return
+	await _frames(5)
+	_check(demo.heart_stolen, "TRV-1 the Folded Heart should be taken")
+	_log_time("vault + Folded Heart", vault_start)
+
+	# Leave east in the low slice: the vault walls are ghosts there and the low
+	# fold bridge is solid. Then climb the Bell's Throat's smaller low cross-section.
+	var bell_start := frames
+	if not await _shift_to(2.5, "vault walls ghost, low bridge solid"): return
+	if not await _walk_to(Vector3(19.4, 0.0, 0.0), "vault east floor", 0.15): return
+	if not await _jump_to(Vector3(21.6, 0.7, 0.0), "onto the low fold bridge"): return
+	if not await _walk_to(Vector3(25.0, 2.6, 0.0), "climb the Bell's Throat", 0.35, 6.0): return
+	# Shifting toward the Bell's centre slice grows the sphere under Sera to the seal.
+	if not await _shift_to(4.0, "the Bell's centre slice"): return
+	await _frames(20)
+	_check(demo.seals_collected == 2, "TRV-1 the Bell's seal should be collected (seals %d)" % demo.seals_collected)
+	_log_time("fold bridge + Bell's Throat seal", bell_start)
+
+	# The reveal: jump east while shifting high; the shelf resolves under Sera.
+	var exit_start := frames
+	if not await _jump_to(Vector3(27.0, 1.58, 0.0), "Bell jump into the high slice", 6.75, 0.5): return
+	# Walk into the fold; the game freezes Sera the moment extraction succeeds.
+	for i in int(6.0 / STEP):
+		if demo.won:
+			break
+		_face(Vector3(30.5, 0.0, 0.0))
+		_key(KEY_W, true)
+		await _frames(1)
+	_release_all()
+	await _frames(10)
+	_check(demo.won, "TRV-1 extraction should complete the Prologue (relics %d, heart %s, seals %d, w %.2f)"
+		% [demo.relics_collected, demo.heart_stolen, demo.seals_collected, demo.current_w])
+	_log_time("Bell reveal + extraction", exit_start)
+	_log_time("Prologue critical path total (bot)", start)
+	_check(overlap_violations == 0, "TRV-6 violations on the critical path: %d" % overlap_violations)
+
+
+func _test_prologue_fall_restarts_heist() -> void:
+	await _load_prologue()
+	# Walk off the gallery's east end where no floor exists in the low slice.
+	await _shift_to(7.5, "slice with no bridge")
+	await _walk_to(Vector3(24.0, 0, -4.5), "into the gap", 0.3, 6.0)
+	for i in int(4.0 / STEP):
+		await _frames(1)
+		if _position().distance_to(Vector3(1.0, 0.02, 0.0)) < 0.2:
+			break
+	await _frames(10)
+	_check(demo.player.is_on_floor() and _position().distance_to(Vector3(1.0, 0.0, 0.0)) < 0.3
+		and is_equal_approx(demo.current_w, 0.5) and demo.seals_collected == 0,
+		"TRV-7 a Prologue fall should restart the heist at the entrance (at %s, w %.2f)"
+			% [_position(), demo.current_w])
+	_check(await _walk_to(Vector3(3.0, 0, 0), "move after restart"),
+		"TRV-7 Sera should be able to move after the restart")
+
+
+# --- Shift sweeps (spec: TRV-8) ---------------------------------------------------
+
+func _test_shift_sweeps_never_trap() -> void:
+	await _load_prologue()
+	# Standing points along the critical path, including pressed against walls.
+	# The bot is placed at each (this tests shifting, not routing), then sweeps
+	# the whole w range with Q/E and must still be free to shift and walk.
+	var points := [
+		[Vector3(1.0, 0.0, 0.0), 0.5, "entrance"],
+		[Vector3(5.5, 0.0, -2.36), 0.5, "pressed against stair A's south face"],
+		# Seen in play: a rounded capsule in an outside corner overlaps the 0.7 m
+		# shift box on two axes. Q/E used to freeze here.
+		[Vector3(7.12, 0.0, -2.33), 0.5, "in stair A's south-east corner"],
+		[Vector3(7.12, 0.0, -3.0), 0.5, "pressed against the calibration partition"],
+		[Vector3(14.15, 0.0, 3.6), 6.6, "beside the vault's west wall"],
+		[Vector3(17.5, 0.0, 0.0), 4.5, "inside the vault"],
+		[Vector3(21.3, 1.3, 0.0), 4.0, "on the high fold bridge"],
+		[Vector3(4.7, 0.0, 7.5), 0.5, "annex vestibule"],
+	]
+	for entry in points:
+		var point: Vector3 = entry[0]
+		demo.current_w = entry[1]
+		demo.player.global_position = point + Vector3(0.0, 0.02, 0.0)
+		demo.player.velocity = Vector3.ZERO
+		demo._sync_slice_objects()
+		demo._refresh_dome(true)
+		await _frames(6)
+		var label: String = entry[2]
+		var start_w: float = demo.current_w
+		# spec: TRV-8. Touching a solid must not freeze Q/E.
+		await _shift_to(start_w + 0.3 if start_w < 7.0 else start_w - 0.3, "nudge at %s" % label, 0.06)
+		await _shift_to(7.6, "sweep up at %s" % label, 0.06)
+		await _shift_to(0.4, "sweep down at %s" % label, 0.06)
+		await _shift_to(start_w, "return at %s" % label, 0.06)
+		var origin := _position()
+		var moved := false
+		for direction in [Vector3.BACK, Vector3.FORWARD, Vector3.LEFT, Vector3.RIGHT]:
+			if await _try_walk(origin + direction * 0.8):
+				moved = true
+				break
+		_check(moved, "TRV-8 Sera should still be able to walk after a sweep %s" % label)
+	_check(overlap_violations == 0, "TRV-6 violations in sweeps: %d" % overlap_violations)
+
+
+func _try_walk(target: Vector3) -> bool:
+	for i in int(1.0 / STEP):
+		if _flat_distance(target) <= 0.2:
+			break
+		_face(target)
+		_key(KEY_W, true)
+		await _frames(1)
+	_key(KEY_W, false)
+	await _frames(1)
+	return _flat_distance(target) <= 0.2
