@@ -572,6 +572,10 @@ func _animate_atmosphere(delta: float) -> void:
 		if ring != null:
 			var speed: float = ring.get_meta("spin_speed", 0.3)
 			ring.rotate_y(delta * speed)
+	# Slow machinery (the tide engine's wheels, governors) turns about its own axis.
+	for spinner_node in get_tree().get_nodes_in_group("slow_spin"):
+		var spinner := spinner_node as Node3D
+		spinner.rotate_object_local(spinner.get_meta("spin_axis", Vector3.UP), delta * float(spinner.get_meta("spin_speed", 0.2)))
 
 
 func _register_flicker(light: Light3D, amount: float = 0.1) -> void:

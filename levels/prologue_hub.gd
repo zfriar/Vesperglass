@@ -42,6 +42,7 @@ const ROOMS := {
 		"fiction": "the cartographers' balcony", "idea": "",
 		"sees": ["bell", "orrery_dome", "sea_gate"]},
 	"loft": {"centre": Vector3(22.5, 8.0, 0.0), "size": Vector2(15.0, 16.0), "walls": 5.0, "oculus": 6.0,
+		"facade": "west",  # the Fourfold Rose, seen from the roof on arrival
 		"fiction": "the bell loft and the Bell's Throat", "idea": "hypersphere",
 		"sees": ["bell", "sea_gate"]},
 	"vault": {"centre": Vector3(34.0, 0.0, 0.0), "size": Vector2(8.0, 11.0), "walls": 6.0,

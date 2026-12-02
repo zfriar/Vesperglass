@@ -49,10 +49,17 @@ func build() -> void:
 	for link in PrologueHub.LINKS:
 		_build_stair_for(link["from"], link["to"])
 	_build_wards()
+	_build_exterior()
 	_dress_roof(rooms["roof"])
 	_build_loft_climb(rooms["hall"], rooms["loft"])
 	_dress_chart_hall(rooms["hall"])
 	_hang_bell(rooms["loft"])
+	_dress_tide_engine(rooms["tide_engine"])
+	_dress_sea_gate(rooms["sea_gate"])
+	_dress_vault(rooms["vault"])
+	_dress_balcony(rooms["balcony"])
+	_dress_loft(rooms["loft"])
+	_dress_service(rooms["service"])
 
 
 # --- geometry helpers ---------------------------------------------------------
@@ -310,6 +317,229 @@ func _stairs(foot: Vector3, head: Vector3, width: float) -> void:
 	var shape := CollisionShape3D.new()
 	shape.shape = hull
 	flight.add_child(shape)
+
+
+# --- the Gothic exterior ------------------------------------------------------
+
+const BUTTRESS_SPACING := 3.6
+
+## Every outside wall face gets stepped buttresses crowned with pinnacles, warm
+## lancets between them, merlons along its top, and spired corners. Repeated
+## pieces are MultiMesh instances: a handful of draw calls for the whole Keep.
+func _build_exterior() -> void:
+	var parts := {"lower": [], "upper": [], "shaft": [], "spire": [], "merlon": [], "lancet": []}
+	for name: String in rooms:
+		var room: Dictionary = rooms[name]
+		var walls: float = room.get("walls", 0.0)
+		if walls <= 0.0 or room.get("mezzanine", false) or room.get("built_by", "") == "existing":
+			continue
+		var r := _rect(room)
+		var base := _floor_y(room)
+		var top := base + walls
+		var capped := _room_above(name, r, top)
+		for side: String in ["north", "south", "east", "west"]:
+			var east_west := side in ["east", "west"]
+			var outward := {"north": Vector3(0, 0, 1), "south": Vector3(0, 0, -1),
+				"east": Vector3(1, 0, 0), "west": Vector3(-1, 0, 0)}[side] as Vector3
+			var line: float = {"north": r.end.y, "south": r.position.y, "east": r.end.x, "west": r.position.x}[side]
+			var from: float = r.position.y if east_west else r.position.x
+			var to: float = r.end.y if east_west else r.end.x
+			# Walls stand outside the room rect; offsets below are from the wall's outer face.
+			var outer := line + (outward.x + outward.z) * WALL_THICKNESS
+			var face := func(along: float, out: float, y: float) -> Vector3:
+				return Vector3(outer + outward.x * out, y, along) if east_west else Vector3(along, y, outer + outward.z * out)
+			var count := maxi(1, int((to - from) / BUTTRESS_SPACING))
+			var step := (to - from) / count
+			for i in count + 1:
+				var along := from + step * i
+				var facade: bool = room.get("facade", "") == side
+				var centre_along := (from + to) * 0.5
+				if i > 0 and i < count and _is_outside(face.call(along, 1.4, base + 1.0), name, base, top) \
+						and not _in_doorway(name, side, along, 1.0) \
+						and not (facade and absf(along - centre_along) < 3.2):
+					var h := walls * 0.62
+					parts["lower"].append(_box_xform(face.call(along, 0.5, base + h * 0.5), Vector3(0.9, h, 1.1), east_west))
+					var h2 := walls * 0.3
+					parts["upper"].append(_box_xform(face.call(along, 0.3, base + h + h2 * 0.5), Vector3(0.7, h2, 0.6), east_west))
+					parts["shaft"].append(_box_xform(face.call(along, 0.3, base + h + h2 + 0.5), Vector3(0.42, 1.0, 0.42), false))
+					parts["spire"].append(_spire_xform(face.call(along, 0.3, base + h + h2 + 1.0), 0.32, 1.6))
+				if i < count:
+					var mid := along + step * 0.5
+					if walls >= 4.0 and _is_outside(face.call(mid, 1.4, base + walls * 0.58), name, base, top) \
+							and not _in_doorway(name, side, mid, 0.9) \
+							and not (facade and absf(mid - centre_along) < 5.0):
+						var lancet_h := minf(3.4, walls * 0.45)
+						parts["lancet"].append(_quad_xform(face.call(mid, 0.03,
+							base + walls * 0.58), Vector2(1.0, lancet_h), outward))
+			if not capped and _is_outside(face.call((from + to) * 0.5, 1.4, top - 0.5), name, base, top):
+				var m := from + 0.45
+				while m < to - 0.3:
+					parts["merlon"].append(_box_xform(face.call(m, -WALL_THICKNESS * 0.5, top + 0.3), Vector3(0.6, 0.6, WALL_THICKNESS + 0.08), east_west))
+					m += 1.2
+		if not capped:
+			for corner: Vector2 in [r.position, Vector2(r.end.x, r.position.y), Vector2(r.position.x, r.end.y), r.end]:
+				var at := Vector3(corner.x + signf(corner.x - r.get_center().x) * WALL_THICKNESS * 0.5, top,
+					corner.y + signf(corner.y - r.get_center().y) * WALL_THICKNESS * 0.5)
+				parts["shaft"].append(_box_xform(at + Vector3(0, 1.0, 0), Vector3(0.9, 2.0, 0.9), false))
+				parts["spire"].append(_spire_xform(at + Vector3(0, 2.0, 0), 0.7, 4.2))
+	var stone: Material = main._make_material(main.KEEP_STONE_COLOR, 1.0, true, main.saltstone_texture)
+	var box := BoxMesh.new()
+	for key in ["lower", "upper", "shaft", "merlon"]:
+		_multimesh("Exterior %s" % key, box, stone, parts[key])
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.0
+	cone.bottom_radius = 1.0
+	cone.height = 1.0
+	cone.radial_segments = 4
+	cone.rings = 1
+	_multimesh("Exterior spires", cone, stone, parts["spire"])
+	# Lancets glow warm from inside, as on the mood board's Keep at night.
+	var glass := StandardMaterial3D.new()
+	glass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glass.albedo_texture = main._load_optional_texture(main.STAINED_WINDOW_PATH)
+	glass.albedo_color = Color(1.0, 0.78, 0.5)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	glass.cull_mode = BaseMaterial3D.CULL_BACK
+	var quad := QuadMesh.new()
+	_multimesh("Exterior lancets", quad, glass, parts["lancet"])
+	_build_foundations()
+	_dress_loft_west_face(rooms["loft"])
+
+
+## The Keep stands on its own rock: a saltstone plinth under every room, down
+## into the tide, so nothing reads as built on stilts.
+func _build_foundations() -> void:
+	var rock: Material = main._make_material(Color("#1b2833"), 1.0, true, main.saltstone_texture)
+	var parent := Node3D.new()
+	parent.name = "Keep foundations"
+	main.add_child(parent)
+	for name: String in rooms:
+		var room: Dictionary = rooms[name]
+		if room.get("mezzanine", false) or room.get("walls", 0.0) <= 0.0:
+			continue
+		var r := _rect(room).grow(0.35)
+		var top := _floor_y(room) - FLOOR_THICKNESS
+		var bottom := -9.0
+		if top - bottom < 0.5:
+			continue
+		main._add_visual_box(parent, Vector3(r.get_center().x, (top + bottom) * 0.5, r.get_center().y),
+			Vector3(r.size.x, top - bottom, r.size.y), rock)
+		# A battered (sloped) skirt at the waterline.
+		main._add_visual_box(parent, Vector3(r.get_center().x, bottom + 2.0, r.get_center().y),
+			Vector3(r.size.x + 1.6, 4.0, r.size.y + 1.6), rock)
+
+
+## The first thing Sera sees from the roof: the Fourfold Rose in the loft's west
+## face, lit from within, between two crimson seam banners.
+func _dress_loft_west_face(loft: Dictionary) -> void:
+	var r := _rect(loft)
+	var x := r.position.x - WALL_THICKNESS - 0.04
+	var y := _floor_y(loft) + 2.6
+	var parent := Node3D.new()
+	parent.name = "Loft rose facade"
+	main.add_child(parent)
+	_face_quad(parent, main.ROSE_WINDOW_PATH, Vector3(x, y, r.get_center().y), Vector2(3.6, 3.6), Vector3.LEFT, true)
+	var stone: Material = main._make_material(main.KEEP_STONE_COLOR, 1.0, true, main.saltstone_texture)
+	var brass: Material = main._make_material(main.KEEP_BRASS_COLOR, 1.0, true, main.brass_texture)
+	# A deep stone surround and brass ring.
+	for i in 12:
+		var angle := TAU * i / 12.0
+		var at := Vector3(x - 0.12, y + sin(angle) * 1.95, r.get_center().y + cos(angle) * 1.95)
+		main._add_visual_box(parent, at, Vector3(0.3, 0.62, 0.62), stone)
+		main._add_visual_box(parent, Vector3(x - 0.06, y + sin(angle) * 1.82, r.get_center().y + cos(angle) * 1.82),
+			Vector3(0.1, 0.18, 0.18), brass)
+	for side: float in [-1.0, 1.0]:
+		_face_quad(parent, main.BANNER_TEXTURE_PATH, Vector3(x, y + 0.2, r.get_center().y + side * 4.2),
+			Vector2(1.4, 2.8), Vector3.LEFT, false)
+	var glow := OmniLight3D.new()
+	glow.name = "Rose window glow"
+	glow.light_color = Color("#d9b27a")
+	glow.light_energy = 1.4
+	glow.omni_range = 7.0
+	glow.position = Vector3(x - 1.2, y, r.get_center().y)
+	parent.add_child(glow)
+
+
+func _face_quad(parent: Node3D, texture_path: String, centre: Vector3, size: Vector2, outward: Vector3, glowing: bool) -> void:
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = main._load_optional_texture(texture_path)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if glowing:
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.albedo_color = Color(0.85, 0.82, 0.78)
+	else:
+		material.roughness = 0.95
+	var quad := QuadMesh.new()
+	quad.size = size
+	var node := MeshInstance3D.new()
+	node.mesh = quad
+	node.material_override = material
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.transform = Transform3D(Basis.looking_at(-outward, Vector3.UP), centre)
+	parent.add_child(node)
+
+
+func _room_above(name: String, r: Rect2, top: float) -> bool:
+	for other: String in rooms:
+		if other == name:
+			continue
+		var o: Dictionary = rooms[other]
+		if _rect(o).has_point(r.get_center()) and absf(_floor_y(o) - top) < 0.6:
+			return true
+	return false
+
+
+func _is_outside(point: Vector3, name: String, base: float, top: float) -> bool:
+	for other: String in rooms:
+		if other == name:
+			continue
+		var o: Dictionary = rooms[other]
+		var o_base := _floor_y(o) - 1.0
+		var o_top := _floor_y(o) + maxf(o.get("walls", 0.0), 3.0)
+		if _rect(o).grow(0.4).has_point(Vector2(point.x, point.z)) and point.y < o_top and point.y > o_base:
+			return false
+	return true
+
+
+func _in_doorway(name: String, side: String, along: float, margin: float) -> bool:
+	for opening: Vector3 in doors.get(name, {}).get(side, []):
+		if along > opening.x - margin and along < opening.y + margin:
+			return true
+	return false
+
+
+func _box_xform(centre: Vector3, size: Vector3, east_west: bool) -> Transform3D:
+	# size is (along the wall, height, out from the wall)
+	var s := Vector3(size.z, size.y, size.x) if east_west else size
+	return Transform3D(Basis.from_scale(s), centre)
+
+
+func _spire_xform(base: Vector3, radius: float, height: float) -> Transform3D:
+	var basis := Basis(Vector3.UP, PI * 0.25).scaled(Vector3(radius, height, radius))
+	return Transform3D(basis, base + Vector3(0, height * 0.5, 0))
+
+
+func _quad_xform(centre: Vector3, size: Vector2, outward: Vector3) -> Transform3D:
+	var basis := Basis.looking_at(-outward, Vector3.UP).scaled(Vector3(size.x, size.y, 1.0))
+	return Transform3D(basis, centre)
+
+
+func _multimesh(label: String, mesh: Mesh, material: Material, xforms: Array) -> void:
+	if xforms.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = xforms.size()
+	for i in xforms.size():
+		mm.set_instance_transform(i, xforms[i])
+	var node := MultiMeshInstance3D.new()
+	node.name = label
+	node.multimesh = mm
+	node.material_override = material
+	node.add_to_group("keep_exterior")
+	main.add_child(node)
 
 
 # --- the roof: where Sera arrives ----------------------------------------------
@@ -593,3 +823,211 @@ func _hang_bell(room: Dictionary) -> void:
 	seam.light_energy = 0.9
 	seam.omni_range = 5.0
 	bell.add_child(seam)
+
+
+# --- room dressing (all collision-free: proven routes never change) -----------
+
+func _room_node(label: String) -> Node3D:
+	var node := Node3D.new()
+	node.name = label
+	main.add_child(node)
+	return node
+
+
+func _lamp(parent: Node3D, at: Vector3, color: Color, energy: float, reach: float, flicker: float) -> void:
+	var light := OmniLight3D.new()
+	light.light_color = color
+	light.light_energy = energy
+	light.omni_range = reach
+	light.position = at
+	parent.add_child(light)
+	if flicker > 0.0:
+		main._register_flicker(light, flicker)
+
+
+## A brass wheel that turns slowly about `axis` (the room's tide clockwork).
+func _wheel(parent: Node3D, centre: Vector3, radius: float, axis: Vector3, speed: float) -> void:
+	var pivot := Node3D.new()
+	pivot.name = "Tide wheel"
+	pivot.position = centre
+	# Lay the wheel's local Y along `axis`, so it spins about Y.
+	pivot.basis = Basis(Quaternion(Vector3.UP, axis.normalized()))
+	pivot.add_to_group("slow_spin")
+	pivot.set_meta("spin_axis", Vector3.UP)
+	pivot.set_meta("spin_speed", speed)
+	parent.add_child(pivot)
+	var brass: Material = main._make_material(main.KEEP_BRASS_COLOR, 1.0, true, main.brass_texture)
+	var rim := TorusMesh.new()
+	rim.inner_radius = radius - 0.16
+	rim.outer_radius = radius + 0.1
+	rim.rings = 24
+	rim.ring_segments = 8
+	main._add_mesh_instance(pivot, rim, Vector3.ZERO, brass)
+	for i in 4:
+		var spoke := main._add_visual_box(pivot, Vector3.ZERO, Vector3(radius * 2.0, 0.12, 0.16), brass) as Node3D
+		spoke.rotation.y = PI * 0.25 * i
+	for i in 14:
+		var angle := TAU * i / 14.0
+		var tooth := main._add_visual_box(pivot, Vector3(cos(angle), 0.0, sin(angle)) * (radius + 0.16),
+			Vector3(0.16, 0.14, 0.2), brass) as Node3D
+		tooth.rotation.y = -angle
+	var hub := CylinderMesh.new()
+	hub.top_radius = 0.28
+	hub.bottom_radius = 0.28
+	hub.height = 0.5
+	hub.radial_segments = 10
+	main._add_mesh_instance(pivot, hub, Vector3.ZERO, brass)
+
+
+## The tide engine: the Keep's clockwork for reading the sea. Great wheels turn
+## on its walls, a teal tide channel crosses the floor, and a governor spins.
+func _dress_tide_engine(room: Dictionary) -> void:
+	var name := "tide_engine"
+	var r := _rect(room)
+	var y := _floor_y(room)
+	var node := _room_node("Tide engine dressing")
+	var stone: Material = main._make_material(main.KEEP_STONE_COLOR, 1.0, true, main.saltstone_texture)
+	var brass: Material = main._make_material(main.KEEP_BRASS_COLOR, 1.0, true, main.brass_texture)
+	_wheel(node, Vector3(r.position.x + 0.45, y + 2.4, r.get_center().y - 1.0), 2.1, Vector3.RIGHT, 0.12)
+	_wheel(node, Vector3(r.position.x + 0.75, y + 1.4, r.get_center().y + 2.6), 1.1, Vector3.RIGHT, -0.23)
+	_wheel(node, Vector3(r.position.x + 3.0, y + 2.3, r.end.y - 0.45), 1.7, Vector3.FORWARD, -0.15)
+	_wheel(node, Vector3(r.end.x - 2.6, y + 2.3, r.end.y - 0.45), 1.7, Vector3.FORWARD, 0.15)
+	# The tide channel: kerbed, glassy, lit from below.
+	var channel_z := r.get_center().y - 3.2
+	var water := StandardMaterial3D.new()
+	water.albedo_color = Color("#1c5f66")
+	water.emission_enabled = true
+	water.emission = Color("#2a8c8f")
+	water.emission_energy_multiplier = 0.6
+	water.roughness = 0.08
+	main._add_visual_box(node, Vector3(r.get_center().x, y + 0.02, channel_z), Vector3(r.size.x - 0.4, 0.03, 1.6), water)
+	for side: float in [-1.0, 1.0]:
+		main._add_visual_box(node, Vector3(r.get_center().x, y + 0.08, channel_z + side * 0.9),
+			Vector3(r.size.x - 0.4, 0.16, 0.22), brass)
+	_lamp(node, Vector3(r.get_center().x, y + 0.6, channel_z), Color("#4fb8b4"), 0.9, 6.0, 0.0)
+	# Wall piers and a brass pipe run.
+	var x := r.position.x + 3.6
+	while x < r.end.x - 1.0:
+		for wall: Array in [["south", r.position.y + 0.25], ["north", r.end.y - 0.25]]:
+			if not _in_doorway(name, wall[0], x, 0.5):
+				main._add_visual_box(node, Vector3(x, y + 2.5, wall[1]), Vector3(0.6, 5.0, 0.5), stone)
+		x += 3.6
+	for pipe_y: float in [y + 3.9, y + 4.3]:
+		main._add_visual_box(node, Vector3(r.end.x - 0.35, pipe_y, r.get_center().y), Vector3(0.16, 0.16, r.size.y - 1.0), brass)
+	# The governor: a column with two balls that swing out as the tide runs.
+	var column := CylinderMesh.new()
+	column.top_radius = 0.12
+	column.bottom_radius = 0.2
+	column.height = 2.6
+	main._add_mesh_instance(node, column, Vector3(r.position.x + 3.2, y + 1.3, r.position.y + 2.6), brass)
+	var governor := Node3D.new()
+	governor.position = Vector3(r.position.x + 3.2, y + 2.4, r.position.y + 2.6)
+	governor.add_to_group("slow_spin")
+	governor.set_meta("spin_speed", 1.1)
+	node.add_child(governor)
+	var ball := SphereMesh.new()
+	ball.radius = 0.2
+	ball.height = 0.4
+	for side: float in [-1.0, 1.0]:
+		main._add_mesh_instance(governor, ball, Vector3(side * 0.55, -0.25, 0.0), brass)
+		var arm := main._add_visual_box(governor, Vector3(side * 0.28, -0.12, 0.0), Vector3(0.6, 0.05, 0.05), brass) as Node3D
+		arm.rotation.z = side * 0.45
+	_lamp(node, Vector3(r.position.x + 2.0, y + 3.2, r.get_center().y + 4.0), Color("#e0b070"), 1.6, 8.0, 0.1)
+	_lamp(node, Vector3(r.end.x - 2.5, y + 3.2, r.get_center().y - 1.0), Color("#e0b070"), 1.4, 8.0, 0.1)
+	for at: Vector3 in [Vector3(r.position.x + 1.2, y, r.position.y + 1.2), Vector3(r.end.x - 1.2, y, r.position.y + 1.2)]:
+		main._add_candelabrum(node, at)
+
+
+## The sea gate: a great pointed arch open to the moonlit tide, its portcullis
+## drawn up into the masonry.
+func _dress_sea_gate(room: Dictionary) -> void:
+	var r := _rect(room)
+	var y := _floor_y(room)
+	var node := _room_node("Sea gate dressing")
+	var stone: Material = main._make_material(main.KEEP_STONE_COLOR, 1.0, true, main.saltstone_texture)
+	var brass: Material = main._make_material(main.KEEP_BRASS_COLOR, 1.0, true, main.brass_texture)
+	_arch_across_x(node, Vector3(r.get_center().x, y, r.position.y + 0.2), r.size.x, 6.4, 0.9, stone)
+	_arch_across_x(node, Vector3(r.get_center().x, y, r.position.y + 0.75), r.size.x - 0.9, 6.0, 0.18, brass)
+	# Portcullis teeth hanging just under the arch's crown.
+	var bar := r.position.x + 2.6
+	while bar < r.end.x - 2.5:
+		main._add_visual_box(node, Vector3(bar, y + 5.0, r.position.y + 0.5), Vector3(0.1, 1.1, 0.1), brass)
+		bar += 0.5
+	main._add_visual_box(node, Vector3(r.get_center().x, y + 5.5, r.position.y + 0.5), Vector3(r.size.x - 5.0, 0.12, 0.12), brass)
+	# Mooring posts and lanterns at the water stair.
+	for side: float in [-1.0, 1.0]:
+		var post := Vector3(r.get_center().x + side * 3.2, y, r.position.y + 1.3)
+		main._add_visual_box(node, post + Vector3(0, 0.6, 0), Vector3(0.4, 1.2, 0.4), stone)
+		main._add_visual_box(node, post + Vector3(0, 1.25, 0), Vector3(0.5, 0.1, 0.5), brass)
+		_lamp(node, post + Vector3(0, 2.4, 0.4), Color("#e8c07a"), 1.5, 7.0, 0.12)
+	_lamp(node, Vector3(r.get_center().x, y + 3.0, r.end.y - 1.5), Color("#9fd8d0"), 0.6, 9.0, 0.0)
+
+
+## The vault: oxblood enamel in brass frames, a brass Fourfold inlay about the
+## Heart, the Rose on its far wall.
+func _dress_vault(room: Dictionary) -> void:
+	var r := _rect(room)
+	var y := _floor_y(room)
+	var node := _room_node("Vault dressing")
+	var enamel: Material = main._make_material(Color("#a44d62"), 1.0, true, main.vault_texture)
+	var brass: Material = main._make_material(main.KEEP_BRASS_COLOR, 1.0, true, main.brass_texture)
+	for z: float in [r.end.y - 0.05]:
+		main._add_visual_box(node, Vector3(r.get_center().x, y + 2.6, z), Vector3(r.size.x - 1.0, 4.0, 0.08), enamel)
+		for frame_y: float in [y + 0.6, y + 4.6]:
+			main._add_visual_box(node, Vector3(r.get_center().x, frame_y, z - 0.03), Vector3(r.size.x - 0.9, 0.12, 0.1), brass)
+	main._add_visual_box(node, Vector3(r.end.x - 0.05, y + 2.6, r.get_center().y), Vector3(0.08, 4.0, r.size.y - 1.0), enamel)
+	_face_quad(node, main.ROSE_WINDOW_PATH, Vector3(r.end.x - 0.12, y + 3.2, r.get_center().y), Vector2(2.6, 2.6), Vector3.LEFT, true)
+	var ring := TorusMesh.new()
+	ring.inner_radius = 1.25
+	ring.outer_radius = 1.4
+	ring.rings = 32
+	main._add_mesh_instance(node, ring, Vector3(r.get_center().x, y + 0.02, r.get_center().y), brass)
+	for i in 4:
+		var petal := main._add_visual_box(node, Vector3(r.get_center().x, y + 0.02, r.get_center().y), Vector3(2.6, 0.02, 0.1), brass) as Node3D
+		petal.rotation.y = PI * 0.25 + PI * 0.5 * i
+	for at: Vector3 in [Vector3(r.position.x + 1.4, y, r.end.y - 1.2), Vector3(r.end.x - 1.4, y, r.end.y - 1.2)]:
+		main._add_candelabrum(node, at)
+	_lamp(node, Vector3(r.get_center().x, y + 4.2, r.get_center().y), Color("#d98a7a"), 0.8, 6.0, 0.06)
+
+
+## The balcony's brass balustrade, broken in one bay: the place to leap for the
+## first step of the Bell climb.
+func _dress_balcony(room: Dictionary) -> void:
+	var r := _rect(room)
+	var y := _floor_y(room)
+	var node := _room_node("Balcony dressing")
+	var brass: Material = main._make_material(main.KEEP_BRASS_COLOR, 1.0, true, main.brass_texture)
+	var edge := r.position.y + 0.08
+	for span: Vector2 in [Vector2(r.position.x + 0.2, 20.2), Vector2(21.8, 23.4)]:
+		main._add_visual_box(node, Vector3((span.x + span.y) * 0.5, y + 1.0, edge), Vector3(span.y - span.x, 0.08, 0.1), brass)
+		var post := span.x
+		while post <= span.y:
+			main._add_visual_box(node, Vector3(post, y + 0.5, edge), Vector3(0.06, 1.0, 0.06), brass)
+			post += 0.55
+	# The broken bay: a bent rail end hanging down.
+	var bent := main._add_visual_box(node, Vector3(20.45, y + 0.7, edge), Vector3(0.6, 0.07, 0.08), brass) as Node3D
+	bent.rotation.z = -0.9
+	for x: float in [16.5, 27.0]:
+		main._add_wall_candle(node, Vector3(x, y + 2.4, r.end.y - 0.45), 1.0)
+
+
+## The bell loft: jewel lancets north and south, sconces between them.
+func _dress_loft(room: Dictionary) -> void:
+	var r := _rect(room)
+	var y := _floor_y(room)
+	var node := _room_node("Loft dressing")
+	for x: float in [r.position.x + 3.0, r.end.x - 3.0]:
+		for side: float in [-1.0, 1.0]:
+			var z := r.get_center().y + side * (r.size.y * 0.5 - 0.03)
+			main._add_stained_glass_window(node, Vector3(x, y + 2.6, z), Vector2(1.8, 3.2))
+	for x: float in [r.get_center().x - 1.5, r.get_center().x + 1.5]:
+		for side: float in [-1.0, 1.0]:
+			main._add_wall_candle(node, Vector3(x, y + 2.8, r.get_center().y + side * (r.size.y * 0.5 - 0.45)), side)
+
+
+func _dress_service(room: Dictionary) -> void:
+	var r := _rect(room)
+	var y := _floor_y(room)
+	var node := _room_node("Service run dressing")
+	for z: float in [r.position.y + 3.0, r.end.y - 3.0]:
+		_lamp(node, Vector3(r.get_center().x, y + 2.6, z), Color("#e0b070"), 1.1, 5.5, 0.12)
