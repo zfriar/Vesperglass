@@ -4,7 +4,8 @@ extends RefCounted
 ## (specs/009-level-design.md, build step 2): floors, mezzanines, walls with
 ## doorways where linked rooms face each other, connectors across gaps, stairs
 ## between floor heights, the loft's oculus, and warm light in every room.
-## Gameplay (slice gates, relics) is layered on by later steps.
+## Gates: doorways whose link has a gate get a ward (a slice block registered in
+## main.hub_wards) that main.gd dissolves when the gate opens.
 
 const DOOR_WIDTH := 3.0
 const DOOR_HEIGHT := 3.4
@@ -19,8 +20,11 @@ const ALWAYS := Vector2(0.0, 8.0)  # w band of permanent architecture
 
 var main: Node3D
 var rooms: Dictionary
-# Door openings per room and side: room -> side -> Array[Vector2(along_min, along_max)]
+# Door openings per room and side: room -> side -> Array[Vector3(along_min, along_max, top_y)]
 var doors := {}
+# One entry per doorway: its link, orientation and position, for wards.
+var door_sites: Array = []
+const WARDED_GATES := ["seals_2", "heart", "orrery_solved"]
 
 
 func _init(owner: Node3D) -> void:
@@ -30,7 +34,7 @@ func _init(owner: Node3D) -> void:
 
 func build() -> void:
 	for link in PrologueHub.LINKS:
-		_plan_door(link["from"], link["to"])
+		_plan_door(link)
 	for name in rooms:
 		var room: Dictionary = rooms[name]
 		if room.get("built_by", "") == "existing":
@@ -44,6 +48,8 @@ func build() -> void:
 		_build_light(name, room)
 	for link in PrologueHub.LINKS:
 		_build_stair_for(link["from"], link["to"])
+	_build_wards()
+	_build_loft_climb(rooms["hall"], rooms["loft"])
 	_dress_chart_hall(rooms["hall"])
 	_hang_bell(rooms["loft"])
 
@@ -82,7 +88,9 @@ func _facing(a: Rect2, b: Rect2) -> Dictionary:
 	return {}
 
 
-func _plan_door(from: String, to: String) -> void:
+func _plan_door(link: Dictionary) -> void:
+	var from: String = link["from"]
+	var to: String = link["to"]
 	var a: Dictionary = rooms[from]
 	var b: Dictionary = rooms[to]
 	if a.get("mezzanine", false) or b.get("mezzanine", false):
@@ -92,29 +100,36 @@ func _plan_door(from: String, to: String) -> void:
 		return
 	var along: Vector2 = facing["along"]
 	var middle := (along.x + along.y) * 0.5
-	var opening := Vector2(middle - DOOR_WIDTH * 0.5, middle + DOOR_WIDTH * 0.5)
+	var low := minf(_floor_y(a), _floor_y(b))
+	var high := maxf(_floor_y(a), _floor_y(b))
+	# The opening runs from each room's own floor to door height above the higher floor.
+	var opening := Vector3(middle - DOOR_WIDTH * 0.5, middle + DOOR_WIDTH * 0.5, high + DOOR_HEIGHT)
 	for pair in [[from, facing["side_a"]], [to, facing["side_b"]]]:
 		if not doors.has(pair[0]):
 			doors[pair[0]] = {}
 		doors[pair[0]][pair[1]] = doors[pair[0]].get(pair[1], []) + [opening]
-	# A connector floor and side walls across any gap between the two doorways.
 	var gap: Vector2 = facing["gap"]
+	var east_west: bool = facing["side_a"] in ["east", "west"]
+	var across := (gap.x + gap.y) * 0.5
+	door_sites.append({"link": link, "east_west": east_west, "along": middle,
+		"across": across, "low": low, "top": high + DOOR_HEIGHT})
+	if a.get("built_by", "") == "existing" or b.get("built_by", "") == "existing":
+		return  # the existing builder makes its own passage
+	# A connector at the higher floor across any gap; stairs descend inside the lower room.
 	if gap.y - gap.x > 0.05:
-		var low := minf(_floor_y(a), _floor_y(b))
-		var across := (gap.x + gap.y) * 0.5
 		var depth := gap.y - gap.x
-		var east_west: bool = facing["side_a"] in ["east", "west"]
 		var floor_size := Vector3(depth, FLOOR_THICKNESS, DOOR_WIDTH + 0.2) if east_west \
 			else Vector3(DOOR_WIDTH + 0.2, FLOOR_THICKNESS, depth)
-		var floor_centre := Vector3(across, low - FLOOR_THICKNESS * 0.5, middle) if east_west \
-			else Vector3(middle, low - FLOOR_THICKNESS * 0.5, across)
+		var floor_centre := Vector3(across, high - FLOOR_THICKNESS * 0.5, middle) if east_west \
+			else Vector3(middle, high - FLOOR_THICKNESS * 0.5, across)
 		_solid("%s-%s passage floor" % [from, to], floor_centre, floor_size, main.FLOOR_COLOR, main.mosaic_texture)
+		var wall_height := high + DOOR_HEIGHT + 0.6 - low
 		for side: float in [-1.0, 1.0]:
 			var offset := side * (DOOR_WIDTH * 0.5 + WALL_THICKNESS * 0.5)
-			var wall_centre := Vector3(across, low + DOOR_HEIGHT * 0.5 + 0.3, middle + offset) if east_west \
-				else Vector3(middle + offset, low + DOOR_HEIGHT * 0.5 + 0.3, across)
-			var wall_size := Vector3(depth, DOOR_HEIGHT + 0.6 + absf(_floor_y(a) - _floor_y(b)), WALL_THICKNESS) if east_west \
-				else Vector3(WALL_THICKNESS, DOOR_HEIGHT + 0.6 + absf(_floor_y(a) - _floor_y(b)), depth)
+			var wall_centre := Vector3(across, low + wall_height * 0.5, middle + offset) if east_west \
+				else Vector3(middle + offset, low + wall_height * 0.5, across)
+			var wall_size := Vector3(depth, wall_height, WALL_THICKNESS) if east_west \
+				else Vector3(WALL_THICKNESS, wall_height, depth)
 			_solid("%s-%s passage wall" % [from, to], wall_centre, wall_size, main.KEEP_STONE_COLOR, main.saltstone_texture)
 
 
@@ -175,11 +190,11 @@ func _build_walls(name: String, room: Dictionary) -> void:
 		openings.sort_custom(func(p, q): return p.x < q.x)
 		var cursor: float = info["along"].x
 		var segments: Array = []
-		for opening in openings:
+		for opening: Vector3 in openings:
 			if opening.x > cursor:
 				segments.append([Vector2(cursor, opening.x), base, height])
-			# Lintel above the doorway.
-			segments.append([opening, base + DOOR_HEIGHT, height - DOOR_HEIGHT])
+			# Lintel above the doorway, if the wall reaches that high.
+			segments.append([Vector2(opening.x, opening.y), opening.z, base + height - opening.z])
 			cursor = opening.y
 		if info["along"].y > cursor:
 			segments.append([Vector2(cursor, info["along"].y), base, height])
@@ -225,41 +240,117 @@ func _build_stair_for(from: String, to: String) -> void:
 	if high.get("mezzanine", false):
 		_stair_beside_mezzanine(low, high)
 		return
-	if low.get("mezzanine", false) or high.get("walls", 5.0) <= 0.0 or high.has("oculus"):
-		return  # drops and the loft are reached by other means (later steps)
+	if low.get("mezzanine", false) or high.get("walls", 5.0) <= 0.0 or high.has("oculus") \
+			or low.get("content", "") == "existing" or high.get("content", "") == "existing":
+		return  # drops, the loft climb and existing rooms are handled elsewhere
 	var facing := _facing(_rect(low), _rect(high))
 	if facing.is_empty():
 		return
-	# Steps inside the lower room, climbing toward the doorway into the higher one.
+	# Inside the lower room, descending from its doorway edge.
 	var along: Vector2 = facing["along"]
 	var middle := (along.x + along.y) * 0.5
-	var steps := ceili(absf(rise) / STEP_RISE)
-	var edge: float = facing["gap"].x
+	var edge: float = facing["gap"].x if facing["side_a"] in ["east", "north"] else facing["gap"].y
 	var inward := -1.0 if facing["side_a"] in ["east", "north"] else 1.0
-	for i in steps:
-		var top := _floor_y(low) + absf(rise) * float(steps - i) / steps
-		var distance := (i + 0.5) * STEP_RUN
-		var east_west: bool = facing["side_a"] in ["east", "west"]
-		var across: float = edge + inward * distance
-		var height := top - _floor_y(low)
-		var centre := Vector3(across, _floor_y(low) + height * 0.5, middle) if east_west \
-			else Vector3(middle, _floor_y(low) + height * 0.5, across)
-		var size := Vector3(STEP_RUN, height, DOOR_WIDTH) if east_west else Vector3(DOOR_WIDTH, height, STEP_RUN)
-		_solid("stair step", centre, size, main.PLATFORM_COLOR, main.saltstone_texture)
+	var length := ceilf(absf(rise) / STEP_RISE) * STEP_RUN
+	var east_west: bool = facing["side_a"] in ["east", "west"]
+	var head := Vector3(edge, _floor_y(high), middle) if east_west else Vector3(middle, _floor_y(high), edge)
+	var foot := Vector3(edge + inward * length, _floor_y(low), middle) if east_west \
+		else Vector3(middle, _floor_y(low), edge + inward * length)
+	_stairs(foot, head, DOOR_WIDTH)
 
 
 func _stair_beside_mezzanine(low: Dictionary, high: Dictionary) -> void:
-	# Along the mezzanine's inner long edge, climbing toward its east end.
+	# Along the mezzanine's inner long edge, climbing to its east end.
 	var r := _rect(high)
 	var inner_z := r.position.y - STAIR_WIDTH * 0.5 if r.get_center().y > _rect(low).get_center().y \
 		else r.end.y + STAIR_WIDTH * 0.5
 	var rise := _floor_y(high) - _floor_y(low)
-	var steps := ceili(rise / STEP_RISE)
+	var length := ceilf(rise / STEP_RISE) * STEP_RUN
+	_stairs(Vector3(r.end.x - length, _floor_y(low), inner_z), Vector3(r.end.x, _floor_y(high), inner_z), STAIR_WIDTH)
+
+
+# A flight of visual steps from foot to head (floor points on the centreline),
+# walked on a hidden ramp: CharacterBody3D does not climb risers by itself.
+func _stairs(foot: Vector3, head: Vector3, width: float) -> void:
+	var flight := StaticBody3D.new()
+	flight.name = "Stair flight"
+	main.add_child(flight)
+	var run := Vector3(head.x - foot.x, 0.0, head.z - foot.z)
+	var rise := head.y - foot.y
+	var steps := maxi(1, ceili(absf(rise) / STEP_RISE))
+	var stone: Material = main._make_material(main.PLATFORM_COLOR, 1.0, true, main.saltstone_texture)
 	for i in steps:
-		var top := _floor_y(low) + rise * float(i + 1) / (steps + 1)
-		var x := r.end.x - (steps - i) * STEP_RUN + STEP_RUN * 0.5
-		_solid("stair step", Vector3(x, _floor_y(low) + (top - _floor_y(low)) * 0.5, inner_z),
-			Vector3(STEP_RUN, top - _floor_y(low), STAIR_WIDTH), main.PLATFORM_COLOR, main.saltstone_texture)
+		var t0 := float(i) / steps
+		var t1 := float(i + 1) / steps
+		var top := foot.y + rise * t1
+		var bottom := minf(foot.y, head.y)
+		var centre_flat := foot + run * (t0 + t1) * 0.5
+		var tread := run.length() / steps
+		var size := Vector3(tread, top - bottom, width) if absf(run.x) > absf(run.z) \
+			else Vector3(width, top - bottom, tread)
+		main._add_visual_box(flight, Vector3(centre_flat.x, bottom + (top - bottom) * 0.5, centre_flat.z), size, stone)
+	# Ramp collider whose top surface runs from the foot to the head of the flight.
+	var direction := (head - foot).normalized()
+	var z_axis := direction.cross(Vector3.UP).normalized()
+	var y_axis := z_axis.cross(direction).normalized()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3((head - foot).length() + 0.2, 0.3, width)
+	shape.shape = box
+	shape.transform = Transform3D(Basis(direction, y_axis, z_axis), (foot + head) * 0.5 - y_axis * 0.15)
+	flight.add_child(shape)
+
+
+# --- gates and the climb to the Bell ---------------------------------------------
+
+func _build_wards() -> void:
+	for site in door_sites:
+		var gate: String = site["link"].get("gate", "")
+		if not gate in WARDED_GATES:
+			continue
+		var tall: float = site["top"] - site["low"]
+		var centre := Vector3(site["across"], site["low"] + tall * 0.5, site["along"]) if site["east_west"] \
+			else Vector3(site["along"], site["low"] + tall * 0.5, site["across"])
+		var size := Vector3(0.35, tall, DOOR_WIDTH) if site["east_west"] else Vector3(DOOR_WIDTH, tall, 0.35)
+		var ward: SliceBlock = main._add_block("Ward: %s-%s (%s)" % [site["link"]["from"], site["link"]["to"], gate],
+			centre, size, ALWAYS.x, ALWAYS.y, Color("#4fb8b4"), null)
+		_seam_look(ward)
+		main.hub_wards.append({"gate": gate, "block": ward, "open": false})
+
+
+# A ward is a seam held shut, not a slab: translucent, faintly luminous, the
+# room beyond still visible through it. Collision is unchanged.
+func _seam_look(ward: SliceBlock) -> void:
+	var seam := StandardMaterial3D.new()
+	seam.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	seam.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	seam.cull_mode = BaseMaterial3D.CULL_DISABLED
+	seam.albedo_color = Color("#5fd3d0", 0.2)
+	for child in ward.find_children("*", "MeshInstance3D", true, false):
+		if (child as MeshInstance3D).material_override is StandardMaterial3D:
+			(child as MeshInstance3D).material_override = seam
+			(child as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+# From the balcony, three slice steps spiral up around the Bell's skirt and
+# through the oculus. Each pair shares a narrow band of w, so the climb is read
+# and shifted one step at a time (the gallery's lesson, now with height).
+const LOFT_CLIMB := [
+	# All inside the oculus opening (x 19.5..25.5, z -3..3), so every jump has
+	# open air above it; clear of the Bell's skirt (radius 1.9 about x 22.5, z 0).
+	{"centre": Vector3(21.0, 4.4, 2.0), "w": Vector2(2.9, 5.4)},
+	{"centre": Vector3(20.4, 5.5, -1.2), "w": Vector2(4.6, 6.9)},
+	{"centre": Vector3(23.3, 6.6, -2.0), "w": Vector2(3.0, 5.2)},
+]
+
+
+func _build_loft_climb(_hall: Dictionary, _loft: Dictionary) -> void:
+	var tints := [main.PLATFORM_COLOR, main.PHASE_COLOR, main.PLATFORM_COLOR]
+	for i in LOFT_CLIMB.size():
+		var step: Dictionary = LOFT_CLIMB[i]
+		var band: Vector2 = step["w"]
+		main._add_block("Bell climb step %d" % (i + 1), step["centre"], Vector3(1.8, 0.4, 1.6),
+			band.x, band.y, tints[i], main.saltstone_texture)
 
 
 # --- the Chart Hall: the Keep's identity ---------------------------------------

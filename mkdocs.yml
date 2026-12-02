@@ -39,6 +39,7 @@ nav:
       - Overview: guides/README.md
       - Prove a route: guides/prove-a-route.md
       - Ship a look change: guides/ship-a-look-change.md
+      - Add a room to the hub: guides/add-a-hub-room.md
   - Decisions (ADRs):
       - Overview: adr/README.md
       - "0001 Spec-driven, elephant/goldfish": adr/0001-spec-driven-elephant-goldfish.md
@@ -47,6 +48,7 @@ nav:
       - "0004 Master limiter": adr/0004-master-limiter.md
       - "0005 Prologue hub": adr/0005-prologue-hub.md
       - "0006 Level graph as data": adr/0006-level-graph-as-data.md
+      - "0007 Orrery return fold": adr/0007-orrery-return-fold.md
       - Template: adr/0000-template.md
   - Learning track:
       - Lessons: prototype/cpp-console/LEARNING.md

@@ -12,5 +12,6 @@ changed mind is a new record that supersedes the old one.
 | [0004](0004-master-limiter.md) | A hard limiter on the master bus | accepted |
 | [0005](0005-prologue-hub.md) | Rebuild the Prologue as a compact hub; the Orrery is required | accepted |
 | [0006](0006-level-graph-as-data.md) | Author levels as room graphs in data, proven before geometry | accepted |
+| [0007](0007-orrery-return-fold.md) | The awakened Orrery opens a return fold to the balcony | accepted |
 
 Template: copy [0000-template.md](0000-template.md).

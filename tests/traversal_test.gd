@@ -50,12 +50,12 @@ func _run() -> void:
 
 # --- Scenes and invariants ---------------------------------------------------
 
-func _load_prologue() -> void:
+func _load_prologue(scene_path := "res://main.tscn") -> void:
 	if demo != null:
 		_release_all()
 		demo.queue_free()
 		await process_frame
-	demo = (load("res://main.tscn") as PackedScene).instantiate()
+	demo = (load(scene_path) as PackedScene).instantiate()
 	root.add_child(demo)
 	await process_frame
 	await _frames(5)
@@ -262,26 +262,36 @@ func _check_route_geometry() -> void:
 func _test_orrery_wing() -> void:
 	await _load_prologue()
 	var start := frames
+	if not await _orrery_wing_route():
+		return
+	_log_time("Orrery Wing total (bot, no hesitation)", start)
+	_check(overlap_violations == 0, "TRV-6 violations during the wing: %d" % overlap_violations)
+
+
+## From west of the gallery partition (low w) through the annex and the wing to
+## all five lecterns read. Shared by the corridor and hub routes.
+func _orrery_wing_route(prefix := "") -> bool:
+	var start := frames
 	# From the gallery spawn into the Parallax Annex.
-	if not await _walk_to(Vector3(4.7, 0, 4.2), "to annex door"): return
-	if not await _walk_to(Vector3(4.7, 0, 8.0), "into annex vestibule"): return
-	_log_time("gallery -> Parallax Annex", start)
+	if not await _walk_to(Vector3(4.7, 0, 4.2), "to annex door"): return false
+	if not await _walk_to(Vector3(4.7, 0, 8.0), "into annex vestibule"): return false
+	_log_time(prefix + "gallery -> Parallax Annex", start)
 	var wing_start := frames
 	# Tide step A (w 0.35..2.7), B (3.0..5.3), dais (5.6..8.0): stand in the overlaps.
-	if not await _jump_to(Vector3(4.7, 0.6, 10.8), "onto tide step A"): return
-	if not await _shift_to(2.85, "step A/B overlap"): return
-	if not await _jump_to(Vector3(4.7, 1.5, 13.9), "onto tide step B"): return
-	if not await _shift_to(5.45, "step B/dais overlap"): return
-	if not await _jump_to(Vector3(4.7, 2.1, 17.0), "onto observatory dais"): return
-	if not await _shift_to(6.8, "dais checkpoint slice"): return
+	if not await _jump_to(Vector3(4.7, 0.6, 10.8), "onto tide step A"): return false
+	if not await _shift_to(2.85, "step A/B overlap"): return false
+	if not await _jump_to(Vector3(4.7, 1.5, 13.9), "onto tide step B"): return false
+	if not await _shift_to(5.45, "step B/dais overlap"): return false
+	if not await _jump_to(Vector3(4.7, 2.1, 17.0), "onto observatory dais"): return false
+	if not await _shift_to(6.8, "dais checkpoint slice"): return false
 	await _walk_to(Vector3(4.7, 2.1, 18.6), "dais edge")
 
 	# Crossing 1: the tide stone drifts through w. Wait until it is solid here, jump,
 	# then ride it by following its band until it overlaps island one's band.
 	var stone: SliceBlock = _block("Tidal stepping stone")
 	if not await _wait_for(func(): return stone.w_intersects(demo.current_w, 0.2), 12.0,
-		"tide stone to drift into the dais slice"): return
-	if not await _jump_to(Vector3(4.7, 2.1, 23.4), "onto tide stone"): return
+		"tide stone to drift into the dais slice"): return false
+	if not await _jump_to(Vector3(4.7, 2.1, 23.4), "onto tide stone"): return false
 	var ride := 0
 	while ride < int(14.0 / STEP):
 		var band := Vector2(stone.w_min, stone.w_max)
@@ -293,14 +303,14 @@ func _test_orrery_wing() -> void:
 		await _frames(1)
 		ride += 1
 		if not _check(demo.player.global_position.y > 1.5, "TRV-2 fell off the tide stone while following it"):
-			return
+			return false
 	_release_all()
-	if not await _shift_to(maxf(stone.w_min, 0.4) + 0.2, "stone/island one overlap", 0.08): return
-	if not await _jump_to(Vector3(4.7, 2.1, 29.0), "onto island one"): return
-	if not await _shift_to(0.5, "span one rests against island one"): return
+	if not await _shift_to(maxf(stone.w_min, 0.4) + 0.2, "stone/island one overlap", 0.08): return false
+	if not await _jump_to(Vector3(4.7, 2.1, 29.0), "onto island one"): return false
+	if not await _shift_to(0.5, "span one rests against island one"): return false
 
 	# Crossing 2: slanted span one slides +z as w rises; ride it to island two.
-	if not await _walk_to(Vector3(4.7, 2.1, 34.6), "onto slanted span one"): return
+	if not await _walk_to(Vector3(4.7, 2.1, 34.6), "onto slanted span one"): return false
 	var span_one: SliceBlock = _block("Slanted span one")
 	var z_before := _position().z
 	# AUD-4: the span grinds while it slides under Sera, and falls silent when it stops.
@@ -309,7 +319,7 @@ func _test_orrery_wing() -> void:
 	frame_probe = func():
 		if demo.audio._grind.playing:
 			loudest[0] = maxf(loudest[0], demo.audio._grind.volume_db)
-	if not await _shift_to(5.85, "ride span one up in w"): return
+	if not await _shift_to(5.85, "ride span one up in w"): return false
 	frame_probe = Callable()
 	await _frames(5)
 	_check(loudest[0] > -30.0, "AUD-4 grind should be loud while riding span one (peak %.1f dB)" % loudest[0])
@@ -317,33 +327,32 @@ func _test_orrery_wing() -> void:
 	demo.audio.enabled = false
 	_check(_position().z > z_before + 6.0 and _stand_check(2.1, "TRV-5 riding span one"),
 		"TRV-5 span one should carry Sera about 6.8 m (moved %.2f)" % (_position().z - z_before))
-	if not await _walk_to(Vector3(4.7, 2.1, 45.4), "onto island two"): return
+	if not await _walk_to(Vector3(4.7, 2.1, 45.4), "onto island two"): return false
 	_stand_check(2.1, "island two")
 
 	# Crossing 3: span two leans the other way; meet it high, ride it down.
-	if not await _shift_to(7.4, "span two rests against island two"): return
-	if not await _walk_to(Vector3(4.7, 2.1, 48.9), "onto slanted span two"): return
+	if not await _shift_to(7.4, "span two rests against island two"): return false
+	if not await _walk_to(Vector3(4.7, 2.1, 48.9), "onto slanted span two"): return false
 	z_before = _position().z
-	if not await _shift_to(1.45, "ride span two down in w"): return
+	if not await _shift_to(1.45, "ride span two down in w"): return false
 	_check(_position().z > z_before + 5.5 and _stand_check(2.1, "TRV-5 riding span two"),
 		"TRV-5 span two should carry Sera about 6 m (moved %.2f)" % (_position().z - z_before))
-	if not await _walk_to(Vector3(4.7, 2.1, 59.0), "into the orrery chamber"): return
-	_log_time("Parallax Annex -> Orrery chamber", wing_start)
+	if not await _walk_to(Vector3(4.7, 2.1, 59.0), "into the orrery chamber"): return false
+	_log_time(prefix + "Parallax Annex -> Orrery chamber", wing_start)
 
 	# The five lecterns: approach each, press F to read, F again to close.
 	var read_start := frames
 	for lectern in demo.get_tree().get_nodes_in_group("record_lectern"):
 		var spot: Vector3 = (lectern as Node3D).global_position
 		var approach := spot + (Vector3(4.7, spot.y, 64.5) - spot).normalized() * 1.3
-		if not await _walk_to(approach, "to lectern %s" % spot, 0.2): return
+		if not await _walk_to(approach, "to lectern %s" % spot, 0.2): return false
 		await _tap(KEY_F)
 		await _frames(30)
 		await _tap(KEY_F)
 	_check(demo.records_read.size() == demo.ORRERY_RECORDS.size() and demo.orrery_awakened,
 		"TRV-2 all five records should be read and the orrery awakened (read %d)" % demo.records_read.size())
-	_log_time("five lecterns", read_start)
-	_log_time("Orrery Wing total (bot, no hesitation)", start)
-	_check(overlap_violations == 0, "TRV-6 violations during the wing: %d" % overlap_violations)
+	_log_time(prefix + "five lecterns", read_start)
+	return true
 
 
 func _wait_for(condition: Callable, timeout: float, label: String) -> bool:
@@ -587,3 +596,125 @@ func _test_player_audio() -> void:
 	demo = null
 	for i in 10:
 		await process_frame
+
+
+# --- The Prologue hub (spec: LD-7, TRV-1 on the new layout) ---------------------
+
+func _test_hub_critical_path() -> void:
+	await _load_prologue("res://prologue_hub.tscn")
+	var start := frames
+	# Calibration and the gallery seal, as in the corridor.
+	if not await _jump_to(Vector3(5.8, 0.95, 0.0), "hub: onto slice stair A"): return
+	if not await _shift_to(2.5, "hub: stair A take-off slice"): return
+	if not await _walk_to(Vector3(5.4, 0.95, 0.0), "hub: stair A run-up", 0.1): return
+	if not await _jump_to(Vector3(9.4, 2.1, 0.0), "hub: calibration jump onto stair B", 4.5): return
+	if not await _shift_to(4.5, "hub: seal slice"): return
+	if not await _walk_to(Vector3(10.2, 2.1, 0.0), "hub: gallery seal", 0.3): return
+	await _frames(5)
+	_check(demo.seals_collected == 1, "LD-7 hub: gallery seal should be collected")
+	_log_time("hub: calibration + gallery seal", start)
+
+	# The Orrery is required: back west of the partition, down to the low slices.
+	var wing_start := frames
+	if not await _walk_to(Vector3(9.4, 2.1, 2.6), "hub: stair B north edge", 0.3): return
+	if not await _walk_to(Vector3(9.4, 0.0, 4.2), "hub: down to the gallery floor"): return
+	if not await _walk_to(Vector3(4.7, 0.0, 4.2), "hub: west past the ghosted partition"): return
+	if not await _shift_to(0.5, "hub: the gallery's low slice"): return
+	if not await _orrery_wing_route("hub: "): return
+	# The awakened Orrery folds the wing back onto the Keep.
+	# Walk into the fold until it carries Sera to the balcony.
+	for i in int(8.0 / STEP):
+		if _position().distance_to(demo.HUB_RETURN_LANDING) < 1.5:
+			break
+		_face(demo.hub_return_fold)
+		_key(KEY_W, true)
+		await _frames(1)
+	_release_all()
+	await _frames(5)
+	_check(_position().distance_to(demo.HUB_RETURN_LANDING) < 1.0,
+		"LD-2 hub: the return fold should set Sera on the balcony (at %s)" % _position())
+	_log_time("hub: Orrery Wing and return fold", wing_start)
+
+	# Up the slice spiral around the Bell into the loft, then the Bell's Throat.
+	var bell_start := frames
+	var climb: Array = HubBuilder.LOFT_CLIMB
+	if not await _shift_to(4.5, "hub: first climb step's slice"): return
+	if not await _walk_to(Vector3(21.0, 3.5, 6.0), "hub: balcony edge"): return
+	if not await _jump_to(climb[0]["centre"] + Vector3(0.0, 0.2, 0.0), "hub: climb step 1"): return
+	if not await _shift_to(5.1, "hub: steps 1/2 shared slice"): return
+	if not await _jump_to(climb[1]["centre"] + Vector3(0.0, 0.2, 0.0), "hub: climb step 2"): return
+	if not await _shift_to(4.9, "hub: steps 2/3 shared slice"): return
+	if not await _jump_to(climb[2]["centre"] + Vector3(0.0, 0.2, 0.0), "hub: climb step 3"): return
+	if not await _jump_to(Vector3(23.3, 8.0, -4.0), "hub: into the loft"): return
+	if not await _shift_to(2.5, "hub: the Bell's Throat's small slice"): return
+	var dome: Vector3 = demo.dome_center
+	# Around the oculus rim, not across it.
+	if not await _walk_to(Vector3(27.6, 8.0, -4.0), "hub: loft south-east, clear of the oculus"): return
+	if not await _walk_to(Vector3(27.6, 8.0, 0.6), "hub: loft east rim"): return
+	if not await _walk_to(Vector3(dome.x, dome.y + 2.6, dome.z), "hub: climb the Bell's Throat", 0.35, 8.0): return
+	if not await _shift_to(4.0, "hub: the Bell's centre slice"): return
+	await _frames(20)
+	_check(demo.seals_collected == 2, "LD-7 hub: the Bell's seal should be collected (seals %d)" % demo.seals_collected)
+	_log_time("hub: loft climb + Bell's seal", bell_start)
+
+	# Down through the oculus (one way), into the vault for the Heart.
+	var vault_start := frames
+	if not await _walk_to(Vector3(24.6, 8.0, -2.4), "hub: off the Bell's Throat to the oculus rim", 0.3, 8.0): return
+	if not await _wait_for(func(): return demo.player.is_on_floor() and _position().y < 0.5, 4.0,
+		"hub: landing in the Chart Hall"): return
+	if not await _walk_to(Vector3(33.0, 0.0, 0.0), "hub: through the dissolved vault ward"): return
+	if not await _shift_to(4.5, "hub: the Heart's slice"): return
+	if not await _walk_to(Vector3(34.0, 0.0, 0.0), "hub: at the Heart", 0.25): return
+	await _frames(10)
+	_check(demo.heart_stolen, "LD-7 hub: the Folded Heart should be taken")
+	_log_time("hub: oculus drop + Heart", vault_start)
+
+	# Out through the Heart-opened service door, down to the tide engine and the sea gate.
+	var exit_start := frames
+	if not await _walk_to(Vector3(34.0, 0.0, -4.8), "hub: service door"): return
+	if not await _walk_to(Vector3(34.0, -1.2, -13.75), "hub: down the service run", 0.3): return
+	if not await _walk_to(Vector3(26.5, -2.5, -13.75), "hub: through the Orrery-opened door into the tide engine", 0.4): return
+	if not await _walk_to(Vector3(22.5, -2.5, -22.0), "hub: to the sea gate door", 0.4): return
+	if not await _shift_to(7.2, "hub: the extraction slice"): return
+	for i in int(6.0 / STEP):
+		if demo.won:
+			break
+		_face(demo.exit_position)
+		_key(KEY_W, true)
+		await _frames(1)
+	_release_all()
+	await _frames(10)
+	_check(demo.won, "LD-7 hub: extraction should complete the Prologue (relics %d, heart %s, seals %d, w %.2f, at %s)"
+		% [demo.relics_collected, demo.heart_stolen, demo.seals_collected, demo.current_w, _position()])
+	_log_time("hub: service run + extraction", exit_start)
+	_log_time("hub: critical path total (bot)", start)
+	_check(overlap_violations == 0, "TRV-6 violations on the hub path: %d" % overlap_violations)
+
+
+## LD-2: the wards really gate. Sera is placed in the Chart Hall (setup only);
+## walking into each warded doorway fails until its gate opens, then succeeds.
+func _test_hub_wards_hold_until_their_gates() -> void:
+	await _load_prologue("res://prologue_hub.tscn")
+	demo.player.global_position = Vector3(26.0, 0.05, 0.0)
+	await _shift_to(4.5, "hub wards: a neutral slice")
+	await _frames(10)
+	var cases := [
+		["seals_2", Vector3(33.0, 0.0, 0.0), func(): demo.seals_collected = 2],
+		["orrery_solved", Vector3(22.5, -2.5, -12.5), func(): demo.orrery_awakened = true],
+	]
+	for case in cases:
+		var gate: String = case[0]
+		var beyond: Vector3 = case[1]
+		var home := _position()
+		for i in int(2.5 / STEP):
+			_face(beyond)
+			_key(KEY_W, true)
+			await _frames(1)
+		_release_all()
+		await _frames(3)
+		_check(_flat_distance(beyond) > 1.5, "LD-2 the %s ward should block the doorway (reached %s)" % [gate, _position()])
+		(case[2] as Callable).call()
+		await _frames(3)
+		_check(await _walk_to(beyond, "LD-2 through the opened %s ward" % gate, 0.4), "LD-2 %s ward should open" % gate)
+		# Back to the hall for the next case.
+		await _walk_to(home, "back into the hall", 0.5)

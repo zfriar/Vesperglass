@@ -40,6 +40,8 @@ const VIEWPOINTS := [
 		"eye": Vector3(12.0, 1.7, 0.0), "look": Vector3(26.0, 1.6, 0.0), "w": 4.5},
 	{"name": "hub_hall", "scene": "res://prologue_hub.tscn",
 		"eye": Vector3(16.2, 1.7, -6.8), "look": Vector3(26.0, 5.2, 4.0), "w": 4.5},
+	{"name": "hub_bell_climb", "scene": "res://prologue_hub.tscn",
+		"eye": Vector3(16.4, 5.1, 7.0), "look": Vector3(22.0, 6.2, 0.0), "w": 4.5},
 	{"name": "hub_oculus", "scene": "res://prologue_hub.tscn",
 		"eye": Vector3(16.6, 9.7, -6.6), "look": Vector3(22.5, 8.6, 0.0), "w": 4.5},
 	{"name": "hub_tide_engine", "scene": "res://prologue_hub.tscn",

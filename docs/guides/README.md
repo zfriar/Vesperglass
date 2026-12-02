@@ -8,4 +8,4 @@ it, move on. Each one links its spec and ADR.
 | --- | --- |
 | [Prove a route with the traversal bots](prove-a-route.md) | Any new or changed walkable route |
 | [Ship a change to the look](ship-a-look-change.md) | Lighting, materials, art, HUD visuals |
-| Add a room to the hub | When the hub builder lands (spec 009, build step 2) |
+| [Add a room to the hub](add-a-hub-room.md) | New rooms, doors, gates and stairs in the Prologue hub |

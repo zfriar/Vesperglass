@@ -16,3 +16,5 @@ grep -ohE '\]\((assets/[^)#]+)\)' .docs-src/*.md | sed -E 's/^\]\(|\)$//g' | sor
   while read -r asset; do mkdir -p ".docs-src/$(dirname "$asset")"; cp "$asset" ".docs-src/$asset"; done
 # index.md is the README: its links to README.md must point at index.md.
 sed -i 's/(README\.md)/(index.md)/g; s#(docs/#(#g' .docs-src/index.md
+# Specs link to docs/adr and docs/guides as on GitHub; the site has them at the top.
+sed -i 's#(\.\./docs/#(../#g' .docs-src/specs/*.md

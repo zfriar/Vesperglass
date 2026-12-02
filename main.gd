@@ -364,6 +364,13 @@ var character_motion_clock := 0.0
 var character_gait_weight := 0.0
 
 var exit_position := Vector3(30.5, 1.5, 0.0)
+# The Bell's Throat (a hypersphere): its centre moves with the Prologue layout.
+var dome_center := DOME_CENTER
+# Hub layout: doorway wards dissolved by gates, and the Orrery's return fold.
+var hub_wards: Array = []
+var hub_return_fold := Vector3.INF
+var hub_return_visual: Node3D
+const HUB_RETURN_LANDING := Vector3(21.5, 3.5, 6.9)
 var exit_active_visual: Node3D
 var exit_ghost_visual: Node3D
 
@@ -457,6 +464,8 @@ func _physics_process(delta: float) -> void:
 		return
 	_update_saltbreak_checkpoint()
 	_update_wing_checkpoint()
+	if prologue_layout == "hub":
+		_update_hub()
 	_story_tick(delta)
 	_update_seam_echo(delta)
 	_update_seam_echo_pickup()
@@ -1288,6 +1297,66 @@ func _build_prologue_hub() -> void:
 	_build_parallax_annex()
 	_build_orrery_wing()
 	_add_map_station(Vector3(2.0, 0.0, 3.8))
+	# The Bell's Throat sits in the loft beside the Bell; its seal crowns the sphere.
+	dome_center = Vector3(26.8, 8.0, 4.4)
+	_add_dome()
+	_add_relic("Hypersphere resonance seal", dome_center + Vector3(0.0, 3.75, 0.0), 3.7, 4.3, false, "seal")
+	_add_relic("The Folded Heart", Vector3(34.0, 1.1, 0.0), 4.2, 4.8, false, "heart")
+	exit_position = Vector3(22.5, -1.0, -28.6)
+	_add_extraction_portal()
+	# Once awakened, the Orrery folds the wing back onto the Keep beneath itself.
+	hub_return_fold = Vector3(4.7, 2.1, 64.5)
+	hub_return_visual = _make_portal_visual(Color("#c9a04a"), 0.85)
+	hub_return_visual.position = hub_return_fold
+	hub_return_visual.visible = false
+	add_child(hub_return_visual)
+
+
+func _hub_gate_open(gate: String) -> bool:
+	match gate:
+		"seals_2":
+			return seals_collected >= 2
+		"heart":
+			return heart_stolen
+		"orrery_solved":
+			return orrery_awakened
+	return true
+
+
+const HUB_WARD_NOTICES := {
+	"seals_2": "Both seals answer. The vault's ward thins to nothing.",
+	"heart": "The Heart beats once in your hand. Somewhere below, a tide door unlatches.",
+	"orrery_solved": "The tide engine wakes. Its wards draw back like a held breath.",
+}
+
+
+func _update_hub() -> void:
+	for ward in hub_wards:
+		if ward["open"] or not _hub_gate_open(ward["gate"]):
+			continue
+		ward["open"] = true
+		var block: SliceBlock = ward["block"]
+		# A ward never returns: move its band out of reach so it stays a ghost, then hide it.
+		block.base_w_min = -20.0
+		block.base_w_max = -19.0
+		block.w_min = -20.0
+		block.w_max = -19.0
+		block.update_slice(current_w, PLAYER_W_HALF_WIDTH)
+		block.visible = false
+		if audio != null:
+			audio.play("chime_checkpoint", -6.0)
+		_show_notice(HUB_WARD_NOTICES.get(ward["gate"], "A ward opens."))
+	if hub_return_visual != null:
+		hub_return_visual.visible = orrery_awakened
+	if orrery_awakened and hub_return_fold != Vector3.INF:
+		var offset := player.global_position - hub_return_fold
+		if Vector2(offset.x, offset.z).length() < 1.1 and absf(offset.y) < 1.5:
+			player.global_position = HUB_RETURN_LANDING
+			player.velocity = Vector3.ZERO
+			camera_yaw = 0.0  # facing south (-z), across the hall to the Bell
+			if audio != null:
+				audio.play("chime_seal", -4.0)
+			_show_notice("The Orrery folds the wing back onto the Keep. You stand above the Chart Hall.")
 
 
 # Shared by both Prologue layouts: the gallery where Sera learns to read a slice.
@@ -4260,7 +4329,7 @@ func _add_heart_pedestal(position_3d: Vector3) -> void:
 func _add_dome() -> void:
 	dome_body = StaticBody3D.new()
 	dome_body.name = "Hypersphere cross-section"
-	dome_body.position = DOME_CENTER
+	dome_body.position = dome_center
 	add_child(dome_body)
 
 	var shell_material := StandardMaterial3D.new()
@@ -4305,7 +4374,7 @@ func _add_dome() -> void:
 
 	var cradle := Node3D.new()
 	cradle.name = "Bell's Throat glass cradle"
-	cradle.position = DOME_CENTER
+	cradle.position = dome_center
 	cradle.add_to_group("hypersphere_architecture")
 	add_child(cradle)
 	var stone_material := _make_material(Color("#46545a"), 1.0, true, saltstone_texture)
@@ -6246,6 +6315,7 @@ func _check_level_hints() -> void:
 	if (
 		campaign_stage == "prologue"
 		and seals_collected >= 2
+		and prologue_layout == "corridor"
 		and player.global_position.x >= 24.0
 		and current_w >= 6.35
 		and not seen_dome_revelation
@@ -6256,6 +6326,8 @@ func _check_level_hints() -> void:
 			+ "second line names Sera: \"You have walked here before.\""
 		)
 		_show_notice(revelation)
+		return
+	if prologue_layout != "corridor":
 		return
 	if player.global_position.x > 13.0 and not seen_vault_hint:
 		seen_vault_hint = true

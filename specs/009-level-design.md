@@ -23,13 +23,13 @@ feel) in [000](000-vision.md). Run the `grill-me` skill on the plan before build
 
 | ID | Requirement | Evidence | Status |
 | --- | --- | --- | --- |
-| LD-1 | Each chapter's walkable space is a graph with loops, not a line: at least two cycles, and at least one point with three or more exits. | the authored room table (rooms + connections, build step 1), checked by a test; a surface-level graph from blocks was tried and rejected because a floor and the stairs on it form trivial "loops" (the straight Prologue scored 11) | proposed |
-| LD-2 | Progression reopens space: every chapter has a shortcut or gate opened from the far side, and at least one earlier room changes meaning once a later 4D idea is learned (for example, a ghost bridge you could not read becomes your way back). | traversal bot routes before/after the unlock | proposed |
-| LD-3 | Landmarks orient the player: the Bell tower, the Orrery dome and the extraction fold are each visible from at least three rooms, and every room shows at least one of them through a window or opening. | capture viewpoints + visibility rays | proposed |
+| LD-1 | Each chapter's walkable space is a graph with loops, not a line: at least two cycles, and at least one point with three or more exits. | the authored room table (rooms + connections, build step 1), checked by a test; a surface-level graph from blocks was tried and rejected because a floor and the stairs on it form trivial "loops" (the straight Prologue scored 11) | verified on paper (`tests/level_graph_test.gd`: 2 loops, 5-exit Chart Hall) |
+| LD-2 | Progression reopens space: every chapter has a shortcut or gate opened from the far side, and at least one earlier room changes meaning once a later 4D idea is learned (for example, a ghost bridge you could not read becomes your way back). | traversal bot routes before/after the unlock | verified (hub bot: wards open on seals, Heart and Orrery; ward test blocks before each gate, mutation-checked) |
+| LD-3 | Landmarks orient the player: the Bell tower, the Orrery dome and the extraction fold are each visible from at least three rooms, and every room shows at least one of them through a window or opening. | capture viewpoints + visibility rays | partial: the Bell is seen through the oculus from the hall and the gallery doorway (captures); visibility rays still to do |
 | LD-4 | The Keep reads as a real building with history: each room has a fiction purpose (chart hall, tide-engine gallery, bell loft, archive, quarters) with props that say so, built from the mood-board palette (saltstone, slate, worn brass, jewel glass, warm lantern pools, teal ghosts). | review against `assets/moodboard.png` and `ART_DIRECTION.md`; contact sheets | proposed |
-| LD-5 | Verticality: every chapter uses at least three floor heights, and at least one 4D puzzle uses height (a slice that is a floor in one `w` and a ceiling in another). | geometry audit | proposed |
+| LD-5 | Verticality: every chapter uses at least three floor heights, and at least one 4D puzzle uses height (a slice that is a floor in one `w` and a ceiling in another). | geometry audit | verified on paper (8 floor heights) and in the hub geometry |
 | LD-6 | 4D ideas are taught in space, not text: each new idea (slice, drift, shear, hypersphere, rotation, projection) is introduced in a safe room where failing costs nothing, then tested, then combined. | playtest notes; first-shift-within-60-s bot | proposed |
-| LD-7 | Every new route stays proven completable and trap-free by the traversal bots (TRV-1..8 extended to new routes). | `tests/traversal_test.gd` | proposed |
+| LD-7 | Every new route stays proven completable and trap-free by the traversal bots (TRV-1..8 extended to new routes). | `tests/traversal_test.gd` | partial: the hub critical path is proven by inputs (45 s bot, no solid inside the player); sweep and fall cases still run on the corridor only |
 | LD-8 | The opening reaches a first player-made shift within 60 s, with no text block over two lines before it; the control list is on demand, not permanent. | bot + capture | proposed |
 
 ## Approach
@@ -113,10 +113,12 @@ hall balcony), the sea-gate glow (tide-engine arches, vault grilles).
 1. **Done:** the hub's room graph as data (`levels/prologue_hub.gd`), proven by
    `tests/level_graph_test.gd` before any geometry (LD-1, LD-2, LD-3, LD-5 on paper).
    The builder and the bots will read the same table.
-2. **Whitebox done:** `levels/hub_builder.gd` builds the hub's shell from the table
-   (`prologue_hub.tscn`; the corridor stays the default until the hub's routes are
-   proven). Next: dress it as the Keep (arches, jewel glass, brass, the Bell in the
-   oculus) and wire the gates.
+2. **Done:** `levels/hub_builder.gd` builds the hub from the table
+   (`prologue_hub.tscn`; `make hub`), the Chart Hall is dressed (the Chart of Four
+   Waters, the tongueless Bell through the oculus), and the heist plays end to end:
+   seal-, Heart- and Orrery-gated wards, the slice spiral around the Bell into the
+   loft, the Bell's Throat, the oculus drop, the service run and the sea-gate fold.
+   The Orrery's return fold carries Sera back to the balcony ([ADR 0007](../docs/adr/0007-orrery-return-fold.md)).
 3. Arrival through the roof and a cut opening text wall (M2).
 4. Bell loft and the oculus drop.
 5. Tide-engine gallery, service run (Orrery-gated) and the sea gate; retire the old east corridor.
