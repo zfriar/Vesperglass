@@ -208,6 +208,9 @@ const LEVEL_THREE_BRIEFING := (
 )
 
 @export_enum("prologue", "level_one", "level_two", "level_three") var campaign_stage := "prologue"
+## Prologue only: "corridor" is the proven original; "hub" is the rebuild in progress
+## (specs/009-level-design.md), shown by prologue_hub.tscn until its routes are proven.
+@export_enum("corridor", "hub") var prologue_layout := "corridor"
 var slice_blocks: Array[SliceBlock] = []
 var relics: Array[Dictionary] = []
 var echo_latches: Array[Dictionary] = []
@@ -1252,12 +1255,45 @@ func _build_level() -> void:
 		_add_map_station(Vector3(2.0, 0.0, 3.8))
 		return
 
-	_add_block("Entry gallery floor", Vector3(6.5, -0.4, 0), Vector3(16.0, 0.8, 11),
-		0.0, 8.0, FLOOR_COLOR, mosaic_texture)
+	if prologue_layout == "hub":
+		_build_prologue_hub()
+		return
+	_build_calibration_gallery()
 	_add_block("Vault floor", Vector3(17.5, -0.4, 0), Vector3(6, 0.8, 11),
 		0.0, 8.0, FLOOR_COLOR, mosaic_texture)
 	_add_block("Extraction floor", Vector3(30.0, -0.4, 0), Vector3(5, 0.8, 11),
 		6.35, 8.0, FLOOR_COLOR, mosaic_texture)
+
+	_add_vault()
+	_add_block("Fold bridge low slice", Vector3(21.3, 0.45, 0), Vector3(2.8, 0.5, 5.0),
+		0.3, 3.1, Color("#698a91"), saltstone_texture)
+	_add_block("Fold bridge high slice", Vector3(21.3, 1.05, 0), Vector3(2.8, 0.5, 5.0),
+		3.0, 5.9, Color("#63b7c8"), saltstone_texture)
+	_add_dome()
+	_add_block("Bell's eastern shelf", Vector3(26.65, 1.42, 0),
+		Vector3(1.7, 0.32, 3.8), 6.35, 8.0, Color("#66878a"), saltstone_texture)
+	_add_relic("Hypersphere resonance seal", Vector3(25.0, 3.75, 0), 3.7, 4.3, false, "seal")
+	_add_extraction_portal()
+	_dress_keep()
+	_build_parallax_annex()
+	_build_orrery_wing()
+	_add_map_station(Vector3(2.0, 0.0, 3.8))
+
+
+# The Prologue as a hub (specs/009-level-design.md): the calibration gallery and
+# the Orrery Wing as they are, around a shell built from levels/prologue_hub.gd.
+func _build_prologue_hub() -> void:
+	_build_calibration_gallery()
+	HubBuilder.new(self).build()
+	_build_parallax_annex()
+	_build_orrery_wing()
+	_add_map_station(Vector3(2.0, 0.0, 3.8))
+
+
+# Shared by both Prologue layouts: the gallery where Sera learns to read a slice.
+func _build_calibration_gallery() -> void:
+	_add_block("Entry gallery floor", Vector3(6.5, -0.4, 0), Vector3(16.0, 0.8, 11),
+		0.0, 8.0, FLOOR_COLOR, mosaic_texture)
 
 	_add_block("Gallery rail left", Vector3(6.5, 0.35, -5.25), Vector3(16.0, 0.7, 0.35),
 		0.0, 8.0, Color("#334457"), saltstone_texture)
@@ -1298,21 +1334,6 @@ func _build_level() -> void:
 	_add_block("Specimen shelf", Vector3(6.0, 1.2, 3.7), Vector3(2.4, 0.5, 2.4),
 		6.2, 8.0, Color("#6a7cbb"), saltstone_texture)
 	_add_relic("Curator's specimen", Vector3(6.0, 2.05, 3.7), 6.5, 7.8, true, "specimen")
-
-	_add_vault()
-	_add_block("Fold bridge low slice", Vector3(21.3, 0.45, 0), Vector3(2.8, 0.5, 5.0),
-		0.3, 3.1, Color("#698a91"), saltstone_texture)
-	_add_block("Fold bridge high slice", Vector3(21.3, 1.05, 0), Vector3(2.8, 0.5, 5.0),
-		3.0, 5.9, Color("#63b7c8"), saltstone_texture)
-	_add_dome()
-	_add_block("Bell's eastern shelf", Vector3(26.65, 1.42, 0),
-		Vector3(1.7, 0.32, 3.8), 6.35, 8.0, Color("#66878a"), saltstone_texture)
-	_add_relic("Hypersphere resonance seal", Vector3(25.0, 3.75, 0), 3.7, 4.3, false, "seal")
-	_add_extraction_portal()
-	_dress_keep()
-	_build_parallax_annex()
-	_build_orrery_wing()
-	_add_map_station(Vector3(2.0, 0.0, 3.8))
 
 
 func _add_map_station(position_3d: Vector3) -> void:
