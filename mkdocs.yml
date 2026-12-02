@@ -49,6 +49,7 @@ nav:
       - "0005 Prologue hub": adr/0005-prologue-hub.md
       - "0006 Level graph as data": adr/0006-level-graph-as-data.md
       - "0007 Orrery return fold": adr/0007-orrery-return-fold.md
+      - "0008 Belief warden": adr/0008-belief-warden.md
       - Template: adr/0000-template.md
   - Learning track:
       - Lessons: prototype/cpp-console/LEARNING.md

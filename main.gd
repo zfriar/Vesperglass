@@ -379,6 +379,11 @@ var hub_wards: Array = []
 var hub_return_fold := Vector3.INF
 var hub_return_visual: Node3D
 var hub_hatch_hinted := false
+var hub_door_points := {}
+# PRO-5: the Lamplighter walks these rooms; it never enters the gallery, roof or wings.
+var warden: Warden
+const WARDEN_ROOMS := ["hall", "vault", "service", "tide_engine", "sea_gate"]
+const WARDEN_CATCH_RETURN := Vector3(9.4, 0.05, 4.2)
 const HUB_RETURN_LANDING := Vector3(21.5, 3.5, 6.9)
 var exit_active_visual: Node3D
 var exit_ghost_visual: Node3D
@@ -414,6 +419,8 @@ func _ready() -> void:
 	audio.configure(campaign_stage)
 	_build_level()
 	_build_player()
+	if warden != null:
+		warden.exclude_from_sight(player.get_rid())
 	_build_camera()
 	_build_hud()
 	_sync_slice_objects()
@@ -475,6 +482,9 @@ func _physics_process(delta: float) -> void:
 	_update_wing_checkpoint()
 	if prologue_layout == "hub":
 		_update_hub()
+		if warden != null and warden.tick(delta, player.global_position, current_w,
+				Input.is_key_pressed(KEY_Q) or Input.is_key_pressed(KEY_E)):
+			_warden_caught()
 	_story_tick(delta)
 	_update_seam_echo(delta)
 	_update_seam_echo_pickup()
@@ -1313,6 +1323,7 @@ func _build_prologue_hub() -> void:
 	HubBuilder.new(self).build()
 	_dress_hub_gallery()
 	_merge_static_dressing(HUB_STATIC_ROOTS)
+	_build_warden()
 	# Sera arrives on the clerestory roof, facing east along the walk.
 	spawn_position = Vector3(0.9, 9.02, -8.6)
 	checkpoint_position = spawn_position
@@ -1426,6 +1437,53 @@ func _grouped_between(node: Node, root: Node) -> bool:
 				return true
 		at = at.get_parent()
 	return false
+
+
+func _build_warden() -> void:
+	var table := {}
+	var belief_rects := []
+	var belief_names := []
+	for name: String in PrologueHub.ROOMS:
+		var data: Dictionary = PrologueHub.ROOMS[name]
+		var centre: Vector3 = data["centre"]
+		var size: Vector2 = data["size"]
+		var rect := Rect2(centre.x - size.x * 0.5, centre.z - size.y * 0.5, size.x, size.y)
+		belief_rects.append(rect)
+		belief_names.append(name)
+		if name in WARDEN_ROOMS:
+			table[name] = {"rect": rect, "floor": centre.y, "anchor": centre}
+	table["hall"]["anchor"] = Vector3(22.5, 0.0, -4.8)  # south of the Chart
+	var room_edges := {}
+	for name in table:
+		room_edges[name] = []
+	for link in PrologueHub.LINKS:
+		if link["from"] in table and link["to"] in table:
+			room_edges[link["from"]].append(link["to"])
+			room_edges[link["to"]].append(link["from"])
+	warden = Warden.new()
+	add_child(warden)
+	warden.configure(table, room_edges, hub_door_points, belief_rects, belief_names, "hall", 20261202)
+	warden.obstacles = [[Vector2(22.5, 0.0), 2.0]]
+	warden.mode_changed.connect(_on_warden_mode)
+
+
+func _on_warden_mode(mode: String) -> void:
+	if mode == "found":
+		if audio != null:
+			audio.play("bell_toll", -8.0)
+		_show_notice("The Lamplighter's lantern has your slice.\nShift out of its band.", 4.0)
+	elif mode == "searching":
+		_show_notice("A lantern turns your way. It is listening for your hum.", 3.0)
+
+
+func _warden_caught() -> void:
+	if audio != null:
+		audio.play("fall_splash", -6.0)
+	player.global_position = WARDEN_CATCH_RETURN
+	player.velocity = Vector3.ZERO
+	warden.reset_hunt()
+	_sync_slice_objects()
+	_show_notice("The lantern closes around your slice. The Keep folds you back to the gallery.", 5.0)
 
 
 func _hub_gate_open(gate: String) -> bool:

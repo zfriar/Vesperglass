@@ -52,6 +52,10 @@ const VIEWPOINTS := [
 		"eye": Vector3(16.4, 5.1, 7.0), "look": Vector3(22.0, 6.2, 0.0), "w": 4.5},
 	{"name": "hub_oculus", "scene": "res://main.tscn",
 		"eye": Vector3(16.6, 9.7, -6.6), "look": Vector3(22.5, 8.6, 0.0), "w": 4.5},
+	{"name": "hub_warden", "scene": "res://main.tscn",
+		"eye": Vector3(28.5, 1.57, -6.5), "look": Vector3(22.5, 1.3, -4.8), "w": 4.5},
+	{"name": "hub_warden_ghost", "scene": "res://main.tscn",
+		"eye": Vector3(28.5, 1.57, -6.5), "look": Vector3(22.5, 1.3, -4.8), "w": 6.6},
 	{"name": "hub_vault", "scene": "res://main.tscn",
 		"eye": Vector3(30.6, 1.57, -3.5), "look": Vector3(37.0, 2.0, 2.5), "w": 4.5},
 	{"name": "hub_loft", "scene": "res://main.tscn",
@@ -151,6 +155,8 @@ func _pose(scene: Node, viewpoint: Dictionary) -> void:
 	scene.set_physics_process(false)
 	scene.set_process_unhandled_input(false)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if scene.get("warden") != null:
+		scene.warden._update_look(viewpoint.get("w", 0.5))
 	# Finish start-up tweens (the lens boot fade) so every shot shows the settled HUD.
 	for tween in scene.get_tree().get_processed_tweens():
 		tween.custom_step(10.0)

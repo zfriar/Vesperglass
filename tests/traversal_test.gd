@@ -34,6 +34,7 @@ func _run() -> void:
 	await _test_player_audio()
 	await _test_hub_critical_path()
 	await _test_hub_wards_hold_until_their_gates()
+	await _test_warden_sees_only_its_slice()
 	# The audio thread frees stopped playbacks on its own real-time mix cycle;
 	# fixed-fps frames run faster than that, so give it wall-clock time to drain.
 	OS.delay_msec(300)
@@ -57,6 +58,9 @@ func _load_prologue(scene_path := "res://main.tscn") -> void:
 		await process_frame
 	demo = (load(scene_path) as PackedScene).instantiate()
 	root.add_child(demo)
+	# Route proofs test geometry; the warden is proven separately below.
+	if demo.get("warden") != null:
+		demo.warden.active = false
 	await process_frame
 	await _frames(5)
 
@@ -681,3 +685,37 @@ func _hub_arrival() -> bool:
 	if not await _shift_to(0.5, "hub: back to the gallery's entry slice"): return false
 	_log_time("hub: roof -> gallery floor", start)
 	return true
+
+
+## PRO-5: the Lamplighter sees only its lantern's slice. Out of band, Sera can
+## stand in its cone and not be seen; shifting into the band gets her caught.
+## Placement is setup; everything after it is inputs and the warden's own logic.
+func _test_warden_sees_only_its_slice() -> void:
+	await _load_prologue()
+	var warden: Warden = demo.warden
+	var start := Vector3(24.0, 0.05, -5.0)
+	demo.player.global_position = start
+	demo.current_w = 7.0
+	demo._sync_slice_objects()
+	warden.position = Vector3(18.0, 0.0, -5.0)
+	warden.room = "hall"
+	warden.facing = Vector2(1, 0)
+	warden.lantern_w = 4.5
+	warden.path.clear()
+	warden.active = true
+	var caught := [false]
+	warden.caught.connect(func(): caught[0] = true)
+	await _frames(int(3.0 / STEP))
+	_check(not caught[0] and not warden.in_band(demo.current_w) and warden.suspicion < 0.35,
+		"PRO-5 out of the lantern's band Sera should go unseen in its cone (suspicion %.2f, lantern w %.2f)"
+			% [warden.suspicion, warden.lantern_w])
+	# Into its band, in full view: the warden should find her and close in.
+	await _shift_to(warden.lantern_w, "into the Lamplighter's band")
+	for i in int(6.0 / STEP):
+		if caught[0]:
+			break
+		await _frames(1)
+	_check(caught[0] and _flat_distance(demo.WARDEN_CATCH_RETURN) < 0.5,
+		"PRO-5 in the lantern's band and in its cone, Sera should be caught and folded back (at %s, mode %s)"
+			% [_position(), warden.mode])
+	warden.active = false

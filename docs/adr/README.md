@@ -13,5 +13,6 @@ changed mind is a new record that supersedes the old one.
 | [0005](0005-prologue-hub.md) | Rebuild the Prologue as a compact hub; the Orrery is required | accepted |
 | [0006](0006-level-graph-as-data.md) | Author levels as room graphs in data, proven before geometry | accepted |
 | [0007](0007-orrery-return-fold.md) | The awakened Orrery opens a return fold to the balcony | accepted |
+| [0008](0008-belief-warden.md) | The Lamplighter hunts by belief over w, planned by value iteration | accepted |
 
 Template: copy [0000-template.md](0000-template.md).

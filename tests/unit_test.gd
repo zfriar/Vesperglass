@@ -15,6 +15,8 @@ func _run() -> void:
 	await _test_shear_motion()
 	await _test_drift_motion()
 	await _test_never_activates_inside_player()
+	_test_value_iteration_chases_reward()
+	_test_belief_observations()
 	if failures == 0:
 		print("Unit tests passed.")
 	quit(1 if failures else 0)
@@ -97,3 +99,57 @@ func _test_never_activates_inside_player() -> void:
 			break
 	await process_frame
 	block.free()
+
+
+# --- the warden's maths (spec: PRO-5) --------------------------------------------
+
+func _test_value_iteration_chases_reward() -> void:
+	# a - b - c, with Sera certainly in c: from a, go to b; from b, go to c; in c, stay.
+	var edges := {"a": ["b"], "b": ["a", "c"], "c": ["b"]}
+	var reward := {"a": 0.0, "b": 0.0, "c": 1.0}
+	var values := PatrolPlanner.value_iteration(edges, reward, 0.9)
+	_check(PatrolPlanner.best_move("a", values, edges, reward, 0.9) == "b", "PRO-5 from a the planner should head for b")
+	_check(PatrolPlanner.best_move("b", values, edges, reward, 0.9) == "c", "PRO-5 from b the planner should head for c")
+	_check(PatrolPlanner.best_move("c", values, edges, reward, 0.9) == "c", "PRO-5 in c the planner should stay")
+	# The fixed point here is known in closed form: V(c) = 1 / (1 - gamma).
+	_check(absf(values["c"] - 10.0) < 1e-4, "PRO-5 V(c) should be 1/(1-gamma) = 10 (got %f)" % values["c"])
+
+
+func _test_belief_observations() -> void:
+	var rooms := [Rect2(0, 0, 10, 10), Rect2(10, 0, 10, 10)]
+	var names := ["west", "east"]
+	var belief := ParticleBelief.new(rooms, names, 400, 7)
+	# Seen in the east at w 6: the mass and the mean move there.
+	for i in 4:
+		belief.observe_seen(Vector2(15, 5), 6.0)
+		belief.normalize()
+		belief.resample()
+		belief.predict(0.1)
+	var mass := belief.mass_by_room()
+	var guess := belief.mean()
+	_check(mass["east"] > 0.95, "PRO-5 after sightings in the east the belief should be there (%.3f)" % mass["east"])
+	_check(Vector2(guess.x, guess.y).distance_to(Vector2(15, 5)) < 1.0 and absf(guess.z - 6.0) < 0.5,
+		"PRO-5 the belief's mean should sit on the sighting (got %s)" % guess)
+	# A lit, empty cone over that spot in that band clears it.
+	var fresh := ParticleBelief.new(rooms, names, 400, 8)
+	var before: float = fresh.mass_by_room()["east"]
+	fresh.observe_unseen_cone(Vector2(10, 5), Vector2(1, 0), 1.2, 12.0, 4.0, 4.0)  # band covers all w
+	fresh.normalize()
+	_check(fresh.mass_by_room()["east"] < before * 0.3, "PRO-5 an empty lit cone should drain the east")
+	# Silence within earshot rules out the near room.
+	var quiet := ParticleBelief.new(rooms, names, 400, 9)
+	quiet.observe_hum(Vector2(5, 5), false, 0.0, 0.0, 6.0)
+	quiet.normalize()
+	_check(quiet.mass_by_room()["west"] < 0.2, "PRO-5 hearing nothing should rule out the near room")
+	# Ruling everything out starts the belief over rather than breaking it.
+	var lost := ParticleBelief.new(rooms, names, 50, 10)
+	for i in lost.count:
+		lost.weight[i] = 0.0
+	_check(not lost.normalize() and absf(_sum(lost.weight) - 1.0) < 1e-9, "PRO-5 a lost belief should reset to uniform")
+
+
+func _sum(values: PackedFloat64Array) -> float:
+	var total := 0.0
+	for v in values:
+		total += v
+	return total

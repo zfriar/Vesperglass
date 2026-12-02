@@ -28,6 +28,9 @@ func _run() -> void:
 	_property("the shift rule never leaves a solid inside the player", _shift_rule_never_traps.bind(block))
 	block.queue_free()
 	await process_frame
+	_property("a belief stays a distribution inside the rooms", _belief_stays_a_distribution)
+	_property("the Bellman backup is a gamma-contraction", _bellman_contracts)
+	_property("value iteration ends at a fixed point", _value_iteration_fixed_point)
 	if failures == 0:
 		print("Property tests passed (%d cases each, seed %d)." % [CASES, seed_value])
 	quit(1 if failures else 0)
@@ -119,4 +122,84 @@ func _shift_rule_never_traps(block: SliceBlock) -> String:
 	block.update_slice(candidate, 0.35)
 	if block.is_active() and block.overlaps_player_column_at(player, candidate, 0.35):
 		return "shift %.2f -> %.2f made %s solid inside %s" % [w, candidate, block.spatial_bounds, player]
+	return ""
+
+
+
+# --- the warden's maths (spec: PRO-5) --------------------------------------------
+
+func _belief_stays_a_distribution() -> String:
+	var rooms := []
+	var names := []
+	for i in rng.randi_range(1, 4):
+		rooms.append(Rect2(rng.randf_range(-20, 20), rng.randf_range(-20, 20), rng.randf_range(1, 10), rng.randf_range(1, 10)))
+		names.append("r%d" % i)
+	var belief := ParticleBelief.new(rooms, names, 30, rng.randi())
+	for step in 6:
+		var here := Vector2(rng.randf_range(-20, 30), rng.randf_range(-20, 30))
+		match rng.randi_range(0, 3):
+			0: belief.observe_seen(here, rng.randf_range(0, 8))
+			1: belief.observe_unseen_cone(here, Vector2.from_angle(rng.randf() * TAU), rng.randf_range(0.2, 1.5),
+				rng.randf_range(1, 15), rng.randf_range(0, 8), rng.randf_range(0.1, 3))
+			2: belief.observe_hum(here, rng.randf() < 0.5, rng.randf_range(0, 15), rng.randf_range(0, 8), rng.randf_range(1, 12))
+			3: belief.predict(rng.randf_range(0.01, 1.0))
+		belief.normalize()
+		if rng.randf() < 0.5:
+			belief.resample()
+		var total := 0.0
+		for i in belief.count:
+			if belief.weight[i] < 0.0:
+				return "negative weight %f" % belief.weight[i]
+			if belief.room_of(belief.px[i], belief.pz[i]) < 0:
+				return "a particle left the rooms at (%f, %f)" % [belief.px[i], belief.pz[i]]
+			if belief.pw[i] < ParticleBelief.W_MIN or belief.pw[i] > ParticleBelief.W_MAX:
+				return "w out of range: %f" % belief.pw[i]
+			total += belief.weight[i]
+		if absf(total - 1.0) > 1e-9:
+			return "weights sum to %.12f after step %d" % [total, step]
+	return ""
+
+
+func _random_graph() -> Dictionary:
+	var count := rng.randi_range(1, 7)
+	var edges := {}
+	for i in count:
+		edges["n%d" % i] = []
+	for i in count:
+		for j in range(i + 1, count):
+			if rng.randf() < 0.4:
+				edges["n%d" % i].append("n%d" % j)
+				edges["n%d" % j].append("n%d" % i)
+	return edges
+
+
+func _random_values(edges: Dictionary, spread: float) -> Dictionary:
+	var values := {}
+	for state in edges:
+		values[state] = rng.randf_range(-spread, spread)
+	return values
+
+
+func _bellman_contracts() -> String:
+	var edges := _random_graph()
+	var reward := _random_values(edges, 1.0)
+	var gamma := rng.randf_range(0.0, 0.99)
+	var a := _random_values(edges, 50.0)
+	var b := _random_values(edges, 50.0)
+	var before := PatrolPlanner.sup_distance(a, b)
+	var after := PatrolPlanner.sup_distance(PatrolPlanner.backup(a, edges, reward, gamma),
+		PatrolPlanner.backup(b, edges, reward, gamma))
+	if after > gamma * before + 1e-9:
+		return "|TV1 - TV2| = %f > gamma |V1 - V2| = %f" % [after, gamma * before]
+	return ""
+
+
+func _value_iteration_fixed_point() -> String:
+	var edges := _random_graph()
+	var reward := _random_values(edges, 1.0)
+	var gamma := rng.randf_range(0.0, 0.95)
+	var values := PatrolPlanner.value_iteration(edges, reward, gamma, 1e-9)
+	var residual := PatrolPlanner.sup_distance(values, PatrolPlanner.backup(values, edges, reward, gamma))
+	if residual > 1e-7:
+		return "residual %.10f after value iteration (gamma %f)" % [residual, gamma]
 	return ""

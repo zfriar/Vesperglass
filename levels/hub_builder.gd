@@ -49,6 +49,7 @@ func build() -> void:
 	for link in PrologueHub.LINKS:
 		_build_stair_for(link["from"], link["to"])
 	_build_wards()
+	_publish_doors()
 	_build_exterior()
 	_dress_roof(rooms["roof"])
 	_build_loft_climb(rooms["hall"], rooms["loft"])
@@ -317,6 +318,15 @@ func _stairs(foot: Vector3, head: Vector3, width: float) -> void:
 	var shape := CollisionShape3D.new()
 	shape.shape = hull
 	flight.add_child(shape)
+
+
+## Doorway points (at the lower floor) for anything that walks between rooms.
+func _publish_doors() -> void:
+	for site in door_sites:
+		var point := Vector3(site["across"], site["low"], site["along"]) if site["east_west"] \
+			else Vector3(site["along"], site["low"], site["across"])
+		main.hub_door_points["%s|%s" % [site["link"]["from"], site["link"]["to"]]] = point
+		main.hub_door_points["%s|%s" % [site["link"]["to"], site["link"]["from"]]] = point
 
 
 # --- the Gothic exterior ------------------------------------------------------
