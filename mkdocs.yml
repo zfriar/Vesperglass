@@ -34,6 +34,7 @@ nav:
       - Performance: specs/007-performance.md
       - Quality: specs/008-quality.md
       - Level design: specs/009-level-design.md
+      - A sellable Prologue: specs/010-sellable-prologue.md
       - C++ learning track: specs/100-cpp-learning-track.md
   - Guides:
       - Overview: guides/README.md
@@ -41,6 +42,9 @@ nav:
       - Ship a look change: guides/ship-a-look-change.md
       - Add a room to the hub: guides/add-a-hub-room.md
       - The maths of Vesperglass: guides/the-maths.md
+  - Devlog:
+      - Overview: devlog/README.md
+      - "2026-12-02 A night on the roof": devlog/2026-12-02-a-night-on-the-roof.md
   - Decisions (ADRs):
       - Overview: adr/README.md
       - "0001 Spec-driven, elephant/goldfish": adr/0001-spec-driven-elephant-goldfish.md

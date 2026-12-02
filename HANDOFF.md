@@ -1,13 +1,73 @@
 # Handoff
 
-Status on 2026-12-01: **M1 (verified slice) is done.** The maintainer listened to the audio and
-approved it (polish later if needed). The Prologue and the optional Orrery Wing run, look right by
-measurement, and are proven completable by input-driven bots. The next
-milestone is the level design itself ([specs/009](specs/009-level-design.md)):
-the slice works but its architecture is a straight line and does not yet feel
-like Vesperglass Keep.
+Status on 2026-12-02 (overnight run toward [specs/010](specs/010-sellable-prologue.md)):
+**the Prologue is now the hub, end to end.** `make godot` goes from the title onto
+the Keep's roof; the heist runs through the Keep's rooms to the sea gate. A warden
+hunts Sera by belief over `w`, and the maths behind both is taught in C++ lessons
+and on the docs site. PRO-1..3 and PRO-5..6 are verified. PRO-4 (dressing) is
+implemented and captured; PRO-7 (60 fps) holds on average but not every frame.
 
-Everything is tracked as requirements with evidence in [specs/](specs/README.md).
+## Play this build (about 10 minutes)
+
+```sh
+make godot
+```
+
+1. **Arrive.** You start on the clerestory roof at night. Look around: the Keep's
+   spires, the Fourfold Rose on the bell loft, the jewel clerestory at your
+   side. One pane is teal tide-glass. Press **E** near it and walk through.
+2. **Calibrate.** Down the glaziers' ledge stair to the gallery. Find the slice
+   that opens the partition, climb the slice stairs, take the gallery seal.
+   **That wakes the Lamplighter.**
+3. **The Orrery is required.** West, through the annex door, across the tide
+   crossings, read all five lecterns (**F**). The Orrery opens a fold beneath
+   its tesseract that returns you to the Chart Hall balcony.
+4. **The Bell.** From the broken bay in the balcony's rail, leap and shift up
+   the three slice steps around the Bell, into the loft. Climb the Bell's
+   Throat (the hypersphere) and shift to its centre for the second seal.
+5. **The Heart.** Drop through the oculus. Both seals dissolve the vault's
+   ward. Take the Folded Heart.
+6. **Out.** The service door (opened by the Heart) leads down to the tide
+   engine and the sea gate. Shift high (**w 6.7+**) and walk into the fold.
+
+**The Lamplighter** walks the Chart Hall, vault, service run, tide engine and
+sea gate. If you see its sight cone lighting the floor, you are in its slice;
+out of its slice it is a teal ghost and cannot see you. It hears your hum
+(louder while you shift), keeps a belief over where you are, and slowly retunes
+its lantern toward the `w` it believes you are at. Caught, you are folded back
+to the gallery with your progress kept. **H** shows the controls and the full
+brief.
+
+## Feedback wanted
+
+- **Arrival:** did the hatch teach the shift without words? Did the roof and
+  the Rose feel like Vesperglass Keep?
+- **The Lamplighter:** too easy, too hard, or unfair? Could you tell when you
+  were in its slice? Did hiding in `w` feel like a skill?
+- **The return fold** (Orrery to balcony): earned, or a jarring teleport?
+- **The Bell climb:** could you read the three steps from the balcony?
+- **Rooms open to the sky:** every hub room is roofless (as in the whitebox).
+  Gothic vaults over the hall and tide engine are the obvious next look pass.
+  Want them?
+- **Lens HUD:** is one line pointing at **H** enough, or do you miss the list?
+
+## Overnight, in commits
+
+| Commit | What |
+| --- | --- |
+| `feat(levels): wire the hub's gates, relics and return fold` | Seal, Heart and Orrery wards; the Bell climb; the return fold; a hub bot route |
+| `feat(levels): make the hub the prologue with a roof arrival and a lens hud` | Title -> hub; roof arrival through the tide-glass hatch; controls moved to the field log; tool panel only in use; the corridor kept as a test fixture |
+| `feat(levels): give the keep a gothic exterior and dress the hub's rooms` | Buttresses, pinnacles, merlons, warm lancets, a rock plinth, the Rose facade; dressed tide engine, sea gate, vault, balcony, loft ([before/after](shots/contact_06_keep_exterior_and_rooms.jpg)) |
+| `perf: bake the hub's static dressing into one mesh per material` | Gallery draws 3,176 -> 1,785 |
+| `feat(agents): add the lamplighter...` and `wake the lamplighter...` | The belief warden ([ADR 0008](docs/adr/0008-belief-warden.md)) |
+| `docs(learn): teach value iteration and belief...` | C++ lessons 08 and 09; [the maths page](docs/guides/the-maths.md) |
+
+**Found and fixed on the way:** the previous night's hub tests were never
+called by `make test` (an insertion anchored on text a comment had split; they
+are in the suite now). Hub stairs had no collision under the ramp. Exterior
+lancets and the Rose were first built inside the wall. A buttress stood
+in front of the Rose. Sea-gate piers stood in the doorway. Every one was
+caught by a capture or a test before commit.
 
 ## How to check it yourself
 
@@ -31,12 +91,13 @@ make hooks           # once: pre-commit secret and personal-info scan
 | Lights | Max 28 omni per scene (cap 64); only the moon casts shadows; per-object cap raised 12 -> 16 so no surface drops a light (only thin trims do) | REN-2..4 |
 | Look | No shot blown (<1%) or crushed (<20%); stained glass shows 6 jewel hues close and far with 0% clipped; flames are the brightest feature in warm local pools | LOOK-1..6 |
 | HUD | Crosshair readable at 720p and 1080p and never names a ghost behind a solid; notices and subtitles stack and never overlap; subtitles hold 2.5 s + 60 ms/char | HUD-1..5, AUD-7 |
-| Traversal | Bots using only keys complete the Prologue (10.8 s) and the Orrery Wing (27.4 s); falls return to a checkpoint or restart the heist; shifting never traps the player | TRV-1..8 |
+| Traversal | A bot using only keys completes the hub Prologue roof to sea gate (55 s, Orrery included); wards hold until their gates open; shifting never traps the player at 13 hub points; wing falls return to the wing checkpoint | TRV-1..8, LD-2, LD-7, PRO-1, PRO-2 |
+| Warden | Belief stays a distribution, Bellman backup contracts, value iteration converges (2,000 cases each, mutation-checked); unseen out of band in its cone, caught in band | PRO-5 |
 | Audio | Loops seamless, nothing clips (peak < -0.3 dBFS); hum pitch tracks `w`; grind follows moving spans; footsteps only on the ground; one landing per landing; master peak -1.0 dBFS in the worst coincident burst | AUD-1..6 |
-| Performance | Gallery 9.3 ms avg / 13.4 ms p95 (108 fps); Orrery chamber 5.6 ms (179 fps) | PERF-1, PERF-2 |
+| Performance | Hub, after the bake: gallery 12.1 ms avg / 17.7 p95 (82 fps), roof 91 fps, Chart Hall 14.9 / 17.4 (67 fps), Orrery 130 fps | PERF-1, PERF-2, PRO-7 |
 | Quality | Unit, seeded property (mutation-checked), Hypothesis and Catch2 property tests; pre-commit leak scan; full-history scan clean | QA-1..4, SEC-1, SEC-2 |
 
-## Changed, and why
+## Changed in M1, and why
 
 - **Shifting while touching a wall froze Q/E.** Already-solid blocks next to the
   player blocked every shift, and the overlap test used a box, so the capsule's
@@ -61,9 +122,15 @@ make hooks           # once: pre-commit secret and personal-info scan
 - **Level 3 spawn:** the West Warden patrols x 2..6 at `w` 0.45..1.6 through the
   spawn slice, turns back after about 3.6 s, and sees 8 m. A player still reading
   the briefing can be caught at once, which loops restarts.
-- **Draw calls:** the gallery issues about 2,900 draw calls (every trim and prop
-  is its own mesh). It is fine now (p95 13.4 ms) but is the first thing to
-  break as rooms get richer. Merge static decoration per material.
+- **Frame pacing:** averages are 67-91 fps in the hub, but p95 is 17-18 ms,
+  so 60 fps is not held every frame. Next: stop small decor casting moon
+  shadows, merge the candelabra and chandeliers (grouped, so not yet baked).
+- **The corridor Prologue lives on as a test fixture**
+  (`tests/fixtures/prologue_corridor.tscn`) because ~60 smoke checks still
+  assert its set pieces. Port what matters to the hub, then delete it and its
+  builders from `main.gd`.
+- **The warden is untuned.** Band 0.6, retune 0.45 w/s, hearing 7/11 m are
+  first guesses; route proofs run with it off.
 - **CI and Pages are unrun.** The workflows are written and the Godot download is
   checksum-pinned, but they first run on the first push. The gitleaks binary was
   not run locally; a pattern scan of the full history was.
@@ -81,21 +148,25 @@ make hooks           # once: pre-commit secret and personal-info scan
 3. **Calibration jump** needs a mid-air shift (stairs A/B share only 0.10 of
    `w`). That is fine as a skill gate, but it is the first jump of the game.
    Keep it, or widen the overlap and teach the mid-air shift later?
-4. ~~Prologue as a hub~~ decided: compact hub, arrival through the roof, the
+4. **Lamplighter pacing:** it wakes when the first seal is taken. Earlier (from
+   the start) or later (only after the Heart, for a tense escape)?
+5. ~~Prologue as a hub~~ decided: compact hub, arrival through the roof, the
    Orrery a required knowledge gate (see 009 Decisions).
 
 ## Next milestone, in priority order
 
-1. **Level design (009):** paper room graphs for the Prologue as a hub with
-   loops, shortcuts and landmarks; grill them; move layout to data; rebuild.
-2. **Arrival (M2):** cut the opening text wall and the permanent control
-   panels. First shift inside 60 s, taught by space, not text.
-3. **4D-native feel (M3):** `w` audible and visible without the gauge.
-4. **Adversaries (M5):** wardens with a belief over Sera's slice and planned
-   patrols, tuned against the traversal bots.
-5. **Devlog (PUB-4):** say in the README that this is a Claude-assisted
-   experiment, and add a dated devlog to the docs site.
-6. Merge static decoration meshes (draw calls).
+1. **Playtest the hub** and tune from it (the questions above).
+2. **Vaulted ceilings** for the hall and tide engine; shot statistics on the
+   new viewpoints (PRO-4).
+3. **Frame pacing** (PRO-7): shadows off small decor, bake grouped props.
+4. **Retire the corridor** fixture and its builders.
+5. **M5:** tune the Lamplighter's patrol by RL against the traversal bot; the
+   Orrery as an SO(4) alignment puzzle; lessons for both.
+6. **4D-native feel (M3):** `w` audible and visible without the gauge.
+
+**Push reminder:** `main` is clean and has not been pushed. When you are ready:
+`git push --force-with-lease origin main` (this replaces the old history on
+GitHub), then check GitHub's email privacy settings.
 
 ## Regenerating art and audio
 

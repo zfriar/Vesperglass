@@ -20,7 +20,8 @@ It is also an experiment in how far careful process can carry a human and AI
 team: written specs with measured evidence ([specs](specs/README.md)), bots
 that play the levels with real inputs to prove they can be finished, and a
 record of every significant decision and why it was made
-([decision records](docs/adr/README.md)). That record includes what went wrong.
+([decision records](docs/adr/README.md)). That record includes what went wrong,
+and the [devlog](docs/devlog/README.md) tells the story as it happens.
 
 Contributions are welcome from anyone, in any role: playtesting notes, level
 ideas, art direction, music, code. Start with [CONTRIBUTING.md](CONTRIBUTING.md).

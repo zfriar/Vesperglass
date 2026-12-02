@@ -9,12 +9,17 @@ touch .docs-src/.gdignore
 cp README.md .docs-src/index.md
 cp CONTRIBUTING.md HANDOFF.md ART_DIRECTION.md .docs-src/
 cp -r specs .docs-src/specs
-cp -r docs/adr docs/guides .docs-src/
+cp -r docs/adr docs/guides docs/devlog .docs-src/
 cp prototype/cpp-console/LEARNING.md .docs-src/prototype/cpp-console/
 # Copy every repo file the markdown links to (images, SVGs), keeping its path.
-grep -ohE '\]\((assets/[^)#]+)\)' .docs-src/*.md | sed -E 's/^\]\(|\)$//g' | sort -u |
+grep -ohE '\]\((assets/[^)#]+)\)' .docs-src/*.md .docs-src/devlog/*.md | sed -E 's/^\]\(|\)$//g' | sort -u |
   while read -r asset; do mkdir -p ".docs-src/$(dirname "$asset")"; cp "$asset" ".docs-src/$asset"; done
 # index.md is the README: its links to README.md must point at index.md.
 sed -i 's/(README\.md)/(index.md)/g; s#(docs/#(#g' .docs-src/index.md
 # Specs link to docs/adr and docs/guides as on GitHub; the site has them at the top.
 sed -i 's#(\.\./docs/#(../#g' .docs-src/specs/*.md
+# The devlog links to specs and contact sheets from two levels deep, as on GitHub.
+mkdir -p .docs-src/shots && cp shots/contact_*.jpg .docs-src/shots/
+sed -i 's#(\.\./\.\./#(../#g' .docs-src/devlog/*.md
+# HANDOFF sits at the root like the README: its docs/ links point one level up on the site.
+sed -i 's#(docs/#(#g' .docs-src/HANDOFF.md
