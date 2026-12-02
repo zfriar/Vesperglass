@@ -4,8 +4,8 @@ Status on 2026-12-02 (overnight run toward [specs/010](specs/010-sellable-prolog
 **the Prologue is now the hub, end to end.** `make godot` goes from the title onto
 the Keep's roof; the heist runs through the Keep's rooms to the sea gate. A warden
 hunts Sera by belief over `w`, and the maths behind both is taught in C++ lessons
-and on the docs site. PRO-1..3 and PRO-5..6 are verified. PRO-4 (dressing) is
-implemented and captured; PRO-7 (60 fps) holds on average but not every frame.
+and on the docs site. PRO-1..6 and PRO-8 are verified (PRO-4 dressing passes
+the strict shot statistics). PRO-7 (60 fps) holds on average but not every frame.
 
 ## Play this build (about 10 minutes)
 
@@ -156,8 +156,7 @@ make hooks           # once: pre-commit secret and personal-info scan
 ## Next milestone, in priority order
 
 1. **Playtest the hub** and tune from it (the questions above).
-2. **Vaulted ceilings** for the hall and tide engine; shot statistics on the
-   new viewpoints (PRO-4).
+2. **Vaulted ceilings** for the hall and tide engine, if wanted.
 3. **Frame pacing** (PRO-7): shadows off small decor, bake grouped props.
 4. **Retire the corridor** fixture and its builders.
 5. **M5:** tune the Lamplighter's patrol by RL against the traversal bot; the
