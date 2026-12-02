@@ -9,3 +9,4 @@ prototype/cpp-console/build/
 site/
 .docs-src/
 .claude/settings.local.json
+build/

@@ -7,7 +7,7 @@ PROTOTYPE := $(PROTOTYPE_DIR)/jewel4d
 PROTOTYPE_SOURCES := $(PROTOTYPE_DIR)/main.cpp $(PROTOTYPE_DIR)/game.cpp $(PROTOTYPE_DIR)/level.cpp
 PROTOTYPE_HEADERS := $(PROTOTYPE_DIR)/game.h $(PROTOTYPE_DIR)/vec4.h
 
-.PHONY: all help run godot level-one level-two level-three check-godot import art test prototype prototype-run prototype-demo prototype-lab prototype-test learn shots profile renderer-check hooks venv tools-test docs clean
+.PHONY: all help run godot level-one level-two level-three check-godot import art test prototype prototype-run prototype-demo prototype-lab prototype-test learn shots web profile renderer-check hooks venv tools-test docs clean
 
 all: help
 
@@ -27,6 +27,7 @@ help:
 		'  venv              Create .venv with the Python dev tools' \
 		'  tools-test        Python tool unit and Hypothesis property tests' \
 		'  docs              Build the MkDocs site into site/' \
+		'  web               Export the browser build into build/web (needs the web template)' \
 		'  hub               Walk the Prologue hub rebuild in progress' \
 		'  profile           Frame times and master-bus peak (needs a window)' \
 		'  renderer-check    Toggle each renderer feature and check it shows (needs a window)' \
@@ -132,6 +133,12 @@ tools-test: venv
 docs: venv
 	tools/docs_stage.sh
 	$(PY) -m mkdocs build --strict
+	touch site/.gdignore
+
+# Browser build (single-threaded, so GitHub Pages needs no cross-origin headers).
+web: import
+	rm -rf build/web && mkdir -p build/web
+	$(GODOT) --headless --path . --export-release "Web" build/web/index.html
 
 # Frame times at the gallery and Orrery chamber, and the master-bus peak (needs a window).
 profile: import

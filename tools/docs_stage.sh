@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 rm -rf .docs-src && mkdir -p .docs-src/assets .docs-src/prototype/cpp-console
 touch .docs-src/.gdignore
 cp README.md .docs-src/index.md
-cp CONTRIBUTING.md HANDOFF.md ART_DIRECTION.md .docs-src/
+cp CONTRIBUTING.md HANDOFF.md ART_DIRECTION.md docs/play.md .docs-src/
 cp -r specs .docs-src/specs
 cp -r docs/adr docs/guides docs/devlog .docs-src/
 cp prototype/cpp-console/LEARNING.md .docs-src/prototype/cpp-console/

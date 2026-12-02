@@ -13,6 +13,9 @@ the strict shot statistics). PRO-7 (60 fps) holds on average but not every frame
 make godot
 ```
 
+Or in a browser: the docs site's **Play in the browser** page runs the latest
+`main` (WebGL 2, single-threaded export; `make web` builds it locally).
+
 1. **Arrive.** You start on the clerestory roof at night. Look around: the Keep's
    spires, the Fourfold Rose on the bell loft, the jewel clerestory at your
    side. One pane is teal tide-glass. Press **E** near it and walk through.
@@ -133,9 +136,11 @@ make hooks           # once: pre-commit secret and personal-info scan
   builders from `main.gd`.
 - **The warden is untuned.** Band 0.6, retune 0.45 w/s, hearing 7/11 m are
   first guesses; route proofs run with it off.
-- **CI and Pages are unrun.** The workflows are written and the Godot download is
-  checksum-pinned, but they first run on the first push. The gitleaks binary was
-  not run locally; a pattern scan of the full history was.
+- **Pages must be switched on once.** After the first push, CI's Godot, C++,
+  leak-scan (gitleaks, full history) and docs build jobs pass; the deploy step
+  is refused until Settings > Pages > Source is set to "GitHub Actions".
+- **The browser build is slower than native.** WebGL 2 in a tab costs more
+  than the desktop build, and PRO-7 already misses 60 fps on some frames.
 - **Level geometry lives in `main.gd` builders** (about 6,000 lines). Level
   design work will be slow until layout becomes data (009 "Approach").
 
@@ -170,9 +175,8 @@ make hooks           # once: pre-commit secret and personal-info scan
    Orrery as an SO(4) alignment puzzle; lessons for both.
 6. **4D-native feel (M3):** `w` audible and visible without the gauge.
 
-**Push reminder:** `main` is clean and has not been pushed. When you are ready:
-`git push --force-with-lease origin main` (this replaces the old history on
-GitHub), then check GitHub's email privacy settings.
+**Push reminder:** the clean `main` was pushed on 2026-12-02. Later commits
+push normally with `git push origin main`.
 
 ## Regenerating art and audio
 

@@ -1,6 +1,7 @@
 name: docs
 
-# Publishes the MkDocs site to GitHub Pages (specs/008-quality.md PUB-2).
+# Publishes the MkDocs site and the latest browser build of the game to GitHub
+# Pages (specs/008-quality.md PUB-2, PUB-6). Free for a public repository.
 # Enable once in the repository: Settings > Pages > Source: GitHub Actions.
 on:
   push:
@@ -16,6 +17,12 @@ concurrency:
   group: pages
   cancel-in-progress: true
 
+env:
+  GODOT_VERSION: 4.7.2-stable
+  GODOT_SHA256: cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4
+  # SHA512 of the official export templates, from the release's SHA512-SUMS.txt.
+  TEMPLATES_SHA512: ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079
+
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -24,7 +31,30 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install Godot ${{ env.GODOT_VERSION }}
+        run: |
+          curl -sSfL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          echo "${GODOT_SHA256}  godot.zip" | sha256sum -c -
+          unzip -q godot.zip && sudo install "Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot && rm godot.zip
+      # The template archive is 1.3 GB; only the single-threaded web template is kept and cached.
+      - id: templates
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/godot/export_templates
+          key: godot-web-templates-${{ env.GODOT_VERSION }}
+      - name: Install the web export template
+        if: steps.templates.outputs.cache-hit != 'true'
+        run: |
+          curl -sSfL -o templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          echo "${TEMPLATES_SHA512}  templates.tpz" | sha512sum -c -
+          dir="$HOME/.local/share/godot/export_templates/${GODOT_VERSION/-/.}"
+          mkdir -p "$dir"
+          unzip -q -j templates.tpz templates/web_nothreads_release.zip templates/version.txt -d "$dir"
+          rm templates.tpz
+      - run: make web
       - run: make docs
+      - name: Put the game under the site
+        run: cp -r build/web site/game
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
