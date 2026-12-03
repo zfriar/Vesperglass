@@ -48,7 +48,8 @@ uses rather than using all of them everywhere.
 - `StoneMaterial.upgrade` takes a list of stone albedos (each finds its
   `_ids.png` beside it) and a look name.
 - Wet stone uses roughness 0.34, not a mirror: at 0.18 tilted slabs mirrored
-  the moon and read as ice (0.75% of the Saltbreak view clipped; now 0.06%).
+  the moon and read as ice (0.75% of the Saltbreak view clipped; 0.06% at
+  0.34, and 0.00% once flags were laid level).
 - The hall's feature mosaic still reads as a fine grid up close. Larger
   tesserae are a separate pass.
 - **Evidence:** `shots/contact_11_level_kits.jpg`; flagstone generator tests
