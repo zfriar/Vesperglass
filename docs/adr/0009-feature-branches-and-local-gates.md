@@ -2,8 +2,8 @@
 
 - **Status:** accepted
 - **Date:** 2026-12-02
-- **Specs:** QA-5, QA-6, SEC-2, SEC-4, PUB-1
-- **Amended:** 2026-12-02 (the GitHub ruleset; agents may push branches and open pull requests)
+- **Specs:** QA-5, QA-6, QA-7, SEC-2, SEC-4, SEC-5, PUB-1
+- **Amended:** 2026-12-02 (the GitHub ruleset; agents may push branches and open pull requests), 2026-12-02 (hardening the public repository)
 
 ## Context
 Until now everything was committed straight to `main` (ADR 0001's plan until a
@@ -61,4 +61,52 @@ still never pushes to `main`, never force-pushes and never changes repository
 settings unasked; it merges a pull request only when the maintainer asks and
 the required checks are green. The ruleset makes the first two impossible
 rather than merely forbidden.
+
+## Amendment (2026-12-02): hardening the public repository
+
+The repository is public, so anyone can open a pull request, and every
+workflow runs code from the repository with a token. The aim: nothing reaches
+`main` without the maintainer's review and green CI, and a compromised action,
+dependency or fork cannot quietly gain write access.
+
+**Review without locking the maintainer out.** On GitHub a bypass skips a
+*whole* ruleset, required checks included, so review and CI live in separate
+rulesets:
+
+| Ruleset | Rules | Bypass |
+| --- | --- | --- |
+| `main` | PR required, squash only, checks `godot`, `cpp`, `python`, `leaks`, `build`, `pr-title`; no force-push or deletion | none: CI always applies |
+| `main-review` | 1 approval, code-owner review (`.github/CODEOWNERS`: `* @zfriar`), stale approvals dismissed on push, review threads resolved | repository admins, only when merging a pull request |
+| `release-tags` | `v*` tags cannot be created, moved or deleted | repository admins, always |
+
+The maintainer cannot approve their own pull requests, so they (and an agent
+merging at their request) merge with the admin bypass, `gh pr merge --admin`;
+CI is still required. Outside contributors and Dependabot need an approving
+review from the maintainer.
+
+**The squash commit is the pull request.** Merges are squash only, the commit
+subject is the PR title and its message the PR body, and merged branches are
+deleted. The `pr-title` check (`tools/check_pr.py`) holds the title to a
+Conventional Commit of 3+ words within 90 characters and the body to a template
+with its Evidence filled in. The title and body are untrusted input: the
+workflow passes them in environment variables, never interpolated into the
+shell.
+
+**Supply chain and tokens.**
+
+- Every action is pinned to a full commit SHA (with its version as a comment),
+  and the repository requires it; Dependabot opens grouped weekly updates for
+  actions and the Python dev tools, plus security updates and alerts.
+- The default `GITHUB_TOKEN` is read-only; only the Pages deploy job gets
+  `pages: write` and `id-token: write`. Checkouts do not persist credentials.
+  Actions cannot approve pull requests.
+- Workflows on pull requests from outside contributors wait for the
+  maintainer's approval before they run.
+- Secret scanning with push protection, on top of gitleaks and the local hooks.
+- `SECURITY.md` asks for private reports through GitHub's private
+  vulnerability reporting, so no email address is published.
+
+All of it is free on a public repository. `tools/check_repo_settings.sh`
+reads every setting back and fails on any drift; run it after changing
+settings or renaming a workflow job.
 

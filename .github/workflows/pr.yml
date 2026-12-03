@@ -1,0 +1,26 @@
+name: pr
+
+# The squash merge turns the PR title into the commit subject on main and the
+# PR body into its message, so both are checked (specs/008-quality.md QA-7).
+# The title and body are untrusted input: they reach the script only through
+# environment variables, never by ${{ }} interpolation into the shell.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  pr-title:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Title and body are ready to squash-merge
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: python3 tools/check_pr.py

@@ -175,6 +175,10 @@ work lands on a feature branch, `git push -u origin <branch>` (pre-push runs
 and a squash merge once CI is green. GitHub enforces it: the `main` ruleset
 requires a PR, squash merges only, and the `godot`, `cpp`, `python`, `leaks`
 and docs `build` checks, and blocks force-pushes. Pages deploys from `main`.
+Hardening (ADR 0009, second amendment): code-owner review via a separate
+`main-review` ruleset the admin bypasses only when merging a PR (`gh pr merge
+--admin`), a `pr-title` check, SHA-pinned actions, Dependabot, private
+vulnerability reporting. `tools/check_repo_settings.sh` reads it all back.
 
 ## Regenerating art and audio
 
