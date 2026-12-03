@@ -16,7 +16,8 @@ repetitive, and no stranger has played it yet.
 ## Goal for the next milestone (M6: atmosphere and proof)
 
 > Three uncoached players finish the **browser** Prologue in 8-15 minutes and
-> none of them calls it cartoony in their written notes (`specs/playtests/`).
+> none of them calls it cartoony in their written notes (`specs/playtests/`, to
+> be created).
 > Every hub viewpoint passes the strict image stats plus new stone-repetition
 > and stone-value checks. Native p95 is at or under 16.7 ms.
 
@@ -30,7 +31,9 @@ its own branch and squash-merged PR.
    gallery, Chart Hall and roof, for these setups:
     - (a) Compatibility as it is now;
     - (b) Compatibility plus the stone fixes, plus AO baked onto the static
-      shell only;
+      shell only (this reopens ADR 0010's case against baking: AO is subtler
+      than baked light, so the spike must check that shifting geometry next
+      to baked walls does not read as differently lit);
     - (c) Forward+ on the desktop with SSAO, SSIL and volumetric fog;
     - the web build's frame times in Chrome for (a) and (b).
 
@@ -63,8 +66,8 @@ its own branch and squash-merged PR.
    breaks TRV-4's ≥0.4 overlap. Widen the overlap so the first jump needs no
    shift. Then teach the mid-air shift in a safe beat (a fall under 1 m) before
    the Bell steps, with a bot route proof for each.
-5. **Retire the corridor fixture** (M). 10 shot viewpoints (the whole LOOK-1
-   set) and many smoke checks still use `tests/fixtures/prologue_corridor.tscn`.
+5. **Retire the corridor fixture** (M). 10 of LOOK-1's 13 shots and many
+   smoke checks still use `tests/fixtures/prologue_corridor.tscn`.
    Port the shots, then the checks, then delete `prologue_layout`, the corridor
    branch of `_build_level`, `_add_vault` and the unused `_dress_keep` parts.
 6. **Spec and ADR for splitting `main.gd`** (L, after 5). Move it in this
@@ -87,7 +90,7 @@ its own branch and squash-merged PR.
     - Add golden-value tests that feed the same inputs to Catch2 and the
       GDScript property tests.
     - Enforce CPP-1's "no warnings" with `-Werror` in CI.
-    - Fix "seven lessons" to nine in `LEARNING.md`.
+    - Fix "seven lessons" to nine in `prototype/cpp-console/LEARNING.md`.
 
 ## Decisions needed
 
@@ -106,7 +109,8 @@ jump; the Lamplighter wakes at the first seal; the Prologue is a compact hub.
 ## Stale or at risk
 
 - **Specs verified on the corridor, not the hub:**
-    - PERF-2: corridor numbers; the hub measures 12.1/17.7 ms p95.
+    - PERF-2: corridor numbers; the hub measured 12.1 ms avg / 17.7 ms p95 at
+      the gallery before the candle clusters; re-measure.
     - TRV-1: describes the corridor route.
     - LOOK-2..5.
     - REN-3: "max 28 lights", but the hub now has 40; re-run
