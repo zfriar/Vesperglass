@@ -97,6 +97,9 @@ shell.
 - Every action is pinned to a full commit SHA (with its version as a comment),
   and the repository requires it; Dependabot opens grouped weekly updates for
   actions and the Python dev tools, plus security updates and alerts.
+  The requirement reaches inside composite actions too: `upload-pages-artifact`
+  v3 called `upload-artifact@v4` by tag and was refused, so an action is only
+  usable from a release that pins its own dependencies (v4.0.0 does).
 - The default `GITHUB_TOKEN` is read-only; only the Pages deploy job gets
   `pages: write` and `id-token: write`. Checkouts do not persist credentials.
   Actions cannot approve pull requests.
