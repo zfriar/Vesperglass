@@ -1,0 +1,46 @@
+# ADR 0012: One stone family, a different look per level
+
+- **Status:** accepted
+- **Date:** 2026-12-03
+- **Specs:** ATM-11 (specs/011-atmosphere.md)
+
+## Context
+After ADR 0011, every level was built from the same saltstone walls on the
+same mosaic floor. The Keep, the Unwritten Ward, the Saltbreak Causeway and the
+Drowned Index read as one place, and the fine mosaic read as a screen-door
+grid, not stone. The mood board's first material swatch is dark, worn
+flagstone; its quatrefoil inlay is an accent. The maintainer asked for levels
+that feel distinct and unified at once, by varying which elements each level
+uses rather than using all of them everywhere.
+
+## Decision
+- **Floors are flagstone; the mosaic is a feature floor.** The stone generator
+  takes a "cut" (`tools/gen_textures.py`: `SALTSTONE`, `FLAGSTONE`). Flagstone
+  is 4 courses of 0.45-0.8 m slabs, flatter than the wall blocks, with broken
+  edges, mortar lost in places, and centres worn hollow and polished by feet.
+  It bakes its own ID map, so the stone shader varies every slab. The mosaic
+  stays only where the story asks for it: the Chart Hall (the Keep's map
+  table), the treasury vault, and the Ward's archive.
+- **Each level has a look:** shader uniforms over the shared stone
+  (`StoneMaterial.LOOKS`, chosen by `main.stone_look()`):
+  - **The Keep:** cold slate, soot and damp streaks, salt in the low joints.
+  - **The Ward:** warmer and drier, dusty with its archive.
+  - **The Saltbreak:** bleached and salt-bloomed, its low decks spray-wet.
+  - **The Drowned Index:** sea-green, wet to a ragged tide line, algae under it
+    and in the wet joints.
+- **The look pass runs once per pixel,** after the triplanar blend. Each layer
+  is skipped when its uniform is off, so the defaults leave the stone as
+  ADR 0011 left it.
+
+## Consequences
+- The levels differ by place, and still read as one Keep: the same bond, the
+  same per-block variation, the same macro grime.
+- `StoneMaterial.upgrade` takes a list of stone albedos (each finds its
+  `_ids.png` beside it) and a look name.
+- Wet stone uses roughness 0.34, not a mirror: at 0.18 tilted slabs mirrored
+  the moon and read as ice (0.75% of the Saltbreak view clipped; now 0.06%).
+- The hall's feature mosaic still reads as a fine grid up close. Larger
+  tesserae are a separate pass.
+- **Evidence:** `shots/contact_11_level_kits.jpg`; flagstone generator tests
+  in `tools/tests/test_atmosphere.py`; kit and look checks in
+  `tests/unit_test.gd`. All are mutation-checked.

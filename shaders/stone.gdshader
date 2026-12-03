@@ -202,8 +202,9 @@ void fragment() {
 		// Thin runs, stretched down the wall, from the face map's tone.
 		vec2 k = vec2(0.7, 0.05);
 		float run = textureGrad(face_map, along * k, along_dx * k, along_dy * k).a;
-		float fade = textureGrad(face_map, along * 0.11 + 0.37, along_dx * 0.11, along_dy * 0.11).a;
-		float streak = smoothstep(0.52, 0.70, run) * smoothstep(0.35, 0.65, fade) * wall;
+		// Runs come and go along the wall: a cheap sine beat, not a second fetch (ATM-6).
+		float fade = 0.5 + 0.5 * sin(along.x * 0.9 + sin(along.x * 0.37) * 2.0);
+		float streak = smoothstep(0.52, 0.70, run) * smoothstep(0.25, 0.75, fade) * wall;
 		albedo *= 1.0 - streaks * streak;
 		rough = mix(rough, 0.70, streaks * streak * 0.5);
 	}

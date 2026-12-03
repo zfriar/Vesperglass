@@ -32,6 +32,9 @@ Merged so far:
 - the stone shader, which varies every block in every copy of the tile
   ([ADR 0011](docs/adr/0011-stone-shader-per-block-variation.md)). On the
   probes, the worst pair of neighbouring tiles' block surfaces is 0.71 (it was 1.00).
+- flagstone floors and a stone look per level: the Keep, the Ward, the
+  Saltbreak and the Drowned Index
+  ([ADR 0012](docs/adr/0012-level-stone-kits.md)).
 
 ATM-1, 3 and 4 are partial: they need key lights and roofs, not grading.
 
@@ -40,21 +43,19 @@ ATM-1, 3 and 4 are partial: they need key lights and roofs, not grading.
    the cost: the stone shader's face detail fades closer (`face_fade_*`),
    a 0.75 render scale, no MSAA, and tighter candle clusters. Native keeps
    full quality. Measure web frame times in Chrome for both tiers.
-2. **Per-level material kits and floors** (M, ATM-11). Each level draws
-   its own subset and uniforms of one stone family, for example sea-worn green
-   limestone with a tide line for the Drowned Index. It has lost its teal since
-   #7. Flagstones replace the loud mosaic everywhere except one or two feature
-   floors.
-   Make it gritty: vary joint depth and mortar loss, and add soot and damp
-   streaks under fittings and sills, rather than more per-block noise (review
-   of #8).
+2. **The feature mosaic** (S). Per-level kits and flagstone floors landed
+   (ATM-11, ADR 0012). The mosaic now appears only in the Chart Hall, the vault and
+   the Ward's archive, but up close it still reads as a fine pixel grid. Give
+   it larger tesserae, uneven grout and a compass-rose design for the hall.
+   Soot under specific fittings and sills (rather than the even streaks
+   across the walls) can come with the fittings.
 3. **Ornate light fittings** (M, ATM-10). Tiered wrought-iron chandeliers and
    candelabra with scrolls and drip pans, matched against the mood board's
    panels.
 4. **First-person hands** (M, ATM-12). The maintainer finds them "off".
    Rebuild them with worn leather and brass PBR, plausible proportions and
    pose, lit by the scene.
-5. **Renderer spike, spec and ADR 0012** (M), which confirms or supersedes
+5. **Renderer spike, spec and an ADR** (M), which confirms or supersedes
    ADR 0002. Pick the best out-of-the-box open-source option for the game,
    whether that is Godot or not, and take as much C++ learning as fits around
    it (lessons, desktop-only experiments). The browser build ships only
