@@ -62,8 +62,9 @@ def spectral_noise(width: int, height: int, beta: float, seed: int,
                    stretch: tuple[float, float] = (1.0, 1.0)) -> np.ndarray:
     """Perfectly tileable 1/f^beta noise, normalised to 0..1.
 
-    `stretch` scales the frequency axes (x, y); values <1 elongate features
-    along that axis (useful for vertical salt streaks).
+    `stretch` scales the frequency axes (x, y). A value < 1 on one axis lets
+    more of that axis's high frequencies through, so features grow *shorter*
+    along it and long along the other: (0.15, 1.0) gives vertical streaks.
     """
     rng = np.random.default_rng(seed)
     fy = np.fft.fftfreq(height)[:, None] * stretch[1]
