@@ -31,8 +31,9 @@ A cog (an extruded toothed ring) on the column is the steampunk note.
   the level is built, `Fittings.ceiling_above` casts a ray straight up against
   the meshes above each chandelier (native `TriangleMesh.intersect_ray`), and
   its chain is built to that exact length. That reaches the roof beam in every
-  level today (1.28 m in the Keep, 1.37 m in the Drowned Index). It falls back
-  to 1.8 m under an open sky.
+  level today (1.28 m in the Keep, 1.37 m in the Drowned Index). It skips
+  slice blocks (their ghosts show while a level is built, and some move) and
+  glass. Under an open sky it falls back to 1.8 m, with no ceiling rose.
 - **The candelabrum:** a scrolled tripod, a domed foot, a baluster stem with a
   cog knop, 4 arms and a taller central candle.
 - **Each one varies:** candle heights and drips come from a seed taken from the
@@ -66,10 +67,10 @@ clusters and tests still find them.
   0.85, roughness 0.38), with the old wax colour.
   - As a dielectric the brass washed out to ivory beside its own candles. As a
     metal it shows gold highlights and a dark body that reflects the night.
-  - The vault's mid-tone saturation is now 0.56, just over ATM-1's 0.55 band
-    (`main`: just under). The stouter candelabra show more lit brass. It is
+  - The vault's mid-tone saturation is now 0.55+ (prints as 0.55 or 0.56 by
+    run), just over ATM-1's band (`main`: just under). The stouter candelabra show more lit brass. It is
     accepted as a marginal miss.
   - `candles` ATM-4 fell from about 1% to 0.6-0.8%. The flames are 11 cm, about
-    three times life as the board paints them, but smaller than the old 5 cm
+    four times life as the board paints them, but smaller than the old 5 cm
     spheres. Key lights are the fix, not larger flames.
 - **Next:** sconces and lanterns can use the same tools.

@@ -287,8 +287,10 @@ func _test_fittings() -> void:
 	# away from its axis, a sweep's away from its path, a cog's away from its
 	# centre. (Winding agreeing with normals cannot see a part flipped whole.)
 	var outward := Fittings.Parts.new()
+	# Gentle turns (smoothed normals) and sharp ones (creases), poles on the axis.
 	Fittings.lathe(outward, Fittings.IRON, PackedVector2Array([
-		Vector2(0.0, 0.0), Vector2(0.3, 0.1), Vector2(0.2, 0.5), Vector2(0.0, 0.6)]), Transform3D(), 12)
+		Vector2(0.0, 0.0), Vector2(0.25, 0.04), Vector2(0.3, 0.1), Vector2(0.31, 0.2),
+		Vector2(0.28, 0.32), Vector2(0.2, 0.5), Vector2(0.0, 0.6)]), Transform3D(), 12)
 	Fittings.sweep(outward, Fittings.BRASS, Fittings.bezier(Vector3(0, 0, 0), Vector3(0.3, 0.5, 0),
 		Vector3(0.6, -0.2, 0.2), Vector3(1, 0.3, 0)), 0.05)
 	Fittings.cog(outward, Fittings.WAX, Transform3D(), 0.3, 0.1, 8, 0.05)
@@ -301,8 +303,10 @@ func _test_fittings() -> void:
 		for k in points.size():
 			var away: Vector3
 			match surface:
-				0:  # the lathe: from its axis (and up or down at the caps)
-					away = Vector3(points[k].x, points[k].y - 0.3, points[k].z)
+				0:  # the lathe: from its axis, or along it at the caps
+					away = Vector3(points[k].x, 0.0, points[k].z)
+					if away.length() < 0.05:
+						away = Vector3.UP * signf(points[k].y - 0.3)
 				1:  # the sweep: from the nearest point on its path
 					var path := Fittings.bezier(Vector3(0, 0, 0), Vector3(0.3, 0.5, 0),
 						Vector3(0.6, -0.2, 0.2), Vector3(1, 0.3, 0))
@@ -330,4 +334,13 @@ func _test_fittings() -> void:
 		"the chain reaches the beam above")
 	_check(is_equal_approx(Fittings.ceiling_above(room, Vector3(5.0, 6.0, 0.0), skip, 6.0, 1.8), 1.8),
 		"under an open sky the chain falls back")
+	var glass := MeshInstance3D.new()
+	glass.mesh = BoxMesh.new()
+	glass.position = Vector3(5.0, 7.5, 0.0)
+	var clear := StandardMaterial3D.new()
+	clear.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.material_override = clear
+	room.add_child(glass)
+	_check(is_equal_approx(Fittings.ceiling_above(room, Vector3(5.0, 6.0, 0.0), skip, 6.0, 1.8), 1.8),
+		"a chain does not hang from glass")
 	room.free()

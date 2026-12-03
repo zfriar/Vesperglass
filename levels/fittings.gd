@@ -70,6 +70,11 @@ static func lathe(parts: Parts, part: int, profile: PackedVector2Array, at: Tran
 			n_a = (seg_normals[i - 1] + n_here).normalized()
 		if i < count - 2 and seg_normals[i + 1].dot(n_here) > cos(deg_to_rad(40.0)):
 			n_b = (seg_normals[i + 1] + n_here).normalized()
+		# A point on the axis is a pole: its normal points straight along it.
+		if p0.x < 1e-4:
+			n_a = Vector2(0.0, signf(n_here.y) if absf(n_here.y) > 1e-4 else 1.0)
+		if p1.x < 1e-4:
+			n_b = Vector2(0.0, signf(n_here.y) if absf(n_here.y) > 1e-4 else 1.0)
 		for j in segments:
 			var a0 := TAU * float(j) / float(segments)
 			var a1 := TAU * float(j + 1) / float(segments)
@@ -94,7 +99,14 @@ static func sweep(parts: Parts, part: int, path: PackedVector3Array, radius: flo
 	if count < 2:
 		return
 	# Parallel-transported frames: no twist along the scroll.
-	var tangent := (path[1] - path[0]).normalized()
+	var tangent := Vector3.ZERO
+	for i in count - 1:   # the first step that goes somewhere
+		tangent = path[i + 1] - path[i]
+		if tangent.length() > 1e-6:
+			break
+	if tangent.length() < 1e-6:
+		return
+	tangent = tangent.normalized()
 	var normal := tangent.cross(Vector3.UP)
 	if normal.length() < 0.01:
 		normal = tangent.cross(Vector3.RIGHT)
@@ -220,7 +232,7 @@ static func candle(parts: Parts, top: Vector3, height: float, radius: float, see
 	# The flame: a teardrop above a short wick.
 	var wick := top + Vector3.UP * h
 	sweep(parts, IRON, PackedVector3Array([wick - Vector3.UP * 0.01, wick + Vector3.UP * 0.03]), 0.004, 1.0, 4)
-	# About three times life (11 cm), as the board paints them: the flames are
+	# About four times life (11 cm), as the board paints them: the flames are
 	# the warm highlights the cold slate is lit against (ATM-4).
 	lathe(parts, FLAME, PackedVector2Array([
 		Vector2(0.0, 0.01), Vector2(radius * 0.8, 0.03), Vector2(radius * 0.85, 0.05),
@@ -283,7 +295,7 @@ static func chandelier(parts: Parts, seed: int) -> Array:
 
 ## A chain of alternating oval links from y = `bottom` up `length` metres,
 ## with an iron ceiling rose where it meets what holds it.
-static func chain(parts: Parts, bottom: float, length: float) -> void:
+static func chain(parts: Parts, bottom: float, length: float, anchored: bool = true) -> void:
 	var pitch := 0.072
 	var links := maxi(1, ceili(length / pitch))
 	pitch = length / float(links)
@@ -296,9 +308,29 @@ static func chain(parts: Parts, bottom: float, length: float) -> void:
 			var a := TAU * float(j) / 8.0
 			oval.append(Vector3(0.0, y, 0.0) + turn * Vector3(cos(a) * 0.025, sin(a) * half, 0.0))
 		sweep(parts, IRON, oval, 0.007, 1.0, 4, true)
-	lathe(parts, IRON, PackedVector2Array([
-		Vector2(0.0, -0.05), Vector2(0.03, -0.045), Vector2(0.09, -0.02), Vector2(0.11, 0.0), Vector2(0.0, 0.0),
-	]), Transform3D(Basis(), Vector3.UP * (bottom + length)), 12)
+	if anchored:
+		lathe(parts, IRON, PackedVector2Array([
+			Vector2(0.0, -0.05), Vector2(0.03, -0.045), Vector2(0.09, -0.02), Vector2(0.11, 0.0), Vector2(0.0, 0.0),
+		]), Transform3D(Basis(), Vector3.UP * (bottom + length)), 12)
+
+
+## Slice blocks show their ghosts while a level is built, and some move: a
+## chain must not hang from one.
+static func _in_slice_block(node: Node) -> bool:
+	var at := node.get_parent()
+	while at != null:
+		if at is SliceBlock:
+			return true
+		at = at.get_parent()
+	return false
+
+
+## Glass and other see-through surfaces hold nothing up.
+static func _see_through(instance: MeshInstance3D) -> bool:
+	var material := instance.material_override as BaseMaterial3D
+	if material == null and instance.mesh.get_surface_count() > 0:
+		material = instance.mesh.surface_get_material(0) as BaseMaterial3D
+	return material != null and material.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED
 
 
 ## How far above `at` the nearest surface under `root` is (straight up), or
@@ -308,7 +340,7 @@ static func ceiling_above(root: Node, at: Vector3, skip: Node, reach: float, fal
 	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var instance := node as MeshInstance3D
 		if instance.mesh == null or skip == instance or skip.is_ancestor_of(instance) \
-				or not instance.is_visible_in_tree():
+				or not instance.is_visible_in_tree() or _in_slice_block(instance) or _see_through(instance):
 			continue
 		var box := instance.global_transform * instance.get_aabb()
 		if at.x < box.position.x or at.x > box.end.x or at.z < box.position.z or at.z > box.end.z \

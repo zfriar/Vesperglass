@@ -3632,9 +3632,9 @@ func _hang_chandeliers() -> void:
 		if not is_ancestor_of(fixture):
 			continue
 		var top := fixture.global_position + Vector3.UP * 0.84
-		var length := Fittings.ceiling_above(self, top, fixture, 6.0, 1.8)
+		var length := Fittings.ceiling_above(self, top, fixture, 6.0, -1.0)
 		var parts := Fittings.Parts.new()
-		Fittings.chain(parts, 0.84, length)
+		Fittings.chain(parts, 0.84, length if length > 0.0 else 1.8, length > 0.0)
 		var hanging := _add_mesh_instance(fixture, parts.commit(_fitting_materials()), Vector3.ZERO, null)
 		hanging.name = "Chain"
 
