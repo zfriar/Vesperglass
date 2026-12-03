@@ -27,6 +27,11 @@ const VIEWPOINTS := [
 		"regions": {"window_9_5": Vector3(9.5, 4.1, 5.49), "window_15": Vector3(15.0, 4.1, 5.49)}},
 	{"name": "candles", "scene": "res://tests/fixtures/prologue_corridor.tscn",
 		"eye": Vector3(5.2, 1.7, 0.6), "look": Vector3(2.0, 1.3, 3.7), "w": 0.5},
+	# ATM-10: the fittings up close, against the board's panels.
+	{"name": "fitting_candelabrum", "scene": "res://tests/fixtures/prologue_corridor.tscn",
+		"eye": Vector3(3.9, 2.0, 2.3), "look": Vector3(2.6, 1.75, 3.7), "w": 0.5},
+	{"name": "fitting_chandelier", "scene": "res://tests/fixtures/prologue_corridor.tscn",
+		"eye": Vector3(7.0, 4.4, 1.9), "look": Vector3(5.0, 5.9, 0.0), "w": 0.5},
 	{"name": "vault", "scene": "res://tests/fixtures/prologue_corridor.tscn",
 		"eye": Vector3(11.2, 1.7, 3.0), "look": Vector3(17.5, 1.6, 0.0), "w": 4.5},
 	{"name": "bell_throat", "scene": "res://tests/fixtures/prologue_corridor.tscn",

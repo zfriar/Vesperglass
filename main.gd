@@ -432,6 +432,7 @@ func _ready() -> void:
 	add_child(audio)
 	audio.configure(campaign_stage)
 	_build_level()
+	_hang_chandeliers()
 	if stone_shader:
 		StoneMaterial.upgrade(self, [saltstone_texture, flagstone_texture], stone_look())
 	_build_player()
@@ -3180,60 +3181,10 @@ func _add_candelabrum(parent: Node3D, position_3d: Vector3) -> void:
 	stand.add_to_group("level_candelabrum")
 	parent.add_child(stand)
 
-	var iron := _make_material(Color("#18232b"), 1.0, true)
-	var brass := _make_material(KEEP_BRASS_COLOR, 1.0, true)
-	var wax := _make_material(Color("#e1d4b8"), 1.0, true)
-	var flame := _make_flame_material(Color("#ffb45f"))
-	var foot := CylinderMesh.new()
-	foot.top_radius = 0.34
-	foot.bottom_radius = 0.48
-	foot.height = 0.2
-	_add_mesh_instance(stand, foot, Vector3(0.0, 0.12, 0.0), iron)
-	var foot_trim := TorusMesh.new()
-	foot_trim.inner_radius = 0.03
-	foot_trim.outer_radius = 0.39
-	_add_mesh_instance(stand, foot_trim, Vector3(0.0, 0.24, 0.0), brass)
-
-	var stem := CylinderMesh.new()
-	stem.top_radius = 0.075
-	stem.bottom_radius = 0.15
-	stem.height = 1.72
-	_add_mesh_instance(stand, stem, Vector3(0.0, 1.1, 0.0), brass)
-	for collar_y in [0.42, 1.72, 1.98]:
-		var collar := CylinderMesh.new()
-		collar.top_radius = 0.19
-		collar.bottom_radius = 0.19
-		collar.height = 0.09
-		_add_mesh_instance(stand, collar, Vector3(0.0, collar_y, 0.0), iron)
-
-	var crossbar_x := BoxMesh.new()
-	crossbar_x.size = Vector3(1.22, 0.1, 0.1)
-	_add_mesh_instance(stand, crossbar_x, Vector3(0.0, 2.0, 0.0), brass)
-	var crossbar_z := BoxMesh.new()
-	crossbar_z.size = Vector3(0.1, 0.1, 1.22)
-	_add_mesh_instance(stand, crossbar_z, Vector3(0.0, 2.0, 0.0), brass)
-
-	for candle_position in [
-		Vector3(0.48, 2.24, 0.0),
-		Vector3(-0.48, 2.24, 0.0),
-		Vector3(0.0, 2.24, 0.48),
-		Vector3(0.0, 2.24, -0.48)
-	]:
-		var cup := CylinderMesh.new()
-		cup.top_radius = 0.13
-		cup.bottom_radius = 0.08
-		cup.height = 0.14
-		_add_mesh_instance(stand, cup, candle_position - Vector3(0.0, 0.1, 0.0), iron)
-		var candle := CylinderMesh.new()
-		candle.top_radius = 0.065
-		candle.bottom_radius = 0.075
-		candle.height = 0.38
-		_add_mesh_instance(stand, candle, candle_position, wax)
-		var flame_mesh := SphereMesh.new()
-		flame_mesh.radius = 0.052
-		flame_mesh.height = 0.27
-		_add_mesh_instance(stand, flame_mesh,
-			candle_position + Vector3(0.0, 0.29, 0.0), flame)
+	# ATM-10: turned brass and scrolled iron, as on the mood board (levels/fittings.gd).
+	var parts := Fittings.Parts.new()
+	Fittings.candelabrum(parts, Fittings.seed_of(position_3d))
+	_add_mesh_instance(stand, parts.commit(_fitting_materials()), Vector3.ZERO, null)
 
 	var warm_light := OmniLight3D.new()
 	warm_light.name = "Warm candlelight"
@@ -3658,52 +3609,10 @@ func _add_chandelier(parent: Node3D, position_3d: Vector3) -> void:
 	fixture.position = position_3d
 	parent.add_child(fixture)
 
-	var iron := _make_material(Color("#17232c"), 1.0, true)
-	var brass := _make_material(KEEP_BRASS_COLOR, 1.0, true)
-	var wax := _make_material(Color("#d8c99e"), 1.0, true)
-	var flame := _make_flame_material(Color("#ffc36b"))
-
-	var chain := CylinderMesh.new()
-	chain.top_radius = 0.035
-	chain.bottom_radius = 0.035
-	chain.height = 1.85
-	_add_mesh_instance(fixture, chain, Vector3(0.0, 1.0, 0.0), iron)
-
-	var ring := TorusMesh.new()
-	ring.inner_radius = 0.045
-	ring.outer_radius = 0.78
-	ring.rings = 24
-	ring.ring_segments = 8
-	_add_mesh_instance(fixture, ring, Vector3.ZERO, brass)
-
-	var crossbar_x := BoxMesh.new()
-	crossbar_x.size = Vector3(1.45, 0.08, 0.08)
-	_add_mesh_instance(fixture, crossbar_x, Vector3.ZERO, iron)
-	var crossbar_z := BoxMesh.new()
-	crossbar_z.size = Vector3(0.08, 0.08, 1.45)
-	_add_mesh_instance(fixture, crossbar_z, Vector3.ZERO, iron)
-
-	var candle_positions := [
-		Vector3(0.58, 0.18, 0.0),
-		Vector3(-0.58, 0.18, 0.0),
-		Vector3(0.0, 0.18, 0.58),
-		Vector3(0.0, 0.18, -0.58)
-	]
-	for candle_position in candle_positions:
-		var candle := CylinderMesh.new()
-		candle.top_radius = 0.07
-		candle.bottom_radius = 0.09
-		candle.height = 0.38
-		_add_mesh_instance(fixture, candle, candle_position, wax)
-		var fire_mesh := SphereMesh.new()
-		fire_mesh.radius = 0.048
-		fire_mesh.height = 0.25
-		_add_mesh_instance(
-			fixture,
-			fire_mesh,
-			candle_position + Vector3(0.0, 0.28, 0.0),
-			flame
-		)
+	# ATM-10: a tiered wrought-iron chandelier on a turned brass column (levels/fittings.gd).
+	var parts := Fittings.Parts.new()
+	Fittings.chandelier(parts, Fittings.seed_of(position_3d))
+	_add_mesh_instance(fixture, parts.commit(_fitting_materials()), Vector3.ZERO, null)
 
 	var light := OmniLight3D.new()
 	light.position = Vector3(0.0, 0.45, 0.0)
@@ -3713,6 +3622,42 @@ func _add_chandelier(parent: Node3D, position_3d: Vector3) -> void:
 	light.omni_attenuation = 1.4
 	fixture.add_child(light)
 	_register_flicker(light, 0.09)
+
+
+## Hangs each chandelier from whatever is straight above it, once the level is
+## built: a rib, a beam, a rafter or the vault (ATM-10). Falls back to 1.8 m of
+## chain under an open sky.
+func _hang_chandeliers() -> void:
+	for fixture: Node3D in get_tree().get_nodes_in_group("level_chandelier"):
+		if not is_ancestor_of(fixture):
+			continue
+		var top := fixture.global_position + Vector3.UP * 0.84
+		var length := Fittings.ceiling_above(self, top, fixture, 6.0, -1.0)
+		var parts := Fittings.Parts.new()
+		Fittings.chain(parts, 0.84, length if length > 0.0 else 1.8, length > 0.0)
+		var hanging := _add_mesh_instance(fixture, parts.commit(_fitting_materials()), Vector3.ZERO, null)
+		hanging.name = "Chain"
+
+
+## The fittings' materials, shared by every fitting: iron, brass, wax, flame.
+var _fitting_material_cache: Array = []
+
+
+func _fitting_materials() -> Array:
+	if _fitting_material_cache.is_empty():
+		var iron := _make_material(Color("#17232c"), 1.0, true)
+		iron.roughness = 0.62
+		iron.metallic = 0.55
+		# Aged, smoke-dulled brass: greyer than the trim (ATM-1), as old fittings go.
+		var brass := _make_material(Color("#a68a5c"), 1.0, true)
+		# Metal: almost no diffuse, a gold-tinted reflection. As a dielectric it
+		# washed out to ivory beside its own candles.
+		brass.metallic = 0.85
+		brass.roughness = 0.38
+		var wax := _make_material(Color("#e1d4b8"), 1.0, true)
+		wax.roughness = 0.45
+		_fitting_material_cache = [iron, brass, wax, _make_flame_material(Color("#ffc36b"))]
+	return _fitting_material_cache
 
 
 func _add_wall_candle(parent: Node3D, position_3d: Vector3, wall_side: float) -> void:

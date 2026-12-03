@@ -18,5 +18,6 @@ changed mind is a new record that supersedes the old one.
 | [0010](0010-candle-clusters.md) | One key light per cluster of candles | accepted |
 | [0011](0011-stone-shader-per-block-variation.md) | A stone shader that varies every block, not every tile | accepted |
 | [0012](0012-level-stone-kits.md) | One stone family, a different look per level | accepted |
+| [0013](0013-procedural-ornate-fittings.md) | Ornate fittings from two procedural tools, lathe and sweep | accepted |
 
 Template: copy [0000-template.md](0000-template.md).

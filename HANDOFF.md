@@ -35,6 +35,8 @@ Merged so far:
 - flagstone floors and a stone look per level: the Keep, the Ward, the
   Saltbreak and the Drowned Index
   ([ADR 0012](docs/adr/0012-level-stone-kits.md)).
+- ornate chandeliers and candelabra built from a lathe and a sweep
+  ([ADR 0013](docs/adr/0013-procedural-ornate-fittings.md)).
 
 ATM-1, 3 and 4 are partial: they need key lights and roofs, not grading.
 
@@ -49,9 +51,9 @@ ATM-1, 3 and 4 are partial: they need key lights and roofs, not grading.
    it larger tesserae, uneven grout and a compass-rose design for the hall.
    Soot under specific fittings and sills (rather than the even streaks
    across the walls) can come with the fittings.
-3. **Ornate light fittings** (M, ATM-10). Tiered wrought-iron chandeliers and
-   candelabra with scrolls and drip pans, matched against the mood board's
-   panels.
+3. **Sconces, lanterns and soot** (S). The chandeliers and candelabra are
+   ornate now (ATM-10). Give the wall candles and lanterns the same lathe and
+   sweep treatment, and add soot above each flame on the stone.
 4. **First-person hands** (M, ATM-12). The maintainer finds them "off".
    Rebuild them with worn leather and brass PBR, plausible proportions and
    pose, lit by the scene.

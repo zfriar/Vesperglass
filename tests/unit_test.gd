@@ -18,6 +18,7 @@ func _run() -> void:
 	_test_value_iteration_chases_reward()
 	_test_belief_observations()
 	_test_stone_upgrade()
+	_test_fittings()
 	if failures == 0:
 		print("Unit tests passed.")
 	quit(1 if failures else 0)
@@ -230,3 +231,116 @@ func _test_stone_upgrade() -> void:
 		"no look leaves the shader's defaults")
 	plain.free()
 	root.free()
+
+
+# ATM-10: the ornate fittings are sound meshes. Every triangle winds the way
+# its normals face (none drawn inside out), the normals are unit length, each
+# fitting has its candles, one surface per material, and stays in budget.
+func _test_fittings() -> void:
+	var materials := [StandardMaterial3D.new(), StandardMaterial3D.new(),
+		StandardMaterial3D.new(), StandardMaterial3D.new()]
+	for kind in ["chandelier", "candelabrum"]:
+		var parts := Fittings.Parts.new()
+		var flames: Array = Fittings.chandelier(parts, 7) if kind == "chandelier" \
+			else Fittings.candelabrum(parts, 7)
+		_check(flames.size() == (18 if kind == "chandelier" else 5), "%s has its candles (%d)" % [kind, flames.size()])
+		var mesh := parts.commit(materials)
+		_check(mesh.get_surface_count() == 4, "%s: one surface per material" % kind)
+		var triangles := 0
+		var vertex_count := 0
+		var inside_out := 0
+		var bad_normals := 0
+		for surface in mesh.get_surface_count():
+			var arrays := mesh.surface_get_arrays(surface)
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var shading: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			vertex_count += points.size()
+			var vertices := PackedVector3Array()
+			var normals := PackedVector3Array()
+			for k in index:
+				vertices.append(points[k])
+				normals.append(shading[k])
+			for i in range(0, vertices.size(), 3):
+				triangles += 1
+				var face := (vertices[i + 1] - vertices[i]).cross(vertices[i + 2] - vertices[i])
+				if face.length() < 1e-9:
+					continue
+				var average := normals[i] + normals[i + 1] + normals[i + 2]
+				# Godot's front faces wind clockwise: the face normal of the
+				# stored order points against the shading normal.
+				if face.dot(average) > 0.0:
+					inside_out += 1
+				for k in 3:
+					if absf(normals[i + k].length() - 1.0) > 0.01:
+						bad_normals += 1
+		_check(inside_out == 0, "%s: no triangle drawn inside out (%d)" % [kind, inside_out])
+		_check(bad_normals == 0, "%s: unit normals (%d bad)" % [kind, bad_normals])
+		_check(triangles < 24000, "%s: under 24k triangles (%d)" % [kind, triangles])
+		_check(vertex_count < triangles, "%s: indexed, vertices shared (%d for %d triangles)" % [kind, vertex_count, triangles])
+		print("fittings: %s %d triangles, %d vertices" % [kind, triangles, vertex_count])
+	_check(Fittings.seed_of(Vector3(5.0, 6.0, 0.0)) != Fittings.seed_of(Vector3(11.5, 6.0, 0.0)),
+		"two fittings differ")
+	_check(Fittings.seed_of(Vector3(5.0, 6.0, 3.8)) != Fittings.seed_of(Vector3(5.0, 6.0, -3.8)),
+		"mirrored fittings differ")
+	# The tools face outward, not just consistently: a lathe's normals point
+	# away from its axis, a sweep's away from its path, a cog's away from its
+	# centre. (Winding agreeing with normals cannot see a part flipped whole.)
+	var outward := Fittings.Parts.new()
+	# Gentle turns (smoothed normals) and sharp ones (creases), poles on the axis.
+	Fittings.lathe(outward, Fittings.IRON, PackedVector2Array([
+		Vector2(0.0, 0.0), Vector2(0.25, 0.04), Vector2(0.3, 0.1), Vector2(0.31, 0.2),
+		Vector2(0.28, 0.32), Vector2(0.2, 0.5), Vector2(0.0, 0.6)]), Transform3D(), 12)
+	Fittings.sweep(outward, Fittings.BRASS, Fittings.bezier(Vector3(0, 0, 0), Vector3(0.3, 0.5, 0),
+		Vector3(0.6, -0.2, 0.2), Vector3(1, 0.3, 0)), 0.05)
+	Fittings.cog(outward, Fittings.WAX, Transform3D(), 0.3, 0.1, 8, 0.05)
+	var shapes := outward.commit(materials)
+	var facing_in := 0
+	for surface in shapes.get_surface_count():
+		var arrays := shapes.surface_get_arrays(surface)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		for k in points.size():
+			var away: Vector3
+			match surface:
+				0:  # the lathe: from its axis, or along it at the caps
+					away = Vector3(points[k].x, 0.0, points[k].z)
+					if away.length() < 0.05:
+						away = Vector3.UP * signf(points[k].y - 0.3)
+				1:  # the sweep: from the nearest point on its path
+					var path := Fittings.bezier(Vector3(0, 0, 0), Vector3(0.3, 0.5, 0),
+						Vector3(0.6, -0.2, 0.2), Vector3(1, 0.3, 0))
+					var nearest := path[0]
+					for q in path:
+						if q.distance_to(points[k]) < nearest.distance_to(points[k]):
+							nearest = q
+					away = points[k] - nearest
+				2:  # the cog's rim and faces: from its centre, or off its faces
+					away = Vector3(points[k].x, points[k].y * 40.0, points[k].z)
+			if normals[k].dot(away) < 0.0:
+				facing_in += 1
+	_check(facing_in == 0, "the lathe, sweep and cog face outward (%d inward)" % facing_in)
+	# A chandelier's chain reaches what is above it.
+	var room := Node3D.new()
+	var beam := MeshInstance3D.new()
+	beam.mesh = BoxMesh.new()
+	(beam.mesh as BoxMesh).size = Vector3(4.0, 0.3, 4.0)
+	beam.position = Vector3(1.0, 9.15, 0.0)
+	room.add_child(beam)
+	var skip := Node3D.new()
+	room.add_child(skip)
+	root.add_child(room)
+	_check(is_equal_approx(Fittings.ceiling_above(room, Vector3(1.0, 6.0, 0.0), skip, 6.0, 1.8), 3.0),
+		"the chain reaches the beam above")
+	_check(is_equal_approx(Fittings.ceiling_above(room, Vector3(5.0, 6.0, 0.0), skip, 6.0, 1.8), 1.8),
+		"under an open sky the chain falls back")
+	var glass := MeshInstance3D.new()
+	glass.mesh = BoxMesh.new()
+	glass.position = Vector3(5.0, 7.5, 0.0)
+	var clear := StandardMaterial3D.new()
+	clear.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.material_override = clear
+	room.add_child(glass)
+	_check(is_equal_approx(Fittings.ceiling_above(room, Vector3(5.0, 6.0, 0.0), skip, 6.0, 1.8), 1.8),
+		"a chain does not hang from glass")
+	room.free()
