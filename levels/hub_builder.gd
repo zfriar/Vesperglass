@@ -131,7 +131,7 @@ func _plan_door(link: Dictionary) -> void:
 			else Vector3(DOOR_WIDTH + 0.2, FLOOR_THICKNESS, depth)
 		var floor_centre := Vector3(across, high - FLOOR_THICKNESS * 0.5, middle) if east_west \
 			else Vector3(middle, high - FLOOR_THICKNESS * 0.5, across)
-		_solid("%s-%s passage floor" % [from, to], floor_centre, floor_size, main.FLOOR_COLOR, main.mosaic_texture)
+		_solid("%s-%s passage floor" % [from, to], floor_centre, floor_size, main.FLAG_COLOR, main.flagstone_texture)
 		var wall_height := high + DOOR_HEIGHT + 0.6 - low
 		for side: float in [-1.0, 1.0]:
 			var offset := side * (DOOR_WIDTH * 0.5 + WALL_THICKNESS * 0.5)
@@ -150,10 +150,13 @@ func _build_floor(name: String, room: Dictionary) -> void:
 	var hole: float = room.get("oculus", 0.0)
 	if hole <= 0.0:
 		var outdoor: bool = room.get("walls", 5.0) <= 0.0
+		# Flagstones, except a story room's inlaid feature floor (ATM-11).
+		var feature: bool = room.get("floor", "") == "mosaic"
+		var color: Color = main.KEEP_STONE_COLOR if outdoor else (main.FLOOR_COLOR if feature else main.FLAG_COLOR)
+		var texture: Texture2D = main.saltstone_texture if outdoor \
+			else (main.mosaic_texture if feature else main.flagstone_texture)
 		_solid("%s floor" % name, Vector3(r.get_center().x, y, r.get_center().y),
-			Vector3(r.size.x, FLOOR_THICKNESS, r.size.y),
-			main.KEEP_STONE_COLOR if outdoor else main.FLOOR_COLOR,
-			main.saltstone_texture if outdoor else main.mosaic_texture)
+			Vector3(r.size.x, FLOOR_THICKNESS, r.size.y), color, texture)
 		return
 	# Four slabs around a square oculus in the middle.
 	var c := r.get_center()
@@ -161,9 +164,9 @@ func _build_floor(name: String, room: Dictionary) -> void:
 	var band_z := (r.size.y - hole) * 0.5
 	for side: float in [-1.0, 1.0]:
 		_solid("%s floor" % name, Vector3(c.x, y, c.y + side * (h + band_z * 0.5)),
-			Vector3(r.size.x, FLOOR_THICKNESS, band_z), main.FLOOR_COLOR, main.mosaic_texture)
+			Vector3(r.size.x, FLOOR_THICKNESS, band_z), main.FLAG_COLOR, main.flagstone_texture)
 		_solid("%s floor" % name, Vector3(c.x + side * (h + (r.size.x - hole) * 0.25), y, c.y),
-			Vector3((r.size.x - hole) * 0.5, FLOOR_THICKNESS, hole), main.FLOOR_COLOR, main.mosaic_texture)
+			Vector3((r.size.x - hole) * 0.5, FLOOR_THICKNESS, hole), main.FLAG_COLOR, main.flagstone_texture)
 	var brass: Material = main._make_material(main.KEEP_BRASS_COLOR, 1.0, true)
 	var ring := Node3D.new()
 	ring.name = "%s oculus rail" % name

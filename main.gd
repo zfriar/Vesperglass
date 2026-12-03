@@ -38,12 +38,17 @@ const VAULT_COLOR := Color("#a44d62")
 const RELIC_COLOR := Color("#d9c99f")
 ## ATM-2: a neutral tint; the saltstone texture carries the slate value and hue.
 const KEEP_STONE_COLOR := Color("#c0c6cc")
+## Flagstone floors (ATM-11): a shade under the walls, as worn floors read.
+const FLAG_COLOR := Color("#a9aeb3")
 const KEEP_BRASS_COLOR := Color("#bd9b68")
 const SALTSTONE_TEXTURE_PATH := "res://assets/textures/saltstone_albedo.png"
 const SALTSTONE_NORMAL_PATH := "res://assets/textures/saltstone_normal.png"
 const SALTSTONE_ROUGH_PATH := "res://assets/textures/saltstone_rough.png"
 ## ATM-5: grime and salt over 12.5 m, mixed over the 2.5 m stone tile by its alpha.
 const SALTSTONE_MACRO_PATH := "res://assets/textures/saltstone_macro.png"
+const FLAGSTONE_TEXTURE_PATH := "res://assets/textures/flagstone_albedo.png"
+const FLAGSTONE_NORMAL_PATH := "res://assets/textures/flagstone_normal.png"
+const FLAGSTONE_ROUGH_PATH := "res://assets/textures/flagstone_rough.png"
 const SALTSTONE_MACRO_SCALE := 0.08
 const MOSAIC_TEXTURE_PATH := "res://assets/textures/keep_mosaic_albedo.png"
 const MOSAIC_NORMAL_PATH := "res://assets/textures/keep_mosaic_normal.png"
@@ -236,6 +241,7 @@ var camera_yaw := -PI * 0.5
 var camera_pitch := -0.04
 var saltstone_texture: Texture2D
 var mosaic_texture: Texture2D
+var flagstone_texture: Texture2D
 var vault_texture: Texture2D
 var brass_texture: Texture2D
 var pbr_maps: Dictionary = {}
@@ -427,7 +433,7 @@ func _ready() -> void:
 	audio.configure(campaign_stage)
 	_build_level()
 	if stone_shader:
-		StoneMaterial.upgrade(self, saltstone_texture)
+		StoneMaterial.upgrade(self, [saltstone_texture, flagstone_texture], stone_look())
 	_build_player()
 	if warden != null:
 		warden.exclude_from_sight(player.get_rid())
@@ -1318,9 +1324,9 @@ func _build_level() -> void:
 		return
 	_build_calibration_gallery()
 	_add_block("Vault floor", Vector3(17.5, -0.4, 0), Vector3(6, 0.8, 11),
-		0.0, 8.0, FLOOR_COLOR, mosaic_texture)
+		0.0, 8.0, FLAG_COLOR, flagstone_texture)
 	_add_block("Extraction floor", Vector3(30.0, -0.4, 0), Vector3(5, 0.8, 11),
-		6.35, 8.0, FLOOR_COLOR, mosaic_texture)
+		6.35, 8.0, FLAG_COLOR, flagstone_texture)
 
 	_add_vault()
 	_add_block("Fold bridge low slice", Vector3(21.3, 0.45, 0), Vector3(2.8, 0.5, 5.0),
@@ -1620,7 +1626,7 @@ func _update_hub() -> void:
 # Shared by both Prologue layouts: the gallery where Sera learns to read a slice.
 func _build_calibration_gallery() -> void:
 	_add_block("Entry gallery floor", Vector3(6.5, -0.4, 0), Vector3(16.0, 0.8, 11),
-		0.0, 8.0, FLOOR_COLOR, mosaic_texture)
+		0.0, 8.0, FLAG_COLOR, flagstone_texture)
 
 	_add_block("Gallery rail left", Vector3(6.5, 0.35, -5.25), Vector3(16.0, 0.7, 0.35),
 		0.0, 8.0, Color("#334457"), saltstone_texture)
@@ -1707,7 +1713,7 @@ func _build_parallax_annex() -> void:
 	var brass := _make_material(Color("#bd9b68"), 1.0, true)
 	var glass := _make_material(Color("#4b8f91"), 0.56, true)
 	_add_block("Parallax annex vestibule", Vector3(4.7, -0.4, 7.2),
-		Vector3(4.8, 0.8, 4.0), 0.0, 8.0, FLOOR_COLOR, mosaic_texture
+		Vector3(4.8, 0.8, 4.0), 0.0, 8.0, FLAG_COLOR, flagstone_texture
 	)
 	_add_visual_box(annex, Vector3(4.7, 0.04, 9.0),
 		Vector3(4.8, 0.08, 0.22), brass)
@@ -1813,7 +1819,7 @@ func _build_orrery_wing() -> void:
 	plank_two.make_dynamic(Vector3(0.0, 0.0, -1.0))
 	dynamic_blocks.append(plank_two)
 	_add_block("Orrery chamber floor", Vector3(x, 1.85, 64.5), Vector3(13.0, 0.5, 15.0),
-		0.0, 8.0, FLOOR_COLOR, mosaic_texture)
+		0.0, 8.0, FLAG_COLOR, flagstone_texture)
 
 	wing_zones = [
 		{"z0": 15.8, "z1": 19.2, "w": 6.8},
@@ -2182,13 +2188,14 @@ func _update_wing_checkpoint() -> void:
 func _build_level_one() -> void:
 	exit_position = Vector3(37.4, 3.8, 0.0)
 	_add_block("Ward arrival floor", Vector3(4.0, -0.4, 0.0), Vector3(8.0, 0.8, 11.0),
-		0.0, 8.0, FLOOR_COLOR, mosaic_texture)
+		0.0, 8.0, FLAG_COLOR, flagstone_texture)
+	# The archive keeps its inlay: the Ward's one feature floor (ATM-11).
 	_add_block("Ward archive floor", Vector3(20.5, -0.4, 0.0), Vector3(7.0, 0.8, 11.0),
 		0.0, 8.0, FLOOR_COLOR, mosaic_texture)
 	_add_block("Gate landing floor", Vector3(25.5, -0.4, 0.0), Vector3(3.0, 0.8, 11.0),
-		0.0, 8.0, FLOOR_COLOR, mosaic_texture)
+		0.0, 8.0, FLAG_COLOR, flagstone_texture)
 	_add_block("Unwritten exit floor", Vector3(37.4, 2.6, 0.0), Vector3(6.0, 0.8, 11.0),
-		4.5, 8.0, FLOOR_COLOR, mosaic_texture)
+		4.5, 8.0, FLAG_COLOR, flagstone_texture)
 	_add_side_rails("Ward arrival", Vector3(4.0, 0.35, 0.0), 8.0)
 	_add_side_rails("Ward archive", Vector3(20.5, 0.35, 0.0), 7.0)
 	_add_side_rails("Gate landing", Vector3(25.5, 0.35, 0.0), 3.0)
@@ -2226,13 +2233,13 @@ func _build_level_one() -> void:
 func _build_saltbreak() -> void:
 	exit_position = Vector3(50.0, 2.1, 1.5)
 	_add_block("Saltbreak departure pier", Vector3(4.0, -0.4, 0.0),
-		Vector3(8.0, 0.8, 10.0), 0.0, 8.0, FLOOR_COLOR, mosaic_texture)
+		Vector3(8.0, 0.8, 10.0), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
 	_add_block("Saltbreak approach step", Vector3(9.0, 0.28, 0.0),
 		Vector3(3.2, 0.55, 4.4), 0.2, 2.0, PLATFORM_COLOR, saltstone_texture)
 	_add_block("Saltbreak west phase span", Vector3(14.5, 0.70, 1.35),
 		Vector3(3.4, 0.48, 3.2), 2.8, 4.1, PHASE_COLOR, saltstone_texture)
 	_add_block("Saltbreak tide isle", Vector3(21.8, 1.0, 0.0),
-		Vector3(5.8, 0.7, 8.0), 0.0, 8.0, FLOOR_COLOR, mosaic_texture)
+		Vector3(5.8, 0.7, 8.0), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
 	_add_block("Farshore memory plinth", Vector3(22.5, 2.1, 4.6),
 		Vector3(2.4, 0.45, 2.4), 5.4, 7.7, Color("#6a7cbb"), saltstone_texture)
 	_add_block("Beacon crown stair one", Vector3(25.0, 3.5, 3.4),
@@ -2270,7 +2277,7 @@ func _build_saltbreak() -> void:
 	_add_block("Fourfold helix span five", Vector3(44.6, 1.65, 0.0),
 		Vector3(3.4, 0.5, 3.2), 2.3, 3.6, Color("#a08069"), saltstone_texture)
 	_add_block("Saltbreak beacon deck", Vector3(50.0, 1.75, 0.0),
-		Vector3(6.0, 0.7, 8.0), 0.0, 8.0, FLOOR_COLOR, mosaic_texture)
+		Vector3(6.0, 0.7, 8.0), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
 	_add_relic("The Saltbreak Ledger", Vector3(22.5, 2.9, 4.6),
 		5.6, 7.7, true, "folio")
 	_add_relic("Undertide tally", Vector3(36.2, -2.85, 0.0),
@@ -2633,7 +2640,7 @@ func _add_saltbreak_lantern(parent: Node3D, position_3d: Vector3) -> void:
 func _build_level_three() -> void:
 	exit_position = Vector3(50.0, 0.0, -3.8)
 	_add_block("Drowned Index floor", Vector3(26.0, -0.4, 0.0),
-		Vector3(52.0, 0.8, 12.0), 0.0, 8.0, FLOOR_COLOR, mosaic_texture)
+		Vector3(52.0, 0.8, 12.0), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
 	_add_block("Drowned Index north parapet", Vector3(26.0, 1.8, 6.05),
 		Vector3(52.0, 3.6, 0.45), 0.0, 8.0, Color("#41545c"), saltstone_texture)
 	_add_block("Drowned Index south parapet", Vector3(26.0, 1.8, -6.05),
@@ -4081,16 +4088,32 @@ func _add_textured_wall_sprite(
 	parent.add_child(sprite)
 
 
+## The stone look of the level being built (StoneMaterial.LOOKS, ATM-11).
+func stone_look() -> String:
+	match campaign_stage:
+		"level_one":
+			return "ward"
+		"level_two":
+			return "saltbreak"
+		"level_three":
+			return "drowned"
+	return "keep"
+
+
 ## The surface textures and their PBR maps (also used by the material probe).
 func _load_textures() -> void:
 	saltstone_texture = _load_environment_texture(SALTSTONE_TEXTURE_PATH)
 	mosaic_texture = _load_environment_texture(MOSAIC_TEXTURE_PATH)
+	flagstone_texture = _load_environment_texture(FLAGSTONE_TEXTURE_PATH)
 	vault_texture = _load_environment_texture(VAULT_TEXTURE_PATH)
 	brass_texture = _load_environment_texture(BRASS_TEXTURE_PATH)
 	_register_pbr(saltstone_texture, SALTSTONE_NORMAL_PATH, SALTSTONE_ROUGH_PATH, "", 0.4)
 	if saltstone_texture != null:
 		pbr_maps[saltstone_texture.resource_path]["macro"] = _load_optional_texture(SALTSTONE_MACRO_PATH)
 	_register_pbr(mosaic_texture, MOSAIC_NORMAL_PATH, MOSAIC_ROUGH_PATH, "", 0.4)
+	_register_pbr(flagstone_texture, FLAGSTONE_NORMAL_PATH, FLAGSTONE_ROUGH_PATH, "", 0.4)
+	if flagstone_texture != null:
+		pbr_maps[flagstone_texture.resource_path]["macro"] = _load_optional_texture(SALTSTONE_MACRO_PATH)
 	_register_pbr(vault_texture, VAULT_NORMAL_PATH, VAULT_ROUGH_PATH, VAULT_METAL_PATH, 0.4)
 	_register_pbr(brass_texture, BRASS_NORMAL_PATH, BRASS_ROUGH_PATH, "", 1.2)
 

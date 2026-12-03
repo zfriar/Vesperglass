@@ -35,7 +35,7 @@ const ROOMS := {
 	"orrery": {"centre": Vector3(4.7, 2.1, 45.0), "size": Vector2(14.0, 40.0), "built_by": "existing",
 		"fiction": "the Orrery Wing and its chamber", "idea": "drift + shear",
 		"sees": ["orrery_dome", "bell"]},
-	"hall": {"centre": Vector3(22.5, 0.0, 0.0), "size": Vector2(15.0, 16.0), "walls": 8.0,
+	"hall": {"centre": Vector3(22.5, 0.0, 0.0), "size": Vector2(15.0, 16.0), "walls": 8.0, "floor": "mosaic",
 		"fiction": "the Chart Hall: the Keep's map table under the Bell", "idea": "",
 		"sees": ["bell", "sea_gate"]},
 	"balcony": {"centre": Vector3(22.5, 3.5, 6.9), "size": Vector2(15.0, 2.2), "mezzanine": true,
@@ -45,7 +45,7 @@ const ROOMS := {
 		"facade": "west",  # the Fourfold Rose, seen from the roof on arrival
 		"fiction": "the bell loft and the Bell's Throat", "idea": "hypersphere",
 		"sees": ["bell", "sea_gate"]},
-	"vault": {"centre": Vector3(34.0, 0.0, 0.0), "size": Vector2(8.0, 11.0), "walls": 6.0,
+	"vault": {"centre": Vector3(34.0, 0.0, 0.0), "size": Vector2(8.0, 11.0), "walls": 6.0, "floor": "mosaic",
 		"fiction": "the treasury of the Folded Heart", "idea": "slice + drift",
 		"sees": ["bell"]},
 	"service": {"centre": Vector3(34.0, -1.2, -12.0), "size": Vector2(3.0, 13.0), "walls": 3.2,

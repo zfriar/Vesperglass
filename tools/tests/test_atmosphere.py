@@ -151,6 +151,49 @@ def test_courses_vary_in_height():
     assert metres.min() >= 0.3 and metres.max() <= 0.5
 
 
+# --- ATM-11: flagstone floors, cut from the same family ---------------------
+
+def test_flagstones_are_larger_courses_than_the_walls():
+    maps = gen_textures.saltstone_maps(512, 41, gen_textures.FLAGSTONE)
+    metres = maps["course_heights"] / 512 * 2.5
+    assert metres.min() >= 0.45 and metres.max() <= 0.8
+    assert maps["blocks"] < gen_textures.saltstone_maps(512)["blocks"]
+
+
+def test_flagstones_lie_flatter_than_the_wall_blocks():
+    """A floor is laid level: its flags sit lower over their joints than wall blocks do."""
+    def rise(maps):
+        h, edge = maps["height"], maps["edge"]
+        return np.median(h[edge > 15]) - np.median(h[edge < 1.5])
+    flags = gen_textures.saltstone_maps(512, 41, gen_textures.FLAGSTONE)
+    assert rise(flags) <= rise(gen_textures.saltstone_maps(512)) - 0.2
+    assert rise(flags) >= 0.2                     # still proud of the joints, not a flat print
+
+
+def test_flagstones_are_worn_hollow_and_polished_where_feet_go():
+    maps = gen_textures.saltstone_maps(512, 41, gen_textures.FLAGSTONE)
+    h, rough, edge, ids = maps["height"], maps["rough"], maps["edge"], maps["block_id"]
+    v, u = np.mgrid[0:512, 0:512]
+    hollow, rim = [], []
+    for i in np.unique(ids):
+        flag = (ids == i) & (edge > 12)
+        if flag.sum() < 400:
+            continue
+        cy, cx = np.median(v[flag]), np.median(u[flag])
+        d = np.hypot(v - cy, u - cx)
+        near = flag & (d < np.percentile(d[flag], 25))
+        far = flag & (d > np.percentile(d[flag], 75))
+        hollow.append(np.median(h[near]) - np.median(h[far]))
+        rim.append(np.median(rough[near]) - np.median(rough[far]))
+    assert np.median(hollow) < -0.03              # the middle is lower than the edges
+    assert np.median(rim) < -0.03                 # and smoother
+
+
+def test_every_stone_kit_bakes_its_own_block_ids():
+    for cut in (gen_textures.SALTSTONE, gen_textures.FLAGSTONE):
+        assert (ROOT / "assets" / "textures" / f"{cut['name']}_ids.png").exists()
+
+
 # --- ATM-9: the probe wall's repeat measure ----------------------------------
 
 def _probe(tile_maker, seed=0):
