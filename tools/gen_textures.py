@@ -47,7 +47,11 @@ def saltstone_maps(n: int = 1024, seed: int = 11) -> dict:
 
     # Courses of varying height (ATM-8): real ashlar is cut to the bed it came from.
     rows = SALTSTONE_ROWS
-    row_edges = np.concatenate([[0.0], np.cumsum(rng.dirichlet([14.0] * rows))]) * n
+    while True:   # ATM-5: every course 0.3-0.5 m of the 2.5 m tile
+        shares = rng.dirichlet([14.0] * rows)
+        if shares.min() * 2.5 >= 0.3 and shares.max() * 2.5 <= 0.5:
+            break
+    row_edges = np.concatenate([[0.0], np.cumsum(shares)]) * n
     row_edges[-1] = n
     row_idx = np.clip(np.searchsorted(row_edges, yw, side="right") - 1, 0, rows - 1)
     row_top = row_edges[row_idx]

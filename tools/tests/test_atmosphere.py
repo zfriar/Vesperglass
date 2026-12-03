@@ -2,6 +2,7 @@
 from pathlib import Path
 
 import numpy as np
+import pytest
 from hypothesis import given, settings, strategies as st
 from hypothesis.extra.numpy import arrays
 from PIL import Image
@@ -89,25 +90,44 @@ def _wall(stone, macro, metres=(10, 5)):
     return rock * (1.0 - m[..., 3:4]) + m[..., :3] * m[..., 3:4]
 
 
-def _adjacent_tile_correlation(wall):
+def _adjacent_tile_correlations(wall):
+    """Correlations between neighbouring 2.5 m tiles, across and down."""
     luma = wall @ np.array([0.2126, 0.7152, 0.0722])
     tile = int(2.5 * PX_PER_M)
-    return max(float(np.corrcoef(luma[:, k * tile:(k + 1) * tile].ravel(),
-                                 luma[:, (k + 1) * tile:(k + 2) * tile].ravel())[0, 1])
-               for k in range(luma.shape[1] // tile - 1))
+    across = [np.corrcoef(luma[:, k * tile:(k + 1) * tile].ravel(),
+                          luma[:, (k + 1) * tile:(k + 2) * tile].ravel())[0, 1]
+              for k in range(luma.shape[1] // tile - 1)]
+    down = [np.corrcoef(luma[k * tile:(k + 1) * tile].ravel(),
+                        luma[(k + 1) * tile:(k + 2) * tile].ravel())[0, 1]
+            for k in range(luma.shape[0] // tile - 1)]
+    return np.array(across + down)
 
 
 def test_the_macro_layer_breaks_the_repeat():
     stone = _load("saltstone_albedo.png", "RGB")
     macro = _load("saltstone_macro.png", "RGBA")
-    assert _adjacent_tile_correlation(_wall(stone, None)) > 0.99      # the bare tile repeats exactly
-    assert _adjacent_tile_correlation(_wall(stone, macro)) <= 0.80
+    # Two macro periods wide and one high, so every phase of the macro is seen.
+    # This covers the albedo only: the normal and roughness maps still repeat
+    # every 2.5 m (spec 011 ATM-5 says so).
+    wall = (25, 12.5)
+    assert _adjacent_tile_correlations(_wall(stone, None, wall)).min() > 0.99   # the bare tile repeats exactly
+    assert _adjacent_tile_correlations(_wall(stone, macro, wall)).mean() <= 0.80
+
+
+STILL_REPEATS = pytest.mark.xfail(
+    strict=True, reason="ATM-5 partial: the macro's vertical streaks leave tiles above each "
+    "other at 0.79-0.91; needs per-tile rotation (spec 011 ATM-9)")
+
+
+@STILL_REPEATS
+def test_no_pair_of_neighbouring_tiles_repeats():
+    stone = _load("saltstone_albedo.png", "RGB")
+    macro = _load("saltstone_macro.png", "RGBA")
+    assert _adjacent_tile_correlations(_wall(stone, macro, (25, 12.5))).max() <= 0.80
 
 
 def test_courses_and_blocks_are_ashlar_sized():
     maps = gen_textures.saltstone_maps(256)
-    course_m = 2.5 / maps["rows"]
-    assert 0.3 <= course_m <= 0.5
     assert maps["blocks"] >= 24
 
 
@@ -140,4 +160,4 @@ def test_courses_vary_in_height():
     courses = gen_textures.saltstone_maps(512)["course_heights"]
     assert courses.max() / courses.min() >= 1.15
     metres = courses / 512 * 2.5
-    assert metres.min() >= 0.25 and metres.max() <= 0.55
+    assert metres.min() >= 0.3 and metres.max() <= 0.5

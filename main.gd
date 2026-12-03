@@ -37,7 +37,7 @@ const PHASE_COLOR := Color("#317b82")
 const VAULT_COLOR := Color("#a44d62")
 const RELIC_COLOR := Color("#d9c99f")
 ## ATM-2: a neutral tint; the saltstone texture carries the slate value and hue.
-const KEEP_STONE_COLOR := Color("#c8c8c6")
+const KEEP_STONE_COLOR := Color("#c0c6cc")
 const KEEP_BRASS_COLOR := Color("#bd9b68")
 const SALTSTONE_TEXTURE_PATH := "res://assets/textures/saltstone_albedo.png"
 const SALTSTONE_NORMAL_PATH := "res://assets/textures/saltstone_normal.png"
@@ -731,7 +731,7 @@ func _build_environment() -> void:
 	# ATM-1..3: a dim, nearly neutral fill. A strong blue ambient lifted every
 	# shadow and tinted all stone powder blue; moon and candles do the lighting.
 	environment.ambient_light_color = Color("#4d6a74") if drowned_index else Color("#56606c")
-	environment.ambient_light_energy = 1.1 if drowned_index else 0.6
+	environment.ambient_light_energy = 1.1 if drowned_index else 0.65
 
 	# Filmic grade, bloom and atmosphere: the difference between a prototype
 	# and something that reads like a lit game scene.
@@ -3237,7 +3237,7 @@ func _add_candelabrum(parent: Node3D, position_3d: Vector3) -> void:
 	warm_light.name = "Warm candlelight"
 	warm_light.position = Vector3(0.0, 2.56, 0.0)
 	warm_light.light_color = Color("#ffab5e")
-	warm_light.light_energy = 3.0  # ATM-4: warm pools carry the interiors
+	warm_light.light_energy = 2.7  # ATM-4: warm pools, kept small against the cool moon
 	# PRO-7: the falloff (attenuation 1.5) leaves under 5% past 8 m; a shorter
 	# range means fewer candles overlap each surface, and each costs per pixel.
 	warm_light.omni_range = 8.0
@@ -3706,7 +3706,7 @@ func _add_chandelier(parent: Node3D, position_3d: Vector3) -> void:
 	var light := OmniLight3D.new()
 	light.position = Vector3(0.0, 0.45, 0.0)
 	light.light_color = Color("#f0a85e")
-	light.light_energy = 2.8
+	light.light_energy = 2.5
 	light.omni_range = 10.5  # PRO-7: see the candelabrum's warm light
 	light.omni_attenuation = 1.4
 	fixture.add_child(light)
@@ -3743,7 +3743,7 @@ func _add_wall_candle(parent: Node3D, position_3d: Vector3, wall_side: float) ->
 	var light := OmniLight3D.new()
 	light.position = Vector3(0.0, 0.64, 0.0)
 	light.light_color = Color("#f0a85e")
-	light.light_energy = 1.7
+	light.light_energy = 1.5
 	light.omni_range = 7.5
 	light.omni_attenuation = 1.5
 	sconce.add_child(light)
@@ -6976,7 +6976,11 @@ func _apply_pbr(material: StandardMaterial3D, albedo: Texture2D) -> void:
 		material.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 		material.roughness = 1.0
 	var macro_map: Texture2D = entry.get("macro")
-	if macro_map != null:
+	# The detail layer mixes the macro's own colour over the tinted albedo, so it
+	# only suits light, near-neutral tints (walls); on a dark or coloured tint
+	# (slice platforms) its salt and grime would show untinted as pale blotches.
+	var tint := material.albedo_color
+	if macro_map != null and tint.get_luminance() >= 0.45 and tint.s <= 0.2:
 		# A second, larger triplanar projection on UV2: the detail layer mixes
 		# grime and salt over the tile so its 2.5 m repeat never lines up.
 		material.detail_enabled = true
