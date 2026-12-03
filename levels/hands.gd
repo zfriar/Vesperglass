@@ -48,6 +48,24 @@ static func pose(side: float, marks: Dictionary = {}) -> Fittings.Parts:
 		Vector3(side * 0.35, 0.8, 0.55), Vector3(0.22, 0.42, 0.3), side < 0.0, marks)
 
 
+## A knuckle rivet's dome, and how deep it sits in the leather.
+const RIVET_HEIGHT := 0.0032
+const RIVET_SINK := 0.0008
+
+
+## The first point of the triangle list `points` hit by a ray from `from`
+## along `direction`, or null.
+static func surface_below(points: PackedVector3Array, from: Vector3, direction: Vector3) -> Variant:
+	var best: Variant = null
+	var nearest := INF
+	for i in range(0, points.size() - 2, 3):
+		var hit: Variant = Geometry3D.ray_intersects_triangle(from, direction, points[i], points[i + 1], points[i + 2])
+		if hit != null and from.distance_to(hit) < nearest:
+			nearest = from.distance_to(hit)
+			best = hit
+	return best
+
+
 ## How flat the back of the hand is: its thickness over its width.
 const PALM_SQUASH := 0.34
 
@@ -70,6 +88,7 @@ static func arm(side: float, elbow: Vector3, wrist: Vector3, back: Vector3,
 	var knuckles := PackedVector3Array()
 	var tips := PackedVector3Array()
 	var rivet_tops := PackedVector3Array()
+	var rivet_spots := PackedVector3Array()
 
 	# The coat sleeve, oilcloth over the forearm, and its turned-back cuff.
 	# The gauntlet (46 mm long) tucks 10 mm into the cuff: no gap to see through.
@@ -103,7 +122,7 @@ static func arm(side: float, elbow: Vector3, wrist: Vector3, back: Vector3,
 		# Each finger rises from under the palm's edge, its top flush with it.
 		var knuckle := palm_end + hand * Vector3(across, palm_top - (finger["radius"] as float), finger["back"] as float)
 		knuckles.append(knuckle)
-		var path := PackedVector3Array([knuckle - forward * 0.006])
+		var path := PackedVector3Array([knuckle - forward * 0.006, knuckle])
 		var direction := forward
 		var at := knuckle
 		var bend := curl * (1.0 + 0.12 * float(i))
@@ -115,11 +134,17 @@ static func arm(side: float, elbow: Vector3, wrist: Vector3, back: Vector3,
 				path.append(at)
 		Fittings.sweep(parts, LEATHER, path, finger["radius"], 0.82, 8, false, 0.9, up, true)
 		tips.append(at)
-		# A brass rivet over each knuckle, seated 1 mm into the leather: work
-		# gloves, reinforced.
-		var rivet := palm_end + hand * Vector3(across, palm_top - 0.001, finger["back"] as float - 0.004)
-		Fittings.lathe(parts, BRASS, _dome(0.0045, 0.0032), Transform3D(_axis_basis(up, forward), rivet), 8)
-		rivet_tops.append(rivet + up * 0.0032)
+		rivet_spots.append(knuckle - forward * 0.002)
+
+	# A brass rivet over each knuckle (work gloves, reinforced), seated 0.8 mm
+	# into whatever leather is under it, the finger or the palm's edge.
+	var leather_now: Array = parts.tools[LEATHER].commit_to_arrays()
+	var leather_points: PackedVector3Array = leather_now[Mesh.ARRAY_VERTEX]
+	for spot in rivet_spots:
+		var seat: Variant = surface_below(leather_points, spot + up * 0.03, -up)
+		var rivet: Vector3 = (seat as Vector3 if seat != null else spot) - up * RIVET_SINK
+		Fittings.lathe(parts, BRASS, _dome(0.0045, RIVET_HEIGHT), Transform3D(_axis_basis(up, forward), rivet), 8)
+		rivet_tops.append(rivet + up * RIVET_HEIGHT)
 
 	# The thumb, tucked along and under the index finger.
 	var inner := -right * side
@@ -129,6 +154,7 @@ static func arm(side: float, elbow: Vector3, wrist: Vector3, back: Vector3,
 	var thumb_in := (forward * 0.65 - inner * 0.35 - up * 0.5).normalized()
 	var thumb_tip := thumb_mid + thumb_in * 0.032
 	marks["thumb_tip"] = thumb_tip
+	marks["thumb"] = PackedVector3Array([thumb_root, thumb_mid, thumb_tip])
 	marks["knuckles"] = knuckles
 	marks["tips"] = tips
 	marks["rivet_tops"] = rivet_tops
@@ -161,14 +187,13 @@ static func _seamfinder(parts: Fittings.Parts, wrist: Vector3, up: Vector3, forw
 	Fittings.cog(parts, BRASS, Transform3D(face.basis, face * Vector3(0.03, 0.003, -0.016)),
 		0.011, 0.003, 8, 0.004)
 	# A watch-style band round the gauntlet, running under the bezel: 24 mm
-	# wide along the arm, 2.4 mm thick.
-	var across := forward.cross(up).normalized()
-	var strap := PackedVector3Array()
-	var radius := _gauntlet_radius(0.01) + 0.0012
-	for i in 24:
-		var a := TAU * float(i) / 24.0
-		strap.append(centre + (across * cos(a) + up * sin(a)) * radius)
-	Fittings.sweep(parts, LEATHER, strap, 0.0012, 1.0, 8, true, 10.0, forward)
+	# wide along the arm, 2.4 mm thick, following the gauntlet's flare.
+	var band := PackedVector2Array([Vector2(_gauntlet_radius(-0.002) - 0.0005, -0.002)])
+	for k in 5:
+		var back := lerpf(-0.002, 0.022, float(k) / 4.0)
+		band.append(Vector2(_gauntlet_radius(back) + 0.0024, back))
+	band.append(Vector2(_gauntlet_radius(0.022) - 0.0005, 0.022))
+	Fittings.lathe(parts, LEATHER, band, Transform3D(_axis_basis(-forward, up), wrist), 24)
 
 
 ## A low dome, `radius` wide and `height` tall.

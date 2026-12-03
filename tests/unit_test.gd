@@ -286,24 +286,36 @@ func _test_hands() -> void:
 		# hand, as a true mirror pair): screen-space x points in.
 		_check(inner.x * side < 0.0, "%s: its inner side faces the other hand" % kind)
 		_check((knuckles[0] - knuckles[3]).dot(inner) > 0.05, "%s: the index finger is on the inner side" % kind)
-		_check((marks["thumb_tip"] as Vector3 - marks["wrist"] as Vector3).dot(inner) > 0.0
-			and (marks["thumb_tip"] as Vector3 - knuckles[0]).dot(inner) < 0.02,
+		# Every point of the thumb stays within the index finger's width of
+		# its knuckle (no thumb sticking out sideways), and its tip is inboard
+		# of the wrist.
+		var tucked := true
+		for point in (marks["thumb"] as PackedVector3Array):
+			tucked = tucked and (point - knuckles[0]).dot(inner) < (Hands.FINGERS[0]["radius"] as float)
+		_check(tucked and (marks["thumb_tip"] as Vector3 - marks["wrist"] as Vector3).dot(inner) > 0.0,
 			"%s: the thumb tucks along the index, not out sideways" % kind)
 		# The fingers curl to the palm: each tip is below its knuckle along up.
 		var curled := true
 		for i in 4:
 			curled = curled and (tips[i] - knuckles[i]).dot(up) < -0.02 and (tips[i] - knuckles[i]).dot(forward) > 0.02
 		_check(curled, "%s: the fingers curl toward the palm" % kind)
-		# Each knuckle rivet stands proud of the back of the hand.
-		var proud := true
+		# Each knuckle rivet is seated on the leather actually under it (cast
+		# against the committed glove, not the builder's numbers): its base
+		# 0-2 mm into the surface, its dome at least 1.5 mm proud.
+		var glove: PackedVector3Array = []
+		var arrays := mesh.surface_get_arrays(2)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for k in (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array):
+			glove.append(points[k])
+		var seated := true
 		for top in (marks["rivet_tops"] as PackedVector3Array):
-			proud = proud and top.is_finite()
-		var palm_top: float = marks["palm_top"]
-		for i in 4:
-			var top: Vector3 = (marks["rivet_tops"] as PackedVector3Array)[i]
-			var knuckle_top := knuckles[i] + up * (Hands.FINGERS[i]["radius"] as float)
-			proud = proud and (top - knuckle_top).dot(up) > 0.0015
-		_check(proud and palm_top > 0.01, "%s: the knuckle rivets stand proud of the leather" % kind)
+			var hit: Variant = Hands.surface_below(glove, top + up * 0.03, -up)
+			if hit == null:
+				seated = false
+				continue
+			var sink := ((hit as Vector3) - (top - up * Hands.RIVET_HEIGHT)).dot(up)
+			seated = seated and sink >= -0.0002 and sink <= 0.002 and (top - (hit as Vector3)).dot(up) > 0.0015
+		_check(seated, "%s: the knuckle rivets sit on the leather and stand proud of it" % kind)
 		_check(mesh.get_surface_count() == (4 if side < 0.0 else 3),
 			"%s: sleeve, brass, leather%s" % [kind, ", lens" if side < 0.0 else ""])
 		print("hands: %s %d triangles" % [kind, _check_mesh(kind, mesh, 12000)])

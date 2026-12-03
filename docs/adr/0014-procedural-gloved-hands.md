@@ -21,13 +21,15 @@ wears a dark coat and worn leather gloves, with the Seamfinder on her wrist.
 - **A glove:** a flared gauntlet (lathe) tucked 10 mm into the cuff, so there
   is no gap to see through. The back of the hand is a flattened, capped sweep,
   32 mm thick. Each finger is three tapering phalanges on one swept path,
-  rising flush from under the palm's edge, in a relaxed curl that tightens
-  toward the little finger. A brass rivet stands proud over each knuckle. The
-  thumb tucks along and under the index finger.
+  rising from under the palm's edge, in a relaxed curl that tightens toward
+  the little finger. A brass rivet over each knuckle is seated 0.8 mm into the
+  leather actually under it: the arm casts a ray down against the glove it has
+  just built, so a rivet sits on the finger or the palm's edge, whichever is
+  there. The thumb tucks along and under the index finger.
 - **The Seamfinder** on the left gauntlet: a brass bezel with four screws and
   a cog, round a teal lens lit as glass (a sharp highlight and a rim over its
-  own glow), on a 24 mm watch-style band that runs under the bezel, fitted to
-  the gauntlet's radius.
+  own glow), on a 24 mm watch-style band (a lathe ring) that runs under the
+  bezel and follows the gauntlet's flare.
 - **The pose** (`Hands.pose`): forearms come in from the lower corners with
   the backs of the hands turned up toward the eye. That one change did more
   for legibility than any detail.
@@ -49,18 +51,22 @@ k-d tree (`nearest_point_distance`), tested against the reference Voronoi.
   normals, indexed, under budget) and the parts each arm should have. A
   cap-winding mutation fails it.
   - The anatomy is checked from landmarks that `Hands.arm` records. The index
-    finger and thumb are on the inner side of a true mirror pair, the thumb
-    tucks rather than sticking out, the fingers curl to the palm, and the
-    rivets stand proud of the leather.
-  - Mutations of each (a reversed curl, buried rivets, the old sideways thumb)
-    fail.
+    finger and thumb are on the inner side of a true mirror pair, every point
+    of the thumb stays within the index finger's width, and the fingers curl
+    to the palm.
+  - Each rivet is checked against the committed glove, by a ray cast down
+    through it: its base 0-2 mm into the leather and its dome at least 1.5 mm
+    proud.
+  - Mutations of each fail: a reversed curl, the exact old thumb, and rivets
+    floating 2 mm or buried 4 mm.
   - `tools/tests/test_atmosphere.py` checks that the leather is dark brown,
     that its creases stay thin and apart from the grain, and that all three
     shipped maps are the current bake (in under a second).
-- **Cost:** about 2.9k triangles for the left arm and 1.5k for the right, in 2
+- **Cost:** about 2.8k triangles for the left arm and 1.6k for the right, in 2
   meshes (3-4 surfaces each), down from 30 mesh instances.
 - **Judged by eye:** "reads as gloved hands" is the maintainer's call. The
-  evidence is the `hands` capture view and `shots/contact_14_hands.jpg`, beside
+  evidence is the `hands` capture view (with a close-up crop of each hand) and
+  `shots/contact_14_hands.jpg`, beside
   the old hands and the mood board. There are no licensed reference photos in
   the repo, so the board stands in for them.
 - **Not yet:** the hands hold nothing, and the pose is symmetric. ATM-12 asks
