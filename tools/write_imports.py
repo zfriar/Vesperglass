@@ -55,6 +55,7 @@ detect_3d/compress_to=0
 TILING = [
     "assets/textures/saltstone_albedo.png", "assets/textures/saltstone_normal.png",
     "assets/textures/saltstone_rough.png", "assets/textures/saltstone_macro.png",
+    "assets/textures/saltstone_face.png",
     "assets/textures/keep_mosaic_albedo.png",
     "assets/textures/keep_mosaic_normal.png", "assets/textures/keep_mosaic_rough.png",
     "assets/textures/vault_enamel_albedo.png", "assets/textures/vault_enamel_normal.png",
@@ -63,7 +64,10 @@ TILING = [
     "assets/textures/brass_rough.png", "assets/textures/tide_normal.png",
     "assets/sprites/stained_window.png", "assets/sprites/seam_banner.png",
 ]
-FLAT = ["assets/sky/vesperglass_sky.png", "assets/sprites/vesperglass_title.png"]
+# No mipmaps: the sky and title are shown at one size, and the stone's block ID
+# map must never be averaged (a blend of two block centres is a third block).
+FLAT = ["assets/sky/vesperglass_sky.png", "assets/sprites/vesperglass_title.png",
+        "assets/textures/saltstone_ids.png"]
 
 
 def make_uid(rel: str) -> str:

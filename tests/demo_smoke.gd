@@ -117,13 +117,12 @@ func _run_tests() -> void:
 			if decoration is CollisionObject3D:
 				blocking_decorations += 1
 			if decoration is MeshInstance3D:
-				var stone_material := decoration.material_override as StandardMaterial3D
-				if stone_material != null and stone_material.albedo_texture != null:
-					textured_stone_is_legible = (
-						stone_material.albedo_color.r > 0.6
-						and stone_material.albedo_color.g > 0.6
-						and stone_material.albedo_color.b > 0.6
-					)
+				# Textured stone is either a StandardMaterial3D or the stone shader (ATM-9).
+				var surface: Material = decoration.material_override
+				var standard := surface as StandardMaterial3D
+				if StoneMaterial.is_stone(surface) or (standard != null and standard.albedo_texture != null):
+					var tint := StoneMaterial.tint_of(surface)
+					textured_stone_is_legible = tint.r > 0.6 and tint.g > 0.6 and tint.b > 0.6
 					break
 		_check(blocking_decorations == 0,
 			"Decorative castle walls and props should not block the thief.")

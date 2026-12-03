@@ -28,4 +28,4 @@ sed -i 's#(\.\./docs/#(../#g' .docs-src/specs/*.md
 # Devlog posts link to specs and contact sheets two levels up, on GitHub and on the site.
 mkdir -p .docs-src/shots && cp shots/contact_*.jpg .docs-src/shots/
 # HANDOFF sits at the root like the README: its docs/ links point one level up on the site.
-sed -i 's#(docs/#(#g' .docs-src/HANDOFF.md .docs-src/CONTRIBUTING.md
+sed -i 's#(docs/#(#g' .docs-src/HANDOFF.md .docs-src/CONTRIBUTING.md .docs-src/ART_DIRECTION.md

@@ -6,6 +6,12 @@ extends SceneTree
 ## so the numbers are what the GPU and CPU can do, not the display rate.
 ##   godot --path . --script tools/profile.gd [-- --frames=600]
 ## `make profile` runs it.
+##
+## A/B mode compares two versions of a feature in one run, alternating every
+## 2 s so heat and clocks affect both alike, and reports the paired GPU-time
+## difference (B - A):
+##   godot --path . --script tools/profile.gd -- --ab=stone_shader [--pairs=30]
+## Features: stone_shader (A: StandardMaterial3D, B: shaders/stone.gdshader).
 
 const EYE_HEIGHT := 1.56
 const WARMUP_FRAMES := 120
@@ -25,12 +31,19 @@ const WORST_CASE_BURST := [["bell_toll", -3.0], ["chime_heart", -2.0], ["land_th
 
 var measure_frames := 600
 var failures := 0
+var ab_feature := ""
+var ab_pairs := 30
+const AB_BLOCK_FRAMES := 120
 
 
 func _initialize() -> void:
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--frames="):
 			measure_frames = int(argument.trim_prefix("--frames="))
+		elif argument.begins_with("--ab="):
+			ab_feature = argument.trim_prefix("--ab=")
+		elif argument.begins_with("--pairs="):
+			ab_pairs = int(argument.trim_prefix("--pairs="))
 	call_deferred("_run")
 
 
@@ -38,6 +51,11 @@ func _run() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
 	print("GPU: %s (%s)" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_current_rendering_method()])
+	if not ab_feature.is_empty():
+		for viewpoint in VIEWPOINTS:
+			await _ab(viewpoint)
+		quit(1 if failures else 0)
+		return
 	print("%-16s %8s %8s %8s %7s %7s" % ["viewpoint", "avg ms", "p95 ms", "max ms", "fps", "draws"])
 	for viewpoint in VIEWPOINTS:
 		await _profile(viewpoint)
@@ -91,6 +109,93 @@ func _profile(viewpoint: Dictionary) -> void:
 		times[int(times.size() * 0.95)], times.back(), 1000.0 / average, draws])
 	scene.queue_free()
 	await process_frame
+
+
+# Returns a Callable(on: bool) that switches the feature in a loaded scene.
+func _ab_switch(scene: Node) -> Callable:
+	match ab_feature:
+		"stone_shader":
+			var slots := []   # [instance, surface (-1: override), A material, B material]
+			var before := {}
+			for node in scene.find_children("*", "GeometryInstance3D", true, false):
+				before[node] = _materials_of(node)
+			StoneMaterial.upgrade(scene, scene.saltstone_texture)
+			for node in before:
+				var after := _materials_of(node)
+				for i in after.size():
+					if after[i] != before[node][i]:
+						slots.append([node, i - 1, before[node][i], after[i]])
+			print("%s: %d material slots switch" % [ab_feature, slots.size()])
+			return func(on: bool) -> void:
+				for slot in slots:
+					var material: Material = slot[3] if on else slot[2]
+					if slot[1] < 0:
+						slot[0].material_override = material
+					else:
+						slot[0].set_surface_override_material(slot[1], material)
+	failures += 1
+	push_error("unknown --ab feature: %s" % ab_feature)
+	return func(_on: bool) -> void: pass
+
+
+func _materials_of(node: GeometryInstance3D) -> Array:
+	var list := [node.material_override]
+	var mesh_instance := node as MeshInstance3D
+	if mesh_instance != null and mesh_instance.mesh != null:
+		for surface in mesh_instance.mesh.get_surface_count():
+			list.append(mesh_instance.get_surface_override_material(surface))
+	return list
+
+
+func _ab(viewpoint: Dictionary) -> void:
+	var scene: Node = (load(viewpoint["scene"]) as PackedScene).instantiate()
+	if ab_feature in scene:
+		scene.set(ab_feature, false)   # build A; the switch makes B from it
+	root.add_child(scene)
+	await process_frame
+	var switch := _ab_switch(scene)
+	var viewport := root.get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(viewport, true)
+	_pose(scene, viewpoint)
+	for i in WARMUP_FRAMES:
+		await process_frame
+		_pose(scene, viewpoint)
+	var a_all: Array[float] = []
+	var b_all: Array[float] = []
+	var diffs: Array[float] = []
+	for pair in ab_pairs:
+		var means := []
+		for on in [false, true]:
+			switch.call(on)
+			var block: Array[float] = []
+			for i in AB_BLOCK_FRAMES:
+				await process_frame
+				_pose(scene, viewpoint)
+				var gpu := RenderingServer.viewport_get_measured_render_time_gpu(viewport)
+				if i >= 20 and gpu > 0.0 and gpu < 1000.0:   # skip the switch frames and wrapped samples
+					block.append(gpu)
+			(b_all if on else a_all).append_array(block)
+			means.append(_mean(block))
+		diffs.append(means[1] - means[0])
+	diffs.sort()
+	print("%-16s A avg %.2f p95 %.2f | B avg %.2f p95 %.2f | paired B-A median %+.2f ms (min %+.2f max %+.2f)" % [
+		viewpoint["name"], _mean(a_all), _p95(a_all), _mean(b_all), _p95(b_all),
+		diffs[diffs.size() / 2], diffs.front(), diffs.back()])
+	scene.queue_free()
+	await process_frame
+
+
+func _mean(values: Array[float]) -> float:
+	var total := 0.0
+	for v in values:
+		total += v
+	return total / maxf(1.0, values.size())
+
+
+func _p95(values: Array[float]) -> float:
+	var sorted := values.duplicate()
+	sorted.sort()
+	return sorted[int(sorted.size() * 0.95)] if not sorted.is_empty() else 0.0
 
 
 func _mix_check() -> void:

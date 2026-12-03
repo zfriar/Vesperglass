@@ -17,6 +17,7 @@ func _run() -> void:
 	await _test_never_activates_inside_player()
 	_test_value_iteration_chases_reward()
 	_test_belief_observations()
+	_test_stone_upgrade()
 	if failures == 0:
 		print("Unit tests passed.")
 	quit(1 if failures else 0)
@@ -153,3 +154,57 @@ func _sum(values: PackedFloat64Array) -> float:
 	for v in values:
 		total += v
 	return total
+
+
+# ATM-9: the stone shader replaces opaque saltstone only, keeps what each
+# material carried, and keeps shared materials shared (one draw per material).
+func _test_stone_upgrade() -> void:
+	var saltstone: Texture2D = load("res://assets/textures/saltstone_albedo.png")
+	var other: Texture2D = load("res://assets/textures/keep_mosaic_albedo.png")
+	var root := Node3D.new()
+
+	var wall := StandardMaterial3D.new()
+	wall.albedo_texture = saltstone
+	wall.albedo_color = Color(0.8, 0.75, 0.7)
+	wall.detail_enabled = true
+	wall.uv1_scale = Vector3(0.4, 0.4, 0.4)
+	var platform := StandardMaterial3D.new()
+	platform.albedo_texture = saltstone
+	platform.emission_enabled = true
+	platform.emission = Color(0.2, 0.4, 0.5)
+	platform.emission_energy_multiplier = 0.3
+	var glassy := StandardMaterial3D.new()
+	glassy.albedo_texture = saltstone
+	glassy.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var flat := StandardMaterial3D.new()
+	flat.albedo_texture = saltstone
+	flat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var mosaic := StandardMaterial3D.new()
+	mosaic.albedo_texture = other
+
+	var meshes := []
+	for material in [wall, wall, platform, glassy, flat, mosaic]:
+		var mesh := MeshInstance3D.new()
+		mesh.mesh = BoxMesh.new()
+		mesh.material_override = material
+		root.add_child(mesh)
+		meshes.append(mesh)
+	var changed := StoneMaterial.upgrade(root, saltstone)
+
+	_check(changed == 3, "two walls and a platform are upgraded (got %d)" % changed)
+	_check(StoneMaterial.is_stone(meshes[0].material_override), "the wall is stone")
+	_check(meshes[0].material_override == meshes[1].material_override, "a shared material stays shared")
+	_check(meshes[0].material_override != meshes[2].material_override, "different sources stay different")
+	_check(meshes[3].material_override == glassy, "transparent stone is left alone (ghosts, glass)")
+	_check(meshes[4].material_override == flat, "unshaded stone is left alone")
+	_check(meshes[5].material_override == mosaic, "other textures are left alone")
+	_check(StoneMaterial.tint_of(meshes[0].material_override).is_equal_approx(Color(0.8, 0.75, 0.7)),
+		"the tint carries over")
+	var stone: ShaderMaterial = meshes[0].material_override
+	_check(is_equal_approx(stone.get_shader_parameter("macro_strength"), 1.0), "the macro follows detail_enabled")
+	_check(is_equal_approx(stone.get_shader_parameter("tile_scale"), 0.4), "the tile scale carries over")
+	var glow: ShaderMaterial = meshes[2].material_override
+	_check(is_equal_approx(glow.get_shader_parameter("macro_strength"), 0.0), "no macro without detail")
+	_check(is_equal_approx(glow.get_shader_parameter("emission_energy"), 0.3), "the emission carries over")
+	_check(StoneMaterial.upgrade(root, saltstone) == 0, "a second pass changes nothing")
+	root.free()

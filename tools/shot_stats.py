@@ -30,6 +30,11 @@ ATM_MAX_BLUE_BIAS = 28.0     # ATM-2, median B - R of mid-tones
 ATM_MIN_RANGE = 50.0         # ATM-3, p90 - p10 luma
 ATM_MAX_P10 = 12.0           # ATM-3
 ATM_MIN_WARM = 0.01          # ATM-4, share of warm highlights
+# ATM-9, on the probe wall (tests/fixtures/material_probe.gd): 10 x 5 tiles of
+# 2.5 m. The bond repeats by design, so only block faces are compared.
+PROBE_SHOT = "probe_wall"
+REPEAT_MAX = 0.85            # no neighbouring pair of tiles alike beyond this
+REPEAT_P90 = 0.80
 
 
 def load(path: Path) -> np.ndarray:
@@ -97,6 +102,33 @@ def atmosphere_failures(name: str, a: dict) -> list[str]:
     return found
 
 
+def tile_repeat(rgb: np.ndarray, across: int = 10, down: int = 5) -> dict:
+    """How alike neighbouring tiles' block faces are on the probe wall.
+
+    Tiles are counted from the bottom-left (the wall's origin). Joints and
+    arrises repeat by design (the bond), so they are masked out: the face mask
+    is the brighter 60% of the average tile.
+    """
+    luma = rgb @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+    height, width = luma.shape
+    t = width // across
+    tiles = np.array([[luma[height - (r + 1) * t:height - r * t, k * t:(k + 1) * t]
+                       for k in range(across)] for r in range(down)])
+    mean = tiles.mean(axis=(0, 1))
+    face = mean > np.percentile(mean, 40)
+
+    def corr(a, b):
+        a, b = a[face], b[face]
+        if a.std() < 1e-6 or b.std() < 1e-6:
+            return 1.0          # flat tiles are as alike as tiles get
+        return float(np.corrcoef(a, b)[0, 1])
+
+    pairs = [corr(tiles[r, k], tiles[r, k + 1]) for r in range(down) for k in range(across - 1)]
+    pairs += [corr(tiles[r, k], tiles[r + 1, k]) for r in range(down - 1) for k in range(across)]
+    pairs = np.array(pairs)
+    return {"mean": float(pairs.mean()), "p90": float(np.percentile(pairs, 90)), "max": float(pairs.max())}
+
+
 def main() -> int:
     folder = Path(next((a for a in sys.argv[1:] if not a.startswith("--")), "shots/current"))
     strict = "--strict" in sys.argv
@@ -113,6 +145,12 @@ def main() -> int:
             failures.append(f"LOOK-2 {path.name}: {e['blown']*100:.2f}% blown")
         if path.stem.split("@")[0] not in NO_CRUSH_CHECK and e["crushed"] >= CRUSHED_LIMIT:
             failures.append(f"LOOK-3 {path.name}: {e['crushed']*100:.2f}% crushed")
+        if path.stem.split("@")[0] == PROBE_SHOT:
+            r = tile_repeat(rgb)
+            print(f"  repeat faces mean={r['mean']:.2f} p90={r['p90']:.2f} max={r['max']:.2f}")
+            if r["max"] > REPEAT_MAX or r["p90"] > REPEAT_P90:
+                failures.append(f"ATM-9 {path.name}: neighbouring tiles alike, p90 {r['p90']:.2f} "
+                                f"max {r['max']:.2f} (want <= {REPEAT_P90}, {REPEAT_MAX})")
         if path.stem in ATMOSPHERE_SHOTS:
             a = atmosphere(world_area(rgb))
             print(f"  atmosphere sat={a['sat']:.2f} blue-red={a['blue_bias']:.0f} p10={a['p10']:.0f} "

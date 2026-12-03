@@ -67,6 +67,8 @@ check-godot:
 
 # Imports any new or changed art (textures, sky, sprites) so a fresh checkout runs.
 import: check-godot
+	@# build/ is scratch and output: keep Godot from importing or documenting it.
+	@mkdir -p build && touch build/.gdignore
 	@$(GODOT) --headless --path . --editor --quit >/dev/null 2>&1 || true
 
 # Regenerate every procedural texture, the sky, window, banner and title art.

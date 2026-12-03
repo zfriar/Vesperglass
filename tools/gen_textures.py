@@ -31,7 +31,7 @@ SALTSTONE_ROWS = 6
 SALTSTONE_BLOCKS_PER_ROW = (4, 5, 6)
 SALTSTONE_DARK = np.array([0.240, 0.255, 0.270])
 SALTSTONE_LIGHT = np.array([0.540, 0.560, 0.580])
-SALTSTONE_BLOCK_SPREAD = (0.32, 0.28)   # base + spread * U(0, 1)
+SALTSTONE_BLOCK_SPREAD = (0.42, 0.08)   # base + spread * U(0, 1); the shader varies the rest (ATM-9)
 
 
 def saltstone_maps(n: int = 1024, seed: int = 11) -> dict:
@@ -62,11 +62,18 @@ def saltstone_maps(n: int = 1024, seed: int = 11) -> dict:
     dist_y = np.minimum(yw - row_top, row_top + row_hpx - yw)
     local_u = np.zeros((n, n))                       # -0.5..0.5 across each block
     local_v = (yw - row_top) / row_hpx - 0.5         # -0.5..0.5 down each course
+    # ATM-9: each pixel also records its block's centre (0..1 of the tile), so
+    # the stone shader can tell every block apart, in every copy of the tile.
+    centre_u = np.zeros((n, n))
+    centre_v = (row_top + row_hpx * 0.5) / n
     block_params = []
     next_id = 0
     for r in range(rows):
         count = int(rng.choice(SALTSTONE_BLOCKS_PER_ROW))
-        widths = rng.dirichlet([7.0] * count) * n
+        while True:   # no block wider than 0.45 of the tile (the shader needs < 0.5)
+            widths = rng.dirichlet([7.0] * count) * n
+            if widths.max() <= 0.45 * n:
+                break
         edges = np.concatenate([[0.0], np.cumsum(widths)])
         edges[-1] = n
         offset = rng.random() * n
@@ -77,6 +84,7 @@ def saltstone_maps(n: int = 1024, seed: int = 11) -> dict:
         end = edges[idx + 1]
         dist_x = np.where(mask, np.minimum(row_xs - start, end - row_xs), dist_x)
         local_u = np.where(mask, (row_xs - start) / np.maximum(end - start, 1.0) - 0.5, local_u)
+        centre_u = np.where(mask, (((start + end) * 0.5 + offset) / n) % 1.0, centre_u)
         block_id = np.where(mask, idx + next_id, block_id)
         for _ in range(count):
             block_params.append((
@@ -117,7 +125,9 @@ def saltstone_maps(n: int = 1024, seed: int = 11) -> dict:
     base = lerp_color(SALTSTONE_DARK, SALTSTONE_LIGHT,
                       SALTSTONE_BLOCK_SPREAD[0] + SALTSTONE_BLOCK_SPREAD[1] * bright)
     # Layered micro-detail: this is what stops it reading as glazed tile
-    detail = 0.62 + 0.30 * mottle + 0.34 * (grain - 0.5) + 0.30 * (mid - 0.5)
+    # Kept light: the stone shader lays a per-block face over this (ATM-9), and
+    # anything baked here repeats every 2.5 m.
+    detail = 0.77 + 0.15 * mottle + 0.17 * (grain - 0.5) + 0.12 * (mid - 0.5)
     base = base * detail[..., None]
     base = base * (1.0 + 0.085 * speckle)[..., None]
 
@@ -157,7 +167,7 @@ def saltstone_maps(n: int = 1024, seed: int = 11) -> dict:
     # Arris wear varies per block (crisp 8 px to worn 30 px), chipped by noise.
     worn = 8.0 + 22.0 * params[block_id, 2]
     face_mask = smoothstep(1.5, worn, edge + (chip - 0.5) * 8.0) ** 0.7
-    height = face_mask * (0.75 + 0.30 * proud + 0.16 * tilt)
+    height = face_mask * (0.75 + 0.30 * proud + 0.04 * tilt)   # the shader tilts each copy
     height += (0.20 + 0.20 * face) * (mottle - 0.5) + 0.18 * (mid - 0.5) + 0.14 * (fine - 0.5)
     height += 0.05 * speckle
     height -= 0.55 * pits
@@ -172,7 +182,8 @@ def saltstone_maps(n: int = 1024, seed: int = 11) -> dict:
 
     return {"albedo": base, "height": height, "rough": rough, "rows": rows,
             "row_height": row_h, "course_heights": np.diff(row_edges), "blocks": next_id,
-            "block_id": block_id, "edge": edge, "proud": params[:, 4]}
+            "block_id": block_id, "edge": edge, "proud": params[:, 4],
+            "ids": np.dstack([centre_u, centre_v, face_mask])}
 
 
 def make_saltstone(n: int = 1024, seed: int = 11) -> None:
@@ -180,12 +191,36 @@ def make_saltstone(n: int = 1024, seed: int = 11) -> None:
     save_rgb(maps["albedo"], "assets", "textures", "saltstone_albedo.png")
     save_rgb(normal_from_height(maps["height"], 20.0), "assets", "textures", "saltstone_normal.png")
     save_gray(maps["rough"], "assets", "textures", "saltstone_rough.png")
+    save_rgb(maps["ids"], "assets", "textures", "saltstone_ids.png")
+
+
+# ATM-9: a tileable close-up of a dressed stone face, about 0.8 m across. The
+# stone shader samples it per block at a random offset and quarter turn, so no
+# two blocks share a face. rgb is a tangent-space normal, alpha the face's tone.
+def saltstone_face_map(n: int = 512, seed: int = 31) -> np.ndarray:
+    broad = spectral_noise(n, n, 2.2, seed)
+    tooling = spectral_noise(n, n, 1.4, seed + 1, stretch=(1.0, 0.55))   # claw-tool marks
+    fine = spectral_noise(n, n, 0.8, seed + 2)
+    rng = np.random.default_rng(seed + 3)
+    grit = blur(rng.random((n, n)), 0.8)
+    grit = (grit - grit.mean()) / grit.std()
+    pits = smoothstep(1.8, 2.9, -grit)
+    height = 0.55 * broad + 0.30 * tooling + 0.25 * fine + 0.04 * grit - 0.45 * pits
+    tone = 0.9 * (broad - 0.5) + 0.35 * (fine - 0.5) - 0.25 * pits
+    tone = 0.5 + tone - tone.mean()          # centred: the shader reads 0.5 as no change
+    return np.dstack([normal_from_height(height, 9.0), np.clip(tone, 0.0, 1.0)])
+
+
+def make_saltstone_face() -> None:
+    save_rgba(saltstone_face_map(), "assets", "textures", "saltstone_face.png")
 
 
 # The macro layer covers 12.5 m (uv2 scale 0.08), five stone tiles, and is
 # mixed over them by its alpha: soot and damp darken, salt bloom lightens, in
 # vertical runs as water would leave them. It breaks the 2.5 m repeat (ATM-5).
-MACRO_GRIME = np.array([0.055, 0.060, 0.065])
+# Damp and soot darken the stone without blackening it: in world space it lands
+# wherever it lands, and near-black grime crushed whole walls (LOOK-3).
+MACRO_GRIME = np.array([0.150, 0.155, 0.160])
 MACRO_SALT = np.array([0.560, 0.585, 0.580])
 
 
@@ -201,7 +236,7 @@ def saltstone_macro_map(n: int = 512, seed: int = 97) -> np.ndarray:
     bloom = 0.6 * patches + 0.4 * (1.0 - streaks)
     salt = smoothstep(np.percentile(bloom, 85), np.percentile(bloom, 99), bloom) * (1.0 - grime)
     colour = lerp_color(MACRO_GRIME, MACRO_SALT, np.clip(salt / np.maximum(salt + grime, 1e-6), 0, 1))
-    alpha = np.clip(0.62 * grime + 0.45 * salt, 0.0, 0.66)
+    alpha = np.clip(0.40 * grime + 0.40 * salt, 0.0, 0.50)
     return np.dstack([colour, alpha])
 
 
@@ -451,7 +486,7 @@ def make_tide(n: int = 512, seed: int = 71) -> None:
 
 
 def main() -> None:
-    for fn in (make_saltstone, make_saltstone_macro, make_mosaic, make_vault_enamel, make_brass, make_tide):
+    for fn in (make_saltstone, make_saltstone_macro, make_saltstone_face, make_mosaic, make_vault_enamel, make_brass, make_tide):
         print("generating", fn.__name__)
         fn()
 

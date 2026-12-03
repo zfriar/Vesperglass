@@ -35,6 +35,8 @@ const VIEWPOINTS := [
 		"eye": Vector3(4.7, 3.7, 18.4), "look": Vector3(4.7, 1.9, 32.0), "w": 6.8},
 	{"name": "orrery_chamber", "scene": "res://tests/fixtures/prologue_corridor.tscn",
 		"eye": Vector3(4.7, 3.7, 57.8), "look": Vector3(4.7, 4.7, 64.5), "w": 4.0},
+	# A lit 25 m saltstone wall, square-on, for the repeat measure (spec 011 ATM-9).
+	{"name": "probe_wall", "scene": "res://tests/fixtures/material_probe.tscn"},
 	# The Prologue hub rebuild (specs/009-level-design.md), prologue_hub.tscn.
 	{"name": "hub_gallery_door", "scene": "res://main.tscn",
 		"eye": Vector3(12.0, 1.7, 0.0), "look": Vector3(26.0, 1.6, 0.0), "w": 4.5},
@@ -124,6 +126,14 @@ func _run() -> void:
 
 
 func _capture(viewpoint: Dictionary) -> void:
+	# Hold the window at the capture size: a window manager that maximises or
+	# snaps it mid-run would change every later shot (and the probe's tiles).
+	var window := root.get_window()
+	if window.mode != Window.MODE_WINDOWED or window.size != resolution:
+		window.mode = Window.MODE_WINDOWED
+		window.size = resolution
+		for frame in 4:
+			await process_frame
 	var scene: Node = (load(viewpoint["scene"]) as PackedScene).instantiate()
 	root.add_child(scene)
 	await process_frame
@@ -138,6 +148,8 @@ func _capture(viewpoint: Dictionary) -> void:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	var image := root.get_viewport().get_texture().get_image()
+	if image.get_size() != resolution:
+		push_error("%s captured at %s, not %s (the window was resized)" % [viewpoint["name"], image.get_size(), resolution])
 	var suffix := "" if resolution == Vector2i(1280, 720) else "@%dx%d" % [resolution.x, resolution.y]
 	var file_name := "%s%s.png" % [viewpoint["name"], suffix]
 	image.save_png("res://%s/%s" % [out_dir, file_name])
