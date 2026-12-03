@@ -31,6 +31,8 @@ func _run() -> void:
 	_property("a belief stays a distribution inside the rooms", _belief_stays_a_distribution)
 	_property("the Bellman backup is a gamma-contraction", _bellman_contracts)
 	_property("value iteration ends at a fixed point", _value_iteration_fixed_point)
+	_property("candle clusters partition the lights within one radius of a seed", _candle_clusters_partition)
+	_property("a cluster light reaches everywhere its candles did", _cluster_light_covers)
 	if failures == 0:
 		print("Property tests passed (%d cases each, seed %d)." % [CASES, seed_value])
 	quit(1 if failures else 0)
@@ -202,4 +204,69 @@ func _value_iteration_fixed_point() -> String:
 	var residual := PatrolPlanner.sup_distance(values, PatrolPlanner.backup(values, edges, reward, gamma))
 	if residual > 1e-7:
 		return "residual %.10f after value iteration (gamma %f)" % [residual, gamma]
+	return ""
+
+
+# --- candlelight clusters (spec: PRO-7) --------------------------------------------
+
+func _random_candles() -> Dictionary:
+	var positions: Array = []
+	var energies: Array = []
+	var ranges: Array = []
+	for i in rng.randi_range(1, 24):
+		# Some candles share a floor exactly, as fixtures do.
+		var floor_y := float(rng.randi_range(0, 3)) * 3.0 + (rng.randf_range(-1.0, 1.0) if rng.randf() < 0.5 else 0.0)
+		positions.append(Vector3(rng.randf_range(-20, 20), floor_y, rng.randf_range(-20, 20)))
+		energies.append(rng.randf_range(0.3, 2.5))
+		ranges.append(rng.randf_range(2.0, 12.0))
+	return {"positions": positions, "energies": energies, "ranges": ranges,
+		"radius": rng.randf_range(0.5, 10.0), "floor": rng.randf_range(0.0, 2.0)}
+
+
+func _candle_clusters_partition() -> String:
+	var c := _random_candles()
+	var positions: Array = c["positions"]
+	var groups := LightClusters.group(positions, c["radius"], c["floor"])
+	var seen := {}
+	for members in groups:
+		if members.is_empty():
+			return "an empty group"
+		var seed: Vector3 = positions[members[0]]
+		for index in members:
+			if seen.has(index):
+				return "light %d is in two groups" % index
+			seen[index] = true
+			var p: Vector3 = positions[index]
+			if absf(p.y - seed.y) > c["floor"] + 1e-6:
+				return "light %d is %.2f m off its seed's floor (tolerance %.2f)" % [index, absf(p.y - seed.y), c["floor"]]
+			if Vector2(p.x - seed.x, p.z - seed.z).length() > c["radius"] + 1e-6:
+				return "light %d is past the radius %.2f from its seed" % [index, c["radius"]]
+	if seen.size() != positions.size():
+		return "%d of %d lights were grouped" % [seen.size(), positions.size()]
+	return ""
+
+
+func _cluster_light_covers() -> String:
+	var c := _random_candles()
+	var positions: Array = c["positions"]
+	for members in LightClusters.group(positions, c["radius"], c["floor"]):
+		var merged := LightClusters.merge(positions, c["energies"], c["ranges"], members)
+		var centre: Vector3 = merged["position"]
+		var low := Vector3.INF
+		var high := -Vector3.INF
+		var brightest := 0.0
+		for index in members:
+			var p: Vector3 = positions[index]
+			low = low.min(p)
+			high = high.max(p)
+			brightest = maxf(brightest, c["energies"][index])
+			if centre.distance_to(p) + float(c["ranges"][index]) > float(merged["range"]) + 1e-4:
+				return "light %d's reach is not covered by the cluster light" % index
+		if centre.x < low.x - 1e-4 or centre.y < low.y - 1e-4 or centre.z < low.z - 1e-4 \
+			or centre.x > high.x + 1e-4 or centre.y > high.y + 1e-4 or centre.z > high.z + 1e-4:
+			return "the cluster light sits outside its candles"
+		if float(merged["energy"]) < brightest - 1e-6:
+			return "the cluster light is dimmer than its brightest candle"
+		if members.size() == 1 and absf(float(merged["energy"]) - brightest) > 1e-6:
+			return "a lone candle's light changed brightness"
 	return ""

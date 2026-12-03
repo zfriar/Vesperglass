@@ -769,6 +769,22 @@ func _test_hub_lens_and_gallery() -> void:
 		and tree.get_nodes_in_group("lit_banner").size() >= 2
 		and tree.get_nodes_in_group("keep_structural_buttress").size() >= 4,
 		"PRO-4 the hub gallery should keep its chandeliers, sconces, candelabra, glass, banners and buttresses.")
+	var fixtures: Array = []
+	for group_name in hub.CANDLE_GROUPS:
+		fixtures.append_array(tree.get_nodes_in_group(group_name))
+	var keys := tree.get_nodes_in_group("candle_cluster_light")
+	_check(not keys.is_empty() and keys.size() < fixtures.size(),
+		"PRO-7 the hub's candles should share fewer key lights than there are fixtures (%d for %d)." % [keys.size(), fixtures.size()])
+	for fixture in fixtures:
+		_check((fixture as Node).find_children("*", "OmniLight3D", true, false).is_empty(),
+			"PRO-7 %s should not keep its own light once clustered." % fixture.name)
+		var lit := false
+		for key in keys:
+			var light := key as OmniLight3D
+			# Well inside the pool: under half its range, where it is still bright.
+			lit = lit or (light.light_color.r > light.light_color.b and light.light_energy >= 0.8
+				and light.global_position.distance_to((fixture as Node3D).global_position) < light.omni_range * 0.5)
+		_check(lit, "PRO-7 %s should stand in a warm cluster light's pool." % fixture.name)
 	hub.queue_free()
 	await process_frame
 

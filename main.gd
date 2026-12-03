@@ -214,6 +214,8 @@ const LEVEL_THREE_BRIEFING := (
 ## Prologue only: "corridor" is the proven original; "hub" is the rebuild in progress
 ## (specs/009-level-design.md), shown by prologue_hub.tscn until its routes are proven.
 @export_enum("corridor", "hub") var prologue_layout := "hub"
+## PRO-7: merge the hub's candle lights into cluster key lights (off: one per fixture).
+@export var cluster_candlelight := true
 var slice_blocks: Array[SliceBlock] = []
 var relics: Array[Dictionary] = []
 var echo_latches: Array[Dictionary] = []
@@ -1354,6 +1356,63 @@ func _build_prologue_hub() -> void:
 	hub_return_visual.position = hub_return_fold
 	hub_return_visual.visible = false
 	add_child(hub_return_visual)
+	if cluster_candlelight:
+		_cluster_candlelight()
+
+
+const CANDLE_GROUPS := ["level_candelabrum", "level_chandelier", "level_candle_sconce"]
+const CANDLE_CLUSTER_RADIUS := 9.0
+const CANDLE_CLUSTER_FLOOR := 1.5
+
+## PRO-7: one warm key light per cluster of candle fixtures instead of one per
+## fixture (levels/light_clusters.gd). The flames stay; only their lights merge.
+## Returns the new lights; with remove_originals false the old ones are kept
+## (hidden) so a profiling run can compare both in one process.
+func _cluster_candlelight(remove_originals := true) -> Array[OmniLight3D]:
+	var lights: Array[OmniLight3D] = []
+	for group_name in CANDLE_GROUPS:
+		for fixture in get_tree().get_nodes_in_group(group_name):
+			for child in (fixture as Node).get_children():
+				if child is OmniLight3D:
+					lights.append(child)
+	var positions: Array = []
+	var energies: Array = []
+	var ranges: Array = []
+	for light in lights:
+		positions.append(light.global_position)
+		energies.append(float(light.get_meta("base_energy", light.light_energy)))
+		ranges.append(light.omni_range)
+	var clustered: Array[OmniLight3D] = []
+	for members in LightClusters.group(positions, CANDLE_CLUSTER_RADIUS, CANDLE_CLUSTER_FLOOR):
+		var merged := LightClusters.merge(positions, energies, ranges, members)
+		var colour := Color(0, 0, 0)
+		var weight := 0.0
+		var flicker := 0.0
+		var attenuation := 0.0
+		for index in members:
+			var original := lights[index]
+			colour += original.light_color * float(energies[index])
+			weight += float(energies[index])
+			flicker += float(original.get_meta("flicker_amount", 0.1)) / members.size()
+			attenuation = maxf(attenuation, original.omni_attenuation)
+		var key := OmniLight3D.new()
+		key.name = "Candle cluster light"
+		key.light_color = colour / weight
+		key.light_energy = merged["energy"]
+		key.omni_range = merged["range"]
+		key.omni_attenuation = attenuation
+		key.add_to_group("candle_cluster_light")
+		add_child(key)
+		key.global_position = merged["position"]
+		_register_flicker(key, flicker)
+		clustered.append(key)
+	for light in lights:
+		if remove_originals:
+			light.remove_from_group("flicker_light")
+			light.queue_free()
+		else:
+			light.visible = false
+	return clustered
 
 
 ## The hub's gallery keeps the corridor gallery's dressing (bays, ribs, arches,

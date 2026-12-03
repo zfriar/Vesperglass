@@ -152,16 +152,12 @@ make hooks           # once: pre-commit secret and personal-info scan
    crossing; or narrow the stone/island overlap window. Needs a human playtest.
 2. **Level 3 warden at spawn:** delay the West Warden's first patrol until the
    player moves, or move the patrol out of the spawn slice.
-3. **Calibration jump** needs a mid-air shift (stairs A/B share only 0.10 of
-   `w`). That is fine as a skill gate, but it is the first jump of the game.
-   Keep it, or widen the overlap and teach the mid-air shift later?
-4. **Lamplighter pacing:** it wakes when the first seal is taken. Earlier (from
-   the start) or later (only after the Heart, for a tense escape)?
-5. **Candlelight budget (PRO-7):** every candelabrum has its own light, and
-   each costs on every pixel it touches. Option A: one key light per cluster
-   of candles (fewer, warmer pools; a look change). Option B: bake the static
-   rooms' light (a LightmapGI pass; the build gets slower, the look gets
-   softer bounce). Option C: accept about 55-60 fps on this laptop for now.
+3. ~~Calibration jump~~ decided: widen the stairs' shared `w` so the first
+   jump needs no mid-air shift, and teach the mid-air shift in its own safe
+   beat before the Bell's slice steps (to do, with a route proof).
+4. ~~Lamplighter pacing~~ decided: it keeps waking at the first seal.
+5. ~~Candlelight budget~~ decided: one key light per cluster of candles
+   (PRO-7). Merged; it buys 0.5-1.3 ms, not all of 60 fps.
 6. ~~Prologue as a hub~~ decided: compact hub, arrival through the roof, the
    Orrery a required knowledge gate (see 009 Decisions).
 
@@ -169,7 +165,8 @@ make hooks           # once: pre-commit secret and personal-info scan
 
 1. **Playtest the hub** and tune from it (the questions above).
 2. **Vaulted ceilings** for the hall and tide engine, if wanted.
-3. **Frame pacing** (PRO-7): needs the candlelight decision above.
+3. **Frame pacing** (PRO-7): candle clusters landed; the next lever is the
+   renderer spike (Forward+ vs Compatibility vs art-side fixes).
 4. **Retire the corridor** fixture and its builders.
 5. **M5:** tune the Lamplighter's patrol by RL against the traversal bot; the
    Orrery as an SO(4) alignment puzzle; lessons for both.
