@@ -15,8 +15,8 @@ import numpy as np
 
 from art_common import (
     BRASS, GLASS, OXBLOOD, SHADOW, STONE, blur, hex_rgb, lerp_color,
-    normal_from_height, save_gray, save_rgb, save_rgba, smoothstep, spectral_noise,
-    voronoi_cells,
+    nearest_point_distance, normal_from_height, save_gray, save_rgb, save_rgba, smoothstep,
+    spectral_noise, voronoi_cells,
 )
 
 
@@ -522,7 +522,7 @@ def make_brass(n: int = 512, seed: int = 53) -> None:
 # dielectric with a satin sheen on the grain tops, matt in the creases.
 def leather_maps(n: int = 512, seed: int = 61):
     """The glove leather's (albedo, height, roughness, crease) at n x n."""
-    f1, _gap = voronoi_cells(n, 22000, seed)
+    f1 = nearest_point_distance(n, 22000, seed)
     grain = smoothstep(0.0, 2.2, f1)                     # 0 in a pore, 1 on a pebble
     creases = spectral_noise(n, n, 1.5, seed + 1, stretch=(1.8, 0.3))
     mottle = spectral_noise(n, n, 1.9, seed + 3)
@@ -535,7 +535,7 @@ def leather_maps(n: int = 512, seed: int = 61):
     scuff = smoothstep(0.7, 0.86, wear)                  # small scuffs, not continents
     fine = spectral_noise(n, n, 1.0, seed + 4)
 
-    height = 0.12 * grain - 0.55 * crease + 0.08 * (fine - 0.5)
+    height = 0.22 * grain - 0.55 * crease + 0.08 * (fine - 0.5)
     dye = np.array(hex_rgb("#3a271b"))
     hide = np.array(hex_rgb("#7a5a40"))
     tone = 0.86 + 0.22 * (mottle - 0.5) + 0.1 * (grain - 0.5)
@@ -550,7 +550,7 @@ def leather_maps(n: int = 512, seed: int = 61):
 def make_leather(n: int = 512, seed: int = 61) -> None:
     albedo, height, rough, _crease = leather_maps(n, seed)
     save_rgb(albedo, "assets", "textures", "leather_albedo.png")
-    save_rgb(normal_from_height(height, 3.0), "assets", "textures", "leather_normal.png")
+    save_rgb(normal_from_height(height, 4.5), "assets", "textures", "leather_normal.png")
     save_gray(rough, "assets", "textures", "leather_rough.png")
 
 

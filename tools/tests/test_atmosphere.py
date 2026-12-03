@@ -325,6 +325,8 @@ _leather = functools.cache(lambda: gen_textures.leather_maps())
 
 
 def test_creases_are_dark_and_matt_and_the_grain_has_a_sheen():
+    # Darker and rougher creases are built in, so this guards the mix: that a
+    # retune keeps them visible (thin, and clearly apart from the grain).
     albedo, _height, rough, crease = _leather()
     folds = crease > 0.5
     assert 0.005 < folds.mean() < 0.08          # thin flex lines, not a crackle glaze
@@ -334,6 +336,13 @@ def test_creases_are_dark_and_matt_and_the_grain_has_a_sheen():
 
 
 def test_the_shipped_leather_is_the_current_bake():
-    albedo, *_ = _leather()
-    shipped = _load("leather_albedo.png", "RGB")
-    assert np.abs(shipped - np.clip(albedo, 0.0, 1.0)).max() <= 1.5 / 255.0
+    albedo, height, rough, _crease = _leather()
+    assert np.abs(_load("leather_albedo.png", "RGB") - np.clip(albedo, 0.0, 1.0)).max() <= 1.5 / 255.0
+    assert np.abs(_load("leather_rough.png", "L") - rough).max() <= 1.5 / 255.0
+    normal = gen_textures.normal_from_height(height, 4.5)
+    assert np.abs(_load("leather_normal.png", "RGB") - normal).max() <= 1.5 / 255.0
+
+
+def test_the_fast_grain_matches_the_reference_voronoi():
+    reference, _gap = gen_textures.voronoi_cells(64, 90, 5)
+    assert np.allclose(gen_textures.nearest_point_distance(64, 90, 5), reference, atol=1e-9)

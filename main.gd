@@ -5028,18 +5028,32 @@ func _build_first_person_hands() -> void:
 	view_model_root = view_model
 
 	# ATM-12: worn leather gloves on a dark oilcloth coat (levels/hands.gd).
+	# Both take the leather PBR set (the coat's tinted near-black); its
+	# roughness map sets the roughness.
 	var sleeve := _make_material(Color("#272b2f"), 1.0, true)
 	sleeve.roughness = 0.82
 	var leather := _make_material(Color("#3d2c22"), 1.0, true)
 	leather.roughness = 0.58
-	if leather_texture != null:   # worn glove leather, PBR (ATM-12)
+	if leather_texture != null:
 		leather.albedo_color = Color.WHITE
 		leather.albedo_texture = leather_texture
 		_apply_pbr(leather, leather_texture)
+		sleeve.albedo_color = Color(0.42, 0.47, 0.52)
+		sleeve.albedo_texture = leather_texture
+		_apply_pbr(sleeve, leather_texture)
 	var brass := _make_weathered_brass_material()
+	# The Seamfinder's glass: lit like glass (a sharp highlight and a bright
+	# rim at grazing angles) over its own teal glow, not a flat sticker.
 	var lens := StandardMaterial3D.new()
-	lens.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	lens.albedo_color = Color("#6fe6d6")
+	lens.albedo_color = Color("#0f3a3a")
+	lens.roughness = 0.08
+	lens.metallic_specular = 0.9
+	lens.emission_enabled = true
+	lens.emission = Color("#6fe6d6")
+	lens.emission_energy_multiplier = 0.6
+	lens.rim_enabled = true
+	lens.rim = 0.8
+	lens.rim_tint = 0.2
 	var materials := [sleeve, brass, leather, lens]
 	for side: float in [-1.0, 1.0]:
 		var arm := _add_mesh_instance(view_model, Hands.pose(side).commit(materials), Vector3.ZERO, null)
