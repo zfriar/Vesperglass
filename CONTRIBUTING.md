@@ -9,6 +9,13 @@ Vesperglass is a work in progress. Development is spec-first: read
   and merge** it into `main` through a pull request. One feature, one commit on
   `main` ([ADR 0009](docs/adr/0009-feature-branches-and-local-gates.md)).
 - Keep `main` linear and green: CI must pass before a merge.
+- **Pull requests:** pick a template (bug, feature or docs; the default
+  template links them) and fill in its Evidence. The title is the squash
+  commit's subject, so it is a Conventional Commit of 3+ words and at most 90
+  characters; the body becomes its message. The `pr` check enforces both, and
+  the maintainer reviews every pull request (`.github/CODEOWNERS`).
+- **Security problems:** report them privately, never in an issue
+  ([security policy](https://github.com/zfriar/Vesperglass/security/policy)).
 
 ## Commits
 
