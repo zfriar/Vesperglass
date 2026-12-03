@@ -18,6 +18,7 @@ func _run() -> void:
 	_test_value_iteration_chases_reward()
 	_test_belief_observations()
 	_test_stone_upgrade()
+	_test_fittings()
 	if failures == 0:
 		print("Unit tests passed.")
 	quit(1 if failures else 0)
@@ -230,3 +231,53 @@ func _test_stone_upgrade() -> void:
 		"no look leaves the shader's defaults")
 	plain.free()
 	root.free()
+
+
+# ATM-10: the ornate fittings are sound meshes. Every triangle winds the way
+# its normals face (none drawn inside out), the normals are unit length, each
+# fitting has its candles, one surface per material, and stays in budget.
+func _test_fittings() -> void:
+	var materials := [StandardMaterial3D.new(), StandardMaterial3D.new(),
+		StandardMaterial3D.new(), StandardMaterial3D.new()]
+	for kind in ["chandelier", "candelabrum"]:
+		var parts := Fittings.Parts.new()
+		var flames: Array = Fittings.chandelier(parts, 1.8, 7) if kind == "chandelier" \
+			else Fittings.candelabrum(parts, 7)
+		_check(flames.size() == (12 if kind == "chandelier" else 5), "%s has its candles (%d)" % [kind, flames.size()])
+		var mesh := parts.commit(materials)
+		_check(mesh.get_surface_count() == 4, "%s: one surface per material" % kind)
+		var triangles := 0
+		var vertex_count := 0
+		var inside_out := 0
+		var bad_normals := 0
+		for surface in mesh.get_surface_count():
+			var arrays := mesh.surface_get_arrays(surface)
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var shading: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			vertex_count += points.size()
+			var vertices := PackedVector3Array()
+			var normals := PackedVector3Array()
+			for k in index:
+				vertices.append(points[k])
+				normals.append(shading[k])
+			for i in range(0, vertices.size(), 3):
+				triangles += 1
+				var face := (vertices[i + 1] - vertices[i]).cross(vertices[i + 2] - vertices[i])
+				if face.length() < 1e-9:
+					continue
+				var average := normals[i] + normals[i + 1] + normals[i + 2]
+				# Godot's front faces wind clockwise: the face normal of the
+				# stored order points against the shading normal.
+				if face.dot(average) > 0.0:
+					inside_out += 1
+				for k in 3:
+					if absf(normals[i + k].length() - 1.0) > 0.01:
+						bad_normals += 1
+		_check(inside_out == 0, "%s: no triangle drawn inside out (%d)" % [kind, inside_out])
+		_check(bad_normals == 0, "%s: unit normals (%d bad)" % [kind, bad_normals])
+		_check(triangles < 24000, "%s: under 24k triangles (%d)" % [kind, triangles])
+		_check(vertex_count < triangles, "%s: indexed, vertices shared (%d for %d triangles)" % [kind, vertex_count, triangles])
+		print("fittings: %s %d triangles, %d vertices" % [kind, triangles, vertex_count])
+	_check(Fittings.seed_of(Vector3(5.0, 6.0, 0.0)) != Fittings.seed_of(Vector3(11.5, 6.0, 0.0)),
+		"two fittings differ")

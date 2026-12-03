@@ -1,0 +1,312 @@
+class_name Fittings
+extends RefCounted
+## Ornate light fittings (spec 011 ATM-10): tiered wrought-iron chandeliers and
+## turned-brass candelabra, as on the mood board, with a steampunk cog at the
+## hub. Built from two procedural tools:
+## - lathe: a profile turned about the y axis (balusters, cups, drip pans);
+## - sweep: a tube along a path (scrolled arms, curls, chain links, wax drips).
+## Each fitting is one mesh with one surface per material (iron, brass, wax,
+## flame), so an ornate fitting draws no more often than the old primitives.
+
+const IRON := 0
+const BRASS := 1
+const WAX := 2
+const FLAME := 3
+
+
+## A builder for one fitting: a SurfaceTool per material.
+class Parts:
+	var tools: Array[SurfaceTool] = []
+	var counts := [0, 0, 0, 0]
+
+	func _init() -> void:
+		for i in 4:
+			var tool := SurfaceTool.new()
+			tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+			tools.append(tool)
+
+	func tri(part: int, a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector3, nc: Vector3) -> void:
+		# Godot's front faces wind clockwise as seen from outside.
+		var tool := tools[part]
+		tool.set_normal(na)
+		tool.add_vertex(a)
+		tool.set_normal(nc)
+		tool.add_vertex(c)
+		tool.set_normal(nb)
+		tool.add_vertex(b)
+		counts[part] += 1
+
+	func commit(materials: Array) -> ArrayMesh:
+		var mesh := ArrayMesh.new()
+		for i in 4:
+			if counts[i] == 0:
+				continue
+			# Shared vertices: each is shaded once per light pass, not once per
+			# triangle (Compatibility lights an object once per light; ATM-6).
+			tools[i].index()
+			tools[i].set_material(materials[i])
+			tools[i].commit(mesh)
+		return mesh
+
+
+## Turns `profile` (x = radius, y = height, bottom to top) about the y axis.
+static func lathe(parts: Parts, part: int, profile: PackedVector2Array, at: Transform3D,
+		segments: int = 16) -> void:
+	var count := profile.size()
+	for i in count - 1:
+		var p0 := profile[i]
+		var p1 := profile[i + 1]
+		var t := (p1 - p0).normalized()
+		var n2 := Vector2(t.y, -t.x)     # outward, for a profile that rises
+		for j in segments:
+			var a0 := TAU * float(j) / float(segments)
+			var a1 := TAU * float(j + 1) / float(segments)
+			var d0 := Vector3(cos(a0), 0.0, sin(a0))
+			var d1 := Vector3(cos(a1), 0.0, sin(a1))
+			var v00 := at * (d0 * p0.x + Vector3.UP * p0.y)
+			var v01 := at * (d1 * p0.x + Vector3.UP * p0.y)
+			var v10 := at * (d0 * p1.x + Vector3.UP * p1.y)
+			var v11 := at * (d1 * p1.x + Vector3.UP * p1.y)
+			var n0 := (at.basis * (d0 * n2.x + Vector3.UP * n2.y)).normalized()
+			var n1 := (at.basis * (d1 * n2.x + Vector3.UP * n2.y)).normalized()
+			parts.tri(part, v00, v10, v11, n0, n0, n1)
+			parts.tri(part, v00, v11, v01, n0, n1, n1)
+
+
+## A tube of `radius` (scaled by `taper` from start to end) along `path`.
+static func sweep(parts: Parts, part: int, path: PackedVector3Array, radius: float,
+		taper: float = 1.0, sides: int = 6, closed: bool = false) -> void:
+	var count := path.size()
+	if count < 2:
+		return
+	# Parallel-transported frames: no twist along the scroll.
+	var tangent := (path[1] - path[0]).normalized()
+	var normal := tangent.cross(Vector3.UP)
+	if normal.length() < 0.01:
+		normal = tangent.cross(Vector3.RIGHT)
+	normal = normal.normalized()
+	var rings: Array = []
+	for i in count:
+		var ahead := path[mini(i + 1, count - 1)] - path[maxi(i - 1, 0)]
+		if closed:
+			ahead = path[(i + 1) % count] - path[(i - 1 + count) % count]
+		var new_tangent := ahead.normalized()
+		var axis := tangent.cross(new_tangent)
+		if axis.length() > 1e-6:
+			normal = normal.rotated(axis.normalized(), tangent.angle_to(new_tangent))
+		tangent = new_tangent
+		var binormal := tangent.cross(normal).normalized()
+		var r := radius * lerpf(1.0, taper, float(i) / float(count - 1))
+		var ring: Array = []
+		for j in sides:
+			var a := TAU * float(j) / float(sides)
+			var dir := normal * cos(a) + binormal * sin(a)
+			ring.append([path[i] + dir * r, dir])
+		rings.append(ring)
+	var last := count if closed else count - 1
+	for i in last:
+		var ra: Array = rings[i]
+		var rb: Array = rings[(i + 1) % count]
+		for j in sides:
+			var k := (j + 1) % sides
+			parts.tri(part, ra[j][0], ra[k][0], rb[k][0], ra[j][1], ra[k][1], rb[k][1])
+			parts.tri(part, ra[j][0], rb[k][0], rb[j][0], ra[j][1], rb[k][1], rb[j][1])
+
+
+## A flat cog: `teeth` teeth round a ring, `thickness` tall, centred at `at`.
+static func cog(parts: Parts, part: int, at: Transform3D, outer: float, inner: float,
+		teeth: int, thickness: float) -> void:
+	var points := PackedVector2Array()
+	for i in teeth * 4:
+		var a := TAU * float(i) / float(teeth * 4)
+		var r := outer if (i % 4) in [1, 2] else outer * 0.84
+		points.append(Vector2(cos(a), sin(a)) * r)
+	var h := thickness * 0.5
+	var n := points.size()
+	for i in n:
+		var p0 := points[i]
+		var p1 := points[(i + 1) % n]
+		var q0 := p0.normalized() * inner
+		var q1 := p1.normalized() * inner
+		var up := at.basis * Vector3.UP
+		# Top and bottom faces between the hole and the toothed rim.
+		for side: float in [1.0, -1.0]:
+			var a := at * Vector3(p0.x, side * h, p0.y)
+			var b := at * Vector3(p1.x, side * h, p1.y)
+			var c := at * Vector3(q1.x, side * h, q1.y)
+			var d := at * Vector3(q0.x, side * h, q0.y)
+			var nn := up * side
+			if side > 0.0:
+				parts.tri(part, a, d, c, nn, nn, nn)
+				parts.tri(part, a, c, b, nn, nn, nn)
+			else:
+				parts.tri(part, a, b, c, nn, nn, nn)
+				parts.tri(part, a, c, d, nn, nn, nn)
+		# The toothed rim.
+		var edge := (p1 - p0)
+		var out := (at.basis * Vector3(edge.y, 0.0, -edge.x)).normalized()
+		var r0 := at * Vector3(p0.x, -h, p0.y)
+		var r1 := at * Vector3(p1.x, -h, p1.y)
+		var r2 := at * Vector3(p1.x, h, p1.y)
+		var r3 := at * Vector3(p0.x, h, p0.y)
+		parts.tri(part, r0, r2, r1, out, out, out)
+		parts.tri(part, r0, r3, r2, out, out, out)
+
+
+## A C-scroll: a flat spiral of `turns` in the plane of `across` and `up`.
+static func curl(centre: Vector3, across: Vector3, up: Vector3, size: float,
+		turns: float = 1.25, steps: int = 14) -> PackedVector3Array:
+	var path := PackedVector3Array()
+	for i in steps + 1:
+		var t := float(i) / float(steps)
+		var a := t * turns * TAU
+		var r := size * (1.0 - 0.75 * t)
+		path.append(centre + (across * cos(a) + up * sin(a)) * r)
+	return path
+
+
+## A cubic Bezier from p0 to p3.
+static func bezier(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, steps: int = 11) -> PackedVector3Array:
+	var path := PackedVector3Array()
+	for i in steps + 1:
+		var t := float(i) / float(steps)
+		var u := 1.0 - t
+		path.append(p0 * u * u * u + p1 * 3.0 * u * u * t + p2 * 3.0 * u * t * t + p3 * t * t * t)
+	return path
+
+
+## A candle on a drip pan at `top` (the pan's rim): wax of `height`, with
+## drips down its side, and a teardrop flame. `seed` varies height and drips.
+static func candle(parts: Parts, top: Vector3, height: float, radius: float, seed: int) -> Vector3:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var at := Transform3D(Basis(), top)
+	# Drip pan (bobeche) and tulip cup, turned brass.
+	lathe(parts, BRASS, PackedVector2Array([
+		Vector2(0.0, -0.035), Vector2(radius * 2.4, -0.02), Vector2(radius * 2.6, 0.0),
+		Vector2(radius * 2.3, 0.008), Vector2(radius * 1.3, 0.0), Vector2(radius * 1.25, 0.06),
+	]), at, 10)
+	# Melted, uneven wax: shorter or taller per candle, a soft crater on top.
+	var h := height * rng.randf_range(0.7, 1.15)
+	lathe(parts, WAX, PackedVector2Array([
+		Vector2(radius * 1.08, 0.0), Vector2(radius, h * 0.4), Vector2(radius * 0.98, h - 0.02),
+		Vector2(radius * 0.8, h), Vector2(radius * 0.3, h - 0.012), Vector2(0.0, h - 0.008),
+	]), at, 9)
+	for i in rng.randi_range(1, 3):
+		var a := rng.randf() * TAU
+		var dir := Vector3(cos(a), 0.0, sin(a))
+		var start := top + dir * radius * 0.98 + Vector3.UP * (h - 0.01)
+		var run := rng.randf_range(0.25, 0.7) * h
+		sweep(parts, WAX, PackedVector3Array([
+			start, start + dir * 0.006 + Vector3.DOWN * run * 0.5, start + dir * 0.004 + Vector3.DOWN * run,
+		]), radius * 0.22, 1.4, 5)
+	# The flame: a teardrop above a short wick.
+	var wick := top + Vector3.UP * h
+	sweep(parts, IRON, PackedVector3Array([wick - Vector3.UP * 0.01, wick + Vector3.UP * 0.03]), 0.004, 1.0, 4)
+	# A touch larger than life, as the board paints them: the flames are the
+	# warm highlights the cold slate is lit against (ATM-4).
+	lathe(parts, FLAME, PackedVector2Array([
+		Vector2(0.0, 0.02), Vector2(radius * 0.8, 0.05), Vector2(radius * 0.85, 0.09),
+		Vector2(radius * 0.45, 0.16), Vector2(0.0, 0.24),
+	]), Transform3D(Basis(), wick), 6)
+	return wick + Vector3.UP * 0.08
+
+
+## An S-scroll arm from the hub (at `root`) out to a candle cup at `cup`,
+## with a C-curl under it, in the vertical plane through the axis.
+static func arm(parts: Parts, part: int, root: Vector3, cup: Vector3, thickness: float) -> void:
+	var out := Vector3(cup.x - root.x, 0.0, cup.z - root.z)
+	var reach := out.length()
+	out = out.normalized()
+	var drop := Vector3.DOWN * reach * 0.35
+	sweep(parts, part, bezier(root, root + out * reach * 0.35 + drop,
+		cup - out * reach * 0.25 + Vector3.DOWN * reach * 0.45, cup), thickness, 0.8)
+	# A curl hangs from the arm's low point, and a smaller one turns back at the hub.
+	var low := root + out * reach * 0.55 + Vector3.DOWN * reach * 0.28
+	sweep(parts, part, curl(low + Vector3.DOWN * reach * 0.09, out, Vector3.UP, reach * 0.12), thickness * 0.7, 0.5)
+	sweep(parts, part, curl(root + out * reach * 0.12 + Vector3.DOWN * reach * 0.12, -out, Vector3.UP,
+		reach * 0.08, 1.0), thickness * 0.6, 0.5)
+
+
+## A tiered chandelier: a turned brass column with a cog at its crown, eight
+## scrolled arms below and four above, a finial drop, and a hanging chain of
+## `chain_length` metres. Returns the lights' centre and its candle flames.
+static func chandelier(parts: Parts, chain_length: float, seed: int) -> Array:
+	var flames: Array = []
+	var column := PackedVector2Array([
+		Vector2(0.0, -0.62), Vector2(0.03, -0.58), Vector2(0.07, -0.5), Vector2(0.03, -0.42),
+		Vector2(0.06, -0.32), Vector2(0.14, -0.18), Vector2(0.15, -0.08), Vector2(0.06, 0.0),
+		Vector2(0.045, 0.12), Vector2(0.08, 0.2), Vector2(0.045, 0.3), Vector2(0.04, 0.5),
+		Vector2(0.09, 0.56), Vector2(0.05, 0.64), Vector2(0.03, 0.78), Vector2(0.0, 0.82),
+	])
+	lathe(parts, BRASS, column, Transform3D(), 16)
+	cog(parts, BRASS, Transform3D(Basis(), Vector3(0.0, 0.42, 0.0)), 0.17, 0.05, 12, 0.035)
+	# The lower ring and its eight arms.
+	var ring := PackedVector3Array()
+	for i in 32:   # a closed path: the sweep joins the last point to the first
+		var a := TAU * float(i) / 32.0
+		ring.append(Vector3(cos(a), 0.0, sin(a)) * 0.74 + Vector3.DOWN * 0.12)
+	sweep(parts, IRON, ring, 0.018, 1.0, 6, true)
+	for i in 8:
+		var a := TAU * (float(i) + 0.5) / 8.0
+		var dir := Vector3(cos(a), 0.0, sin(a))
+		var cup := dir * 0.86 + Vector3.UP * 0.02
+		arm(parts, IRON, dir * 0.12 + Vector3.DOWN * 0.1, cup, 0.022)
+		flames.append(candle(parts, cup, 0.2, 0.026, seed * 31 + i))
+	# The upper tier: four shorter arms.
+	for i in 4:
+		var a := TAU * float(i) / 4.0
+		var dir := Vector3(cos(a), 0.0, sin(a))
+		var cup := dir * 0.44 + Vector3.UP * 0.5
+		arm(parts, IRON, dir * 0.06 + Vector3.UP * 0.4, cup, 0.016)
+		flames.append(candle(parts, cup, 0.15, 0.022, seed * 31 + 8 + i))
+	# Chain: alternating oval links up to the ceiling.
+	var link_length := 0.09
+	var links := int(chain_length / (link_length * 0.8))
+	for i in links:
+		var y := 0.82 + float(i) * link_length * 0.8 + link_length * 0.5
+		var turn := Basis(Vector3.UP, PI * 0.5 * float(i % 2))
+		var oval := PackedVector3Array()
+		for j in 8:
+			var a := TAU * float(j) / 8.0
+			oval.append(Vector3(0.0, y, 0.0) + turn * Vector3(cos(a) * 0.025, sin(a) * link_length * 0.5, 0.0))
+		sweep(parts, IRON, oval, 0.007, 1.0, 4, true)
+	return flames
+
+
+## A floor candelabrum, about 2.3 m: tripod scroll feet, a turned baluster
+## stem with a cog knop, four scrolled arms and a taller central candle.
+static func candelabrum(parts: Parts, seed: int) -> Array:
+	var flames: Array = []
+	# A broad domed foot, then a stout baluster with knops, turned in brass.
+	lathe(parts, BRASS, PackedVector2Array([
+		Vector2(0.0, 0.2), Vector2(0.26, 0.2), Vector2(0.27, 0.24), Vector2(0.22, 0.29),
+		Vector2(0.15, 0.36), Vector2(0.09, 0.44), Vector2(0.07, 0.5), Vector2(0.12, 0.56),
+		Vector2(0.15, 0.64), Vector2(0.13, 0.72), Vector2(0.07, 0.8), Vector2(0.06, 1.08),
+		Vector2(0.1, 1.13), Vector2(0.055, 1.2), Vector2(0.05, 1.66), Vector2(0.08, 1.7),
+		Vector2(0.13, 1.78), Vector2(0.14, 1.84), Vector2(0.07, 1.9), Vector2(0.05, 2.02),
+		Vector2(0.07, 2.06), Vector2(0.0, 2.08),
+	]), Transform3D(), 18)
+	cog(parts, BRASS, Transform3D(Basis(), Vector3(0.0, 1.13, 0.0)), 0.16, 0.05, 12, 0.035)
+	# Three scrolled feet.
+	for i in 3:
+		var a := TAU * float(i) / 3.0 + 0.3
+		var dir := Vector3(cos(a), 0.0, sin(a))
+		sweep(parts, IRON, bezier(dir * 0.18 + Vector3.UP * 0.24, dir * 0.3 + Vector3.UP * 0.22,
+			dir * 0.42 + Vector3.UP * 0.1, dir * 0.46 + Vector3.UP * 0.02), 0.032, 0.7)
+		sweep(parts, IRON, curl(dir * 0.41 + Vector3.UP * 0.08, dir, Vector3.UP, 0.07, 1.1), 0.022, 0.5)
+	# Four arms and the central candle.
+	for i in 4:
+		var a := TAU * float(i) / 4.0
+		var dir := Vector3(cos(a), 0.0, sin(a))
+		var cup := dir * 0.46 + Vector3.UP * 2.02
+		arm(parts, IRON, dir * 0.08 + Vector3.UP * 1.84, cup, 0.026)
+		flames.append(candle(parts, cup, 0.26, 0.03, seed * 17 + i))
+	flames.append(candle(parts, Vector3.UP * 2.08, 0.34, 0.034, seed * 17 + 9))
+	return flames
+
+
+## A stable seed from a fitting's position, so each one differs but a level
+## rebuilds the same.
+static func seed_of(position_3d: Vector3) -> int:
+	return absi(int(position_3d.x * 73.0) * 92821 + int(position_3d.y * 31.0) * 68917 + int(position_3d.z * 53.0))

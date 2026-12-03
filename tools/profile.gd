@@ -11,7 +11,8 @@ extends SceneTree
 ## 2 s so heat and clocks affect both alike, and reports the paired GPU-time
 ## difference (B - A):
 ##   godot --path . --script tools/profile.gd -- --ab=stone_shader [--pairs=30]
-## Features: stone_shader (A: StandardMaterial3D, B: shaders/stone.gdshader).
+## Features: stone_shader (A: StandardMaterial3D, B: shaders/stone.gdshader);
+## fittings (A: the fittings' meshes hidden, B: shown; their lights stay on).
 
 const EYE_HEIGHT := 1.56
 const WARMUP_FRAMES := 120
@@ -133,6 +134,19 @@ func _ab_switch(scene: Node) -> Callable:
 						slot[0].material_override = material
 					else:
 						slot[0].set_surface_override_material(slot[1], material)
+		"fittings":
+			# The whole cost of the ornate fittings' meshes (ATM-10), lights kept:
+			# an upper bound on what they add over the primitives they replaced.
+			var meshes := []
+			for group in ["level_chandelier", "level_candelabrum"]:
+				for fitting in scene.get_tree().get_nodes_in_group(group):
+					for child in fitting.get_children():
+						if child is MeshInstance3D:
+							meshes.append(child)
+			print("%s: %d fitting meshes switch" % [ab_feature, meshes.size()])
+			return func(on: bool) -> void:
+				for mesh in meshes:
+					mesh.visible = on
 	failures += 1
 	push_error("unknown --ab feature: %s" % ab_feature)
 	return func(_on: bool) -> void: pass
