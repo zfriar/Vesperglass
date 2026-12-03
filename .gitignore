@@ -10,3 +10,4 @@ site/
 .docs-src/
 .claude/settings.local.json
 build/
+.coverage

@@ -183,7 +183,7 @@ itself: `VESPERGLASS_PUSH_MAIN=1 git push origin main` (all checks still run).
 Two one-time GitHub settings, both free on a public repo:
 Settings > Pages > Source: **GitHub Actions** (the docs deploy 404s until
 then), and Settings > Rules > a ruleset on `main` requiring a pull request and
-the `ci` checks (`godot`, `cpp`, `python`, `leaks`).
+the `ci` checks (`godot`, `cpp`, `python`, `leaks`) and the docs `build`.
 
 ## Regenerating art and audio
 
