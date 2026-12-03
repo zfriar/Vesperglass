@@ -51,6 +51,7 @@ uniform float bloom = 0.0;            // salt efflorescence in the joints, risin
 uniform float bloom_base = 0.0;       // world y the bloom rises from
 uniform float bloom_height = 1.4;     // m
 uniform float streaks = 0.0;          // soot and damp runs down the walls
+uniform float joint_share = 0.16;     // the kit's mean joint coverage (1 - ID face), set per kit
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -197,7 +198,7 @@ void fragment() {
 	// The joints, faded to their average share where the ID map (nearest, no
 	// mips) would alias: past about two ID texels per pixel.
 	float id_footprint = max(length(wdx), length(wdy)) * tile_scale * 1024.0;
-	float joint = mix(1.0 - face, 0.3, smoothstep(1.0, 3.0, id_footprint));
+	float joint = mix(1.0 - face, joint_share, smoothstep(1.0, 3.0, id_footprint));
 	// Along the wall: z for walls facing x, x for walls facing z, blended by
 	// the triplanar weights so diagonal walls have no seam. Two fetches only
 	// where both weigh in.
@@ -205,17 +206,19 @@ void fragment() {
 	if (streaks > 0.0 && wall > 0.0) {
 		// Thin runs, stretched down the wall, from the face map's tone.
 		vec2 k = vec2(0.7, 0.05);
+		// Thresholded per projection, then blended: averaging the raw fetches
+		// would flatten their contrast on diagonal walls and hide the runs.
 		float run = 0.0;
 		if (along_x > 0.0) {
-			run += textureGrad(face_map, world_pos.zy * k, wdx.zy * k, wdy.zy * k).a * along_x;
+			run += smoothstep(0.52, 0.70, textureGrad(face_map, world_pos.zy * k, wdx.zy * k, wdy.zy * k).a) * along_x;
 		}
 		if (along_x < 1.0) {
-			run += textureGrad(face_map, world_pos.xy * k, wdx.xy * k, wdy.xy * k).a * (1.0 - along_x);
+			run += smoothstep(0.52, 0.70, textureGrad(face_map, world_pos.xy * k, wdx.xy * k, wdy.xy * k).a) * (1.0 - along_x);
 		}
 		// Runs come and go along the wall: a cheap sine beat, not a second fetch (ATM-6).
 		float u = mix(world_pos.x, world_pos.z, along_x);
 		float fade = 0.5 + 0.5 * sin(u * 0.9 + sin(u * 0.37) * 2.0);
-		float streak = smoothstep(0.52, 0.70, run) * smoothstep(0.25, 0.75, fade) * wall;
+		float streak = run * smoothstep(0.25, 0.75, fade) * wall;
 		albedo *= 1.0 - streaks * streak;
 		rough = mix(rough, 0.70, streaks * streak * 0.5);
 	}

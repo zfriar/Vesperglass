@@ -189,16 +189,29 @@ def test_flagstones_are_worn_hollow_and_polished_where_feet_go():
     assert np.median(rim) < -0.03                 # and smoother
 
 
-STONE_KITS = pytest.mark.parametrize("cut, seed", [(gen_textures.SALTSTONE, 11), (gen_textures.FLAGSTONE, 41)])
+STONE_KITS = pytest.mark.parametrize("cut", [gen_textures.SALTSTONE, gen_textures.FLAGSTONE])
+
+
+def _shipped_ids(cut):
+    from PIL import Image
+    path = ROOT / "assets" / "textures" / f"{cut['name']}_ids.png"
+    return np.asarray(Image.open(path).convert("RGB"), dtype=np.float64) / 255.0
 
 
 @STONE_KITS
-def test_every_stone_kit_ships_its_own_current_block_ids(cut, seed):
+def test_the_shader_fades_joints_to_each_kits_true_joint_share(cut):
+    """Far away the shader replaces the aliasing joint mask by its mean (ATM-11)."""
+    import re
+    source = (ROOT / "levels" / "stone_material.gd").read_text()
+    share = float(re.search(rf'"{cut["name"]}_ids.png": {{"joint_share": ([0-9.]+)', source).group(1))
+    assert abs(share - (1.0 - _shipped_ids(cut)[..., 2]).mean()) < 0.005
+
+
+@STONE_KITS
+def test_every_stone_kit_ships_its_own_current_block_ids(cut):
     """The committed ID map is the one its generator bakes now, not a stale or borrowed one."""
-    from PIL import Image
-    shipped = np.asarray(Image.open(ROOT / "assets" / "textures" / f"{cut['name']}_ids.png").convert("RGB"),
-                         dtype=np.float64) / 255.0
-    baked = gen_textures.saltstone_maps(1024, seed, cut)["ids"]
+    shipped = _shipped_ids(cut)
+    baked = gen_textures.saltstone_maps(1024, cut["seed"], cut)["ids"]
     assert shipped.shape[:2] == baked.shape[:2]
     assert np.abs(shipped - baked).mean() < 0.01
 

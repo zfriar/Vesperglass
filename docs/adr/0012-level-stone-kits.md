@@ -41,8 +41,11 @@ uses rather than using all of them everywhere.
 - **Limits:**
   - Bloom rises from one height per level (`bloom_base`). Rooms far above it
     keep only a trace of salt in their joints, and rooms below it get none.
-  - Joint-masked effects (algae, salt) fade to an average where the unfiltered
-    ID map would alias, past about two ID texels per pixel.
+  - Joint-masked effects (algae, salt) fade to the kit's measured joint
+    share (`StoneMaterial.KITS`: 0.158 walls, 0.031 floors, pinned by a test)
+    where the unfiltered ID map would alias, past about two ID texels per pixel.
+  - On 45° walls the streaks are thresholded per projection, then blended, so
+    they keep their contrast.
   - Flags get under a third of the walls' block tilt (`block_tilt` 0.06, walls 0.20). Tilted
     wet flags each caught the moon like a lit panel.
 - `StoneMaterial.upgrade` takes a list of stone albedos (each finds its

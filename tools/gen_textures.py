@@ -31,7 +31,7 @@ from art_common import (
 # walls are coursed ashlar; the floors are larger, flatter flags, worn hollow
 # where feet go. Both bake an ID map, so the stone shader varies every block.
 SALTSTONE = {
-    "name": "saltstone",
+    "name": "saltstone", "seed": 11,
     "rows": 6, "course": (0.3, 0.5),        # metres, of the 2.5 m tile
     "blocks": (4, 5, 6),
     "dark": np.array([0.240, 0.255, 0.270]), "light": np.array([0.540, 0.560, 0.580]),
@@ -45,7 +45,7 @@ SALTSTONE = {
     "arris_polish": 0.14,                    # hands and weather polish a wall's edges
 }
 FLAGSTONE = {
-    "name": "flagstone",
+    "name": "flagstone", "seed": 41,
     "rows": 4, "course": (0.45, 0.8),
     "blocks": (3, 4),
     "dark": np.array([0.200, 0.205, 0.212]), "light": np.array([0.470, 0.478, 0.488]),
@@ -210,8 +210,8 @@ def saltstone_maps(n: int = 1024, seed: int = 11, cut: dict = SALTSTONE) -> dict
             "ids": np.dstack([centre_u, centre_v, face_mask])}
 
 
-def make_stone(cut: dict, n: int = 1024, seed: int = 11) -> None:
-    maps = saltstone_maps(n, seed, cut)
+def make_stone(cut: dict, n: int = 1024) -> None:
+    maps = saltstone_maps(n, cut["seed"], cut)
     name = cut["name"]
     save_rgb(maps["albedo"], "assets", "textures", f"{name}_albedo.png")
     save_rgb(normal_from_height(maps["height"], 20.0), "assets", "textures", f"{name}_normal.png")
@@ -219,12 +219,12 @@ def make_stone(cut: dict, n: int = 1024, seed: int = 11) -> None:
     save_rgb(maps["ids"], "assets", "textures", f"{name}_ids.png")
 
 
-def make_saltstone(n: int = 1024, seed: int = 11) -> None:
-    make_stone(SALTSTONE, n, seed)
+def make_saltstone(n: int = 1024) -> None:
+    make_stone(SALTSTONE, n)
 
 
-def make_flagstone(n: int = 1024, seed: int = 41) -> None:
-    make_stone(FLAGSTONE, n, seed)
+def make_flagstone(n: int = 1024) -> None:
+    make_stone(FLAGSTONE, n)
 
 
 # ATM-9: a tileable close-up of a dressed stone face, about 0.8 m across. The

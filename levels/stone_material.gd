@@ -12,6 +12,16 @@ const FACE := preload("res://assets/textures/saltstone_face.png")
 const MACRO := preload("res://assets/textures/saltstone_macro.png")
 
 
+## Per-kit uniforms, by ID map. joint_share is the map's mean joint coverage
+## (1 - face, pinned by tools/tests/test_atmosphere.py): far away, where the
+## ID map would alias, joint effects fade to it. A floor is laid level: tilted
+## flags would each catch the moon like a lit panel.
+const KITS := {
+	"saltstone_ids.png": {"joint_share": 0.158},
+	"flagstone_ids.png": {"joint_share": 0.031, "block_tilt": 0.06},
+}
+
+
 ## Each level's look: shader uniforms over the shared stone (ATM-11). One
 ## family, different places: the Keep is cold slate with soot from its lamps;
 ## the Ward is drier and paler, dusty with its archive; the Saltbreak is
@@ -109,8 +119,8 @@ static func _convert(source: Material, kits: Dictionary, uniforms: Dictionary,
 	# tint, so grime and salt take the surface's hue (no pale untinted blotches).
 	for key: String in uniforms:
 		material.set_shader_parameter(key, uniforms[key])
-	if kits[standard.albedo_texture].resource_path.ends_with("flagstone_ids.png"):
-		# A floor is laid level: tilted flags would each catch the moon like a panel.
-		material.set_shader_parameter("block_tilt", 0.06)
+	var kit: Dictionary = KITS.get(kits[standard.albedo_texture].resource_path.get_file(), {})
+	for key: String in kit:
+		material.set_shader_parameter(key, kit[key])
 	cache[standard] = material
 	return material
