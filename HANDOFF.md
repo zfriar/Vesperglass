@@ -136,9 +136,6 @@ make hooks           # once: pre-commit secret and personal-info scan
   builders from `main.gd`.
 - **The warden is untuned.** Band 0.6, retune 0.45 w/s, hearing 7/11 m are
   first guesses; route proofs run with it off.
-- **Pages must be switched on once.** After the first push, CI's Godot, C++,
-  leak-scan (gitleaks, full history) and docs build jobs pass; the deploy step
-  is refused until Settings > Pages > Source is set to "GitHub Actions".
 - **The browser build is slower than native.** WebGL 2 in a tab costs more
   than the desktop build, and PRO-7 already misses 60 fps on some frames.
 - **Level geometry lives in `main.gd` builders** (about 6,000 lines). Level
@@ -172,15 +169,12 @@ make hooks           # once: pre-commit secret and personal-info scan
    Orrery as an SO(4) alignment puzzle; lessons for both.
 6. **4D-native feel (M3):** `w` audible and visible without the gauge.
 
-**Branches from now on** ([ADR 0009](docs/adr/0009-feature-branches-and-local-gates.md)):
-work lands on a feature branch, `git push -u origin <branch>`, a pull request,
-and a squash merge once CI is green. The pre-push hook runs `make ci` and
-refuses direct pushes to `main`; for the one-time push of the hook commit
-itself: `VESPERGLASS_PUSH_MAIN=1 git push origin main` (all checks still run).
-Two one-time GitHub settings, both free on a public repo:
-Settings > Pages > Source: **GitHub Actions** (the docs deploy 404s until
-then), and Settings > Rules > a ruleset on `main` requiring a pull request and
-the `ci` checks (`godot`, `cpp`, `python`, `leaks`) and the docs `build`.
+**Branches** ([ADR 0009](docs/adr/0009-feature-branches-and-local-gates.md)):
+work lands on a feature branch, `git push -u origin <branch>` (pre-push runs
+`make ci`), a pull request titled with its squash-merge Conventional Commit,
+and a squash merge once CI is green. GitHub enforces it: the `main` ruleset
+requires a PR, squash merges only, and the `godot`, `cpp`, `python`, `leaks`
+and docs `build` checks, and blocks force-pushes. Pages deploys from `main`.
 
 ## Regenerating art and audio
 

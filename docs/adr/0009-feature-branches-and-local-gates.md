@@ -2,7 +2,8 @@
 
 - **Status:** accepted
 - **Date:** 2026-12-02
-- **Specs:** QA-5, SEC-2, PUB-1
+- **Specs:** QA-5, QA-6, SEC-2, SEC-4, PUB-1
+- **Amended:** 2026-12-02 (the GitHub ruleset; agents may push branches and open pull requests)
 
 ## Context
 Until now everything was committed straight to `main` (ADR 0001's plan until a
@@ -24,8 +25,8 @@ to feature branches now and to make sure CI and the docs site always pass.
       exactly the commit being pushed (clean tree required), plus a leak scan
       and an identity check of every outgoing commit. It refuses a push to
       `main`: `main` changes only by squash merge.
-- **CI stays the authority.** The hooks are a fast local copy of it; on GitHub,
-  branch protection should require the `ci` checks before a merge.
+- **CI stays the authority.** The hooks are a fast local copy of it; GitHub
+  enforces the rest (see the amendment below).
 
 ## Consequences
 - A red CI run should only come from what local runs cannot see (runner
@@ -33,5 +34,31 @@ to feature branches now and to make sure CI and the docs site always pass.
 - A push costs about a minute locally (`make test` is most of it).
 - The hooks can be skipped with `--no-verify`; that is a deliberate act, and CI
   still catches it before merge.
-- An agent never pushes or opens pull requests (SEC-4); it prepares the branch
-  and the maintainer publishes it.
+- The hooks bind only machines that ran `make hooks`; the ruleset below binds
+  every push.
+
+## Amendment (2026-12-02): the ruleset, and who publishes
+
+**A GitHub ruleset named `main`** (free on a public repository) now guards the
+default branch, so the policy no longer rests on one machine's hooks:
+
+| Rule | Effect |
+| --- | --- |
+| Pull request required | `main` changes only through a PR; 0 approvals, so the maintainer can merge their own |
+| Squash merge only | one commit per PR on `main`, titled by the PR's Conventional Commit title |
+| Required checks | `godot`, `cpp`, `python`, `leaks` (ci workflow) and `build` (docs workflow) must pass |
+| Non-fast-forward blocked | no force-push to `main` |
+| Deletion blocked | `main` cannot be deleted |
+
+The docs `deploy` job is deliberately **not** required: it is skipped on every
+pull request, and a required check that never runs would block every merge.
+Checks are matched by job name, so renaming a job in a workflow means updating
+the ruleset in the same change.
+
+**Agents may now push feature branches and open pull requests** (the
+maintainer granted `git push -u origin <branch>` and set up `gh`). An agent
+still never pushes to `main`, never force-pushes and never changes repository
+settings unasked; it merges a pull request only when the maintainer asks and
+the required checks are green. The ruleset makes the first two impossible
+rather than merely forbidden.
+
