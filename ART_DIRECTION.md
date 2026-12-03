@@ -9,6 +9,11 @@ borrows broad genre ingredients—gothic scale, expedition readability, and
 hard-edged military construction—without reproducing any existing game's
 characters, emblems, or recognizable locations.
 
+In one line: **gritty fantasy meets steampunk.** Surfaces are worn, stained,
+chipped and weathered, never clean or toy-like. Brass, gears, rivets, pipes,
+gauges and wrought iron carry the machinery of the Keep, the Seamfinder lens
+and Sera's gloves, alongside the gothic stone.
+
 The signature shape is the **Fourfold Rose**: four colored glass petals around
 an empty center. It is the Keep's heraldry and a visual shorthand for the
 fourth axis. The Seamfinder HUD uses the same cross-and-diamond geometry to
@@ -80,8 +85,11 @@ self-illuminated: this is what lets the scene hold contrast.
   normal, roughness) of hand-cut ashlar: courses of varying height, blocks
   proud of a raked mortar bed on their own slightly tilted planes, arrises from
   crisp to worn, hairline cracks and pale salt crust. `saltstone_macro.png`
-  lays 12.5 m of soot, damp and salt bloom over it so the 2.5 m tile never
-  visibly repeats.
+  lays 12.5 m of soot, damp and salt bloom over it. `shaders/stone.gdshader`
+  then gives every block, in every copy of the tile, its own tone, plane and
+  dressed face (`saltstone_ids.png` finds the block, `saltstone_face.png` is
+  the face), so the bond repeats as real masonry does and the stones do not
+  ([ADR 0011](docs/adr/0011-stone-shader-per-block-variation.md)).
 - Keep mosaic (`keep_mosaic_*.png`): tesserae floor with the Fourfold Rose and
   brass inlay, reserved for the gallery and extraction route.
 - Vault enamel (`vault_enamel_*.png`): oxblood enamel panels in riveted brass

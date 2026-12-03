@@ -224,6 +224,8 @@ const LEVEL_THREE_BRIEFING := (
 @export_enum("corridor", "hub") var prologue_layout := "hub"
 ## PRO-7: merge the hub's candle lights into cluster key lights (off: one per fixture).
 @export var cluster_candlelight := true
+## ATM-9: per-block stone variation (shaders/stone.gdshader); off for A/B.
+@export var stone_shader := true
 var slice_blocks: Array[SliceBlock] = []
 var relics: Array[Dictionary] = []
 var echo_latches: Array[Dictionary] = []
@@ -410,16 +412,7 @@ func _ready() -> void:
 				notice_history.append(message)
 	while notice_history.size() > 40:
 		notice_history.pop_front()
-	saltstone_texture = _load_environment_texture(SALTSTONE_TEXTURE_PATH)
-	mosaic_texture = _load_environment_texture(MOSAIC_TEXTURE_PATH)
-	vault_texture = _load_environment_texture(VAULT_TEXTURE_PATH)
-	brass_texture = _load_environment_texture(BRASS_TEXTURE_PATH)
-	_register_pbr(saltstone_texture, SALTSTONE_NORMAL_PATH, SALTSTONE_ROUGH_PATH, "", 0.4)
-	if saltstone_texture != null:
-		pbr_maps[saltstone_texture.resource_path]["macro"] = _load_optional_texture(SALTSTONE_MACRO_PATH)
-	_register_pbr(mosaic_texture, MOSAIC_NORMAL_PATH, MOSAIC_ROUGH_PATH, "", 0.4)
-	_register_pbr(vault_texture, VAULT_NORMAL_PATH, VAULT_ROUGH_PATH, VAULT_METAL_PATH, 0.4)
-	_register_pbr(brass_texture, BRASS_NORMAL_PATH, BRASS_ROUGH_PATH, "", 1.2)
+	_load_textures()
 	brightness_level = clampi(
 		int(get_tree().root.get_meta(BRIGHTNESS_META, 0)),
 		-BRIGHTNESS_LIMIT,
@@ -433,6 +426,8 @@ func _ready() -> void:
 	add_child(audio)
 	audio.configure(campaign_stage)
 	_build_level()
+	if stone_shader:
+		StoneMaterial.upgrade(self, saltstone_texture)
 	_build_player()
 	if warden != null:
 		warden.exclude_from_sight(player.get_rid())
@@ -4084,6 +4079,20 @@ func _add_textured_wall_sprite(
 	sprite.material_override = material
 	sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(sprite)
+
+
+## The surface textures and their PBR maps (also used by the material probe).
+func _load_textures() -> void:
+	saltstone_texture = _load_environment_texture(SALTSTONE_TEXTURE_PATH)
+	mosaic_texture = _load_environment_texture(MOSAIC_TEXTURE_PATH)
+	vault_texture = _load_environment_texture(VAULT_TEXTURE_PATH)
+	brass_texture = _load_environment_texture(BRASS_TEXTURE_PATH)
+	_register_pbr(saltstone_texture, SALTSTONE_NORMAL_PATH, SALTSTONE_ROUGH_PATH, "", 0.4)
+	if saltstone_texture != null:
+		pbr_maps[saltstone_texture.resource_path]["macro"] = _load_optional_texture(SALTSTONE_MACRO_PATH)
+	_register_pbr(mosaic_texture, MOSAIC_NORMAL_PATH, MOSAIC_ROUGH_PATH, "", 0.4)
+	_register_pbr(vault_texture, VAULT_NORMAL_PATH, VAULT_ROUGH_PATH, VAULT_METAL_PATH, 0.4)
+	_register_pbr(brass_texture, BRASS_NORMAL_PATH, BRASS_ROUGH_PATH, "", 1.2)
 
 
 func _load_environment_texture(texture_path: String) -> Texture2D:

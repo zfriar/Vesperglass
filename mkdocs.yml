@@ -135,5 +135,6 @@ nav:
           - "0008 Belief warden": adr/0008-belief-warden.md
           - "0009 Feature branches and local gates": adr/0009-feature-branches-and-local-gates.md
           - "0010 Candle clusters": adr/0010-candle-clusters.md
+          - "0011 Stone shader": adr/0011-stone-shader-per-block-variation.md
           - Template: adr/0000-template.md
       - License: LICENSE.md

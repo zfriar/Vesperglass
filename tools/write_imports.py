@@ -43,7 +43,7 @@ process/channel_remap/red=0
 process/channel_remap/green=1
 process/channel_remap/blue=2
 process/channel_remap/alpha=3
-process/fix_alpha_border=true
+process/fix_alpha_border={fix_alpha}
 process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
@@ -55,6 +55,7 @@ detect_3d/compress_to=0
 TILING = [
     "assets/textures/saltstone_albedo.png", "assets/textures/saltstone_normal.png",
     "assets/textures/saltstone_rough.png", "assets/textures/saltstone_macro.png",
+    "assets/textures/saltstone_face.png",
     "assets/textures/keep_mosaic_albedo.png",
     "assets/textures/keep_mosaic_normal.png", "assets/textures/keep_mosaic_rough.png",
     "assets/textures/vault_enamel_albedo.png", "assets/textures/vault_enamel_normal.png",
@@ -63,7 +64,10 @@ TILING = [
     "assets/textures/brass_rough.png", "assets/textures/tide_normal.png",
     "assets/sprites/stained_window.png", "assets/sprites/seam_banner.png",
 ]
-FLAT = ["assets/sky/vesperglass_sky.png", "assets/sprites/vesperglass_title.png"]
+# No mipmaps: the sky and title are shown at one size, and the stone's block ID
+# map must never be averaged (a blend of two block centres is a third block).
+FLAT = ["assets/sky/vesperglass_sky.png", "assets/sprites/vesperglass_title.png",
+        "assets/textures/saltstone_ids.png"]
 
 
 def make_uid(rel: str) -> str:
@@ -73,10 +77,16 @@ def make_uid(rel: str) -> str:
     return "uid://" + (digits.lstrip("a") or "a")
 
 
+# Maps whose alpha is data, not coverage: fixing the alpha border would
+# overwrite their colour (normals) wherever alpha is 0.
+ALPHA_IS_DATA = {"assets/textures/saltstone_face.png", "assets/textures/saltstone_macro.png"}
+
+
 def write(rel: str, mips: bool) -> None:
     digest = hashlib.md5(f"res://{rel}".encode()).hexdigest()
     text = TEMPLATE.format(uid=make_uid(rel), name=Path(rel).name, digest=digest, rel=rel,
-                           mips="true" if mips else "false")
+                           mips="true" if mips else "false",
+                           fix_alpha="false" if rel in ALPHA_IS_DATA else "true")
     (ROOT / (rel + ".import")).write_text(text)
 
 

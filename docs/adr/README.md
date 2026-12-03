@@ -16,5 +16,6 @@ changed mind is a new record that supersedes the old one.
 | [0008](0008-belief-warden.md) | The Lamplighter hunts by belief over w, planned by value iteration | accepted |
 | [0009](0009-feature-branches-and-local-gates.md) | Feature branches, squash-merged, gated by local hooks that run what CI runs | accepted |
 | [0010](0010-candle-clusters.md) | One key light per cluster of candles | accepted |
+| [0011](0011-stone-shader-per-block-variation.md) | A stone shader that varies every block, not every tile | accepted |
 
 Template: copy [0000-template.md](0000-template.md).

@@ -17,6 +17,7 @@ from PIL import Image
 BLOWN_LIMIT = 0.01      # LOOK-2: share of pixels with all channels >= 250
 CRUSHED_LIMIT = 0.20    # LOOK-3: share of pixels with luma < 4
 GLASS_MIN_HUES = 4      # LOOK-4: hue bins holding >= 5% of saturated glass pixels
+ROOT = Path(__file__).resolve().parent.parent
 GLASS_CLIP_LIMIT = 0.02
 NO_CRUSH_CHECK = {"title"}
 
@@ -30,6 +31,12 @@ ATM_MAX_BLUE_BIAS = 28.0     # ATM-2, median B - R of mid-tones
 ATM_MIN_RANGE = 50.0         # ATM-3, p90 - p10 luma
 ATM_MAX_P10 = 12.0           # ATM-3
 ATM_MIN_WARM = 0.01          # ATM-4, share of warm highlights
+# ATM-9, on the probe wall (tests/fixtures/material_probe.gd): 10 x 5 tiles of
+# 2.5 m. The bond repeats by design, so only block faces are compared.
+PROBE_SHOT = "probe_"            # probe_wall, probe_wall_x, probe_floor
+FACE_THRESHOLD = 0.9          # block surface; below it, joints and arrises
+REPEAT_MAX = 0.80            # no neighbouring pair of tiles alike beyond this (shader off: 1.00)
+REPEAT_P90 = 0.75            # (shader off: 0.99)
 
 
 def load(path: Path) -> np.ndarray:
@@ -97,6 +104,62 @@ def atmosphere_failures(name: str, a: dict) -> list[str]:
     return found
 
 
+def gaussian(image: np.ndarray, sigma: float) -> np.ndarray:
+    """Separable Gaussian blur of a 2D float image (edges clamped)."""
+    radius = max(1, int(round(sigma * 3)))
+    x = np.arange(-radius, radius + 1, dtype=np.float32)
+    kernel = np.exp(-0.5 * (x / sigma) ** 2)
+    kernel /= kernel.sum()
+    padded = np.pad(image, radius, mode="edge")
+    rows = sum(kernel[i] * padded[:, i:i + image.shape[1]] for i in range(len(kernel)))
+    return sum(kernel[i] * rows[i:i + image.shape[0]] for i in range(len(kernel)))
+
+
+def face_mask(tile_px: int, mirrored: bool = False) -> np.ndarray:
+    """Where the saltstone tile is block surface, at `tile_px` per tile.
+
+    From the ID map's face channel: cracks (inside faces) stay in; the bond,
+    which repeats by design, is left out: joints and the arris band around
+    each block (face < FACE_THRESHOLD, about 30% of the tile). `mirrored`: the x-facing probe sees the tile flipped.
+    """
+    ids = Image.open(ROOT / "assets" / "textures" / "saltstone_ids.png").convert("RGB")
+    face = np.asarray(ids.resize((tile_px, tile_px), Image.BILINEAR), dtype=np.float32)[..., 2] / 255.0
+    surface = face > FACE_THRESHOLD
+    return surface[:, ::-1] if mirrored else surface
+
+
+def tile_repeat(rgb: np.ndarray, across: int = 10, down: int = 5, mask: np.ndarray | None = None) -> dict:
+    """How alike neighbouring tiles' block faces are on a probe (spec 011 ATM-9).
+
+    Tiles are counted from the bottom-left (a tile corner). Each tile is
+    high-passed first (minus a blur of 1/32 of a tile), so a per-block tone
+    offset cannot hide detail that repeats pixel for pixel: the cracks, crust
+    and speckle the eye finds. The bond repeats by design and is masked out:
+    by `mask` (block faces) or, without one, the brighter 60% of the mean tile.
+    """
+    luma = rgb @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+    height, width = luma.shape
+    t = width // across
+    detail = luma - gaussian(luma, t / 32.0)
+    tiles = np.array([[detail[height - (r + 1) * t:height - r * t, k * t:(k + 1) * t]
+                       for k in range(across)] for r in range(down)])
+    if mask is None:
+        mean = np.array([[luma[height - (r + 1) * t:height - r * t, k * t:(k + 1) * t]
+                          for k in range(across)] for r in range(down)]).mean(axis=(0, 1))
+        mask = mean > np.percentile(mean, 40)
+
+    def corr(a, b):
+        a, b = a[mask], b[mask]
+        if a.std() < 1e-6 or b.std() < 1e-6:
+            return 1.0          # flat tiles are as alike as tiles get
+        return float(np.corrcoef(a, b)[0, 1])
+
+    pairs = [corr(tiles[r, k], tiles[r, k + 1]) for r in range(down) for k in range(across - 1)]
+    pairs += [corr(tiles[r, k], tiles[r + 1, k]) for r in range(down - 1) for k in range(across)]
+    pairs = np.array(pairs)
+    return {"mean": float(pairs.mean()), "p90": float(np.percentile(pairs, 90)), "max": float(pairs.max())}
+
+
 def main() -> int:
     folder = Path(next((a for a in sys.argv[1:] if not a.startswith("--")), "shots/current"))
     strict = "--strict" in sys.argv
@@ -113,6 +176,12 @@ def main() -> int:
             failures.append(f"LOOK-2 {path.name}: {e['blown']*100:.2f}% blown")
         if path.stem.split("@")[0] not in NO_CRUSH_CHECK and e["crushed"] >= CRUSHED_LIMIT:
             failures.append(f"LOOK-3 {path.name}: {e['crushed']*100:.2f}% crushed")
+        if path.stem.split("@")[0].startswith(PROBE_SHOT):
+            r = tile_repeat(rgb, mask=face_mask(rgb.shape[1] // 10, mirrored=path.stem.startswith("probe_wall_x")))
+            print(f"  repeat faces mean={r['mean']:.2f} p90={r['p90']:.2f} max={r['max']:.2f}")
+            if r["max"] > REPEAT_MAX or r["p90"] > REPEAT_P90:
+                failures.append(f"ATM-9 {path.name}: neighbouring tiles alike, p90 {r['p90']:.2f} "
+                                f"max {r['max']:.2f} (want <= {REPEAT_P90}, {REPEAT_MAX})")
         if path.stem in ATMOSPHERE_SHOTS:
             a = atmosphere(world_area(rgb))
             print(f"  atmosphere sat={a['sat']:.2f} blue-red={a['blue_bias']:.0f} p10={a['p10']:.0f} "

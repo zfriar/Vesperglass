@@ -107,23 +107,11 @@ def test_the_macro_layer_breaks_the_repeat():
     stone = _load("saltstone_albedo.png", "RGB")
     macro = _load("saltstone_macro.png", "RGBA")
     # Two macro periods wide and one high, so every phase of the macro is seen.
-    # This covers the albedo only: the normal and roughness maps still repeat
-    # every 2.5 m (spec 011 ATM-5 says so).
     wall = (25, 12.5)
     assert _adjacent_tile_correlations(_wall(stone, None, wall)).min() > 0.99   # the bare tile repeats exactly
-    assert _adjacent_tile_correlations(_wall(stone, macro, wall)).mean() <= 0.80
-
-
-STILL_REPEATS = pytest.mark.xfail(
-    strict=True, reason="ATM-5 partial: the macro's vertical streaks leave tiles above each "
-    "other at 0.79-0.91; needs per-tile rotation (spec 011 ATM-9)")
-
-
-@STILL_REPEATS
-def test_no_pair_of_neighbouring_tiles_repeats():
-    stone = _load("saltstone_albedo.png", "RGB")
-    macro = _load("saltstone_macro.png", "RGBA")
-    assert _adjacent_tile_correlations(_wall(stone, macro, (25, 12.5))).max() <= 0.80
+    # The macro is large-scale weathering now; the stone shader breaks the
+    # repeat block by block (ATM-9, measured in the engine on the probe wall).
+    assert _adjacent_tile_correlations(_wall(stone, macro, wall)).mean() <= 0.93
 
 
 def test_courses_and_blocks_are_ashlar_sized():
@@ -161,3 +149,97 @@ def test_courses_vary_in_height():
     assert courses.max() / courses.min() >= 1.15
     metres = courses / 512 * 2.5
     assert metres.min() >= 0.3 and metres.max() <= 0.5
+
+
+# --- ATM-9: the probe wall's repeat measure ----------------------------------
+
+def _probe(tile_maker, seed=0):
+    """A 1280 x 640 'probe' of 10 x 5 tiles, 128 px each, from `tile_maker(r, k)`."""
+    rows = [np.hstack([tile_maker(r, k) for k in range(10)]) for r in reversed(range(5))]
+    luma = np.vstack(rows)
+    return np.dstack([luma, luma, luma]).astype(np.float32)
+
+
+def _bond():
+    """A tile with dark joints: what every copy shares."""
+    tile = np.full((128, 128), 120.0)
+    tile[::32, :] = 20.0
+    tile[:, ::40] = 20.0
+    return tile
+
+
+def test_identical_tiles_fail_the_repeat_measure():
+    rng = np.random.default_rng(1)
+    face = rng.normal(0, 25, (128, 128))
+    r = shot_stats.tile_repeat(_probe(lambda r, k: _bond() + face))
+    assert r["max"] > 0.99 and r["max"] > shot_stats.REPEAT_MAX
+
+
+def test_a_shared_bond_with_varied_faces_passes():
+    rng = np.random.default_rng(2)
+    r = shot_stats.tile_repeat(_probe(lambda r, k: _bond() + rng.normal(0, 25, (128, 128))))
+    assert r["max"] <= shot_stats.REPEAT_MAX and r["p90"] <= shot_stats.REPEAT_P90
+
+
+@given(st.integers(0, 2**31 - 1), st.floats(0.0, 0.6))
+@settings(max_examples=40, deadline=None)
+def test_the_measure_rises_with_the_shared_face(seed, shared):
+    """More of the face shared between copies never makes tiles look less alike."""
+    rng = np.random.default_rng(seed)
+    common = rng.normal(0, 25, (128, 128))
+    noise = [rng.normal(0, 25, (128, 128)) for _ in range(50)]
+
+    def wall(mix):
+        return shot_stats.tile_repeat(_probe(lambda r, k: _bond() + mix * common + (1 - mix) * noise[r * 10 + k]))
+    assert wall(shared + 0.3)["mean"] >= wall(shared)["mean"] - 1e-6
+
+
+def test_the_face_detail_is_tone_neutral_on_average():
+    """The shader reads face alpha 0.5 as no change; an off-centre mean darkens every block."""
+    tone = gen_textures.saltstone_face_map(256)[..., 3]
+    assert abs(tone.mean() - 0.5) <= 0.01
+
+
+def test_a_tone_offset_cannot_hide_repeating_detail():
+    """The review's attack: identical detail, a different flat tone per tile, must fail."""
+    rng = np.random.default_rng(3)
+    detail = rng.normal(0, 25, (128, 128))
+    r = shot_stats.tile_repeat(_probe(lambda r, k: _bond() + detail + rng.uniform(-40, 40)))
+    assert r["max"] > shot_stats.REPEAT_MAX
+
+
+def test_the_face_mask_keeps_faces_and_drops_joints():
+    mask = shot_stats.face_mask(128)
+    assert 0.55 <= mask.mean() <= 0.90          # most of a tile is block surface
+    assert (shot_stats.face_mask(128, mirrored=True) == mask[:, ::-1]).all()
+
+
+# --- ATM-9: the face normal turns with the face (review of PR #8, item 1) ----
+
+def _turn(v, quarter):
+    """The shader's turn(): quarter turns of a 2D vector (shaders/stone.gdshader)."""
+    x, y = v[..., 0], v[..., 1]
+    return [np.stack([x, y], -1), np.stack([-y, x], -1), np.stack([-x, -y], -1), np.stack([y, -x], -1)][quarter]
+
+
+@given(st.integers(0, 2**31 - 1), st.integers(0, 3))
+@settings(max_examples=12, deadline=None)
+def test_turning_the_uv_turns_the_encoded_normal_the_same_way(seed, quarter):
+    """The shader samples the face at uv' = turn(p, q). The surface it shows is
+    S(p) = H(turn(p, q)), and its true normal is the face map's normal at uv'
+    turned by the same q (the OpenGL frame is mirrored, so it is not the inverse)."""
+    n = 64
+    height = gen_textures.spectral_noise(n, n, 1.5, seed % 10_000)
+    v, u = np.mgrid[0:n, 0:n]
+    p = np.stack([u, v], -1)
+    turned = _turn(p, quarter) % n                       # uv' for every pixel of the surface
+    surface = height[turned[..., 1], turned[..., 0]]     # S(p) = H(uv')
+    truth = gen_textures.normal_from_height(surface, 8.0)[..., :2] * 2 - 1
+    face = gen_textures.normal_from_height(height, 8.0)[..., :2] * 2 - 1
+    shown = _turn(face[turned[..., 1], turned[..., 0]], quarter)
+    assert np.allclose(shown, truth, atol=1e-5)
+
+
+def test_the_shader_turns_the_face_normal_forward():
+    source = (Path(__file__).resolve().parents[2] / "shaders" / "stone.gdshader").read_text()
+    assert "vec2 fn = turn(f.rg * 2.0 - 1.0, quarter);" in source
