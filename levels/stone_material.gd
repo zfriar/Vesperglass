@@ -1,24 +1,63 @@
 class_name StoneMaterial
 extends RefCounted
-## Swaps a built level's opaque saltstone materials for the stone shader
-## (shaders/stone.gdshader, spec 011 ATM-9), keeping each one's tint, emission,
-## tile scale and macro layer. Run once the level is built: materials stay
+## Swaps a built level's opaque stone materials (saltstone walls, flagstone
+## floors) for the stone shader (shaders/stone.gdshader, spec 011 ATM-9),
+## keeping each one's tint, emission, tile scale and macro layer, and applies
+## the level's look (ATM-11). Run once the level is built: materials stay
 ## shared (one shader material per source material), so merged dressing keeps
 ## its single draw per material.
 
 const SHADER := preload("res://shaders/stone.gdshader")
-const IDS := preload("res://assets/textures/saltstone_ids.png")
 const FACE := preload("res://assets/textures/saltstone_face.png")
 const MACRO := preload("res://assets/textures/saltstone_macro.png")
 
 
-## Upgrades every saltstone material under `root`; returns how many slots changed.
-static func upgrade(root: Node, saltstone: Texture2D) -> int:
+## Per-kit uniforms, by ID map. joint_share is the map's mean joint coverage
+## (1 - face, pinned by tools/tests/test_atmosphere.py): far away, where the
+## ID map would alias, joint effects fade to it. A floor is laid level: tilted
+## flags would each catch the moon like a lit panel.
+const KITS := {
+	"saltstone_ids.png": {"joint_share": 0.158},
+	"flagstone_ids.png": {"joint_share": 0.031, "block_tilt": 0.06},
+}
+
+
+## Each level's look: shader uniforms over the shared stone (ATM-11). One
+## family, different places: the Keep is cold slate with soot from its lamps;
+## the Ward is drier and paler, dusty with its archive; the Saltbreak is
+## bleached and salt-bloomed over a wet causeway; the Drowned Index is
+## sea-green, wet to a tide line with algae under it.
+const LOOKS := {
+	"keep": {"streaks": 0.22, "bloom": 0.25},
+	"ward": {"level_tint": Color(1.05, 1.0, 0.92), "cool_bias": 0.0, "streaks": 0.30, "bloom": 0.10},
+	"saltbreak": {"level_tint": Color(1.06, 1.08, 1.08), "bloom": 0.50, "bloom_height": 2.2,
+		"tide_height": 0.35, "streaks": 0.12, "block_value": 0.12},   # spray-soaked low decks
+	"drowned": {"level_tint": Color(0.84, 1.0, 0.95), "tide_height": 1.15, "tide_band": 0.45,
+		"bloom": 0.20, "bloom_base": 1.15, "streaks": 0.28},
+}
+
+
+## Upgrades every stone material under `root` whose albedo is one of `stones`,
+## with the look named `look` (a key of LOOKS); returns how many slots changed.
+static func upgrade(root: Node, stones: Array, look: String = "") -> int:
 	var cache := {}
+	var kits := {}
+	for albedo: Texture2D in stones:
+		if albedo == null:
+			continue
+		var ids_path := albedo.resource_path.replace("_albedo.png", "_ids.png")
+		var ids: Texture2D = load(ids_path) if ids_path != albedo.resource_path \
+				and ResourceLoader.exists(ids_path) else null
+		if ids == null:
+			# Without its block IDs every pixel would read as joint: skip the kit.
+			push_error("StoneMaterial: no block ID map beside %s" % albedo.resource_path)
+			continue
+		kits[albedo] = ids
+	var uniforms: Dictionary = LOOKS.get(look, {})
 	var changed := 0
 	for node in root.find_children("*", "GeometryInstance3D", true, false):
 		var instance := node as GeometryInstance3D
-		var upgraded := _convert(instance.material_override, saltstone, cache)
+		var upgraded := _convert(instance.material_override, kits, uniforms, cache)
 		if upgraded != null:
 			instance.material_override = upgraded
 			changed += 1
@@ -29,7 +68,7 @@ static func upgrade(root: Node, saltstone: Texture2D) -> int:
 			var source := mesh_instance.get_surface_override_material(surface)
 			if source == null:
 				source = mesh_instance.mesh.surface_get_material(surface)
-			upgraded = _convert(source, saltstone, cache)
+			upgraded = _convert(source, kits, uniforms, cache)
 			if upgraded != null:
 				mesh_instance.set_surface_override_material(surface, upgraded)
 				changed += 1
@@ -49,9 +88,10 @@ static func is_stone(material: Material) -> bool:
 	return material is ShaderMaterial and (material as ShaderMaterial).shader == SHADER
 
 
-static func _convert(source: Material, saltstone: Texture2D, cache: Dictionary) -> ShaderMaterial:
+static func _convert(source: Material, kits: Dictionary, uniforms: Dictionary,
+		cache: Dictionary) -> ShaderMaterial:
 	var standard := source as StandardMaterial3D
-	if standard == null or saltstone == null or standard.albedo_texture != saltstone:
+	if standard == null or not kits.has(standard.albedo_texture):
 		return null
 	if standard.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED \
 			or standard.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
@@ -65,10 +105,10 @@ static func _convert(source: Material, saltstone: Texture2D, cache: Dictionary) 
 	if standard.emission_enabled:
 		material.set_shader_parameter("emission_color", standard.emission)
 		material.set_shader_parameter("emission_energy", standard.emission_energy_multiplier)
-	material.set_shader_parameter("albedo_map", saltstone)
+	material.set_shader_parameter("albedo_map", standard.albedo_texture)
 	material.set_shader_parameter("normal_map", standard.normal_texture)
 	material.set_shader_parameter("rough_map", standard.roughness_texture)
-	material.set_shader_parameter("id_map", IDS)
+	material.set_shader_parameter("id_map", kits[standard.albedo_texture])
 	material.set_shader_parameter("face_map", FACE)
 	material.set_shader_parameter("macro_map", MACRO)
 	# The macro layer only where _apply_pbr chose it (light, neutral tints).
@@ -77,5 +117,10 @@ static func _convert(source: Material, saltstone: Texture2D, cache: Dictionary) 
 	material.set_shader_parameter("metallic", standard.metallic)
 	# Unlike StandardMaterial3D's detail layer, the macro is mixed before the
 	# tint, so grime and salt take the surface's hue (no pale untinted blotches).
+	for key: String in uniforms:
+		material.set_shader_parameter(key, uniforms[key])
+	var kit: Dictionary = KITS.get(kits[standard.albedo_texture].resource_path.get_file(), {})
+	for key: String in kit:
+		material.set_shader_parameter(key, kit[key])
 	cache[standard] = material
 	return material

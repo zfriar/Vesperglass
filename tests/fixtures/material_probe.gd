@@ -35,7 +35,7 @@ func _ready() -> void:
 	wall.position = Vector3(WIDTH * 0.5, HEIGHT * 0.5, -0.5)
 	pivot.add_child(wall)
 	if not OS.get_cmdline_user_args().has("--no-stone-shader"):   # the before view
-		StoneMaterial.upgrade(self, maker.saltstone_texture)
+		StoneMaterial.upgrade(self, [maker.saltstone_texture])
 	maker.free()
 
 	var camera := Camera3D.new()

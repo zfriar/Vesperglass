@@ -40,6 +40,19 @@ uniform float metallic = 0.04;       // as the StandardMaterial3D it replaces
 uniform float face_fade_start = 16.0;
 uniform float face_fade_end = 32.0;
 
+// The level's look (ATM-11): one stone family, a different place. Defaults
+// leave the stone as it is; StoneMaterial sets them per level.
+uniform vec3 level_tint : source_color = vec3(1.0);
+uniform float tide_height = -1000.0;  // world y of the tide line; below it, the stone is wet
+uniform float tide_band = 0.35;       // m of algae under the line and salt over it
+uniform vec3 algae_color : source_color = vec3(0.075, 0.150, 0.120);
+uniform vec3 salt_color : source_color = vec3(0.640, 0.665, 0.655);
+uniform float bloom = 0.0;            // salt efflorescence in the joints, rising from the floor
+uniform float bloom_base = 0.0;       // world y the bloom rises from
+uniform float bloom_height = 1.4;     // m
+uniform float streaks = 0.0;          // soot and damp runs down the walls
+uniform float joint_share = 0.16;     // the kit's mean joint coverage (1 - ID face), set per kit
+
 varying vec3 world_pos;
 varying vec3 world_normal;
 
@@ -78,7 +91,7 @@ vec2 turn(vec2 v, float quarter) {
 
 // One projection: albedo, tangent-space normal and roughness at plane uv `p` (m).
 // Derivatives come from the caller: they are undefined inside the branches.
-void stone_plane(vec2 p, vec2 dpx, vec2 dpy, out vec3 albedo, out vec3 n, out float rough) {
+void stone_plane(vec2 p, vec2 dpx, vec2 dpy, out vec3 albedo, out vec3 n, out float rough, out float surface) {
 	vec2 uv = p * tile_scale;
 	vec2 dx = dpx * tile_scale;
 	vec2 dy = dpy * tile_scale;
@@ -93,6 +106,7 @@ void stone_plane(vec2 p, vec2 dpx, vec2 dpy, out vec3 albedo, out vec3 n, out fl
 	vec2 centre = cell + id.rg;
 	centre += step(0.5, local - id.rg) - step(0.5, id.rg - local);
 	float face = id.b;
+	surface = face;
 	ivec2 key = ivec2(floor(centre * 256.0 + 0.5));
 	vec4 h;
 	vec4 g;
@@ -142,37 +156,98 @@ void fragment() {
 	vec3 albedo = vec3(0.0);
 	vec3 normal = vec3(0.0);
 	float rough = 0.0;
+	float face = 0.0;
 	vec3 a;
 	vec3 n;
 	float r;
+	float f;
+	vec3 wdx = dFdx(world_pos), wdy = dFdy(world_pos);
 	vec2 px = vec2(world_pos.z, -world_pos.y);
 	vec2 py = world_pos.xz;
 	vec2 pz = vec2(world_pos.x, -world_pos.y);
-	vec2 px_dx = dFdx(px), px_dy = dFdy(px);
-	vec2 py_dx = dFdx(py), py_dy = dFdy(py);
-	vec2 pz_dx = dFdx(pz), pz_dy = dFdy(pz);
+	// Each projection's gradients, from the one world-space derivative.
+	vec2 px_dx = vec2(wdx.z, -wdx.y), px_dy = vec2(wdy.z, -wdy.y);
+	vec2 py_dx = wdx.xz, py_dy = wdy.xz;
+	vec2 pz_dx = vec2(wdx.x, -wdx.y), pz_dy = vec2(wdy.x, -wdy.y);
 	// Tangent frames: x along the texture's u, y up the image (OpenGL normals).
 	// The perturbation is added to the true geometric normal (UDN blend), so
 	// tilted and turned pieces (arches, ramps) keep their own orientation.
 	if (weights.x > 0.0) {
-		stone_plane(px, px_dx, px_dy, a, n, r);
+		stone_plane(px, px_dx, px_dy, a, n, r, f);
 		albedo += a * weights.x;
 		rough += r * weights.x;
+		face += f * weights.x;
 		normal += normalize(wn * n.z + vec3(0.0, 0.0, 1.0) * n.x + vec3(0.0, 1.0, 0.0) * n.y) * weights.x;
 	}
 	if (weights.y > 0.0) {
-		stone_plane(py, py_dx, py_dy, a, n, r);
+		stone_plane(py, py_dx, py_dy, a, n, r, f);
 		albedo += a * weights.y;
 		rough += r * weights.y;
+		face += f * weights.y;
 		normal += normalize(wn * n.z + vec3(1.0, 0.0, 0.0) * n.x + vec3(0.0, 0.0, -1.0) * n.y) * weights.y;
 	}
 	if (weights.z > 0.0) {
-		stone_plane(pz, pz_dx, pz_dy, a, n, r);
+		stone_plane(pz, pz_dx, pz_dy, a, n, r, f);
 		albedo += a * weights.z;
 		rough += r * weights.z;
+		face += f * weights.z;
 		normal += normalize(wn * n.z + vec3(1.0, 0.0, 0.0) * n.x + vec3(0.0, 1.0, 0.0) * n.y) * weights.z;
 	}
-	ALBEDO = albedo * tint;
+	// --- The level's look (ATM-11) ----------------------------------------
+	float wall = 1.0 - abs(wn.y);
+	// The joints, faded to their average share where the ID map (nearest, no
+	// mips) would alias: past about two ID texels per pixel.
+	float id_footprint = max(length(wdx), length(wdy)) * tile_scale * 1024.0;
+	float joint = mix(1.0 - face, joint_share, smoothstep(1.0, 3.0, id_footprint));
+	// Along the wall: z for walls facing x, x for walls facing z, blended by
+	// the triplanar weights so diagonal walls have no seam. Two fetches only
+	// where both weigh in.
+	float along_x = weights.x / max(weights.x + weights.z, 1e-4);
+	if (streaks > 0.0 && wall > 0.0) {
+		// Thin runs, stretched down the wall, from the face map's tone.
+		vec2 k = vec2(0.7, 0.05);
+		// Thresholded per projection, then blended: averaging the raw fetches
+		// would flatten their contrast on diagonal walls and hide the runs.
+		float run = 0.0;
+		if (along_x > 0.0) {
+			run += smoothstep(0.52, 0.70, textureGrad(face_map, world_pos.zy * k, wdx.zy * k, wdy.zy * k).a) * along_x;
+		}
+		if (along_x < 1.0) {
+			run += smoothstep(0.52, 0.70, textureGrad(face_map, world_pos.xy * k, wdx.xy * k, wdy.xy * k).a) * (1.0 - along_x);
+		}
+		// Runs come and go along the wall: a cheap sine beat, not a second fetch (ATM-6).
+		float u = mix(world_pos.x, world_pos.z, along_x);
+		float fade = 0.5 + 0.5 * sin(u * 0.9 + sin(u * 0.37) * 2.0);
+		float streak = run * smoothstep(0.25, 0.75, fade) * wall;
+		albedo *= 1.0 - streaks * streak;
+		rough = mix(rough, 0.70, streaks * streak * 0.5);
+	}
+	if (tide_height > -999.0) {
+		// A ragged line: the macro's broad noise (planar xz, so walls, floors
+		// and ramps share it) lifts and drops it +-15 cm.
+		vec2 q = world_pos.xz * 0.15;
+		float ragged = (textureGrad(macro_map, q, wdx.xz * 0.15, wdy.xz * 0.15).a - 0.25) * 0.6;
+		float line = tide_height + ragged;
+		float wet = 1.0 - smoothstep(line - 0.08, line + 0.08, world_pos.y);
+		float algae = smoothstep(line - tide_band, line - 0.02, world_pos.y) * wet * wall;
+		float crust = (1.0 - smoothstep(line, line + tide_band * 0.6, world_pos.y)) * (1.0 - wet) * wall;
+		albedo = mix(albedo, algae_color, wet * joint * 0.75);           // green in the wet joints
+		albedo = mix(albedo, algae_color, algae * 0.65);
+		albedo *= 1.0 - 0.30 * wet;                                      // wet stone is darker...
+		rough = mix(rough, 0.34, wet * 0.80);                            // ...and glossy, not mirrored
+		albedo = mix(albedo, salt_color, crust * 0.45);
+	}
+	if (bloom > 0.0) {
+		// Salt rises from bloom_base up the walls. On floors, and in rooms far
+		// above or below it, only a trace stays in the joints.
+		float low = 1.0 - smoothstep(bloom_base, bloom_base + bloom_height, world_pos.y);
+		low *= 1.0 - smoothstep(0.5, 1.5, bloom_base - world_pos.y);    // not in rooms below it
+		float b = bloom * joint * (0.12 + 0.88 * low * wall);
+		b += bloom * 0.18 * low * low * wall;                            // a faint crust on the faces
+		albedo = mix(albedo, salt_color, clamp(b, 0.0, 0.85));
+		rough = mix(rough, 0.95, clamp(b, 0.0, 1.0));
+	}
+	ALBEDO = albedo * tint * level_tint;
 	ROUGHNESS = rough;
 	METALLIC = metallic;
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(normal), 0.0)).xyz);

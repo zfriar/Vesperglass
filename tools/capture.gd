@@ -44,6 +44,8 @@ const VIEWPOINTS := [
 		"eye": Vector3(12.0, 1.7, 0.0), "look": Vector3(26.0, 1.6, 0.0), "w": 4.5},
 	{"name": "hub_hall", "scene": "res://main.tscn",
 		"eye": Vector3(16.2, 1.7, -6.8), "look": Vector3(26.0, 5.2, 4.0), "w": 4.5},
+	{"name": "hub_hall_wall", "scene": "res://main.tscn",
+		"eye": Vector3(25.0, 1.4, -5.6), "look": Vector3(25.5, 0.8, -8.5), "w": 0.5},
 	{"name": "hub_gallery_floor", "scene": "res://main.tscn",
 		"eye": Vector3(0.6, 1.57, -1.0), "look": Vector3(12.0, 3.6, 1.0), "w": 0.5},
 	{"name": "hub_exterior", "scene": "res://main.tscn",
@@ -72,9 +74,15 @@ const VIEWPOINTS := [
 		"eye": Vector3(22.5, -0.8, -20.0), "look": Vector3(22.5, -2.5, -40.0), "w": 4.5},
 	{"name": "hub_plan", "scene": "res://main.tscn",
 		"eye": Vector3(20.0, 60.0, -2.0), "look": Vector3(20.0, 0.0, -1.0), "w": 4.5},
+	{"name": "ward_arrival", "scene": "res://level_one.tscn",
+		"eye": Vector3(1.5, 1.7, 3.0), "look": Vector3(7.0, 0.2, -2.5), "w": 0.5},
+	{"name": "ward_archive", "scene": "res://level_one.tscn",
+		"eye": Vector3(14.5, 1.7, 3.5), "look": Vector3(22.0, 0.4, -1.0), "w": 0.5},
 	{"name": "saltbreak_causeway", "scene": "res://level_two.tscn"},
 	{"name": "drowned_index", "scene": "res://level_three.tscn",
 		"eye": Vector3(2.5, 1.7, 4.2), "look": Vector3(14.0, 1.3, 4.0), "w": 0.5},
+	{"name": "drowned_tide", "scene": "res://level_three.tscn",
+		"eye": Vector3(5.0, 1.6, 3.0), "look": Vector3(8.5, 0.9, 6.0), "w": 0.5},
 ]
 
 var out_dir := "shots/current"

@@ -151,6 +151,71 @@ def test_courses_vary_in_height():
     assert metres.min() >= 0.3 and metres.max() <= 0.5
 
 
+# --- ATM-11: flagstone floors, cut from the same family ---------------------
+
+def test_flagstones_are_larger_courses_than_the_walls():
+    maps = gen_textures.saltstone_maps(512, 41, gen_textures.FLAGSTONE)
+    metres = maps["course_heights"] / 512 * 2.5
+    assert metres.min() >= 0.45 and metres.max() <= 0.8
+    assert maps["blocks"] < gen_textures.saltstone_maps(512)["blocks"]
+
+
+def test_flagstones_lie_flatter_than_the_wall_blocks():
+    """A floor is laid level: its flags sit lower over their joints than wall blocks do."""
+    def rise(maps):
+        h, edge = maps["height"], maps["edge"]
+        return np.median(h[edge > 15]) - np.median(h[edge < 1.5])
+    flags = gen_textures.saltstone_maps(512, 41, gen_textures.FLAGSTONE)
+    assert rise(flags) <= rise(gen_textures.saltstone_maps(512)) - 0.2
+    assert rise(flags) >= 0.2                     # still proud of the joints, not a flat print
+
+
+def test_flagstones_are_worn_hollow_and_polished_where_feet_go():
+    maps = gen_textures.saltstone_maps(512, 41, gen_textures.FLAGSTONE)
+    h, rough, edge, ids = maps["height"], maps["rough"], maps["edge"], maps["block_id"]
+    v, u = np.mgrid[0:512, 0:512]
+    hollow, rim = [], []
+    for i in np.unique(ids):
+        flag = (ids == i) & (edge > 12)
+        if flag.sum() < 400:
+            continue
+        cy, cx = np.median(v[flag]), np.median(u[flag])
+        d = np.hypot(v - cy, u - cx)
+        near = flag & (d < np.percentile(d[flag], 25))
+        far = flag & (d > np.percentile(d[flag], 75))
+        hollow.append(np.median(h[near]) - np.median(h[far]))
+        rim.append(np.median(rough[near]) - np.median(rough[far]))
+    assert np.median(hollow) < -0.03              # the middle is lower than the edges
+    assert np.median(rim) < -0.03                 # and smoother
+
+
+STONE_KITS = pytest.mark.parametrize("cut", [gen_textures.SALTSTONE, gen_textures.FLAGSTONE])
+
+
+def _shipped_ids(cut):
+    from PIL import Image
+    path = ROOT / "assets" / "textures" / f"{cut['name']}_ids.png"
+    return np.asarray(Image.open(path).convert("RGB"), dtype=np.float64) / 255.0
+
+
+@STONE_KITS
+def test_the_shader_fades_joints_to_each_kits_true_joint_share(cut):
+    """Far away the shader replaces the aliasing joint mask by its mean (ATM-11)."""
+    import re
+    source = (ROOT / "levels" / "stone_material.gd").read_text()
+    share = float(re.search(rf'"{cut["name"]}_ids.png": {{"joint_share": ([0-9.]+)', source).group(1))
+    assert abs(share - (1.0 - _shipped_ids(cut)[..., 2]).mean()) < 0.005
+
+
+@STONE_KITS
+def test_every_stone_kit_ships_its_own_current_block_ids(cut):
+    """The committed ID map is the one its generator bakes now, not a stale or borrowed one."""
+    shipped = _shipped_ids(cut)
+    baked = gen_textures.saltstone_maps(1024, cut["seed"], cut)["ids"]
+    assert shipped.shape[:2] == baked.shape[:2]
+    assert np.abs(shipped - baked).mean() < 0.01
+
+
 # --- ATM-9: the probe wall's repeat measure ----------------------------------
 
 def _probe(tile_maker, seed=0):

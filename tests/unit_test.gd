@@ -161,7 +161,10 @@ func _sum(values: PackedFloat64Array) -> float:
 func _test_stone_upgrade() -> void:
 	var saltstone: Texture2D = load("res://assets/textures/saltstone_albedo.png")
 	var other: Texture2D = load("res://assets/textures/keep_mosaic_albedo.png")
+	var flags: Texture2D = load("res://assets/textures/flagstone_albedo.png")
 	var root := Node3D.new()
+	var floor_stone := StandardMaterial3D.new()
+	floor_stone.albedo_texture = flags
 
 	var wall := StandardMaterial3D.new()
 	wall.albedo_texture = saltstone
@@ -183,15 +186,15 @@ func _test_stone_upgrade() -> void:
 	mosaic.albedo_texture = other
 
 	var meshes := []
-	for material in [wall, wall, platform, glassy, flat, mosaic]:
+	for material in [wall, wall, platform, glassy, flat, mosaic, floor_stone]:
 		var mesh := MeshInstance3D.new()
 		mesh.mesh = BoxMesh.new()
 		mesh.material_override = material
 		root.add_child(mesh)
 		meshes.append(mesh)
-	var changed := StoneMaterial.upgrade(root, saltstone)
+	var changed := StoneMaterial.upgrade(root, [saltstone, flags], "drowned")
 
-	_check(changed == 3, "two walls and a platform are upgraded (got %d)" % changed)
+	_check(changed == 4, "two walls, a platform and a floor are upgraded (got %d)" % changed)
 	_check(StoneMaterial.is_stone(meshes[0].material_override), "the wall is stone")
 	_check(meshes[0].material_override == meshes[1].material_override, "a shared material stays shared")
 	_check(meshes[0].material_override != meshes[2].material_override, "different sources stay different")
@@ -206,5 +209,24 @@ func _test_stone_upgrade() -> void:
 	var glow: ShaderMaterial = meshes[2].material_override
 	_check(is_equal_approx(glow.get_shader_parameter("macro_strength"), 0.0), "no macro without detail")
 	_check(is_equal_approx(glow.get_shader_parameter("emission_energy"), 0.3), "the emission carries over")
-	_check(StoneMaterial.upgrade(root, saltstone) == 0, "a second pass changes nothing")
+	# ATM-11: each kit keeps its own ID map; the level's look reaches every kit.
+	var flagged: ShaderMaterial = meshes[6].material_override
+	_check(flagged.get_shader_parameter("albedo_map") == flags, "the floor keeps its flagstone")
+	_check((flagged.get_shader_parameter("id_map") as Texture2D).resource_path.ends_with("flagstone_ids.png"),
+		"the floor reads its own block IDs")
+	_check((stone.get_shader_parameter("id_map") as Texture2D).resource_path.ends_with("saltstone_ids.png"),
+		"the wall reads the saltstone's block IDs")
+	for material: ShaderMaterial in [stone, flagged]:
+		var tide: Variant = material.get_shader_parameter("tide_height")
+		_check(tide is float and is_equal_approx(tide, 1.15), "the Drowned Index look sets its tide line")
+	_check(StoneMaterial.upgrade(root, [saltstone, flags]) == 0, "a second pass changes nothing")
+	var plain := Node3D.new()
+	var bare := MeshInstance3D.new()
+	bare.mesh = BoxMesh.new()
+	bare.material_override = wall.duplicate()
+	plain.add_child(bare)
+	StoneMaterial.upgrade(plain, [saltstone])
+	_check((bare.material_override as ShaderMaterial).get_shader_parameter("tide_height") == null,
+		"no look leaves the shader's defaults")
+	plain.free()
 	root.free()

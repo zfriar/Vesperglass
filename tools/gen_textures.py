@@ -27,15 +27,42 @@ from art_common import (
 # spread (a wide spread reads as a checkerboard from across a room). The albedo
 # is physically plausible slate (about 0.1 linear); the mood board's #253544 is
 # how it looks by moonlight, not its albedo.
-SALTSTONE_ROWS = 6
-SALTSTONE_BLOCKS_PER_ROW = (4, 5, 6)
-SALTSTONE_DARK = np.array([0.240, 0.255, 0.270])
-SALTSTONE_LIGHT = np.array([0.540, 0.560, 0.580])
-SALTSTONE_BLOCK_SPREAD = (0.42, 0.08)   # base + spread * U(0, 1); the shader varies the rest (ATM-9)
+# A stone "cut": how one 2.5 m tile of a stone kit is laid (ATM-5, 8, 11). The
+# walls are coursed ashlar; the floors are larger, flatter flags, worn hollow
+# where feet go. Both bake an ID map, so the stone shader varies every block.
+SALTSTONE = {
+    "name": "saltstone", "seed": 11,
+    "rows": 6, "course": (0.3, 0.5),        # metres, of the 2.5 m tile
+    "blocks": (4, 5, 6),
+    "dark": np.array([0.240, 0.255, 0.270]), "light": np.array([0.540, 0.560, 0.580]),
+    "spread": (0.42, 0.08),                  # base + spread * U(0, 1); the shader varies the rest (ATM-9)
+    "joint": (2.5, 6.5),                     # px: fine joints, ashlar not tile
+    "proud": (0.75, 0.30),                   # base + spread * U(0, 1) of the face above the bed
+    "dish": 0.0, "polish": 0.0, "crust": 0.30,
+    "worn": (8.0, 22.0),                     # px: arris rounding, crisp + per-block extra
+    "chip": 14.0, "joint_loss": 0.0,         # px of edge chipping; px of joint opening by noise
+    "ao": 52.0,                              # px: how far the joint's shadow reaches onto the face
+    "arris_polish": 0.14,                    # hands and weather polish a wall's edges
+}
+FLAGSTONE = {
+    "name": "flagstone", "seed": 41,
+    "rows": 4, "course": (0.45, 0.8),
+    "blocks": (3, 4),
+    "dark": np.array([0.200, 0.205, 0.212]), "light": np.array([0.470, 0.478, 0.488]),
+    "spread": (0.40, 0.10),
+    "joint": (4.0, 10.0),                    # wider, gritty floor joints
+    "proud": (0.40, 0.12),                   # laid flat, worn level
+    "dish": 0.22, "polish": 0.18, "crust": 0.12,
+    "worn": (3.0, 7.0),                      # crisp, broken edges, not pillowed
+    "chip": 26.0, "joint_loss": 7.0,         # broken corners; joints open where the mortar went
+    "ao": 14.0,                              # laid flat: only a narrow lip of shadow
+    "arris_polish": 0.03,                    # a floor's edges chip and gather grit instead
+}
+SALTSTONE_ROWS = SALTSTONE["rows"]
 
 
-def saltstone_maps(n: int = 1024, seed: int = 11) -> dict:
-    """Albedo, height and roughness of the saltstone tile, and its block layout."""
+def saltstone_maps(n: int = 1024, seed: int = 11, cut: dict = SALTSTONE) -> dict:
+    """Albedo, height and roughness of one stone tile, and its block layout."""
     rng = np.random.default_rng(seed)
     ys, xs = np.mgrid[0:n, 0:n].astype(np.float64)
 
@@ -46,10 +73,11 @@ def saltstone_maps(n: int = 1024, seed: int = 11) -> dict:
     yw = (ys + warp_y) % n
 
     # Courses of varying height (ATM-8): real ashlar is cut to the bed it came from.
-    rows = SALTSTONE_ROWS
-    while True:   # ATM-5: every course 0.3-0.5 m of the 2.5 m tile
+    rows = cut["rows"]
+    low, high = cut["course"]
+    while True:   # ATM-5: every course within the cut's bounds, of the 2.5 m tile
         shares = rng.dirichlet([14.0] * rows)
-        if shares.min() * 2.5 >= 0.3 and shares.max() * 2.5 <= 0.5:
+        if shares.min() * 2.5 >= low and shares.max() * 2.5 <= high:
             break
     row_edges = np.concatenate([[0.0], np.cumsum(shares)]) * n
     row_edges[-1] = n
@@ -69,7 +97,7 @@ def saltstone_maps(n: int = 1024, seed: int = 11) -> dict:
     block_params = []
     next_id = 0
     for r in range(rows):
-        count = int(rng.choice(SALTSTONE_BLOCKS_PER_ROW))
+        count = int(rng.choice(cut["blocks"]))
         while True:   # no block wider than 0.45 of the tile (the shader needs < 0.5)
             widths = rng.dirichlet([7.0] * count) * n
             if widths.max() <= 0.45 * n:
@@ -108,7 +136,7 @@ def saltstone_maps(n: int = 1024, seed: int = 11) -> dict:
     edge = np.minimum(dist_x, dist_y)
 
     chip = spectral_noise(n, n, 1.6, seed + 8)
-    edge = edge + (chip - 0.5) * 14.0          # chipped, uneven arrises
+    edge = edge + (chip - 0.5) * cut["chip"]          # chipped, uneven arrises
 
     grain = spectral_noise(n, n, 0.7, seed + 1)
     mottle = spectral_noise(n, n, 2.6, seed + 2)
@@ -121,8 +149,7 @@ def saltstone_maps(n: int = 1024, seed: int = 11) -> dict:
     speckle = blur(speckle, 0.7)
     speckle = (speckle - speckle.mean()) / speckle.std()
 
-    base = lerp_color(SALTSTONE_DARK, SALTSTONE_LIGHT,
-                      SALTSTONE_BLOCK_SPREAD[0] + SALTSTONE_BLOCK_SPREAD[1] * bright)
+    base = lerp_color(cut["dark"], cut["light"], cut["spread"][0] + cut["spread"][1] * bright)
     # ATM-9: the tile bakes the bond, not the surface. Anything baked here
     # repeats every 2.5 m pixel for pixel, so grain, speckle, pits and cracks
     # live in saltstone_face.png, which the shader lays per block at its own
@@ -142,12 +169,14 @@ def saltstone_maps(n: int = 1024, seed: int = 11) -> dict:
     crust *= smoothstep(3.0, 26.0, edge)
     crust_grain = np.clip(0.55 + 0.55 * speckle, 0.0, 1.0)     # crystalline, not smooth
     crust_color = np.array([0.66, 0.69, 0.68])     # salt: pale, barely cool
-    base = lerp_color(base, crust_color, np.clip(crust * crust_grain * 0.30, 0.0, 1.0))
+    base = lerp_color(base, crust_color, np.clip(crust * crust_grain * cut["crust"], 0.0, 1.0))
 
     # Pits and cracks live in the face map (ATM-9), not in the tile.
 
-    joint = 1.0 - smoothstep(2.5, 6.5, edge)      # fine joints: ashlar, not tile
-    ao = 0.50 + 0.50 * smoothstep(0.0, 52.0, edge) ** 0.55
+    # Mortar lost in places: the joint opens and deepens along its length.
+    loss = smoothstep(0.55, 0.85, spectral_noise(n, n, 2.2, seed + 14)) * cut["joint_loss"]
+    joint = 1.0 - smoothstep(cut["joint"][0], cut["joint"][1] + loss, edge)
+    ao = 0.50 + 0.50 * smoothstep(0.0, cut["ao"], edge) ** 0.55
     base *= ao[..., None]
     mortar = np.array([0.085, 0.090, 0.095])
     mortar_tex = lerp_color(mortar * 0.7, mortar * 1.6, fine)
@@ -159,16 +188,20 @@ def saltstone_maps(n: int = 1024, seed: int = 11) -> dict:
     # A rounded, chipped arris rises from the joint; then a random proud height
     # and a slight tilt per block, so neighbours never share one flat plane.
     # Arris wear varies per block (crisp 8 px to worn 30 px), chipped by noise.
-    worn = 8.0 + 22.0 * params[block_id, 2]
+    worn = cut["worn"][0] + cut["worn"][1] * params[block_id, 2]
     face_mask = smoothstep(1.5, worn, edge + (chip - 0.5) * 8.0) ** 0.7
-    height = face_mask * (0.75 + 0.30 * proud + 0.04 * tilt)   # the shader tilts each copy
+    height = face_mask * (cut["proud"][0] + cut["proud"][1] * proud + 0.04 * tilt)   # the shader tilts each copy
+    # Flags are worn hollow in the middle by feet, and polished there.
+    bowl = np.clip(1.0 - (2.0 * local_u) ** 2, 0.0, 1.0) * np.clip(1.0 - (2.0 * local_v) ** 2, 0.0, 1.0)
+    height -= cut["dish"] * bowl * face_mask
     height += 0.10 * (mottle - 0.5) + 0.04 * (mid - 0.5)    # broad undulation only
     height *= 1.0 - 0.65 * joint
-    height -= 0.18 * joint * (0.7 + 0.6 * fine)                # the mortar bed, raked and gritty
+    height -= 0.18 * joint * (0.7 + 0.6 * fine + 0.06 * loss)  # the mortar bed, raked and gritty
 
     rough = 0.82 + 0.16 * (grain - 0.5) + 0.10 * (face - 0.5)
     rough = np.where(crust > 0.2, 0.96, rough)
-    rough = np.where(wear > 0.3, rough - 0.14, rough)
+    rough = np.where(wear > 0.3, rough - cut["arris_polish"], rough)
+    rough = rough - cut["polish"] * bowl
     rough = np.where(joint > 0.5, 1.0, rough)
 
     return {"albedo": base, "height": height, "rough": rough, "rows": rows,
@@ -177,12 +210,21 @@ def saltstone_maps(n: int = 1024, seed: int = 11) -> dict:
             "ids": np.dstack([centre_u, centre_v, face_mask])}
 
 
-def make_saltstone(n: int = 1024, seed: int = 11) -> None:
-    maps = saltstone_maps(n, seed)
-    save_rgb(maps["albedo"], "assets", "textures", "saltstone_albedo.png")
-    save_rgb(normal_from_height(maps["height"], 20.0), "assets", "textures", "saltstone_normal.png")
-    save_gray(maps["rough"], "assets", "textures", "saltstone_rough.png")
-    save_rgb(maps["ids"], "assets", "textures", "saltstone_ids.png")
+def make_stone(cut: dict, n: int = 1024) -> None:
+    maps = saltstone_maps(n, cut["seed"], cut)
+    name = cut["name"]
+    save_rgb(maps["albedo"], "assets", "textures", f"{name}_albedo.png")
+    save_rgb(normal_from_height(maps["height"], 20.0), "assets", "textures", f"{name}_normal.png")
+    save_gray(maps["rough"], "assets", "textures", f"{name}_rough.png")
+    save_rgb(maps["ids"], "assets", "textures", f"{name}_ids.png")
+
+
+def make_saltstone(n: int = 1024) -> None:
+    make_stone(SALTSTONE, n)
+
+
+def make_flagstone(n: int = 1024) -> None:
+    make_stone(FLAGSTONE, n)
 
 
 # ATM-9: a tileable close-up of a dressed stone face, about 0.8 m across. The
@@ -482,7 +524,7 @@ def make_tide(n: int = 512, seed: int = 71) -> None:
 
 
 def main() -> None:
-    for fn in (make_saltstone, make_saltstone_macro, make_saltstone_face, make_mosaic, make_vault_enamel, make_brass, make_tide):
+    for fn in (make_saltstone, make_flagstone, make_saltstone_macro, make_saltstone_face, make_mosaic, make_vault_enamel, make_brass, make_tide):
         print("generating", fn.__name__)
         fn()
 

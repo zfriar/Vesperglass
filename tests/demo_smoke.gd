@@ -356,9 +356,11 @@ func _run_tests() -> void:
 		if floor_body != null:
 			var floor_surface := floor_body.get_child(0) as MeshInstance3D
 			if floor_surface != null:
-				var floor_material := floor_surface.material_override as StandardMaterial3D
-				_check(floor_material != null and floor_material.albedo_texture != null,
-					"The gallery floor should use its original mosaic texture.")
+				# ATM-11: the gallery's floor is flagstone, through the stone shader.
+				var floor_material := floor_surface.material_override
+				_check(StoneMaterial.is_stone(floor_material) and str((floor_material as ShaderMaterial)
+					.get_shader_parameter("albedo_map").resource_path).ends_with("flagstone_albedo.png"),
+					"The gallery floor should be flagstone.")
 	var gallery_floor_sections := [
 		floor_block,
 		vault_floor,
