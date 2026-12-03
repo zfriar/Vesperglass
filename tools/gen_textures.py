@@ -6,6 +6,7 @@ Outputs (assets/textures/):
   keep_mosaic_{albedo,normal,rough}.png    Fourfold Rose tesserae floor with brass inlay
   vault_enamel_{albedo,normal,rough,metal}.png  oxblood enamel panels in brass frames
   brass_{albedo,normal,rough}.png          hammered, patinated brass
+  leather_{albedo,normal,rough}.png        worn glove leather: pebbled grain, creases, scuffs
   tide_normal.png                          choppy black-tide normal map
 """
 from __future__ import annotations
@@ -14,8 +15,8 @@ import numpy as np
 
 from art_common import (
     BRASS, GLASS, OXBLOOD, SHADOW, STONE, blur, hex_rgb, lerp_color,
-    normal_from_height, save_gray, save_rgb, save_rgba, smoothstep, spectral_noise,
-    voronoi_cells,
+    nearest_point_distance, normal_from_height, save_gray, save_rgb, save_rgba, smoothstep,
+    spectral_noise, voronoi_cells,
 )
 
 
@@ -513,6 +514,47 @@ def make_brass(n: int = 512, seed: int = 53) -> None:
 
 
 # --------------------------------------------------------------------------
+# Leather
+# --------------------------------------------------------------------------
+# Sera's gloves (ATM-12): one tile covers 17 cm of glove (uv scale 6). A
+# fine pebbled grain about 1 mm across, flex creases across the grain, and scuffs
+# where the dye has worn to the paler hide beneath. Oiled and dark: a
+# dielectric with a satin sheen on the grain tops, matt in the creases.
+def leather_maps(n: int = 512, seed: int = 61):
+    """The glove leather's (albedo, height, roughness, crease) at n x n."""
+    f1 = nearest_point_distance(n, 22000, seed)
+    grain = smoothstep(0.0, 2.2, f1)                     # 0 in a pore, 1 on a pebble
+    creases = spectral_noise(n, n, 1.5, seed + 1, stretch=(1.8, 0.3))
+    mottle = spectral_noise(n, n, 1.9, seed + 3)
+    # Flex creases are thin lines where the noise crosses its median (in
+    # standard deviations, so the width does not depend on the noise's range),
+    # deepest where the glove flexes most.
+    across = np.abs(creases - np.median(creases)) / max(float(creases.std()), 1e-9)
+    crease = (1.0 - smoothstep(0.0, 0.14, across)) * smoothstep(0.1, 0.5, mottle)
+    wear = spectral_noise(n, n, 1.5, seed + 2)
+    scuff = smoothstep(0.7, 0.86, wear)                  # small scuffs, not continents
+    fine = spectral_noise(n, n, 1.0, seed + 4)
+
+    height = 0.22 * grain - 0.55 * crease + 0.08 * (fine - 0.5)
+    dye = np.array(hex_rgb("#3a271b"))
+    hide = np.array(hex_rgb("#7a5a40"))
+    tone = 0.86 + 0.22 * (mottle - 0.5) + 0.1 * (grain - 0.5)
+    albedo = lerp_color(np.clip(dye[None, None, :] * tone[..., None], 0.0, 1.0), hide,
+                        np.clip(scuff * (0.35 + 0.4 * grain) * 0.75, 0.0, 1.0))
+    albedo = albedo * (1.0 - 0.35 * crease[..., None])
+
+    rough = np.clip(0.52 + 0.16 * (1.0 - grain) + 0.18 * crease + 0.14 * scuff + 0.06 * (mottle - 0.5), 0.0, 1.0)
+    return albedo, height, rough, crease
+
+
+def make_leather(n: int = 512, seed: int = 61) -> None:
+    albedo, height, rough, _crease = leather_maps(n, seed)
+    save_rgb(albedo, "assets", "textures", "leather_albedo.png")
+    save_rgb(normal_from_height(height, 4.5), "assets", "textures", "leather_normal.png")
+    save_gray(rough, "assets", "textures", "leather_rough.png")
+
+
+# --------------------------------------------------------------------------
 # Tide
 # --------------------------------------------------------------------------
 def make_tide(n: int = 512, seed: int = 71) -> None:
@@ -524,7 +566,7 @@ def make_tide(n: int = 512, seed: int = 71) -> None:
 
 
 def main() -> None:
-    for fn in (make_saltstone, make_flagstone, make_saltstone_macro, make_saltstone_face, make_mosaic, make_vault_enamel, make_brass, make_tide):
+    for fn in (make_saltstone, make_flagstone, make_saltstone_macro, make_saltstone_face, make_mosaic, make_vault_enamel, make_brass, make_leather, make_tide):
         print("generating", fn.__name__)
         fn()
 

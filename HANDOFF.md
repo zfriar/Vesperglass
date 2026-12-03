@@ -37,6 +37,9 @@ Merged so far:
   ([ADR 0012](docs/adr/0012-level-stone-kits.md)).
 - ornate chandeliers and candelabra built from a lathe and a sweep
   ([ADR 0013](docs/adr/0013-procedural-ornate-fittings.md)).
+- gloved first-person hands in a coat sleeve, with the Seamfinder on the left
+  wrist and a leather PBR set
+  ([ADR 0014](docs/adr/0014-procedural-gloved-hands.md)).
 
 ATM-1, 3 and 4 are partial: they need key lights and roofs, not grading.
 
@@ -54,9 +57,10 @@ ATM-1, 3 and 4 are partial: they need key lights and roofs, not grading.
 3. **Sconces, lanterns and soot** (S). The chandeliers and candelabra are
    ornate now (ATM-10). Give the wall candles and lanterns the same lathe and
    sweep treatment, and add soot above each flame on the stone.
-4. **First-person hands** (M, ATM-12). The maintainer finds them "off".
-   Rebuild them with worn leather and brass PBR, plausible proportions and
-   pose, lit by the scene.
+4. **First-person hands** (S, ATM-12): rebuilt (ADR 0014), and partial. Next,
+   an asymmetric pose: the left hand raising the Seamfinder, the right holding
+   a tool, through `Hands.arm`. Creases that follow the knuckles and wrist.
+   Then the maintainer's eye: if they still read "off", say which part.
 5. **Renderer spike, spec and an ADR** (M), which confirms or supersedes
    ADR 0002. Pick the best out-of-the-box open-source option for the game,
    whether that is Godot or not, and take as much C++ learning as fits around

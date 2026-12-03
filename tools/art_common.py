@@ -119,6 +119,19 @@ def voronoi_cells(size: int, count: int, seed: int) -> tuple[np.ndarray, np.ndar
     return best, second - best
 
 
+def nearest_point_distance(size: int, count: int, seed: int) -> np.ndarray:
+    """Tileable Voronoi F1 (distance to the nearest point) by a periodic k-d
+    tree: one query, not one pass per point, for dense grains."""
+    from scipy.spatial import cKDTree
+    rng = np.random.default_rng(seed)
+    points = rng.random((count, 2)) * size
+    ys, xs = np.mgrid[0:size, 0:size].astype(np.float64)
+    pixels = np.column_stack([xs.ravel(), ys.ravel()])
+    tree = cKDTree(np.mod(points, size), boxsize=size)
+    distance, _ = tree.query(pixels)
+    return distance.reshape(size, size)
+
+
 def lerp_color(a: np.ndarray, b: np.ndarray, t: np.ndarray) -> np.ndarray:
     t = np.asarray(t)[..., None]
     return a * (1.0 - t) + b * t

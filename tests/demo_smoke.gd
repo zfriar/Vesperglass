@@ -89,7 +89,7 @@ func _run_tests() -> void:
 	_check(demo.follow_camera.fov >= 75.0
 		and not third_person_model.visible
 		and goggle_view_model != null
-		and goggle_view_model.get_child_count() >= 5
+		and goggle_view_model.get_child_count() >= 2
 		and demo.prism_status_label.text.contains("PARALLAX PRISM"),
 		"The thief should see through first-person goggles with a wrist device and prism readout.")
 	var world_environment := demo.get_node_or_null("WorldEnvironment") as WorldEnvironment
@@ -216,9 +216,18 @@ func _run_tests() -> void:
 		and glass_material.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED
 		and not glass_material.emission_enabled,
 		"Stained glass should be unshaded so nearby lights cannot wash it out.")
-	_check(demo.view_model_root != null
-		and demo.view_model_root.find_children("*", "MeshInstance3D", true, false).size() >= 24,
-		"The first-person hands should be built from smooth sleeve, palm and finger meshes.")
+	# ATM-12: two arms, each one merged mesh of sleeve, brass, leather (and the
+	# left's Seamfinder lens), smooth enough to hold up at the screen's edge.
+	var arms: Array[Node] = []
+	if demo.view_model_root != null:
+		arms = demo.view_model_root.find_children("*", "MeshInstance3D", true, false)
+	var smooth: bool = arms.size() == 2
+	for arm: MeshInstance3D in arms:
+		var faces := 0
+		for surface in arm.mesh.get_surface_count():
+			faces += (arm.mesh.surface_get_arrays(surface)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+		smooth = smooth and arm.mesh.get_surface_count() >= 3 and faces >= 1000
+	_check(smooth, "The first-person hands should be two smooth arms: sleeve, brass and leather.")
 	_check(demo.notice_label.anchor_top >= 0.9,
 		"Notices should sit at the bottom so they never cover the HUD panels.")
 	_check(demo.audio != null and AudioServer.get_bus_index("Vesper SFX") != -1
