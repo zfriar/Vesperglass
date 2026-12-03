@@ -116,7 +116,6 @@ def saltstone_maps(n: int = 1024, seed: int = 11) -> dict:
     mid = spectral_noise(n, n, 1.9, seed + 9)
     crust_noise = spectral_noise(n, n, 2.0, seed + 4, stretch=(1.0, 0.35))
     stain_noise = spectral_noise(n, n, 2.8, seed + 5)
-    crack_noise = spectral_noise(n, n, 2.4, seed + 6)
     rng2 = np.random.default_rng(seed + 12)
     speckle = rng2.random((n, n))
     speckle = blur(speckle, 0.7)
@@ -145,11 +144,7 @@ def saltstone_maps(n: int = 1024, seed: int = 11) -> dict:
     crust_color = np.array([0.66, 0.69, 0.68])     # salt: pale, barely cool
     base = lerp_color(base, crust_color, np.clip(crust * crust_grain * 0.30, 0.0, 1.0))
 
-    pits = smoothstep(1.7, 2.6, -speckle * (0.6 + 0.8 * (1.0 - face))) * 0.0
-    pits = smoothstep(1.9, 3.0, -speckle)
-    cracks = 1.0 - smoothstep(0.0, 0.007, np.abs(crack_noise - 0.5))
-    cracks *= smoothstep(0.30, 0.70, mottle)
-    # (pits and cracks are in the face map; kept here only for the ATM-8 relief)
+    # Pits and cracks live in the face map (ATM-9), not in the tile.
 
     joint = 1.0 - smoothstep(2.5, 6.5, edge)      # fine joints: ashlar, not tile
     ao = 0.50 + 0.50 * smoothstep(0.0, 52.0, edge) ** 0.55

@@ -29,13 +29,14 @@ uniform float block_value = 0.09;    // per-block tone, +- (low: the board's sto
 uniform float block_warmth = 0.03;   // per-block warm/cool, +-
 uniform float cool_bias = 0.04;      // slate sits cold, so warm brass and lamps read against it
 uniform float block_tilt = 0.20;     // per-block plane tilt
-uniform float arris_spread = 0.45;   // per-block strength of the baked edge relief, +-
+uniform float relief_spread = 0.45;  // per-block strength of the baked relief (arrises, undulation), +-
 uniform float face_strength = 0.55;  // dressed-face normal detail
 uniform float face_tone = 0.40;      // dressed-face tone variation
 uniform float metallic = 0.04;       // as the StandardMaterial3D it replaces
-// Face detail fades out between these footprints (face texels per pixel). The
-// web tier pulls them in; native keeps detail to about 20 m, past which it is
-// sub-pixel at 1080p (doubling it changed nothing visible, +0.1 ms; ATM-6/9).
+// Face detail fades out between these footprints (face texels per pixel), an
+// LOD for cost: its fine grain is sub-pixel by then, though its broad tone
+// would still show. Doubling the distance changed the probes not at all and
+// cost about +0.1 ms (ATM-6/9). A web quality tier may lower these.
 uniform float face_fade_start = 16.0;
 uniform float face_fade_end = 32.0;
 
@@ -102,8 +103,9 @@ void stone_plane(vec2 p, vec2 dpx, vec2 dpy, out vec3 albedo, out vec3 n, out fl
 	vec3 warm = vec3(1.0 + block_warmth * (h.y * 2.0 - 1.0), 1.0, 1.0 - block_warmth * (h.y * 2.0 - 1.0));
 	albedo *= value * mix(vec3(1.0), warm, face) * vec3(1.0 - cool_bias, 1.0, 1.0 + cool_bias);
 
-	// The block's own plane, and its own arrises: crisper or more worn.
-	n.xy *= 1.0 + arris_spread * (g.w * 2.0 - 1.0);
+	// The block's own plane, and its own relief: crisper or more worn. Faded to
+	// nothing in the joints, where two blocks' values would meet in a step.
+	n.xy *= 1.0 + relief_spread * (g.w * 2.0 - 1.0) * smoothstep(0.02, 0.15, face);
 	n.xy += block_tilt * (h.zw * 2.0 - 1.0) * face;
 
 	// A dressed face of its own: random offset and quarter turn per block.
