@@ -303,7 +303,7 @@ func _test_hands() -> void:
 		# against the committed glove, not the builder's numbers): its base
 		# 0-2 mm into the surface, its dome at least 1.5 mm proud.
 		var glove: PackedVector3Array = []
-		var arrays := mesh.surface_get_arrays(2)
+		var arrays := mesh.surface_get_arrays(Hands.LEATHER)   # sleeve and brass always precede it
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		for k in (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array):
 			glove.append(points[k])

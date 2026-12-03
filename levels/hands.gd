@@ -73,7 +73,7 @@ const PALM_SQUASH := 0.34
 ## One arm. `side` is -1 (left) or 1 (right); `curl` the finger curl in
 ## radians per joint (knuckle, middle, tip), more toward the little finger.
 ## `marks` is filled with landmarks for the tests: the frame (forward, up,
-## inner), knuckles, fingertips, rivet tops, the thumb's tip and the palm's top.
+## inner), knuckles, fingertips, rivet tops, the thumb's points and tip, and the palm's top.
 static func arm(side: float, elbow: Vector3, wrist: Vector3, back: Vector3,
 		curl: Vector3, seamfinder: bool, marks: Dictionary = {}) -> Fittings.Parts:
 	var parts := Fittings.Parts.new()
@@ -119,7 +119,7 @@ static func arm(side: float, elbow: Vector3, wrist: Vector3, back: Vector3,
 	for i in 4:
 		var finger: Dictionary = FINGERS[i]
 		var across := (float(i) - 1.5) * 0.0232 * side
-		# Each finger rises from under the palm's edge, its top flush with it.
+		# Each finger rises from under the palm's edge, its top about 1 mm below it.
 		var knuckle := palm_end + hand * Vector3(across, palm_top - (finger["radius"] as float), finger["back"] as float)
 		knuckles.append(knuckle)
 		var path := PackedVector3Array([knuckle - forward * 0.006, knuckle])
