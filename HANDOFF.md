@@ -1,186 +1,144 @@
 # Handoff
 
-Status on 2026-12-02 (overnight run toward [specs/010](specs/010-sellable-prologue.md)):
-**the Prologue is now the hub, end to end.** `make godot` goes from the title onto
-the Keep's roof; the heist runs through the Keep's rooms to the sea gate. A warden
-hunts Sera by belief over `w`, and the maths behind both is taught in C++ lessons
-and on the docs site. PRO-1..6 and PRO-8 are verified (PRO-4 dressing passes
-the strict shot statistics). PRO-7 (60 fps) holds on average but not every frame.
+Where the project stands, what is next, and what needs a human. This file
+holds the current state only: the history lives in `git log`, the
+[ADRs](docs/adr/README.md) and the devlog (`docs/devlog/`).
 
-## Play this build (about 10 minutes)
+**Status (2026-12-02).** The Prologue is the hub, from the roof arrival to the
+sea gate, and a bot plays it end to end. The browser build deploys from `main`
+to the docs site. Specs PRO-1..6 and PRO-8 are verified. PRO-7 (60 fps every
+frame) is still partial after the candle clusters ([ADR 0010](docs/adr/0010-candle-clusters.md)).
+The repository is hardened: reviewed, checked squash merges and pinned
+actions ([ADR 0009](docs/adr/0009-feature-branches-and-local-gates.md)).
+**The weak point is the look.** The maintainer finds it cartoony and
+repetitive, and no stranger has played it yet.
 
-```sh
-make godot
-```
+## Goal for the next milestone (M6: atmosphere and proof)
 
-Or in a browser: the docs site's **Play in the browser** page runs the latest
-`main` (WebGL 2, single-threaded export; `make web` builds it locally).
+> Three uncoached players finish the **browser** Prologue in 8-15 minutes and
+> none of them calls it cartoony in their written notes (`specs/playtests/`).
+> Every hub viewpoint passes the strict image stats plus new stone-repetition
+> and stone-value checks. Native p95 is at or under 16.7 ms.
 
-1. **Arrive.** You start on the clerestory roof at night. Look around: the Keep's
-   spires, the Fourfold Rose on the bell loft, the jewel clerestory at your
-   side. One pane is teal tide-glass. Press **E** near it and walk through.
-2. **Calibrate.** Down the glaziers' ledge stair to the gallery. Find the slice
-   that opens the partition, climb the slice stairs, take the gallery seal.
-   **That wakes the Lamplighter.**
-3. **The Orrery is required.** West, through the annex door, across the tide
-   crossings, read all five lecterns (**F**). The Orrery opens a fold beneath
-   its tesseract that returns you to the Chart Hall balcony.
-4. **The Bell.** From the broken bay in the balcony's rail, leap and shift up
-   the three slice steps around the Bell, into the loft. Climb the Bell's
-   Throat (the hypersphere) and shift to its centre for the second seal.
-5. **The Heart.** Drop through the oculus. Both seals dissolve the vault's
-   ward. Take the Folded Heart.
-6. **Out.** The service door (opened by the Heart) leads down to the tide
-   engine and the sea gate. Shift high (**w 6.7+**) and walk into the fold.
+## Next, in priority order
 
-**The Lamplighter** walks the Chart Hall, vault, service run, tide engine and
-sea gate. If you see its sight cone lighting the floor, you are in its slice;
-out of its slice it is a teal ghost and cannot see you. It hears your hum
-(louder while you shift), keeps a belief over where you are, and slowly retunes
-its lantern toward the `w` it believes you are at. Caught, you are folded back
-to the gallery with your progress kept. **H** shows the controls and the full
-brief.
+Each step goes through the spec loop (spec row, change, evidence, record) on
+its own branch and squash-merged PR.
 
-## Feedback wanted
+1. **Renderer spike, spec and ADR 0011** (M), which confirms or supersedes
+   ADR 0002. Use paired A/B (the spec 010 "PRO-7 findings" method) at the
+   gallery, Chart Hall and roof, for these setups:
+    - (a) Compatibility as it is now;
+    - (b) Compatibility plus the stone fixes, plus AO baked onto the static
+      shell only;
+    - (c) Forward+ on the desktop with SSAO, SSIL and volumetric fog;
+    - the web build's frame times in Chrome for (a) and (b).
 
-- **Arrival:** did the hatch teach the shift without words? Did the roof and
-  the Rose feel like Vesperglass Keep?
-- **The Lamplighter:** too easy, too hard, or unfair? Could you tell when you
-  were in its slice? Did hiding in `w` feel like a skill?
-- **The return fold** (Orrery to balcony): earned, or a jarring teleport?
-- **The Bell climb:** could you read the three steps from the balcony?
-- **Rooms open to the sky:** every hub room is roofless (as in the whitebox).
-  Gothic vaults over the hall and tide engine are the obvious next look pass.
-  Want them?
-- **Lens HUD:** is one line pointing at **H** enough, or do you miss the list?
+   For each, record avg, p95, draws, strict stats and a contact sheet.
+   Godot's web export is Compatibility-only, so Forward+ could only ever be a
+   desktop upgrade.
+2. **Rework the saltstone** (M, runs alongside 1). This is the main source of
+   the cartoony look:
+    - `tools/gen_textures.py` repeats 4 courses of 3-4 blocks every 2.5 m;
+    - the albedo is pale blue, and the per-block brightness checkerboards;
+    - `KEEP_STONE_COLOR #b0c0c5` sits far above the mood board's `#253544`;
+    - the flat blue ambient light (`main.gd` environment, x1.5) flattens
+      every form.
 
-## Overnight, in commits
+   Fix: an 8-course, 2048 px tile with a narrower per-block range and a darker
+   value. Add a Compatibility-safe stone shader: world-space macro noise,
+   grime and salt toward the base, and stochastic or hex tiling. Make three
+   variants (ashlar, rubble plinth, dressed trim). Lower the ambient light to
+   0.6-0.8 so the warm pools carry the scene. New `shot_stats.py` checks give
+   the evidence: a repetition score inside the wall masks and a stone-value
+   band.
+3. **Relief and roofs** (M, after 2). The hub walls are flat slabs
+   (`levels/hub_builder.gd`), every room is open to the sky, and the mosaic
+   floor is everywhere. Add plinths, string courses, cornices, deep door
+   reveals and ribs every 4-6 m, rib vaults over the hall and tide engine, and
+   flagstones outside. Done when no unbroken wall run is longer than 6 m and
+   every room has a roof or a stated reason for its sky.
+4. **Calibration jump** (S-M, decided). Slice stairs A (`w` 0-2.7) and B
+   (3.3-5.7) share no `w` at all (`main.gd` `_build_calibration_gallery`), which
+   breaks TRV-4's ≥0.4 overlap. Widen the overlap so the first jump needs no
+   shift. Then teach the mid-air shift in a safe beat (a fall under 1 m) before
+   the Bell steps, with a bot route proof for each.
+5. **Retire the corridor fixture** (M). 10 shot viewpoints (the whole LOOK-1
+   set) and many smoke checks still use `tests/fixtures/prologue_corridor.tscn`.
+   Port the shots, then the checks, then delete `prologue_layout`, the corridor
+   branch of `_build_level`, `_add_vault` and the unused `_dress_keep` parts.
+6. **Spec and ADR for splitting `main.gd`** (L, after 5). Move it in this
+   order:
+    - (a) the prop kit (candelabra, arches, windows) into `levels/props.gd`;
+    - (b) the three hub rooms still built by hand (gallery, annex, Orrery),
+      which ADR 0006 says should come from the table;
+    - (c) the HUD into `hud.gd`;
+    - (d) levels 1-3 last.
 
-| Commit | What |
-| --- | --- |
-| `feat(levels): wire the hub's gates, relics and return fold` | Seal, Heart and Orrery wards; the Bell climb; the return fold; a hub bot route |
-| `feat(levels): make the hub the prologue with a roof arrival and a lens hud` | Title -> hub; roof arrival through the tide-glass hatch; controls moved to the field log; tool panel only in use; the corridor kept as a test fixture |
-| `feat(levels): give the keep a gothic exterior and dress the hub's rooms` | Buttresses, pinnacles, merlons, warm lancets, a rock plinth, the Rose facade; dressed tide engine, sea gate, vault, balcony, loft ([before/after](shots/contact_06_keep_exterior_and_rooms.jpg)) |
-| `perf: bake the hub's static dressing into one mesh per material` | Gallery draws 3,176 -> 1,785 |
-| `feat(agents): add the lamplighter...` and `wake the lamplighter...` | The belief warden ([ADR 0008](docs/adr/0008-belief-warden.md)) |
-| `docs(learn): teach value iteration and belief...` | C++ lessons 08 and 09; [the maths page](docs/guides/the-maths.md) |
-
-**Found and fixed on the way:** the previous night's hub tests were never
-called by `make test` (an insertion anchored on text a comment had split; they
-are in the suite now). Hub stairs had no collision under the ramp. Exterior
-lancets and the Rose were first built inside the wall. A buttress stood
-in front of the Rose. Sea-gate piers stood in the doorway. Every one was
-caught by a capture or a test before commit.
-
-## How to check it yourself
-
-```sh
-make test            # import, 5 scene boots, unit, property, smoke, traversal (zero warnings)
-make learn           # C++ learning-track lessons (Catch2, pinned seed)
-make tools-test      # Python tool tests (Hypothesis) and audio checks
-make shots           # 13 viewpoints + HUD set at 1080p, with strict image stats (window)
-make profile         # frame times + master-bus peak (window)
-make renderer-check  # each environment feature visibly changes the frame (window)
-make docs            # MkDocs site into site/
-make hooks           # once: pre-commit secret and personal-info scan
-```
-
-## Verified
-
-| Area | Result | Spec |
-| --- | --- | --- |
-| Tests | `make test` passes with zero errors or warnings; title + 4 scenes boot headless and windowed | VS-1, VS-2 |
-| Renderer | Compatibility (GL 4.6, Mesa Intel RPL-U). Tonemap, glow, adjustments, fog, fog-over-sky, sky shader, MSAA 2x and the moon shadow all measurably change the frame; no feature needed replacing | REN-1, REN-5 |
-| Lights | Max 28 omni per scene (cap 64); only the moon casts shadows; per-object cap raised 12 -> 16 so no surface drops a light (only thin trims do) | REN-2..4 |
-| Look | No shot blown (<1%) or crushed (<20%); stained glass shows 6 jewel hues close and far with 0% clipped; flames are the brightest feature in warm local pools | LOOK-1..6 |
-| HUD | Crosshair readable at 720p and 1080p and never names a ghost behind a solid; notices and subtitles stack and never overlap; subtitles hold 2.5 s + 60 ms/char | HUD-1..5, AUD-7 |
-| Traversal | A bot using only keys completes the hub Prologue roof to sea gate (55 s, Orrery included); wards hold until their gates open; shifting never traps the player at 13 hub points; wing falls return to the wing checkpoint | TRV-1..8, LD-2, LD-7, PRO-1, PRO-2 |
-| Warden | Belief stays a distribution, Bellman backup contracts, value iteration converges (2,000 cases each, mutation-checked); unseen out of band in its cone, caught in band | PRO-5 |
-| Audio | Loops seamless, nothing clips (peak < -0.3 dBFS); hum pitch tracks `w`; grind follows moving spans; footsteps only on the ground; one landing per landing; master peak -1.0 dBFS in the worst coincident burst | AUD-1..6 |
-| Performance | Hub, after the bake: gallery 12.1 ms avg / 17.7 p95 (82 fps), roof 91 fps, Chart Hall 14.9 / 17.4 (67 fps), Orrery 130 fps | PERF-1, PERF-2, PRO-7 |
-| Quality | Unit, seeded property (mutation-checked), Hypothesis and Catch2 property tests; pre-commit leak scan; full-history scan clean | QA-1..4, SEC-1, SEC-2 |
-
-## Changed in M1, and why
-
-- **Shifting while touching a wall froze Q/E.** Already-solid blocks next to the
-  player blocked every shift, and the overlap test used a box, so the capsule's
-  empty corners counted. Now only blocks that would newly become solid block a
-  shift, tested against a vertical cylinder. Found by the traversal bot.
-- **HUD overlap and fast subtitles.** Notices and subtitles now stack upward
-  with a gap; subtitles hold 2.5 s + 60 ms per character.
-- **Crosshair** text enlarged with a heavier outline, and the ray stops at the
-  first solid surface, so it never describes a ghost behind a wall.
-- **Look.** Flames are emissive (bloom as the brightest point); dust motes keep
-  billboard scale (specks, not discs); the light cap fix above.
-- **Audio.** A hard limiter on Master (ceiling -1 dB) stops rare coincident
-  one-shots from clipping (+0.4 dBFS before). Tests listen through a new
-  `played` signal on the audio director.
-- **Tooling.** Capture, image stats, contact sheets, light audit, profile,
-  renderer check, audio check; UIDs from `make art` are canonical.
-- **Project.** Git history from scratch, specs, CI and docs, a C++ learning
-  track, local `grill-me` and `spec-loop` skills.
-
-## Risks
-
-- **Level 3 spawn:** the West Warden patrols x 2..6 at `w` 0.45..1.6 through the
-  spawn slice, turns back after about 3.6 s, and sees 8 m. A player still reading
-  the briefing can be caught at once, which loops restarts.
-- **Frame pacing:** two moon cascades and trimmed candle tails bought about
-  1 ms indoors, but p95 is still 16-18 ms when the laptop is hot, so 60 fps is
-  not held every frame. Triangles and draw-call splitting are ruled out by
-  measurement (spec 010 "PRO-7 findings"); the cost is per-pixel candlelight.
-  The next step is a lighting decision (see Decisions needed).
-- **The corridor Prologue lives on as a test fixture**
-  (`tests/fixtures/prologue_corridor.tscn`) because ~60 smoke checks still
-  assert its set pieces. Port what matters to the hub, then delete it and its
-  builders from `main.gd`.
-- **The warden is untuned.** Band 0.6, retune 0.45 w/s, hearing 7/11 m are
-  first guesses; route proofs run with it off.
-- **The browser build is slower than native.** WebGL 2 in a tab costs more
-  than the desktop build, and PRO-7 already misses 60 fps on some frames.
-- **Level geometry lives in `main.gd` builders** (about 6,000 lines). Level
-  design work will be slow until layout becomes data (009 "Approach").
+   Hold the bot route time to ±1 s and the per-viewpoint pixel diffs under a
+   threshold, and get `main.gd` under 3,000 lines.
+7. **Uncoached playtests** (S each, repeated after 2-4). Create
+   `specs/playtests/` and run three. Then tune the Orrery (TRV-9) and the
+   warden (band 0.6, retune 0.45 w/s, hearing 7/11 m are guesses), and add one
+   route proof with the warden **on**.
+8. **Keep the learning track in step** (S-M):
+    - Add a lesson on drift and shear (the Orrery depends on them, and they
+      have neither a lesson nor a row in `the-maths.md`).
+    - Add golden-value tests that feed the same inputs to Catch2 and the
+      GDScript property tests.
+    - Enforce CPP-1's "no warnings" with `-Werror` in CI.
+    - Fix "seven lessons" to nine in `LEARNING.md`.
 
 ## Decisions needed
 
-1. **Orrery Wing difficulty (TRV-9).** The bot needs 27 s with perfect timing.
-   That suggests 3-6 minutes for a careful new player, under the 5-10 minute
-   target. Options: accept it as a short optional wing; add a third tide
-   crossing; or narrow the stone/island overlap window. Needs a human playtest.
-2. **Level 3 warden at spawn:** delay the West Warden's first patrol until the
-   player moves, or move the patrol out of the spawn slice.
-3. ~~Calibration jump~~ decided: widen the stairs' shared `w` so the first
-   jump needs no mid-air shift, and teach the mid-air shift in its own safe
-   beat before the Bell's slice steps (to do, with a route proof).
-4. ~~Lamplighter pacing~~ decided: it keeps waking at the first seal.
-5. ~~Candlelight budget~~ decided: one key light per cluster of candles
-   (PRO-7). Merged; it buys 0.5-1.3 ms, not all of 60 fps.
-6. ~~Prologue as a hub~~ decided: compact hub, arrival through the roof, the
-   Orrery a required knowledge gate (see 009 Decisions).
+1. **Renderer** (after step 1): stay on Compatibility everywhere, or add
+   Forward+ for the desktop build only, so the two builds look different?
+2. **Orrery difficulty** (TRV-9): the bot needs 27 s, so a careful player
+   might take 3-6 minutes. Accept it, add a third tide crossing, or narrow the
+   overlap window? Needs a playtest.
+3. **Level 3 warden at spawn:** delay its first patrol until the player moves,
+   or move the patrol out of the spawn slice? Low priority, since Level 3 is
+   outside the Prologue.
 
-## Next milestone, in priority order
+Decided on 2026-12-02: one light per candle cluster; widen the calibration
+jump; the Lamplighter wakes at the first seal; the Prologue is a compact hub.
 
-1. **Playtest the hub** and tune from it (the questions above).
-2. **Vaulted ceilings** for the hall and tide engine, if wanted.
-3. **Frame pacing** (PRO-7): candle clusters landed; the next lever is the
-   renderer spike (Forward+ vs Compatibility vs art-side fixes).
-4. **Retire the corridor** fixture and its builders.
-5. **M5:** tune the Lamplighter's patrol by RL against the traversal bot; the
-   Orrery as an SO(4) alignment puzzle; lessons for both.
-6. **4D-native feel (M3):** `w` audible and visible without the gauge.
+## Stale or at risk
 
-**Branches** ([ADR 0009](docs/adr/0009-feature-branches-and-local-gates.md)):
-work lands on a feature branch, `git push -u origin <branch>` (pre-push runs
-`make ci`), a pull request titled with its squash-merge Conventional Commit,
-and a squash merge once CI is green. GitHub enforces it: the `main` ruleset
-requires a PR, squash merges only, and the `godot`, `cpp`, `python`, `leaks`
-and docs `build` checks, and blocks force-pushes. Pages deploys from `main`.
-Hardening (ADR 0009, second amendment): code-owner review via a separate
-`main-review` ruleset the admin bypasses only when merging a PR (`gh pr merge
---admin`), a `pr-title` check, SHA-pinned actions, Dependabot, private
-vulnerability reporting. `tools/check_repo_settings.sh` reads it all back.
+- **Specs verified on the corridor, not the hub:**
+    - PERF-2: corridor numbers; the hub measures 12.1/17.7 ms p95.
+    - TRV-1: describes the corridor route.
+    - LOOK-2..5.
+    - REN-3: "max 28 lights", but the hub now has 40; re-run
+      `tools/light_audit.gd`.
+- **Spec 009:**
+    - LD-8 is still "proposed", though PRO-2 proves it.
+    - LD-7 gives the bot 45 s; it now takes 55 s.
+    - The "sees" fields in LD-3 are authored, not measured with rays.
+- **Dead references:**
+    - `make hub` and `prologue_hub.tscn` are cited in the Makefile help,
+      `009`, `tools/capture.gd` and a `main.gd` comment, but neither exists.
+    - The Makefile help still says "Jewel Thief 4D".
+- **HUD:** the directive panel covers about 15-20% of every hub frame and
+  says "CALIBRATION" even at the tide engine.
+- **Never measured:**
+    - web performance (PUB-6 only checks that it boots);
+    - a playtest of any kind, so "sellable" is unproven.
 
-## Regenerating art and audio
+## Play and check
 
-`make art` (python3, numpy, scipy, pillow, playwright + Chromium). The
-generators in `tools/` are the source of truth; commit their output.
+- **Play:** `make godot`, or the docs site's **Play** page (latest `main`).
+  You go from the roof, through the gallery seal (which wakes the Lamplighter)
+  and the Orrery Wing, up the Bell climb and the Bell's Throat, to the Folded
+  Heart and out through the sea gate. **H** shows the controls and the brief.
+- **Check:** `make ci` runs everything CI runs (the pre-push hook runs it too).
+  `make shots`, `make profile` and `make renderer-check` need a window.
+  `tools/check_repo_settings.sh` reads back the GitHub settings.
+- **Process:**
+    - Work on feature branches, through PRs from the templates, with a
+      Conventional Commit title (the `pr-title` check).
+    - Squash merges only. Every check must pass, and the maintainer reviews;
+      the maintainer, or an agent asked to merge, uses `gh pr merge --admin`.
+    - Agents never push to `main`.
+- **Art and audio:** `make art` regenerates them from `tools/`. The generators
+  are the source of truth; commit their output.
