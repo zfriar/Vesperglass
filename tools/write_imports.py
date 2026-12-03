@@ -54,7 +54,8 @@ detect_3d/compress_to=0
 
 TILING = [
     "assets/textures/saltstone_albedo.png", "assets/textures/saltstone_normal.png",
-    "assets/textures/saltstone_rough.png", "assets/textures/keep_mosaic_albedo.png",
+    "assets/textures/saltstone_rough.png", "assets/textures/saltstone_macro.png",
+    "assets/textures/keep_mosaic_albedo.png",
     "assets/textures/keep_mosaic_normal.png", "assets/textures/keep_mosaic_rough.png",
     "assets/textures/vault_enamel_albedo.png", "assets/textures/vault_enamel_normal.png",
     "assets/textures/vault_enamel_rough.png", "assets/textures/vault_enamel_metal.png",

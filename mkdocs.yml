@@ -116,6 +116,7 @@ nav:
       - Quality: specs/008-quality.md
       - Level design: specs/009-level-design.md
       - A sellable Prologue: specs/010-sellable-prologue.md
+      - Atmosphere: specs/011-atmosphere.md
       - C++ learning track: specs/100-cpp-learning-track.md
   - Reference:
       - reference/index.md

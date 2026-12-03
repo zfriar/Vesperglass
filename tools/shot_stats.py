@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Image statistics for a capture set (specs/003-look.md, LOOK-2..LOOK-4).
+"""Image statistics for a capture set (specs/003-look.md LOOK-2..4, 011 ATM-1..4).
 
 Usage: python3 tools/shot_stats.py shots/current [--strict]
-Prints per-shot exposure numbers and the stained-glass colour check for every
-region in regions.json. With --strict, exits non-zero if a target is missed.
+Prints per-shot exposure numbers, the stained-glass colour check for every
+region in regions.json, and the atmosphere bands for the interior set. With
+--strict, exits non-zero if a LOOK target is missed. The ATM bands are printed
+as MISS until spec 011 marks them verified; --atm-strict makes them fail too.
 """
 import json
 import sys
@@ -17,6 +19,17 @@ CRUSHED_LIMIT = 0.20    # LOOK-3: share of pixels with luma < 4
 GLASS_MIN_HUES = 4      # LOOK-4: hue bins holding >= 5% of saturated glass pixels
 GLASS_CLIP_LIMIT = 0.02
 NO_CRUSH_CHECK = {"title"}
+
+# spec 011: the interiors held to the mood board's value structure. The bands
+# come from its "Story & atmosphere" panels, slightly widened.
+ATMOSPHERE_SHOTS = {"gallery_start", "hub_hall", "hub_loft", "hub_vault", "hub_balcony",
+                    "candles", "orrery_chamber"}
+UNLIT_BY_CANDLES = {"hub_loft"}
+ATM_MAX_SATURATION = 0.55    # ATM-1, median S of mid-tones
+ATM_MAX_BLUE_BIAS = 28.0     # ATM-2, median B - R of mid-tones
+ATM_MIN_RANGE = 50.0         # ATM-3, p90 - p10 luma
+ATM_MAX_P10 = 12.0           # ATM-3
+ATM_MIN_WARM = 0.01          # ATM-4, share of warm highlights
 
 
 def load(path: Path) -> np.ndarray:
@@ -47,9 +60,48 @@ def glass(rgb: np.ndarray) -> dict:
     }
 
 
+def world_area(rgb: np.ndarray) -> np.ndarray:
+    """The world in a hub shot: without the HUD panel (left 36%) or the hands (bottom third)."""
+    h, w, _ = rgb.shape
+    return rgb[: int(h * 0.66), int(w * 0.36):]
+
+
+def atmosphere(rgb: np.ndarray) -> dict:
+    """Value structure of an image, comparable with the mood board (spec 011)."""
+    luma = rgb @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+    hsv = np.asarray(Image.fromarray(rgb.astype(np.uint8)).convert("HSV"), dtype=np.float32) / 255.0
+    hue, sat, val = hsv[..., 0], hsv[..., 1], hsv[..., 2]
+    mid = (luma > 10) & (luma < 120)
+    if not mid.any():
+        mid = np.ones_like(luma, dtype=bool)
+    warm = ((hue < 0.14) | (hue > 0.95)) & (sat > 0.35) & (val > 0.45)
+    return {
+        "sat": float(np.median(sat[mid])),
+        "blue_bias": float(np.median(rgb[..., 2][mid]) - np.median(rgb[..., 0][mid])),
+        "p10": float(np.percentile(luma, 10)),
+        "p90": float(np.percentile(luma, 90)),
+        "warm": float(warm.mean()),
+    }
+
+
+def atmosphere_failures(name: str, a: dict) -> list[str]:
+    found = []
+    if a["sat"] > ATM_MAX_SATURATION:
+        found.append(f"ATM-1 {name}: mid-tone saturation {a['sat']:.2f} > {ATM_MAX_SATURATION}")
+    if a["blue_bias"] > ATM_MAX_BLUE_BIAS:
+        found.append(f"ATM-2 {name}: blue minus red {a['blue_bias']:.0f} > {ATM_MAX_BLUE_BIAS:.0f}")
+    if a["p90"] - a["p10"] < ATM_MIN_RANGE or a["p10"] > ATM_MAX_P10:
+        found.append(f"ATM-3 {name}: p10 {a['p10']:.0f}, p90 {a['p90']:.0f} (want range >= {ATM_MIN_RANGE:.0f}, p10 <= {ATM_MAX_P10:.0f})")
+    if name not in UNLIT_BY_CANDLES and a["warm"] < ATM_MIN_WARM:
+        found.append(f"ATM-4 {name}: warm highlights {a['warm']*100:.1f}% < {ATM_MIN_WARM*100:.0f}%")
+    return found
+
+
 def main() -> int:
-    folder = Path(sys.argv[1] if len(sys.argv) > 1 else "shots/current")
+    folder = Path(next((a for a in sys.argv[1:] if not a.startswith("--")), "shots/current"))
     strict = "--strict" in sys.argv
+    atm_strict = "--atm-strict" in sys.argv
+    misses = []
     regions = json.loads((folder / "regions.json").read_text()) if (folder / "regions.json").exists() else {}
     failures = []
     print(f"{'shot':34} {'mean':>6} {'p99':>6} {'blown%':>7} {'crush%':>7}")
@@ -61,6 +113,11 @@ def main() -> int:
             failures.append(f"LOOK-2 {path.name}: {e['blown']*100:.2f}% blown")
         if path.stem.split("@")[0] not in NO_CRUSH_CHECK and e["crushed"] >= CRUSHED_LIMIT:
             failures.append(f"LOOK-3 {path.name}: {e['crushed']*100:.2f}% crushed")
+        if path.stem in ATMOSPHERE_SHOTS:
+            a = atmosphere(world_area(rgb))
+            print(f"  atmosphere sat={a['sat']:.2f} blue-red={a['blue_bias']:.0f} p10={a['p10']:.0f} "
+                  f"p90={a['p90']:.0f} warm={a['warm']*100:.1f}%")
+            misses += atmosphere_failures(path.stem, a)
         for name, rect in regions.get(path.name, {}).items():
             x, y, w, h = (int(v) for v in rect)
             g = glass(rgb[y:y + h, x:x + w])
@@ -68,9 +125,13 @@ def main() -> int:
                   f"sat={g['mean_sat']:.2f} clipped={g['clipped']*100:.2f}%")
             if g["hues"] < GLASS_MIN_HUES or g["clipped"] >= GLASS_CLIP_LIMIT:
                 failures.append(f"LOOK-4 {path.name}/{name}: hues={g['hues']} clipped={g['clipped']*100:.2f}%")
+    for miss in misses:
+        print("MISS", miss)
     for failure in failures:
         print("FAIL", failure)
-    return 1 if strict and failures else 0
+    if atm_strict:
+        failures += misses
+    return 1 if (strict or atm_strict) and failures else 0
 
 
 if __name__ == "__main__":

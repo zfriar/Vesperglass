@@ -31,8 +31,10 @@ windows. Keep surfaces matte and worn; reserve bright color for glass,
 important interactables, and the Seamfinder's slice feedback. Brass should be
 weathered and rough rather than polished or self-illuminating. Avoid generic
 neon, smooth sci-fi corridors, and familiar franchise iconography.
-The wall tint is lifted against the stone texture so the saltstone grain remains
-readable in the moonlight, while the palette itself stays deep and coastal.
+The palette swatches are how surfaces *look* by night, not their albedos: the
+saltstone texture is plausible slate (about 0.1 linear) and the stone and floor
+tints are neutral, so light, not a blue tint, makes the Keep read deep and
+coastal. Spec 011 measures this against the mood board.
 
 ### Lighting and atmosphere
 
@@ -75,8 +77,11 @@ self-illuminated: this is what lets the scene hold contrast.
 - [Bell Ledger](assets/sprites/bell_ledger.svg): an in-world diagram linking
   the Keep's silent bell to the four resonance notes.
 - Saltstone (`assets/textures/saltstone_*.png`): tileable PBR set (albedo,
-  normal, roughness) of hand-cut ashlar with chipped arrises, hairline cracks
-  and pale salt crust, for walls and structural masonry.
+  normal, roughness) of hand-cut ashlar: courses of varying height, blocks
+  proud of a raked mortar bed on their own slightly tilted planes, arrises from
+  crisp to worn, hairline cracks and pale salt crust. `saltstone_macro.png`
+  lays 12.5 m of soot, damp and salt bloom over it so the 2.5 m tile never
+  visibly repeats.
 - Keep mosaic (`keep_mosaic_*.png`): tesserae floor with the Fourfold Rose and
   brass inlay, reserved for the gallery and extraction route.
 - Vault enamel (`vault_enamel_*.png`): oxblood enamel panels in riveted brass

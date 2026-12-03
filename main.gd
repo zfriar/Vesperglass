@@ -30,16 +30,21 @@ const WARD_SWEEP_PERIOD := 5.2
 const WARD_SWEEP_REST_DURATION := 3.7
 const WARD_SWEEP_BOUNDS := AABB(Vector3(27.06, 0.0, -4.25), Vector3(0.48, 2.8, 8.5))
 
-const FLOOR_COLOR := Color("#253544")
+## ATM-1: a neutral tint; the floor textures carry their own hue.
+const FLOOR_COLOR := Color("#7c7e80")
 const PLATFORM_COLOR := Color("#344958")
 const PHASE_COLOR := Color("#317b82")
 const VAULT_COLOR := Color("#a44d62")
 const RELIC_COLOR := Color("#d9c99f")
-const KEEP_STONE_COLOR := Color("#b0c0c5")
+## ATM-2: a neutral tint; the saltstone texture carries the slate value and hue.
+const KEEP_STONE_COLOR := Color("#c8c8c6")
 const KEEP_BRASS_COLOR := Color("#bd9b68")
 const SALTSTONE_TEXTURE_PATH := "res://assets/textures/saltstone_albedo.png"
 const SALTSTONE_NORMAL_PATH := "res://assets/textures/saltstone_normal.png"
 const SALTSTONE_ROUGH_PATH := "res://assets/textures/saltstone_rough.png"
+## ATM-5: grime and salt over 12.5 m, mixed over the 2.5 m stone tile by its alpha.
+const SALTSTONE_MACRO_PATH := "res://assets/textures/saltstone_macro.png"
+const SALTSTONE_MACRO_SCALE := 0.08
 const MOSAIC_TEXTURE_PATH := "res://assets/textures/keep_mosaic_albedo.png"
 const MOSAIC_NORMAL_PATH := "res://assets/textures/keep_mosaic_normal.png"
 const MOSAIC_ROUGH_PATH := "res://assets/textures/keep_mosaic_rough.png"
@@ -144,6 +149,9 @@ const SUBTITLE_MIN_SECONDS := 2.5
 const SUBTITLE_SECONDS_PER_CHAR := 0.06
 const BRIGHTNESS_META := "vesperglass_brightness"
 const BRIGHTNESS_STEP := 1.12
+## ATM-3: the base exposure. Lights carry the image and shadows stay dark, so
+## the lit areas need the headroom (the [ ] brightness steps multiply this).
+const BASE_EXPOSURE := 1.6
 const BRIGHTNESS_LIMIT := 4
 const MOON_SKY_SHADER := """
 shader_type sky;
@@ -407,6 +415,8 @@ func _ready() -> void:
 	vault_texture = _load_environment_texture(VAULT_TEXTURE_PATH)
 	brass_texture = _load_environment_texture(BRASS_TEXTURE_PATH)
 	_register_pbr(saltstone_texture, SALTSTONE_NORMAL_PATH, SALTSTONE_ROUGH_PATH, "", 0.4)
+	if saltstone_texture != null:
+		pbr_maps[saltstone_texture.resource_path]["macro"] = _load_optional_texture(SALTSTONE_MACRO_PATH)
 	_register_pbr(mosaic_texture, MOSAIC_NORMAL_PATH, MOSAIC_ROUGH_PATH, "", 0.4)
 	_register_pbr(vault_texture, VAULT_NORMAL_PATH, VAULT_ROUGH_PATH, VAULT_METAL_PATH, 0.4)
 	_register_pbr(brass_texture, BRASS_NORMAL_PATH, BRASS_ROUGH_PATH, "", 1.2)
@@ -609,7 +619,7 @@ func _adjust_brightness(step: int) -> void:
 	brightness_level = clampi(brightness_level + step, -BRIGHTNESS_LIMIT, BRIGHTNESS_LIMIT)
 	get_tree().root.set_meta(BRIGHTNESS_META, brightness_level)
 	if scene_environment != null:
-		scene_environment.tonemap_exposure = pow(BRIGHTNESS_STEP, float(brightness_level))
+		scene_environment.tonemap_exposure = BASE_EXPOSURE * pow(BRIGHTNESS_STEP, float(brightness_level))
 	_show_notice("BRIGHTNESS  %+d   ( [ darker   ] brighter )" % brightness_level, 2.0)
 
 
@@ -718,13 +728,15 @@ func _build_environment() -> void:
 		environment.background_mode = Environment.BG_SKY
 		environment.sky = _make_moon_sky()
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color("#4d6a74") if drowned_index else Color("#5b7b94")
-	environment.ambient_light_energy = 1.1 if drowned_index else 1.5
+	# ATM-1..3: a dim, nearly neutral fill. A strong blue ambient lifted every
+	# shadow and tinted all stone powder blue; moon and candles do the lighting.
+	environment.ambient_light_color = Color("#4d6a74") if drowned_index else Color("#56606c")
+	environment.ambient_light_energy = 1.1 if drowned_index else 0.6
 
 	# Filmic grade, bloom and atmosphere: the difference between a prototype
 	# and something that reads like a lit game scene.
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	environment.tonemap_exposure = pow(BRIGHTNESS_STEP, float(brightness_level))
+	environment.tonemap_exposure = BASE_EXPOSURE * pow(BRIGHTNESS_STEP, float(brightness_level))
 	# Headroom so bright things roll off to colour instead of clipping to white.
 	environment.tonemap_white = 5.0
 	environment.glow_enabled = true
@@ -735,9 +747,9 @@ func _build_environment() -> void:
 	environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	environment.adjustment_enabled = true
 	environment.adjustment_contrast = 1.06
-	environment.adjustment_saturation = 1.08
+	environment.adjustment_saturation = 1.08 if drowned_index else 0.82
 	environment.fog_enabled = true
-	environment.fog_light_color = Color("#14262d") if drowned_index else Color("#1f3a47")
+	environment.fog_light_color = Color("#14262d") if drowned_index else Color("#26323a")
 	environment.fog_density = 0.011 if drowned_index else 0.0075
 	# Fog defaults to fully covering the sky, which flattens it to one colour.
 	environment.fog_sky_affect = 0.0
@@ -754,7 +766,9 @@ func _build_environment() -> void:
 	else:
 		sunlight.basis = Basis.looking_at(-_moon_direction(), Vector3.UP)
 		sunlight.light_color = Color("#a9c3e8")
-		sunlight.light_energy = 1.3
+		# ATM-3: the stone is darker (spec 011), so the moon must be stronger to
+		# pick out cool planes against the warm interiors, as on the mood board.
+		sunlight.light_energy = 2.0
 	sunlight.shadow_enabled = true
 	# PRO-7: two cascades over 50 m render the shadow map half as often as four
 	# over 80 m, and each cascade gets twice the atlas, so near shadows sharpen.
@@ -3223,7 +3237,7 @@ func _add_candelabrum(parent: Node3D, position_3d: Vector3) -> void:
 	warm_light.name = "Warm candlelight"
 	warm_light.position = Vector3(0.0, 2.56, 0.0)
 	warm_light.light_color = Color("#ffab5e")
-	warm_light.light_energy = 1.7
+	warm_light.light_energy = 3.0  # ATM-4: warm pools carry the interiors
 	# PRO-7: the falloff (attenuation 1.5) leaves under 5% past 8 m; a shorter
 	# range means fewer candles overlap each surface, and each costs per pixel.
 	warm_light.omni_range = 8.0
@@ -3692,7 +3706,7 @@ func _add_chandelier(parent: Node3D, position_3d: Vector3) -> void:
 	var light := OmniLight3D.new()
 	light.position = Vector3(0.0, 0.45, 0.0)
 	light.light_color = Color("#f0a85e")
-	light.light_energy = 1.6
+	light.light_energy = 2.8
 	light.omni_range = 10.5  # PRO-7: see the candelabrum's warm light
 	light.omni_attenuation = 1.4
 	fixture.add_child(light)
@@ -3729,7 +3743,7 @@ func _add_wall_candle(parent: Node3D, position_3d: Vector3, wall_side: float) ->
 	var light := OmniLight3D.new()
 	light.position = Vector3(0.0, 0.64, 0.0)
 	light.light_color = Color("#f0a85e")
-	light.light_energy = 0.95
+	light.light_energy = 1.7
 	light.omni_range = 7.5
 	light.omni_attenuation = 1.5
 	sconce.add_child(light)
@@ -6961,6 +6975,16 @@ func _apply_pbr(material: StandardMaterial3D, albedo: Texture2D) -> void:
 		material.roughness_texture = rough_map
 		material.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 		material.roughness = 1.0
+	var macro_map: Texture2D = entry.get("macro")
+	if macro_map != null:
+		# A second, larger triplanar projection on UV2: the detail layer mixes
+		# grime and salt over the tile so its 2.5 m repeat never lines up.
+		material.detail_enabled = true
+		material.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+		material.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
+		material.detail_albedo = macro_map
+		material.uv2_triplanar = true
+		material.uv2_scale = Vector3(SALTSTONE_MACRO_SCALE, SALTSTONE_MACRO_SCALE, SALTSTONE_MACRO_SCALE)
 	var metal_map: Texture2D = entry.get("metal")
 	if metal_map != null:
 		material.metallic_texture = metal_map

@@ -2,6 +2,7 @@
 
 Outputs (assets/textures/):
   saltstone_{albedo,normal,rough}.png      black saltstone ashlar, salt crust, worn edges
+  saltstone_macro.png                      12.5 m grime and salt layer that breaks the repeat
   keep_mosaic_{albedo,normal,rough}.png    Fourfold Rose tesserae floor with brass inlay
   vault_enamel_{albedo,normal,rough,metal}.png  oxblood enamel panels in brass frames
   brass_{albedo,normal,rough}.png          hammered, patinated brass
@@ -13,7 +14,7 @@ import numpy as np
 
 from art_common import (
     BRASS, GLASS, OXBLOOD, SHADOW, STONE, blur, hex_rgb, lerp_color,
-    normal_from_height, save_gray, save_rgb, smoothstep, spectral_noise,
+    normal_from_height, save_gray, save_rgb, save_rgba, smoothstep, spectral_noise,
     voronoi_cells,
 )
 
@@ -21,7 +22,20 @@ from art_common import (
 # --------------------------------------------------------------------------
 # Saltstone
 # --------------------------------------------------------------------------
-def make_saltstone(n: int = 1024, seed: int = 11) -> None:
+# The tile covers 2.5 m of wall (uv scale 0.4). ATM-5: courses 0.3-0.5 m high,
+# at least 24 blocks per tile, a mid-dark slate albedo with a narrow per-block
+# spread (a wide spread reads as a checkerboard from across a room). The albedo
+# is physically plausible slate (about 0.1 linear); the mood board's #253544 is
+# how it looks by moonlight, not its albedo.
+SALTSTONE_ROWS = 6
+SALTSTONE_BLOCKS_PER_ROW = (4, 5, 6)
+SALTSTONE_DARK = np.array([0.240, 0.255, 0.270])
+SALTSTONE_LIGHT = np.array([0.540, 0.560, 0.580])
+SALTSTONE_BLOCK_SPREAD = (0.32, 0.28)   # base + spread * U(0, 1)
+
+
+def saltstone_maps(n: int = 1024, seed: int = 11) -> dict:
+    """Albedo, height and roughness of the saltstone tile, and its block layout."""
     rng = np.random.default_rng(seed)
     ys, xs = np.mgrid[0:n, 0:n].astype(np.float64)
 
@@ -31,16 +45,23 @@ def make_saltstone(n: int = 1024, seed: int = 11) -> None:
     xw = (xs + warp_x) % n
     yw = (ys + warp_y) % n
 
-    rows = 4
-    row_h = n // rows
-    row_idx = np.minimum((yw // row_h).astype(np.int32), rows - 1)
+    # Courses of varying height (ATM-8): real ashlar is cut to the bed it came from.
+    rows = SALTSTONE_ROWS
+    row_edges = np.concatenate([[0.0], np.cumsum(rng.dirichlet([14.0] * rows))]) * n
+    row_edges[-1] = n
+    row_idx = np.clip(np.searchsorted(row_edges, yw, side="right") - 1, 0, rows - 1)
+    row_top = row_edges[row_idx]
+    row_hpx = row_edges[row_idx + 1] - row_top
+    row_h = n / rows
     block_id = np.zeros((n, n), dtype=np.int32)
     dist_x = np.zeros((n, n))
-    dist_y = np.minimum(yw - row_idx * row_h, (row_idx + 1) * row_h - yw)
+    dist_y = np.minimum(yw - row_top, row_top + row_hpx - yw)
+    local_u = np.zeros((n, n))                       # -0.5..0.5 across each block
+    local_v = (yw - row_top) / row_hpx - 0.5         # -0.5..0.5 down each course
     block_params = []
     next_id = 0
     for r in range(rows):
-        count = int(rng.choice([3, 4]))
+        count = int(rng.choice(SALTSTONE_BLOCKS_PER_ROW))
         widths = rng.dirichlet([7.0] * count) * n
         edges = np.concatenate([[0.0], np.cumsum(widths)])
         edges[-1] = n
@@ -51,6 +72,7 @@ def make_saltstone(n: int = 1024, seed: int = 11) -> None:
         start = edges[idx]
         end = edges[idx + 1]
         dist_x = np.where(mask, np.minimum(row_xs - start, end - row_xs), dist_x)
+        local_u = np.where(mask, (row_xs - start) / np.maximum(end - start, 1.0) - 0.5, local_u)
         block_id = np.where(mask, idx + next_id, block_id)
         for _ in range(count):
             block_params.append((
@@ -58,6 +80,9 @@ def make_saltstone(n: int = 1024, seed: int = 11) -> None:
                 rng.uniform(-1.0, 1.0),         # warm/cool bias
                 rng.uniform(0.0, 1.0),          # crust bias
                 rng.uniform(0.0, 1.0),          # roughness of the dressed face
+                rng.uniform(0.0, 1.0),          # how proud of the wall it sits
+                rng.uniform(-1.0, 1.0),         # tilt across
+                rng.uniform(-1.0, 1.0),         # tilt down
             ))
         next_id += count
 
@@ -66,6 +91,8 @@ def make_saltstone(n: int = 1024, seed: int = 11) -> None:
     warm = params[block_id, 1]
     crust_bias = params[block_id, 2]
     face = params[block_id, 3]
+    proud = params[block_id, 4]
+    tilt = params[block_id, 5] * local_u + params[block_id, 6] * local_v
     edge = np.minimum(dist_x, dist_y)
 
     chip = spectral_noise(n, n, 1.6, seed + 8)
@@ -83,24 +110,25 @@ def make_saltstone(n: int = 1024, seed: int = 11) -> None:
     speckle = blur(speckle, 0.7)
     speckle = (speckle - speckle.mean()) / speckle.std()
 
-    dark = np.array([0.230, 0.330, 0.425])
-    light = np.array([0.640, 0.800, 0.900])
-    base = lerp_color(dark, light, 0.10 + 0.75 * bright)
+    base = lerp_color(SALTSTONE_DARK, SALTSTONE_LIGHT,
+                      SALTSTONE_BLOCK_SPREAD[0] + SALTSTONE_BLOCK_SPREAD[1] * bright)
     # Layered micro-detail: this is what stops it reading as glazed tile
     detail = 0.62 + 0.30 * mottle + 0.34 * (grain - 0.5) + 0.30 * (mid - 0.5)
     base = base * detail[..., None]
     base = base * (1.0 + 0.085 * speckle)[..., None]
 
     warm_tint = np.array([0.62, 0.46, 0.38])
-    warm_mask = smoothstep(0.55, 0.9, stain_noise) * (0.15 + 0.25 * np.clip(warm, 0, 1))
+    # Stains follow the noise, not the block: a stained block is a landmark the
+    # eye uses to find the 2.5 m repeat (ATM-5).
+    warm_mask = smoothstep(0.62, 0.92, stain_noise) * 0.05
     base = lerp_color(base, warm_tint, warm_mask)
 
     # Salt crust: pale mineral bloom, heaviest toward the foot of each course
-    foot = 1.0 - np.clip((dist_y / row_h) * 2.0, 0.0, 1.0)
+    foot = 1.0 - np.clip((dist_y / row_hpx) * 2.0, 0.0, 1.0)
     crust = smoothstep(0.56 - 0.10 * crust_bias, 0.80, crust_noise) * (0.30 + 0.70 * foot)
     crust *= smoothstep(3.0, 26.0, edge)
     crust_grain = np.clip(0.55 + 0.55 * speckle, 0.0, 1.0)     # crystalline, not smooth
-    crust_color = np.array([0.80, 0.90, 0.90])
+    crust_color = np.array([0.66, 0.69, 0.68])     # salt: pale, barely cool
     base = lerp_color(base, crust_color, np.clip(crust * crust_grain * 0.55, 0.0, 1.0))
 
     pits = smoothstep(1.7, 2.6, -speckle * (0.6 + 0.8 * (1.0 - face))) * 0.0
@@ -110,30 +138,71 @@ def make_saltstone(n: int = 1024, seed: int = 11) -> None:
     base *= (1.0 - 0.55 * pits)[..., None]
     base *= (1.0 - 0.65 * cracks)[..., None]
 
-    joint = 1.0 - smoothstep(4.0, 10.0, edge)
+    joint = 1.0 - smoothstep(2.5, 6.5, edge)      # fine joints: ashlar, not tile
     ao = 0.50 + 0.50 * smoothstep(0.0, 52.0, edge) ** 0.55
     base *= ao[..., None]
-    mortar = np.array([0.075, 0.100, 0.130])
+    mortar = np.array([0.085, 0.090, 0.095])
     mortar_tex = lerp_color(mortar * 0.7, mortar * 1.6, fine)
     base = lerp_color(base, mortar_tex, joint)
     wear = smoothstep(8.0, 13.0, edge) * (1.0 - smoothstep(13.0, 26.0, edge))
     base = base * (1.0 + 0.30 * wear * (0.4 + fine))[..., None]
 
-    height = smoothstep(2.0, 30.0, edge) * 0.75
+    # ATM-8: each block stands proud of a recessed mortar bed, on its own plane.
+    # A rounded, chipped arris rises from the joint; then a random proud height
+    # and a slight tilt per block, so neighbours never share one flat plane.
+    # Arris wear varies per block (crisp 8 px to worn 30 px), chipped by noise.
+    worn = 8.0 + 22.0 * params[block_id, 2]
+    face_mask = smoothstep(1.5, worn, edge + (chip - 0.5) * 8.0) ** 0.7
+    height = face_mask * (0.75 + 0.30 * proud + 0.16 * tilt)
     height += (0.20 + 0.20 * face) * (mottle - 0.5) + 0.18 * (mid - 0.5) + 0.14 * (fine - 0.5)
     height += 0.05 * speckle
     height -= 0.55 * pits
     height -= 0.40 * cracks
     height *= 1.0 - 0.65 * joint
+    height -= 0.18 * joint * (0.7 + 0.6 * fine)                # the mortar bed, raked and gritty
 
     rough = 0.82 + 0.16 * (grain - 0.5) + 0.10 * (face - 0.5)
     rough = np.where(crust > 0.2, 0.96, rough)
     rough = np.where(wear > 0.3, rough - 0.14, rough)
     rough = np.where(joint > 0.5, 1.0, rough)
 
-    save_rgb(base, "assets", "textures", "saltstone_albedo.png")
-    save_rgb(normal_from_height(height, 16.0), "assets", "textures", "saltstone_normal.png")
-    save_gray(rough, "assets", "textures", "saltstone_rough.png")
+    return {"albedo": base, "height": height, "rough": rough, "rows": rows,
+            "row_height": row_h, "course_heights": np.diff(row_edges), "blocks": next_id,
+            "block_id": block_id, "edge": edge, "proud": params[:, 4]}
+
+
+def make_saltstone(n: int = 1024, seed: int = 11) -> None:
+    maps = saltstone_maps(n, seed)
+    save_rgb(maps["albedo"], "assets", "textures", "saltstone_albedo.png")
+    save_rgb(normal_from_height(maps["height"], 20.0), "assets", "textures", "saltstone_normal.png")
+    save_gray(maps["rough"], "assets", "textures", "saltstone_rough.png")
+
+
+# The macro layer covers 12.5 m (uv2 scale 0.08), five stone tiles, and is
+# mixed over them by its alpha: soot and damp darken, salt bloom lightens, in
+# vertical runs as water would leave them. It breaks the 2.5 m repeat (ATM-5).
+MACRO_GRIME = np.array([0.055, 0.060, 0.065])
+MACRO_SALT = np.array([0.560, 0.585, 0.580])
+
+
+def saltstone_macro_map(n: int = 512, seed: int = 97) -> np.ndarray:
+    """RGBA: rgb is grime or salt, alpha how strongly it covers the stone."""
+    broad = spectral_noise(n, n, 1.9, seed)                               # 1-5 m patches
+    streaks = spectral_noise(n, n, 1.7, seed + 1, stretch=(0.15, 1.0))    # vertical runs
+    patches = spectral_noise(n, n, 2.2, seed + 2)
+    # Thresholds by percentile, so coverage is fixed whatever the noise's range:
+    # grime over about half the wall at varying strength, salt over about 15%.
+    dirt = 0.5 * broad + 0.5 * streaks
+    grime = smoothstep(np.percentile(dirt, 25), np.percentile(dirt, 85), dirt)
+    bloom = 0.6 * patches + 0.4 * (1.0 - streaks)
+    salt = smoothstep(np.percentile(bloom, 85), np.percentile(bloom, 99), bloom) * (1.0 - grime)
+    colour = lerp_color(MACRO_GRIME, MACRO_SALT, np.clip(salt / np.maximum(salt + grime, 1e-6), 0, 1))
+    alpha = np.clip(0.62 * grime + 0.45 * salt, 0.0, 0.66)
+    return np.dstack([colour, alpha])
+
+
+def make_saltstone_macro(n: int = 512, seed: int = 97) -> None:
+    save_rgba(saltstone_macro_map(n, seed), "assets", "textures", "saltstone_macro.png")
 
 
 # --------------------------------------------------------------------------
@@ -159,14 +228,15 @@ def make_mosaic(n: int = 1024, seed: int = 23) -> None:
     # Background: two alternating deep slate shades, with the lattice diamond
     colour = np.zeros((cells, cells, 3))
     checker = ((cx + cy) % 2).astype(np.float64)
-    slate_a = np.array([0.280, 0.380, 0.480])
-    slate_b = np.array([0.350, 0.460, 0.570])
+    # ATM-1: slate, not sky blue; colour is kept for the rose's glass and brass
+    slate_a = np.array([0.250, 0.275, 0.300])
+    slate_b = np.array([0.305, 0.330, 0.355])
     colour[:] = lerp_color(slate_a, slate_b, checker)
     kind = np.zeros((cells, cells), dtype=np.int32)  # 0 stone, 1 glass, 2 brass
 
     diamond = np.abs(px) + np.abs(py)
     in_frame = diamond < 478
-    colour[in_frame] = np.array([0.200, 0.380, 0.440]) * (0.85 + 0.3 * checker[in_frame, None])
+    colour[in_frame] = np.array([0.180, 0.300, 0.320]) * (0.85 + 0.3 * checker[in_frame, None])
     kind[in_frame] = 1
 
     # Oxblood band, brass line, inner teal band
@@ -377,7 +447,7 @@ def make_tide(n: int = 512, seed: int = 71) -> None:
 
 
 def main() -> None:
-    for fn in (make_saltstone, make_mosaic, make_vault_enamel, make_brass, make_tide):
+    for fn in (make_saltstone, make_saltstone_macro, make_mosaic, make_vault_enamel, make_brass, make_tide):
         print("generating", fn.__name__)
         fn()
 
