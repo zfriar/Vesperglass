@@ -138,5 +138,6 @@ nav:
           - "0011 Stone shader": adr/0011-stone-shader-per-block-variation.md
           - "0012 Level stone kits": adr/0012-level-stone-kits.md
           - "0013 Ornate fittings": adr/0013-procedural-ornate-fittings.md
+          - "0014 Gloved hands": adr/0014-procedural-gloved-hands.md
           - Template: adr/0000-template.md
       - License: LICENSE.md

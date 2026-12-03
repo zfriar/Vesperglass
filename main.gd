@@ -60,6 +60,9 @@ const VAULT_METAL_PATH := "res://assets/textures/vault_enamel_metal.png"
 const BRASS_TEXTURE_PATH := "res://assets/textures/brass_albedo.png"
 const BRASS_NORMAL_PATH := "res://assets/textures/brass_normal.png"
 const BRASS_ROUGH_PATH := "res://assets/textures/brass_rough.png"
+const LEATHER_TEXTURE_PATH := "res://assets/textures/leather_albedo.png"
+const LEATHER_NORMAL_PATH := "res://assets/textures/leather_normal.png"
+const LEATHER_ROUGH_PATH := "res://assets/textures/leather_rough.png"
 const TIDE_NORMAL_PATH := "res://assets/textures/tide_normal.png"
 const SKY_TEXTURE_PATH := "res://assets/sky/vesperglass_sky.png"
 const STAINED_WINDOW_PATH := "res://assets/sprites/stained_window.png"
@@ -244,6 +247,7 @@ var mosaic_texture: Texture2D
 var flagstone_texture: Texture2D
 var vault_texture: Texture2D
 var brass_texture: Texture2D
+var leather_texture: Texture2D
 var pbr_maps: Dictionary = {}
 var scene_environment: Environment
 var brightness_level := 0
@@ -4061,6 +4065,8 @@ func _load_textures() -> void:
 		pbr_maps[flagstone_texture.resource_path]["macro"] = _load_optional_texture(SALTSTONE_MACRO_PATH)
 	_register_pbr(vault_texture, VAULT_NORMAL_PATH, VAULT_ROUGH_PATH, VAULT_METAL_PATH, 0.4)
 	_register_pbr(brass_texture, BRASS_NORMAL_PATH, BRASS_ROUGH_PATH, "", 1.2)
+	leather_texture = _load_environment_texture(LEATHER_TEXTURE_PATH)
+	_register_pbr(leather_texture, LEATHER_NORMAL_PATH, LEATHER_ROUGH_PATH, "", 6.0)
 
 
 func _load_environment_texture(texture_path: String) -> Texture2D:
@@ -5021,60 +5027,23 @@ func _build_first_person_hands() -> void:
 	follow_camera.add_child(view_model)
 	view_model_root = view_model
 
-	var sleeve := _make_material(Color("#2a3d4d"), 1.0, true)
-	sleeve.roughness = 0.9
-	var leather := _make_material(Color("#4a3a33"), 1.0, true)
-	leather.roughness = 0.62
+	# ATM-12: worn leather gloves on a dark oilcloth coat (levels/hands.gd).
+	var sleeve := _make_material(Color("#272b2f"), 1.0, true)
+	sleeve.roughness = 0.82
+	var leather := _make_material(Color("#3d2c22"), 1.0, true)
+	leather.roughness = 0.58
+	if leather_texture != null:   # worn glove leather, PBR (ATM-12)
+		leather.albedo_color = Color.WHITE
+		leather.albedo_texture = leather_texture
+		_apply_pbr(leather, leather_texture)
 	var brass := _make_weathered_brass_material()
 	var lens := StandardMaterial3D.new()
 	lens.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	lens.albedo_color = Color("#6fe6d6")
-	for side in [-1.0, 1.0]:
-		var elbow := Vector3(side * 0.40, -0.60, -0.14)
-		var wrist := Vector3(side * 0.205, -0.375, -0.62)
-		var direction := (wrist - elbow).normalized()
-		_add_limb(view_model, elbow, wrist, 0.052, sleeve)
-		_add_ring(view_model, wrist - direction * 0.025, direction, 0.058, 0.05, brass)
-		_add_ring(view_model, wrist - direction * 0.075, direction, 0.057, 0.014, brass)
-
-		var hand := Node3D.new()
-		hand.name = "Hand"
-		hand.transform = Transform3D(Basis.looking_at(direction, Vector3.UP), wrist)
-		view_model.add_child(hand)
-		var palm := SphereMesh.new()
-		palm.radius = 0.5
-		palm.height = 1.0
-		palm.radial_segments = 14
-		palm.rings = 8
-		var palm_node := _add_mesh_instance(hand, palm, Vector3(0.0, -0.002, -0.062), leather)
-		palm_node.scale = Vector3(0.088, 0.04, 0.105)
-		for finger in 4:
-			var x := (float(finger) - 1.5) * 0.0215
-			var length_scale := 1.0 - 0.07 * absf(float(finger) - 1.5)
-			var knuckle := Vector3(x, -0.002, -0.108)
-			var joint := knuckle + Vector3(0.0, -0.012, -0.05 * length_scale)
-			var tip := joint + Vector3(0.0, -0.035, -0.022 * length_scale)
-			_add_limb(hand, knuckle, joint, 0.0125, leather)
-			_add_limb(hand, joint, tip, 0.0115, leather)
-		var thumb_root := Vector3(-side * 0.04, -0.004, -0.045)
-		var thumb_mid := thumb_root + Vector3(-side * 0.026, -0.004, -0.04)
-		var thumb_tip := thumb_mid + Vector3(-side * 0.012, -0.016, -0.03)
-		_add_limb(hand, thumb_root, thumb_mid, 0.0145, leather)
-		_add_limb(hand, thumb_mid, thumb_tip, 0.0125, leather)
-		if side < 0.0:
-			# Seamfinder: a brass-bound glass lens on the back of the left wrist
-			var disc := CylinderMesh.new()
-			disc.top_radius = 0.046
-			disc.bottom_radius = 0.05
-			disc.height = 0.02
-			disc.radial_segments = 20
-			_add_mesh_instance(hand, disc, Vector3(0.0, 0.038, -0.01), brass)
-			var glass := CylinderMesh.new()
-			glass.top_radius = 0.032
-			glass.bottom_radius = 0.032
-			glass.height = 0.006
-			glass.radial_segments = 20
-			_add_mesh_instance(hand, glass, Vector3(0.0, 0.051, -0.01), lens)
+	var materials := [sleeve, brass, leather, lens]
+	for side: float in [-1.0, 1.0]:
+		var arm := _add_mesh_instance(view_model, Hands.pose(side).commit(materials), Vector3.ZERO, null)
+		arm.name = "Left arm" if side < 0.0 else "Right arm"
 	_disable_decorative_shadows(view_model)
 
 

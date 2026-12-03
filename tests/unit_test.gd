@@ -19,6 +19,7 @@ func _run() -> void:
 	_test_belief_observations()
 	_test_stone_upgrade()
 	_test_fittings()
+	_test_hands()
 	if failures == 0:
 		print("Unit tests passed.")
 	quit(1 if failures else 0)
@@ -236,6 +237,50 @@ func _test_stone_upgrade() -> void:
 # ATM-10: the ornate fittings are sound meshes. Every triangle winds the way
 # its normals face (none drawn inside out), the normals are unit length, each
 # fitting has its candles, one surface per material, and stays in budget.
+## A procedural mesh is sound: no triangle wound against its normals (Godot's
+## front faces wind clockwise), unit normals, indexed, and under `budget`
+## triangles. Returns the triangle count.
+func _check_mesh(kind: String, mesh: ArrayMesh, budget: int) -> int:
+	var triangles := 0
+	var vertex_count := 0
+	var inside_out := 0
+	var bad_normals := 0
+	for surface in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(surface)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var shading: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		vertex_count += points.size()
+		for i in range(0, index.size(), 3):
+			triangles += 1
+			var a := points[index[i]]
+			var face := (points[index[i + 1]] - a).cross(points[index[i + 2]] - a)
+			var average := shading[index[i]] + shading[index[i + 1]] + shading[index[i + 2]]
+			if face.length() > 1e-12 and face.dot(average) > 0.0:
+				inside_out += 1
+			for k in 3:
+				if absf(shading[index[i + k]].length() - 1.0) > 0.01:
+					bad_normals += 1
+	_check(inside_out == 0, "%s: no triangle drawn inside out (%d)" % [kind, inside_out])
+	_check(bad_normals == 0, "%s: unit normals (%d bad)" % [kind, bad_normals])
+	_check(triangles < budget, "%s: under %d triangles (%d)" % [kind, budget, triangles])
+	_check(vertex_count < triangles, "%s: indexed, vertices shared (%d for %d triangles)" % [kind, vertex_count, triangles])
+	return triangles
+
+
+## ATM-12: Sera's arms are sound meshes with every part: sleeve, brass,
+## leather, and on the left the Seamfinder's lens.
+func _test_hands() -> void:
+	var materials := [StandardMaterial3D.new(), StandardMaterial3D.new(),
+		StandardMaterial3D.new(), StandardMaterial3D.new()]
+	for side: float in [-1.0, 1.0]:
+		var kind := "left arm" if side < 0.0 else "right arm"
+		var mesh := Hands.pose(side).commit(materials)
+		_check(mesh.get_surface_count() == (4 if side < 0.0 else 3),
+			"%s: sleeve, brass, leather%s" % [kind, ", lens" if side < 0.0 else ""])
+		print("hands: %s %d triangles" % [kind, _check_mesh(kind, mesh, 12000)])
+
+
 func _test_fittings() -> void:
 	var materials := [StandardMaterial3D.new(), StandardMaterial3D.new(),
 		StandardMaterial3D.new(), StandardMaterial3D.new()]
@@ -246,39 +291,8 @@ func _test_fittings() -> void:
 		_check(flames.size() == (18 if kind == "chandelier" else 5), "%s has its candles (%d)" % [kind, flames.size()])
 		var mesh := parts.commit(materials)
 		_check(mesh.get_surface_count() == 4, "%s: one surface per material" % kind)
-		var triangles := 0
-		var vertex_count := 0
-		var inside_out := 0
-		var bad_normals := 0
-		for surface in mesh.get_surface_count():
-			var arrays := mesh.surface_get_arrays(surface)
-			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			var shading: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-			var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-			vertex_count += points.size()
-			var vertices := PackedVector3Array()
-			var normals := PackedVector3Array()
-			for k in index:
-				vertices.append(points[k])
-				normals.append(shading[k])
-			for i in range(0, vertices.size(), 3):
-				triangles += 1
-				var face := (vertices[i + 1] - vertices[i]).cross(vertices[i + 2] - vertices[i])
-				if face.length() < 1e-9:
-					continue
-				var average := normals[i] + normals[i + 1] + normals[i + 2]
-				# Godot's front faces wind clockwise: the face normal of the
-				# stored order points against the shading normal.
-				if face.dot(average) > 0.0:
-					inside_out += 1
-				for k in 3:
-					if absf(normals[i + k].length() - 1.0) > 0.01:
-						bad_normals += 1
-		_check(inside_out == 0, "%s: no triangle drawn inside out (%d)" % [kind, inside_out])
-		_check(bad_normals == 0, "%s: unit normals (%d bad)" % [kind, bad_normals])
-		_check(triangles < 24000, "%s: under 24k triangles (%d)" % [kind, triangles])
-		_check(vertex_count < triangles, "%s: indexed, vertices shared (%d for %d triangles)" % [kind, vertex_count, triangles])
-		print("fittings: %s %d triangles, %d vertices" % [kind, triangles, vertex_count])
+		var triangles := _check_mesh(kind, mesh, 24000)
+		print("fittings: %s %d triangles" % [kind, triangles])
 	_check(Fittings.seed_of(Vector3(5.0, 6.0, 0.0)) != Fittings.seed_of(Vector3(11.5, 6.0, 0.0)),
 		"two fittings differ")
 	_check(Fittings.seed_of(Vector3(5.0, 6.0, 3.8)) != Fittings.seed_of(Vector3(5.0, 6.0, -3.8)),

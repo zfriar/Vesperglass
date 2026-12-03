@@ -64,6 +64,8 @@ TILING = [
     "assets/textures/vault_enamel_rough.png", "assets/textures/vault_enamel_metal.png",
     "assets/textures/brass_albedo.png", "assets/textures/brass_normal.png",
     "assets/textures/brass_rough.png", "assets/textures/tide_normal.png",
+    "assets/textures/leather_albedo.png", "assets/textures/leather_normal.png",
+    "assets/textures/leather_rough.png",
     "assets/sprites/stained_window.png", "assets/sprites/seam_banner.png",
 ]
 # No mipmaps: the sky and title are shown at one size, and the stone's block ID

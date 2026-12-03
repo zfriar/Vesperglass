@@ -93,8 +93,11 @@ static func lathe(parts: Parts, part: int, profile: PackedVector2Array, at: Tran
 
 
 ## A tube of `radius` (scaled by `taper` from start to end) along `path`.
+## `squash` flattens the section (an ellipse, thin along `up`), `up` orients
+## it, and `caps` closes open ends.
 static func sweep(parts: Parts, part: int, path: PackedVector3Array, radius: float,
-		taper: float = 1.0, sides: int = 6, closed: bool = false) -> void:
+		taper: float = 1.0, sides: int = 6, closed: bool = false, squash: float = 1.0,
+		up: Vector3 = Vector3.ZERO, caps: bool = false) -> void:
 	var count := path.size()
 	if count < 2:
 		return
@@ -107,7 +110,7 @@ static func sweep(parts: Parts, part: int, path: PackedVector3Array, radius: flo
 	if tangent.length() < 1e-6:
 		return
 	tangent = tangent.normalized()
-	var normal := tangent.cross(Vector3.UP)
+	var normal := tangent.cross(up if up != Vector3.ZERO else Vector3.UP)
 	if normal.length() < 0.01:
 		normal = tangent.cross(Vector3.RIGHT)
 	normal = normal.normalized()
@@ -128,10 +131,25 @@ static func sweep(parts: Parts, part: int, path: PackedVector3Array, radius: flo
 		var ring: Array = []
 		for j in sides:
 			var a := TAU * float(j) / float(sides)
-			var dir := normal * cos(a) + binormal * sin(a)
-			ring.append([path[i] + dir * r, dir])
+			var offset := normal * cos(a) + binormal * sin(a) * squash
+			var dir := (normal * cos(a) * squash + binormal * sin(a)).normalized()
+			ring.append([path[i] + offset * r, dir])
 		rings.append(ring)
 	var last := count if closed else count - 1
+	if caps and not closed:
+		for end in [0, count - 1]:
+			var ring_end: Array = rings[end]
+			var centre := path[end]
+			var out := (path[1] - path[0]).normalized() * -1.0 if end == 0 \
+				else (path[count - 1] - path[count - 2]).normalized()
+			# A shallow dome: the cap's centre stands a little proud.
+			var tip := centre + out * radius * lerpf(1.0, taper, float(end) / float(count - 1)) * 0.5
+			for j in sides:
+				var k := (j + 1) % sides
+				if end == 0:
+					parts.tri(part, tip, ring_end[k][0], ring_end[j][0], out, ring_end[k][1], ring_end[j][1])
+				else:
+					parts.tri(part, tip, ring_end[j][0], ring_end[k][0], out, ring_end[j][1], ring_end[k][1])
 	for i in last:
 		var ra: Array = rings[i]
 		var rb: Array = rings[(i + 1) % count]

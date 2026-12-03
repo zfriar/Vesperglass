@@ -1,4 +1,5 @@
-"""Spec 011 (ATM-1..5): the atmosphere measures and the saltstone's repetition."""
+"""Spec 011 (ATM-1..12): the atmosphere measures, the stone kits and the glove leather."""
+import functools
 from pathlib import Path
 
 import numpy as np
@@ -308,3 +309,31 @@ def test_turning_the_uv_turns_the_encoded_normal_the_same_way(seed, quarter):
 def test_the_shader_turns_the_face_normal_forward():
     source = (Path(__file__).resolve().parents[2] / "shaders" / "stone.gdshader").read_text()
     assert "vec2 fn = turn(f.rg * 2.0 - 1.0, quarter);" in source
+
+
+# --- ATM-12: worn glove leather -----------------------------------------------
+
+def test_the_gloves_are_dark_oiled_brown_leather():
+    albedo = _load("leather_albedo.png", "RGB").reshape(-1, 3).mean(axis=0)
+    assert 0.12 <= albedo.mean() <= 0.32        # sRGB; dark dyed hide
+    assert albedo[0] > albedo[1] > albedo[2]    # brown, not grey or green
+
+
+# The shipped size, baked once for every test (a plain call, not a decorator:
+# the leak scanner reads "at-name.name" as an email address).
+_leather = functools.cache(lambda: gen_textures.leather_maps())
+
+
+def test_creases_are_dark_and_matt_and_the_grain_has_a_sheen():
+    albedo, _height, rough, crease = _leather()
+    folds = crease > 0.5
+    assert 0.005 < folds.mean() < 0.08          # thin flex lines, not a crackle glaze
+    assert albedo[folds].mean() < albedo[~folds].mean() * 0.85
+    assert rough[folds].mean() > rough[~folds].mean() + 0.1
+    assert rough[~folds].mean() < 0.75          # satin, not chalk
+
+
+def test_the_shipped_leather_is_the_current_bake():
+    albedo, *_ = _leather()
+    shipped = _load("leather_albedo.png", "RGB")
+    assert np.abs(shipped - np.clip(albedo, 0.0, 1.0)).max() <= 1.5 / 255.0
