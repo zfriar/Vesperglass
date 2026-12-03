@@ -35,8 +35,10 @@ const VIEWPOINTS := [
 		"eye": Vector3(4.7, 3.7, 18.4), "look": Vector3(4.7, 1.9, 32.0), "w": 6.8},
 	{"name": "orrery_chamber", "scene": "res://tests/fixtures/prologue_corridor.tscn",
 		"eye": Vector3(4.7, 3.7, 57.8), "look": Vector3(4.7, 4.7, 64.5), "w": 4.0},
-	# A lit 25 m saltstone wall, square-on, for the repeat measure (spec 011 ATM-9).
+	# Lit 25 m saltstone probes, square-on, one per triplanar projection (spec 011 ATM-9).
 	{"name": "probe_wall", "scene": "res://tests/fixtures/material_probe.tscn"},
+	{"name": "probe_wall_x", "scene": "res://tests/fixtures/material_probe_x.tscn"},
+	{"name": "probe_floor", "scene": "res://tests/fixtures/material_probe_y.tscn"},
 	# The Prologue hub rebuild (specs/009-level-design.md), prologue_hub.tscn.
 	{"name": "hub_gallery_door", "scene": "res://main.tscn",
 		"eye": Vector3(12.0, 1.7, 0.0), "look": Vector3(26.0, 1.6, 0.0), "w": 4.5},

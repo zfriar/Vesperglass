@@ -124,12 +124,12 @@ def saltstone_maps(n: int = 1024, seed: int = 11) -> dict:
 
     base = lerp_color(SALTSTONE_DARK, SALTSTONE_LIGHT,
                       SALTSTONE_BLOCK_SPREAD[0] + SALTSTONE_BLOCK_SPREAD[1] * bright)
-    # Layered micro-detail: this is what stops it reading as glazed tile
-    # Kept light: the stone shader lays a per-block face over this (ATM-9), and
-    # anything baked here repeats every 2.5 m.
-    detail = 0.77 + 0.15 * mottle + 0.17 * (grain - 0.5) + 0.12 * (mid - 0.5)
+    # ATM-9: the tile bakes the bond, not the surface. Anything baked here
+    # repeats every 2.5 m pixel for pixel, so grain, speckle, pits and cracks
+    # live in saltstone_face.png, which the shader lays per block at its own
+    # offset and turn. Only a faint, broad mottle stays.
+    detail = 0.90 + 0.10 * mottle
     base = base * detail[..., None]
-    base = base * (1.0 + 0.085 * speckle)[..., None]
 
     warm_tint = np.array([0.62, 0.46, 0.38])
     # Stains follow the noise, not the block: a stained block is a landmark the
@@ -143,14 +143,13 @@ def saltstone_maps(n: int = 1024, seed: int = 11) -> dict:
     crust *= smoothstep(3.0, 26.0, edge)
     crust_grain = np.clip(0.55 + 0.55 * speckle, 0.0, 1.0)     # crystalline, not smooth
     crust_color = np.array([0.66, 0.69, 0.68])     # salt: pale, barely cool
-    base = lerp_color(base, crust_color, np.clip(crust * crust_grain * 0.55, 0.0, 1.0))
+    base = lerp_color(base, crust_color, np.clip(crust * crust_grain * 0.30, 0.0, 1.0))
 
     pits = smoothstep(1.7, 2.6, -speckle * (0.6 + 0.8 * (1.0 - face))) * 0.0
     pits = smoothstep(1.9, 3.0, -speckle)
     cracks = 1.0 - smoothstep(0.0, 0.007, np.abs(crack_noise - 0.5))
     cracks *= smoothstep(0.30, 0.70, mottle)
-    base *= (1.0 - 0.55 * pits)[..., None]
-    base *= (1.0 - 0.65 * cracks)[..., None]
+    # (pits and cracks are in the face map; kept here only for the ATM-8 relief)
 
     joint = 1.0 - smoothstep(2.5, 6.5, edge)      # fine joints: ashlar, not tile
     ao = 0.50 + 0.50 * smoothstep(0.0, 52.0, edge) ** 0.55
@@ -168,10 +167,7 @@ def saltstone_maps(n: int = 1024, seed: int = 11) -> dict:
     worn = 8.0 + 22.0 * params[block_id, 2]
     face_mask = smoothstep(1.5, worn, edge + (chip - 0.5) * 8.0) ** 0.7
     height = face_mask * (0.75 + 0.30 * proud + 0.04 * tilt)   # the shader tilts each copy
-    height += (0.20 + 0.20 * face) * (mottle - 0.5) + 0.18 * (mid - 0.5) + 0.14 * (fine - 0.5)
-    height += 0.05 * speckle
-    height -= 0.55 * pits
-    height -= 0.40 * cracks
+    height += 0.10 * (mottle - 0.5) + 0.04 * (mid - 0.5)    # broad undulation only
     height *= 1.0 - 0.65 * joint
     height -= 0.18 * joint * (0.7 + 0.6 * fine)                # the mortar bed, raked and gritty
 
@@ -205,8 +201,13 @@ def saltstone_face_map(n: int = 512, seed: int = 31) -> np.ndarray:
     grit = blur(rng.random((n, n)), 0.8)
     grit = (grit - grit.mean()) / grit.std()
     pits = smoothstep(1.8, 2.9, -grit)
-    height = 0.55 * broad + 0.30 * tooling + 0.25 * fine + 0.04 * grit - 0.45 * pits
-    tone = 0.9 * (broad - 0.5) + 0.35 * (fine - 0.5) - 0.25 * pits
+    crack_noise = spectral_noise(n, n, 2.0, seed + 4)
+    cracks = (1.0 - smoothstep(0.0, 0.006, np.abs(crack_noise - 0.5))) * smoothstep(0.35, 0.65, broad)
+    salt = smoothstep(1.6, 2.6, grit)                                    # crystalline specks
+    height = (0.55 * broad + 0.30 * tooling + 0.25 * fine + 0.05 * grit
+              - 0.45 * pits - 0.40 * cracks)
+    tone = (0.9 * (broad - 0.5) + 0.35 * (fine - 0.5) + 0.12 * grit
+            - 0.30 * pits - 0.45 * cracks + 0.25 * salt)
     tone = 0.5 + tone - tone.mean()          # centred: the shader reads 0.5 as no change
     return np.dstack([normal_from_height(height, 9.0), np.clip(tone, 0.0, 1.0)])
 

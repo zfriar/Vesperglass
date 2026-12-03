@@ -31,25 +31,34 @@ Merged so far:
 - slate stone with proud blocks and a light grade (#7);
 - the stone shader, which varies every block in every copy of the tile
   ([ADR 0011](docs/adr/0011-stone-shader-per-block-variation.md)). On the
-  probe wall, the worst pair of neighbouring tiles is 0.50 (it was 1.00).
+  probes, the worst pair of neighbouring tiles' block surfaces is 0.71 (it was 1.00).
 
 ATM-1, 3 and 4 are partial: they need key lights and roofs, not grading.
 
-1. **Per-level material kits and floors** (M, next, ATM-11). Each level draws
+1. **A web quality tier** (S, next). The maintainer plays natively; only the
+   docs site's Play page needs frame rate. When `OS.has_feature("web")`, cut
+   the cost: the stone shader's face detail fades closer (`face_fade_*`),
+   a 0.75 render scale, no MSAA, and tighter candle clusters. Native keeps
+   full quality. Measure web frame times in Chrome for both tiers.
+2. **Per-level material kits and floors** (M, ATM-11). Each level draws
    its own subset and uniforms of one stone family, for example sea-worn green
    limestone with a tide line for the Drowned Index. It has lost its teal since
    #7. Flagstones replace the loud mosaic everywhere except one or two feature
    floors.
-2. **Ornate light fittings** (M, ATM-10). Tiered wrought-iron chandeliers and
+   Make it gritty: vary joint depth and mortar loss, and add soot and damp
+   streaks under fittings and sills, rather than more per-block noise (review
+   of #8).
+3. **Ornate light fittings** (M, ATM-10). Tiered wrought-iron chandeliers and
    candelabra with scrolls and drip pans, matched against the mood board's
    panels.
-3. **First-person hands** (M, ATM-12). The maintainer finds them "off".
+4. **First-person hands** (M, ATM-12). The maintainer finds them "off".
    Rebuild them with worn leather and brass PBR, plausible proportions and
    pose, lit by the scene.
-4. **Renderer spike, spec and ADR 0012** (M), which confirms or supersedes
-   ADR 0002. The maintainer wants the renderer work in **as pure C++ as
-   possible**, for learning, so weigh a GDExtension or a C++ lesson track for
-   it. Use paired A/B (`tools/profile.gd --ab=...`) at the gallery, Chart Hall
+5. **Renderer spike, spec and ADR 0012** (M), which confirms or supersedes
+   ADR 0002. Pick the best out-of-the-box open-source option for the game,
+   whether that is Godot or not, and take as much C++ learning as fits around
+   it (lessons, desktop-only experiments). The browser build ships only
+   Compatibility, and a GDExtension needs a matching wasm build there. Use paired A/B (`tools/profile.gd --ab=...`) at the gallery, Chart Hall
    and roof, for these setups:
     - (a) Compatibility as it is now;
     - (b) Compatibility plus AO baked onto the static shell only (this reopens
@@ -59,22 +68,22 @@ ATM-1, 3 and 4 are partial: they need key lights and roofs, not grading.
 
    Godot's web export is Compatibility-only, so Forward+ could only ever be a
    desktop upgrade.
-5. **Relief and roofs** (M). The hub walls are flat slabs
+6. **Relief and roofs** (M). The hub walls are flat slabs
    (`levels/hub_builder.gd`), every room is open to the sky, and the mosaic
    floor is everywhere. Add plinths, string courses, cornices, deep door
    reveals and ribs every 4-6 m, rib vaults over the hall and tide engine, and
    flagstones outside. Done when no unbroken wall run is longer than 6 m and
    every room has a roof or a stated reason for its sky.
-6. **Calibration jump** (S-M, decided). Slice stairs A (`w` 0-2.7) and B
+7. **Calibration jump** (S-M, decided). Slice stairs A (`w` 0-2.7) and B
    (3.3-5.7) share no `w` at all (`main.gd` `_build_calibration_gallery`), which
    breaks TRV-4's ≥0.4 overlap. Widen the overlap so the first jump needs no
    shift. Then teach the mid-air shift in a safe beat (a fall under 1 m) before
    the Bell steps, with a bot route proof for each.
-7. **Retire the corridor fixture** (M). 10 of LOOK-1's 13 shots and many
+8. **Retire the corridor fixture** (M). 10 of LOOK-1's 13 shots and many
    smoke checks still use `tests/fixtures/prologue_corridor.tscn`.
    Port the shots, then the checks, then delete `prologue_layout`, the corridor
    branch of `_build_level`, `_add_vault` and the unused `_dress_keep` parts.
-8. **Spec and ADR for splitting `main.gd`** (L, after 7). Move it in this
+9. **Spec and ADR for splitting `main.gd`** (L, after 8). Move it in this
    order:
     - (a) the prop kit (candelabra, arches, windows) into `levels/props.gd`;
     - (b) the three hub rooms still built by hand (gallery, annex, Orrery),
@@ -84,11 +93,11 @@ ATM-1, 3 and 4 are partial: they need key lights and roofs, not grading.
 
    Hold the bot route time to ±1 s and the per-viewpoint pixel diffs under a
    threshold, and get `main.gd` under 3,000 lines.
-9. **Uncoached playtests** (S each, repeated after 1-4). Create
+10. **Uncoached playtests** (S each, repeated after 1-5). Create
    `specs/playtests/` and run three. Then tune the Orrery (TRV-9) and the
    warden (band 0.6, retune 0.45 w/s, hearing 7/11 m are guesses), and add one
    route proof with the warden **on**.
-10. **Keep the learning track in step** (S-M):
+11. **Keep the learning track in step** (S-M):
     - Add a lesson on drift and shear (the Orrery depends on them, and they
       have neither a lesson nor a row in `the-maths.md`).
     - Add golden-value tests that feed the same inputs to Catch2 and the
@@ -98,7 +107,7 @@ ATM-1, 3 and 4 are partial: they need key lights and roofs, not grading.
 
 ## Decisions needed
 
-1. **Renderer** (after step 4): stay on Compatibility everywhere, or add
+1. **Renderer** (after step 5): stay on Compatibility everywhere, or add
    Forward+ for the desktop build only, so the two builds look different?
 2. **Orrery difficulty** (TRV-9): the bot needs 27 s, so a careful player
    might take 3-6 minutes. Accept it, add a third tide crossing, or narrow the

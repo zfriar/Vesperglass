@@ -74,5 +74,8 @@ static func _convert(source: Material, saltstone: Texture2D, cache: Dictionary) 
 	# The macro layer only where _apply_pbr chose it (light, neutral tints).
 	material.set_shader_parameter("macro_strength", 1.0 if standard.detail_enabled else 0.0)
 	material.set_shader_parameter("tile_scale", standard.uv1_scale.x)
+	material.set_shader_parameter("metallic", standard.metallic)
+	# Unlike StandardMaterial3D's detail layer, the macro is mixed before the
+	# tint, so grime and salt take the surface's hue (no pale untinted blotches).
 	cache[standard] = material
 	return material

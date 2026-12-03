@@ -163,9 +163,10 @@ func _ab(viewpoint: Dictionary) -> void:
 	var a_all: Array[float] = []
 	var b_all: Array[float] = []
 	var diffs: Array[float] = []
-	for pair in ab_pairs:
-		var means := []
-		for on in [false, true]:
+	for pair in maxi(1, ab_pairs):
+		var means := [0.0, 0.0]
+		# ABBA: alternate which goes first, so order effects cancel.
+		for on in ([false, true] if pair % 2 == 0 else [true, false]):
 			switch.call(on)
 			var block: Array[float] = []
 			for i in AB_BLOCK_FRAMES:
@@ -175,7 +176,7 @@ func _ab(viewpoint: Dictionary) -> void:
 				if i >= 20 and gpu > 0.0 and gpu < 1000.0:   # skip the switch frames and wrapped samples
 					block.append(gpu)
 			(b_all if on else a_all).append_array(block)
-			means.append(_mean(block))
+			means[1 if on else 0] = _mean(block)
 		diffs.append(means[1] - means[0])
 	diffs.sort()
 	print("%-16s A avg %.2f p95 %.2f | B avg %.2f p95 %.2f | paired B-A median %+.2f ms (min %+.2f max %+.2f)" % [
