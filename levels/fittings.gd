@@ -53,11 +53,23 @@ class Parts:
 static func lathe(parts: Parts, part: int, profile: PackedVector2Array, at: Transform3D,
 		segments: int = 16) -> void:
 	var count := profile.size()
+	# One normal per profile segment (outward, for a profile that runs up the
+	# axis), averaged at each point unless the turn there is a crease (> 40°),
+	# so balusters shade smoothly and rims stay crisp.
+	var seg_normals: Array[Vector2] = []
+	for i in count - 1:
+		var t := (profile[i + 1] - profile[i]).normalized()
+		seg_normals.append(Vector2(t.y, -t.x))
 	for i in count - 1:
 		var p0 := profile[i]
 		var p1 := profile[i + 1]
-		var t := (p1 - p0).normalized()
-		var n2 := Vector2(t.y, -t.x)     # outward, for a profile that rises
+		var n_here := seg_normals[i]
+		var n_a := n_here
+		var n_b := n_here
+		if i > 0 and seg_normals[i - 1].dot(n_here) > cos(deg_to_rad(40.0)):
+			n_a = (seg_normals[i - 1] + n_here).normalized()
+		if i < count - 2 and seg_normals[i + 1].dot(n_here) > cos(deg_to_rad(40.0)):
+			n_b = (seg_normals[i + 1] + n_here).normalized()
 		for j in segments:
 			var a0 := TAU * float(j) / float(segments)
 			var a1 := TAU * float(j + 1) / float(segments)
@@ -67,10 +79,12 @@ static func lathe(parts: Parts, part: int, profile: PackedVector2Array, at: Tran
 			var v01 := at * (d1 * p0.x + Vector3.UP * p0.y)
 			var v10 := at * (d0 * p1.x + Vector3.UP * p1.y)
 			var v11 := at * (d1 * p1.x + Vector3.UP * p1.y)
-			var n0 := (at.basis * (d0 * n2.x + Vector3.UP * n2.y)).normalized()
-			var n1 := (at.basis * (d1 * n2.x + Vector3.UP * n2.y)).normalized()
-			parts.tri(part, v00, v10, v11, n0, n0, n1)
-			parts.tri(part, v00, v11, v01, n0, n1, n1)
+			var n00 := (at.basis * (d0 * n_a.x + Vector3.UP * n_a.y)).normalized()
+			var n01 := (at.basis * (d1 * n_a.x + Vector3.UP * n_a.y)).normalized()
+			var n10 := (at.basis * (d0 * n_b.x + Vector3.UP * n_b.y)).normalized()
+			var n11 := (at.basis * (d1 * n_b.x + Vector3.UP * n_b.y)).normalized()
+			parts.tri(part, v00, v10, v11, n00, n10, n11)
+			parts.tri(part, v00, v11, v01, n00, n11, n01)
 
 
 ## A tube of `radius` (scaled by `taper` from start to end) along `path`.
@@ -91,6 +105,8 @@ static func sweep(parts: Parts, part: int, path: PackedVector3Array, radius: flo
 		if closed:
 			ahead = path[(i + 1) % count] - path[(i - 1 + count) % count]
 		var new_tangent := ahead.normalized()
+		if new_tangent.length() < 0.5:
+			new_tangent = tangent              # a zero-length step: keep the frame
 		var axis := tangent.cross(new_tangent)
 		if axis.length() > 1e-6:
 			normal = normal.rotated(axis.normalized(), tangent.angle_to(new_tangent))
@@ -185,6 +201,7 @@ static func candle(parts: Parts, top: Vector3, height: float, radius: float, see
 	lathe(parts, BRASS, PackedVector2Array([
 		Vector2(0.0, -0.035), Vector2(radius * 2.4, -0.02), Vector2(radius * 2.6, 0.0),
 		Vector2(radius * 2.3, 0.008), Vector2(radius * 1.3, 0.0), Vector2(radius * 1.25, 0.06),
+		Vector2(radius * 1.12, 0.05), Vector2(radius * 1.06, 0.035),    # the cup's lip meets the wax
 	]), at, 10)
 	# Melted, uneven wax: shorter or taller per candle, a soft crater on top.
 	var h := height * rng.randf_range(0.7, 1.15)
@@ -203,11 +220,11 @@ static func candle(parts: Parts, top: Vector3, height: float, radius: float, see
 	# The flame: a teardrop above a short wick.
 	var wick := top + Vector3.UP * h
 	sweep(parts, IRON, PackedVector3Array([wick - Vector3.UP * 0.01, wick + Vector3.UP * 0.03]), 0.004, 1.0, 4)
-	# A touch larger than life, as the board paints them: the flames are the
-	# warm highlights the cold slate is lit against (ATM-4).
+	# About three times life (11 cm), as the board paints them: the flames are
+	# the warm highlights the cold slate is lit against (ATM-4).
 	lathe(parts, FLAME, PackedVector2Array([
-		Vector2(0.0, 0.02), Vector2(radius * 0.8, 0.05), Vector2(radius * 0.85, 0.09),
-		Vector2(radius * 0.45, 0.16), Vector2(0.0, 0.24),
+		Vector2(0.0, 0.01), Vector2(radius * 0.8, 0.03), Vector2(radius * 0.85, 0.05),
+		Vector2(radius * 0.45, 0.08), Vector2(0.0, 0.11),
 	]), Transform3D(Basis(), wick), 6)
 	return wick + Vector3.UP * 0.08
 
@@ -228,50 +245,84 @@ static func arm(parts: Parts, part: int, root: Vector3, cup: Vector3, thickness:
 		reach * 0.08, 1.0), thickness * 0.6, 0.5)
 
 
-## A tiered chandelier: a turned brass column with a cog at its crown, eight
-## scrolled arms below and four above, a finial drop, and a hanging chain of
-## `chain_length` metres. Returns the lights' centre and its candle flames.
-static func chandelier(parts: Parts, chain_length: float, seed: int) -> Array:
+## A tiered chandelier, as on the board: a wide iron hoop of twelve scrolled
+## arms round a turned brass column with a cog at its crown, a six-arm upper
+## tier and a finial drop. Its chain is hung separately (`chain`), to whatever
+## is above it. Returns the candles' flame tips.
+static func chandelier(parts: Parts, seed: int) -> Array:
 	var flames: Array = []
 	var column := PackedVector2Array([
-		Vector2(0.0, -0.62), Vector2(0.03, -0.58), Vector2(0.07, -0.5), Vector2(0.03, -0.42),
-		Vector2(0.06, -0.32), Vector2(0.14, -0.18), Vector2(0.15, -0.08), Vector2(0.06, 0.0),
-		Vector2(0.045, 0.12), Vector2(0.08, 0.2), Vector2(0.045, 0.3), Vector2(0.04, 0.5),
-		Vector2(0.09, 0.56), Vector2(0.05, 0.64), Vector2(0.03, 0.78), Vector2(0.0, 0.82),
+		Vector2(0.0, -0.72), Vector2(0.03, -0.68), Vector2(0.08, -0.58), Vector2(0.035, -0.48),
+		Vector2(0.07, -0.36), Vector2(0.17, -0.2), Vector2(0.18, -0.09), Vector2(0.07, 0.0),
+		Vector2(0.05, 0.12), Vector2(0.09, 0.2), Vector2(0.05, 0.3), Vector2(0.045, 0.5),
+		Vector2(0.1, 0.57), Vector2(0.055, 0.66), Vector2(0.035, 0.8), Vector2(0.0, 0.84),
 	])
 	lathe(parts, BRASS, column, Transform3D(), 16)
-	cog(parts, BRASS, Transform3D(Basis(), Vector3(0.0, 0.42, 0.0)), 0.17, 0.05, 12, 0.035)
-	# The lower ring and its eight arms.
+	cog(parts, BRASS, Transform3D(Basis(), Vector3(0.0, 0.42, 0.0)), 0.2, 0.046, 14, 0.04)   # seated on the column
+	# The lower hoop and its twelve arms.
 	var ring := PackedVector3Array()
-	for i in 32:   # a closed path: the sweep joins the last point to the first
-		var a := TAU * float(i) / 32.0
-		ring.append(Vector3(cos(a), 0.0, sin(a)) * 0.74 + Vector3.DOWN * 0.12)
-	sweep(parts, IRON, ring, 0.018, 1.0, 6, true)
-	for i in 8:
-		var a := TAU * (float(i) + 0.5) / 8.0
+	for i in 40:   # a closed path: the sweep joins the last point to the first
+		var a := TAU * float(i) / 40.0
+		ring.append(Vector3(cos(a), 0.0, sin(a)) * 1.02 + Vector3.DOWN * 0.14)
+	sweep(parts, IRON, ring, 0.022, 1.0, 6, true)
+	for i in 12:
+		var a := TAU * (float(i) + 0.5) / 12.0
 		var dir := Vector3(cos(a), 0.0, sin(a))
-		var cup := dir * 0.86 + Vector3.UP * 0.02
-		arm(parts, IRON, dir * 0.12 + Vector3.DOWN * 0.1, cup, 0.022)
-		flames.append(candle(parts, cup, 0.2, 0.026, seed * 31 + i))
-	# The upper tier: four shorter arms.
-	for i in 4:
-		var a := TAU * float(i) / 4.0
+		var cup := dir * 1.16 + Vector3.UP * 0.02
+		arm(parts, IRON, dir * 0.15 + Vector3.DOWN * 0.12, cup, 0.024)
+		flames.append(candle(parts, cup, 0.22, 0.027, seed * 31 + i))
+	# The upper tier: six shorter arms.
+	for i in 6:
+		var a := TAU * float(i) / 6.0
 		var dir := Vector3(cos(a), 0.0, sin(a))
-		var cup := dir * 0.44 + Vector3.UP * 0.5
-		arm(parts, IRON, dir * 0.06 + Vector3.UP * 0.4, cup, 0.016)
-		flames.append(candle(parts, cup, 0.15, 0.022, seed * 31 + 8 + i))
-	# Chain: alternating oval links up to the ceiling.
-	var link_length := 0.09
-	var links := int(chain_length / (link_length * 0.8))
+		var cup := dir * 0.56 + Vector3.UP * 0.5
+		arm(parts, IRON, dir * 0.06 + Vector3.UP * 0.4, cup, 0.018)
+		flames.append(candle(parts, cup, 0.16, 0.023, seed * 31 + 12 + i))
+	return flames
+
+
+## A chain of alternating oval links from y = `bottom` up `length` metres,
+## with an iron ceiling rose where it meets what holds it.
+static func chain(parts: Parts, bottom: float, length: float) -> void:
+	var pitch := 0.072
+	var links := maxi(1, ceili(length / pitch))
+	pitch = length / float(links)
+	var half := pitch / 0.8 * 0.5
 	for i in links:
-		var y := 0.82 + float(i) * link_length * 0.8 + link_length * 0.5
+		var y := bottom + (float(i) + 0.5) * pitch
 		var turn := Basis(Vector3.UP, PI * 0.5 * float(i % 2))
 		var oval := PackedVector3Array()
 		for j in 8:
 			var a := TAU * float(j) / 8.0
-			oval.append(Vector3(0.0, y, 0.0) + turn * Vector3(cos(a) * 0.025, sin(a) * link_length * 0.5, 0.0))
+			oval.append(Vector3(0.0, y, 0.0) + turn * Vector3(cos(a) * 0.025, sin(a) * half, 0.0))
 		sweep(parts, IRON, oval, 0.007, 1.0, 4, true)
-	return flames
+	lathe(parts, IRON, PackedVector2Array([
+		Vector2(0.0, -0.05), Vector2(0.03, -0.045), Vector2(0.09, -0.02), Vector2(0.11, 0.0), Vector2(0.0, 0.0),
+	]), Transform3D(Basis(), Vector3.UP * (bottom + length)), 12)
+
+
+## How far above `at` the nearest surface under `root` is (straight up), or
+## `fallback` if nothing is within `reach`. Skips anything under `skip`.
+static func ceiling_above(root: Node, at: Vector3, skip: Node, reach: float, fallback: float) -> float:
+	var best := reach
+	for node in root.find_children("*", "MeshInstance3D", true, false):
+		var instance := node as MeshInstance3D
+		if instance.mesh == null or skip == instance or skip.is_ancestor_of(instance) \
+				or not instance.is_visible_in_tree():
+			continue
+		var box := instance.global_transform * instance.get_aabb()
+		if at.x < box.position.x or at.x > box.end.x or at.z < box.position.z or at.z > box.end.z \
+				or box.end.y < at.y or box.position.y > at.y + best:
+			continue
+		var inverse := instance.global_transform.affine_inverse()
+		var hit := instance.mesh.generate_triangle_mesh().intersect_ray(
+			inverse * at, (inverse.basis * Vector3.UP).normalized())
+		if hit.is_empty():
+			continue
+		var y: float = (instance.global_transform * (hit["position"] as Vector3)).y - at.y
+		if y > 0.0 and y < best:
+			best = y
+	return best if best < reach else fallback
 
 
 ## A floor candelabrum, about 2.3 m: tripod scroll feet, a turned baluster
@@ -309,4 +360,4 @@ static func candelabrum(parts: Parts, seed: int) -> Array:
 ## A stable seed from a fitting's position, so each one differs but a level
 ## rebuilds the same.
 static func seed_of(position_3d: Vector3) -> int:
-	return absi(int(position_3d.x * 73.0) * 92821 + int(position_3d.y * 31.0) * 68917 + int(position_3d.z * 53.0))
+	return absi(hash(Vector3i(roundi(position_3d.x * 73.0), roundi(position_3d.y * 31.0), roundi(position_3d.z * 53.0))))

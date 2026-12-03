@@ -432,6 +432,7 @@ func _ready() -> void:
 	add_child(audio)
 	audio.configure(campaign_stage)
 	_build_level()
+	_hang_chandeliers()
 	if stone_shader:
 		StoneMaterial.upgrade(self, [saltstone_texture, flagstone_texture], stone_look())
 	_build_player()
@@ -3610,7 +3611,7 @@ func _add_chandelier(parent: Node3D, position_3d: Vector3) -> void:
 
 	# ATM-10: a tiered wrought-iron chandelier on a turned brass column (levels/fittings.gd).
 	var parts := Fittings.Parts.new()
-	Fittings.chandelier(parts, 1.8, Fittings.seed_of(position_3d))
+	Fittings.chandelier(parts, Fittings.seed_of(position_3d))
 	_add_mesh_instance(fixture, parts.commit(_fitting_materials()), Vector3.ZERO, null)
 
 	var light := OmniLight3D.new()
@@ -3621,6 +3622,21 @@ func _add_chandelier(parent: Node3D, position_3d: Vector3) -> void:
 	light.omni_attenuation = 1.4
 	fixture.add_child(light)
 	_register_flicker(light, 0.09)
+
+
+## Hangs each chandelier from whatever is straight above it, once the level is
+## built: a rib, a beam, a rafter or the vault (ATM-10). Falls back to 1.8 m of
+## chain under an open sky.
+func _hang_chandeliers() -> void:
+	for fixture: Node3D in get_tree().get_nodes_in_group("level_chandelier"):
+		if not is_ancestor_of(fixture):
+			continue
+		var top := fixture.global_position + Vector3.UP * 0.84
+		var length := Fittings.ceiling_above(self, top, fixture, 6.0, 1.8)
+		var parts := Fittings.Parts.new()
+		Fittings.chain(parts, 0.84, length)
+		var hanging := _add_mesh_instance(fixture, parts.commit(_fitting_materials()), Vector3.ZERO, null)
+		hanging.name = "Chain"
 
 
 ## The fittings' materials, shared by every fitting: iron, brass, wax, flame.

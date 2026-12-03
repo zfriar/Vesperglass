@@ -241,9 +241,9 @@ func _test_fittings() -> void:
 		StandardMaterial3D.new(), StandardMaterial3D.new()]
 	for kind in ["chandelier", "candelabrum"]:
 		var parts := Fittings.Parts.new()
-		var flames: Array = Fittings.chandelier(parts, 1.8, 7) if kind == "chandelier" \
+		var flames: Array = Fittings.chandelier(parts, 7) if kind == "chandelier" \
 			else Fittings.candelabrum(parts, 7)
-		_check(flames.size() == (12 if kind == "chandelier" else 5), "%s has its candles (%d)" % [kind, flames.size()])
+		_check(flames.size() == (18 if kind == "chandelier" else 5), "%s has its candles (%d)" % [kind, flames.size()])
 		var mesh := parts.commit(materials)
 		_check(mesh.get_surface_count() == 4, "%s: one surface per material" % kind)
 		var triangles := 0
@@ -281,3 +281,53 @@ func _test_fittings() -> void:
 		print("fittings: %s %d triangles, %d vertices" % [kind, triangles, vertex_count])
 	_check(Fittings.seed_of(Vector3(5.0, 6.0, 0.0)) != Fittings.seed_of(Vector3(11.5, 6.0, 0.0)),
 		"two fittings differ")
+	_check(Fittings.seed_of(Vector3(5.0, 6.0, 3.8)) != Fittings.seed_of(Vector3(5.0, 6.0, -3.8)),
+		"mirrored fittings differ")
+	# The tools face outward, not just consistently: a lathe's normals point
+	# away from its axis, a sweep's away from its path, a cog's away from its
+	# centre. (Winding agreeing with normals cannot see a part flipped whole.)
+	var outward := Fittings.Parts.new()
+	Fittings.lathe(outward, Fittings.IRON, PackedVector2Array([
+		Vector2(0.0, 0.0), Vector2(0.3, 0.1), Vector2(0.2, 0.5), Vector2(0.0, 0.6)]), Transform3D(), 12)
+	Fittings.sweep(outward, Fittings.BRASS, Fittings.bezier(Vector3(0, 0, 0), Vector3(0.3, 0.5, 0),
+		Vector3(0.6, -0.2, 0.2), Vector3(1, 0.3, 0)), 0.05)
+	Fittings.cog(outward, Fittings.WAX, Transform3D(), 0.3, 0.1, 8, 0.05)
+	var shapes := outward.commit(materials)
+	var facing_in := 0
+	for surface in shapes.get_surface_count():
+		var arrays := shapes.surface_get_arrays(surface)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		for k in points.size():
+			var away: Vector3
+			match surface:
+				0:  # the lathe: from its axis (and up or down at the caps)
+					away = Vector3(points[k].x, points[k].y - 0.3, points[k].z)
+				1:  # the sweep: from the nearest point on its path
+					var path := Fittings.bezier(Vector3(0, 0, 0), Vector3(0.3, 0.5, 0),
+						Vector3(0.6, -0.2, 0.2), Vector3(1, 0.3, 0))
+					var nearest := path[0]
+					for q in path:
+						if q.distance_to(points[k]) < nearest.distance_to(points[k]):
+							nearest = q
+					away = points[k] - nearest
+				2:  # the cog's rim and faces: from its centre, or off its faces
+					away = Vector3(points[k].x, points[k].y * 40.0, points[k].z)
+			if normals[k].dot(away) < 0.0:
+				facing_in += 1
+	_check(facing_in == 0, "the lathe, sweep and cog face outward (%d inward)" % facing_in)
+	# A chandelier's chain reaches what is above it.
+	var room := Node3D.new()
+	var beam := MeshInstance3D.new()
+	beam.mesh = BoxMesh.new()
+	(beam.mesh as BoxMesh).size = Vector3(4.0, 0.3, 4.0)
+	beam.position = Vector3(1.0, 9.15, 0.0)
+	room.add_child(beam)
+	var skip := Node3D.new()
+	room.add_child(skip)
+	root.add_child(room)
+	_check(is_equal_approx(Fittings.ceiling_above(room, Vector3(1.0, 6.0, 0.0), skip, 6.0, 1.8), 3.0),
+		"the chain reaches the beam above")
+	_check(is_equal_approx(Fittings.ceiling_above(room, Vector3(5.0, 6.0, 0.0), skip, 6.0, 1.8), 1.8),
+		"under an open sky the chain falls back")
+	room.free()

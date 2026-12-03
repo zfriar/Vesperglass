@@ -26,8 +26,13 @@ in code, so a new fitting had to be code too.
 
 A cog (an extruded toothed ring) on the column is the steampunk note.
 
-- **The chandelier:** a turned column, 8 scrolled arms on an iron ring, a
-  4-arm upper tier, a finial drop, and a chain to the ceiling.
+- **The chandelier:** a 2 m iron hoop of 12 scrolled arms round a turned
+  column with a cog at its crown, a 6-arm upper tier and a finial drop. After
+  the level is built, `Fittings.ceiling_above` casts a ray straight up against
+  the meshes above each chandelier (native `TriangleMesh.intersect_ray`), and
+  its chain is built to that exact length. That reaches the roof beam in every
+  level today (1.28 m in the Keep, 1.37 m in the Drowned Index). It falls back
+  to 1.8 m under an open sky.
 - **The candelabrum:** a scrolled tripod, a domed foot, a baluster stem with a
   cog knop, 4 arms and a taller central candle.
 - **Each one varies:** candle heights and drips come from a seed taken from the
@@ -40,14 +45,18 @@ clusters and tests still find them.
 
 ## Consequences
 - **Sound geometry, tested:** `tests/unit_test.gd` checks that no triangle is
-  wound inside out, that normals are unit length, the candle counts, one
-  surface per material, that vertices are shared, and a triangle budget.
-  - Winding mutations fail.
+  wound against its normals, and that the lathe, sweep and cog face outward
+  (a part flipped whole would keep its winding consistent). It also checks
+  unit normals, candle counts, one surface per material, shared vertices, a
+  triangle budget, and the chain's reach and fallback.
+  - Winding and normal mutations fail.
+  - The lathe smooths its normals across turns gentler than 40° and keeps
+    creases at rims, so balusters shade without bands.
   - The test also caught two real bugs: a cog rim that was culled, and a
     closed ring that repeated its seam point.
-- **Cost:** about 11.9k triangles per chandelier and 5.3k per candelabrum.
+- **Cost:** about 15.6k triangles per chandelier and 5.5k per candelabrum.
   - A paired A/B of all 21 fittings' meshes (`profile.gd --ab=fittings`, an
-    upper bound) gives +0.1 to +0.4 ms in most views and +0.8 ms in the
+    upper bound) gives +0.0 to +0.4 ms in most views and +0.7 ms in the
     gallery, which has two chandeliers close by. Every view keeps p95 under
     16.7 ms.
   - Indexing the mesh was the big saving: Compatibility shades each vertex
@@ -60,7 +69,7 @@ clusters and tests still find them.
   - The vault's mid-tone saturation is now 0.56, just over ATM-1's 0.55 band
     (`main`: just under). The stouter candelabra show more lit brass. It is
     accepted as a marginal miss.
-  - `candles` ATM-4 wobbles around 1% with the flicker: 0.9% on `main`, and
-    0.6-0.8% on this branch over three runs, since the realistic flames are
-    smaller than the old spheres.
+  - `candles` ATM-4 fell from about 1% to 0.6-0.8%. The flames are 11 cm, about
+    three times life as the board paints them, but smaller than the old 5 cm
+    spheres. Key lights are the fix, not larger flames.
 - **Next:** sconces and lanterns can use the same tools.
