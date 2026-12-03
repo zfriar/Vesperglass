@@ -164,9 +164,10 @@ void fragment() {
 	vec2 px = vec2(world_pos.z, -world_pos.y);
 	vec2 py = world_pos.xz;
 	vec2 pz = vec2(world_pos.x, -world_pos.y);
-	vec2 px_dx = dFdx(px), px_dy = dFdy(px);
-	vec2 py_dx = dFdx(py), py_dy = dFdy(py);
-	vec2 pz_dx = dFdx(pz), pz_dy = dFdy(pz);
+	// Each projection's gradients, from the one world-space derivative.
+	vec2 px_dx = vec2(wdx.z, -wdx.y), px_dy = vec2(wdy.z, -wdy.y);
+	vec2 py_dx = wdx.xz, py_dy = wdy.xz;
+	vec2 pz_dx = vec2(wdx.x, -wdx.y), pz_dy = vec2(wdy.x, -wdy.y);
 	// Tangent frames: x along the texture's u, y up the image (OpenGL normals).
 	// The perturbation is added to the true geometric normal (UDN blend), so
 	// tilted and turned pieces (arches, ramps) keep their own orientation.
@@ -193,37 +194,52 @@ void fragment() {
 	}
 	// --- The level's look (ATM-11) ----------------------------------------
 	float wall = 1.0 - abs(wn.y);
-	// Along the wall: x for walls facing z, z for walls facing x.
-	bool facing_x = abs(wn.x) > abs(wn.z);
-	vec2 along = facing_x ? world_pos.zy : world_pos.xy;
-	vec2 along_dx = facing_x ? wdx.zy : wdx.xy;
-	vec2 along_dy = facing_x ? wdy.zy : wdy.xy;
-	if (streaks > 0.0) {
+	// The joints, faded to their average share where the ID map (nearest, no
+	// mips) would alias: past about two ID texels per pixel.
+	float id_footprint = max(length(wdx), length(wdy)) * tile_scale * 1024.0;
+	float joint = mix(1.0 - face, 0.3, smoothstep(1.0, 3.0, id_footprint));
+	// Along the wall: z for walls facing x, x for walls facing z, blended by
+	// the triplanar weights so diagonal walls have no seam. Two fetches only
+	// where both weigh in.
+	float along_x = weights.x / max(weights.x + weights.z, 1e-4);
+	if (streaks > 0.0 && wall > 0.0) {
 		// Thin runs, stretched down the wall, from the face map's tone.
 		vec2 k = vec2(0.7, 0.05);
-		float run = textureGrad(face_map, along * k, along_dx * k, along_dy * k).a;
+		float run = 0.0;
+		if (along_x > 0.0) {
+			run += textureGrad(face_map, world_pos.zy * k, wdx.zy * k, wdy.zy * k).a * along_x;
+		}
+		if (along_x < 1.0) {
+			run += textureGrad(face_map, world_pos.xy * k, wdx.xy * k, wdy.xy * k).a * (1.0 - along_x);
+		}
 		// Runs come and go along the wall: a cheap sine beat, not a second fetch (ATM-6).
-		float fade = 0.5 + 0.5 * sin(along.x * 0.9 + sin(along.x * 0.37) * 2.0);
+		float u = mix(world_pos.x, world_pos.z, along_x);
+		float fade = 0.5 + 0.5 * sin(u * 0.9 + sin(u * 0.37) * 2.0);
 		float streak = smoothstep(0.52, 0.70, run) * smoothstep(0.25, 0.75, fade) * wall;
 		albedo *= 1.0 - streaks * streak;
 		rough = mix(rough, 0.70, streaks * streak * 0.5);
 	}
 	if (tide_height > -999.0) {
-		// A ragged line: the macro's broad noise lifts and drops it +-15 cm.
-		float ragged = (textureGrad(macro_map, along * 0.15, along_dx * 0.15, along_dy * 0.15).a - 0.25) * 0.6;
-		float line = tide_height + ragged * wall;
-		float wet = 1.0 - smoothstep(line - 0.03, line + 0.03, world_pos.y);
+		// A ragged line: the macro's broad noise (planar xz, so walls, floors
+		// and ramps share it) lifts and drops it +-15 cm.
+		vec2 q = world_pos.xz * 0.15;
+		float ragged = (textureGrad(macro_map, q, wdx.xz * 0.15, wdy.xz * 0.15).a - 0.25) * 0.6;
+		float line = tide_height + ragged;
+		float wet = 1.0 - smoothstep(line - 0.08, line + 0.08, world_pos.y);
 		float algae = smoothstep(line - tide_band, line - 0.02, world_pos.y) * wet * wall;
 		float crust = (1.0 - smoothstep(line, line + tide_band * 0.6, world_pos.y)) * (1.0 - wet) * wall;
-		albedo = mix(albedo, algae_color, wet * (1.0 - face) * 0.75);   // green in the wet joints
+		albedo = mix(albedo, algae_color, wet * joint * 0.75);           // green in the wet joints
 		albedo = mix(albedo, algae_color, algae * 0.65);
-		albedo *= 1.0 - 0.42 * wet;                                      // wet stone is darker...
+		albedo *= 1.0 - 0.30 * wet;                                      // wet stone is darker...
 		rough = mix(rough, 0.34, wet * 0.80);                            // ...and glossy, not mirrored
 		albedo = mix(albedo, salt_color, crust * 0.45);
 	}
 	if (bloom > 0.0) {
+		// Salt rises from bloom_base up the walls. On floors, and in rooms far
+		// above or below it, only a trace stays in the joints.
 		float low = 1.0 - smoothstep(bloom_base, bloom_base + bloom_height, world_pos.y);
-		float b = bloom * (1.0 - face) * (0.25 + 0.75 * low);
+		low *= 1.0 - smoothstep(0.5, 1.5, bloom_base - world_pos.y);    // not in rooms below it
+		float b = bloom * joint * (0.12 + 0.88 * low * wall);
 		b += bloom * 0.18 * low * low * wall;                            // a faint crust on the faces
 		albedo = mix(albedo, salt_color, clamp(b, 0.0, 0.85));
 		rough = mix(rough, 0.95, clamp(b, 0.0, 1.0));

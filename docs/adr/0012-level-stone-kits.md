@@ -33,8 +33,18 @@ uses rather than using all of them everywhere.
   ADR 0011 left it.
 
 ## Consequences
-- The levels differ by place, and still read as one Keep: the same bond, the
-  same per-block variation, the same macro grime.
+- The Ward, the Saltbreak and the Drowned Index now differ clearly by place
+  and still read as one Keep: the same bond, the same per-block variation, the
+  same macro grime. The Keep's own look (faint streaks, salt low in the joints)
+  is subtle on purpose: it stays the board's base slate. Its gritty soot
+  belongs under specific fittings, which come with ATM-10.
+- **Limits:**
+  - Bloom rises from one height per level (`bloom_base`). Rooms far above it
+    keep only a trace of salt in their joints, and rooms below it get none.
+  - Joint-masked effects (algae, salt) fade to an average where the unfiltered
+    ID map would alias, past about two ID texels per pixel.
+  - Flags get under a third of the walls' block tilt (`block_tilt` 0.06, walls 0.20). Tilted
+    wet flags each caught the moon like a lit panel.
 - `StoneMaterial.upgrade` takes a list of stone albedos (each finds its
   `_ids.png` beside it) and a look name.
 - Wet stone uses roughness 0.34, not a mirror: at 0.18 tilted slabs mirrored

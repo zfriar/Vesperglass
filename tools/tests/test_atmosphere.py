@@ -189,9 +189,18 @@ def test_flagstones_are_worn_hollow_and_polished_where_feet_go():
     assert np.median(rim) < -0.03                 # and smoother
 
 
-def test_every_stone_kit_bakes_its_own_block_ids():
-    for cut in (gen_textures.SALTSTONE, gen_textures.FLAGSTONE):
-        assert (ROOT / "assets" / "textures" / f"{cut['name']}_ids.png").exists()
+STONE_KITS = pytest.mark.parametrize("cut, seed", [(gen_textures.SALTSTONE, 11), (gen_textures.FLAGSTONE, 41)])
+
+
+@STONE_KITS
+def test_every_stone_kit_ships_its_own_current_block_ids(cut, seed):
+    """The committed ID map is the one its generator bakes now, not a stale or borrowed one."""
+    from PIL import Image
+    shipped = np.asarray(Image.open(ROOT / "assets" / "textures" / f"{cut['name']}_ids.png").convert("RGB"),
+                         dtype=np.float64) / 255.0
+    baked = gen_textures.saltstone_maps(1024, seed, cut)["ids"]
+    assert shipped.shape[:2] == baked.shape[:2]
+    assert np.abs(shipped - baked).mean() < 0.01
 
 
 # --- ATM-9: the probe wall's repeat measure ----------------------------------

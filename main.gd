@@ -1324,7 +1324,7 @@ func _build_level() -> void:
 		return
 	_build_calibration_gallery()
 	_add_block("Vault floor", Vector3(17.5, -0.4, 0), Vector3(6, 0.8, 11),
-		0.0, 8.0, FLAG_COLOR, flagstone_texture)
+		0.0, 8.0, FLOOR_COLOR, mosaic_texture)
 	_add_block("Extraction floor", Vector3(30.0, -0.4, 0), Vector3(5, 0.8, 11),
 		6.35, 8.0, FLAG_COLOR, flagstone_texture)
 

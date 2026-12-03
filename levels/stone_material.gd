@@ -22,7 +22,7 @@ const LOOKS := {
 	"ward": {"level_tint": Color(1.05, 1.0, 0.92), "cool_bias": 0.0, "streaks": 0.30, "bloom": 0.10},
 	"saltbreak": {"level_tint": Color(1.06, 1.08, 1.08), "bloom": 0.50, "bloom_height": 2.2,
 		"tide_height": 0.35, "streaks": 0.12, "block_value": 0.12},   # spray-soaked low decks
-	"drowned": {"level_tint": Color(0.78, 0.98, 0.92), "tide_height": 1.15, "tide_band": 0.45,
+	"drowned": {"level_tint": Color(0.84, 1.0, 0.95), "tide_height": 1.15, "tide_band": 0.45,
 		"bloom": 0.20, "bloom_base": 1.15, "streaks": 0.28},
 }
 
@@ -33,8 +33,16 @@ static func upgrade(root: Node, stones: Array, look: String = "") -> int:
 	var cache := {}
 	var kits := {}
 	for albedo: Texture2D in stones:
-		if albedo != null:
-			kits[albedo] = load(albedo.resource_path.replace("_albedo.png", "_ids.png"))
+		if albedo == null:
+			continue
+		var ids_path := albedo.resource_path.replace("_albedo.png", "_ids.png")
+		var ids: Texture2D = load(ids_path) if ids_path != albedo.resource_path \
+				and ResourceLoader.exists(ids_path) else null
+		if ids == null:
+			# Without its block IDs every pixel would read as joint: skip the kit.
+			push_error("StoneMaterial: no block ID map beside %s" % albedo.resource_path)
+			continue
+		kits[albedo] = ids
 	var uniforms: Dictionary = LOOKS.get(look, {})
 	var changed := 0
 	for node in root.find_children("*", "GeometryInstance3D", true, false):
@@ -101,5 +109,8 @@ static func _convert(source: Material, kits: Dictionary, uniforms: Dictionary,
 	# tint, so grime and salt take the surface's hue (no pale untinted blotches).
 	for key: String in uniforms:
 		material.set_shader_parameter(key, uniforms[key])
+	if kits[standard.albedo_texture].resource_path.ends_with("flagstone_ids.png"):
+		# A floor is laid level: tilted flags would each catch the moon like a panel.
+		material.set_shader_parameter("block_tilt", 0.06)
 	cache[standard] = material
 	return material
