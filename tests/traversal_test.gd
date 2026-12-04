@@ -331,7 +331,7 @@ func _orrery_wing_route(prefix := "") -> bool:
 	if not await _walk_to(Vector3(4.7, 2.1, 34.6), "onto slanted span one"): return false
 	var span_one: SliceBlock = _block("Slanted span one")
 	var z_before := _position().z
-	# AUD-4: the span grinds while it slides under Sera, and falls silent when it stops.
+	# AUD-4: the span grinds while it slides under Alis, and falls silent when it stops.
 	demo.audio.enabled = true
 	var loudest := [-80.0]
 	frame_probe = func():
@@ -344,7 +344,7 @@ func _orrery_wing_route(prefix := "") -> bool:
 	_check(not demo.audio._grind.playing, "AUD-4 grind should stop when the span stops")
 	demo.audio.enabled = false
 	_check(_position().z > z_before + 6.0 and _stand_check(2.1, "TRV-5 riding span one"),
-		"TRV-5 span one should carry Sera about 6.8 m (moved %.2f)" % (_position().z - z_before))
+		"TRV-5 span one should carry Alis about 6.8 m (moved %.2f)" % (_position().z - z_before))
 	if not await _walk_to(Vector3(4.7, 2.1, 45.4), "onto island two"): return false
 	_stand_check(2.1, "island two")
 
@@ -354,7 +354,7 @@ func _orrery_wing_route(prefix := "") -> bool:
 	z_before = _position().z
 	if not await _shift_to(1.45, "ride span two down in w"): return false
 	_check(_position().z > z_before + 5.5 and _stand_check(2.1, "TRV-5 riding span two"),
-		"TRV-5 span two should carry Sera about 6 m (moved %.2f)" % (_position().z - z_before))
+		"TRV-5 span two should carry Alis about 6 m (moved %.2f)" % (_position().z - z_before))
 	if not await _walk_to(Vector3(4.7, 2.1, 59.0), "into the orrery chamber"): return false
 	_log_time(prefix + "Parallax Annex -> Orrery chamber", wing_start)
 
@@ -413,7 +413,7 @@ func _test_wing_fall_returns_to_checkpoint() -> void:
 	await _frames(20)
 	_check(demo.player.is_on_floor() and _flat_distance(Vector3(4.7, 0, 30.3)) < 0.3
 		and is_equal_approx(demo.current_w, 2.0),
-		"TRV-7 a fall in the wing should return Sera onto island one at w 2.0 (at %s, w %.2f)"
+		"TRV-7 a fall in the wing should return Alis onto island one at w 2.0 (at %s, w %.2f)"
 			% [_position(), demo.current_w])
 	# And she can carry on: island one -> span one still works from the checkpoint.
 	await _shift_to(0.5, "after respawn")
@@ -467,7 +467,7 @@ func _test_shift_sweeps_never_trap() -> void:
 			if await _try_walk(origin + direction * 0.8):
 				moved = true
 				break
-		_check(moved, "TRV-8 Sera should still be able to walk after a sweep %s" % label)
+		_check(moved, "TRV-8 Alis should still be able to walk after a sweep %s" % label)
 	_check(overlap_violations == 0, "TRV-6 violations in sweeps: %d" % overlap_violations)
 
 
@@ -571,7 +571,7 @@ func _test_hub_critical_path() -> void:
 	if not await _shift_to(0.5, "hub: the gallery's low slice"): return
 	if not await _orrery_wing_route("hub: "): return
 	# The awakened Orrery folds the wing back onto the Keep.
-	# Walk into the fold until it carries Sera to the balcony.
+	# Walk into the fold until it carries Alis to the balcony.
 	for i in int(8.0 / STEP):
 		if _position().distance_to(demo.HUB_RETURN_LANDING) < 1.5:
 			break
@@ -581,7 +581,7 @@ func _test_hub_critical_path() -> void:
 	_release_all()
 	await _frames(5)
 	_check(_position().distance_to(demo.HUB_RETURN_LANDING) < 1.0,
-		"LD-2 hub: the return fold should set Sera on the balcony (at %s)" % _position())
+		"LD-2 hub: the return fold should set Alis on the balcony (at %s)" % _position())
 	_log_time("hub: Orrery Wing and return fold", wing_start)
 
 	# Up the slice spiral around the Bell into the loft, then the Bell's Throat.
@@ -621,7 +621,7 @@ func _test_hub_critical_path() -> void:
 	var shown: String = demo.notice_label.text
 	_check(demo.notice_label.visible and shown.contains("sea gate unlatches")
 		and not shown.contains("still hold"),
-		"STO-3: with the Orrery solved, the Heart sends Sera to the sea gate (shows \"%s\")" % shown)
+		"STO-3: with the Orrery solved, the Heart sends Alis to the sea gate (shows \"%s\")" % shown)
 	# The pickup notices that the ward replaces still reach the field log.
 	for notice: String in demo.notice_history:
 		_check(not notice.contains("Find both") and not notice.contains("All three relics"),
@@ -648,11 +648,11 @@ func _test_hub_critical_path() -> void:
 	_log_time("hub: service run + extraction", exit_start)
 	_log_time("hub: critical path total (bot)", start)
 	_report_decision_gaps(decisions, start)
-	# STO-1, STO-2: the radio follows the hub. The opening says why it is Sera,
+	# STO-1, STO-2: the radio follows the hub. The opening says why it is Alis,
 	# before she shifts; every beat fires after what it speaks of.
 	_check(String(demo.STORY_LINES["p_open"][0][1]).contains("three dimensions"),
-		"STO-1: the opening says why the Keep needs Sera")
-	# Nothing Sera cannot see from the roof.
+		"STO-1: the opening says why the Keep needs Alis")
+	# Nothing Alis cannot see from the roof.
 	for line: Array in demo.STORY_LINES["p_open"]:
 		for unseen: String in ["gallery", "vault", "partition", "hall", "seal"]:
 			_check(not String(line[1]).to_lower().contains(unseen),
@@ -738,7 +738,7 @@ func _report_decision_gaps(events: Array, start: int) -> void:
 
 ## STO-4: the entrance is built and seen from the start: the client's line goes
 ## over a crenel (not through a merlon or the sill) and down to the tide, the
-## skiff's lantern is offshore and in sight over the parapet from Sera's eye at
+## skiff's lantern is offshore and in sight over the parapet from Alis's eye at
 ## the spawn, and the roof stair's door is barred and shut (contact_19 judges
 ## the look).
 func _test_entrance_shown() -> void:
@@ -787,7 +787,7 @@ func _test_entrance_shown() -> void:
 	ray.exclude = [demo.player.get_rid()]
 	var hit := space.intersect_ray(ray)
 	_check(not hit.is_empty() and absf(hit["position"].x - HubBuilder.STAIR_DOOR_AT.x) < 0.05,
-		"STO-4: the barred door is shut: Sera cannot walk into the stair turret")
+		"STO-4: the barred door is shut: Alis cannot walk into the stair turret")
 
 
 func _in_crenel(x: float, parapet: Dictionary) -> bool:
@@ -798,7 +798,7 @@ func _in_crenel(x: float, parapet: Dictionary) -> bool:
 
 
 ## STO-2, STO-3 off the bot's route: the Heart taken before the Orrery is solved
-## (gallery seal, hall, loft seal, vault) must not send Sera to the shut tide
+## (gallery seal, hall, loft seal, vault) must not send Alis to the shut tide
 ## engine; solving the Orrery afterwards gives the way out.
 func _test_story_follows_any_order() -> void:
 	await _load_prologue()
@@ -810,7 +810,7 @@ func _test_story_follows_any_order() -> void:
 	demo.story_seen["p_seals"] = true
 	# A queued "Go and take the Heart" is dropped once she has it. A line ahead
 	# of it is what the tick puts on screen, so it stays queued unless dropped.
-	demo.story_queue.append(["SERA", "(a line already waiting)"])
+	demo.story_queue.append(["ALIS", "(a line already waiting)"])
 	demo.story_queue.append(demo.STORY_LINES["p_seals"][0])
 	demo.heart_stolen = true
 	demo.orrery_awakened = false
@@ -821,7 +821,7 @@ func _test_story_follows_any_order() -> void:
 		"STO-2: Heart before the Orrery points at the wing, not the sea gate (%s)" % [demo.story_seen.keys()])
 	for line: Array in demo.story_queue:
 		_check(not String(line[1]).contains("sea gate"),
-			"STO-2: no line sends Sera to the sea gate before the Orrery: \"%s\"" % line[1])
+			"STO-2: no line sends Alis to the sea gate before the Orrery: \"%s\"" % line[1])
 	# What the opened ward actually shows, not just the helper.
 	demo.notice_history.clear()
 	demo._update_hub()
@@ -837,7 +837,7 @@ func _test_story_follows_any_order() -> void:
 	_check(not demo.story_queue.has(demo.STORY_LINES["p_way_shut"][0]),
 		"STO-2: the stale \"warded\" line is dropped once the Orrery opens the way")
 	_check(not demo.hub_ward_notice("heart").contains("still hold"),
-		"STO-3: with the Orrery solved, the Heart's ward notice sends Sera on")
+		"STO-3: with the Orrery solved, the Heart's ward notice sends Alis on")
 
 
 ## Every doorway in the room graph stays open across its whole opening: rays
@@ -1103,7 +1103,7 @@ func _test_hub_wall_relief() -> void:
 	_check(pilasters >= 15, "ATM-13: pilasters are built (got %d)" % pilasters)
 
 
-## LD-2: the wards really gate. Sera is placed in the Chart Hall (setup only);
+## LD-2: the wards really gate. Alis is placed in the Chart Hall (setup only);
 ## walking into each warded doorway fails until its gate opens, then succeeds.
 func _test_hub_wards_hold_until_their_gates() -> void:
 	await _load_prologue()
@@ -1136,7 +1136,7 @@ func _test_hub_wards_hold_until_their_gates() -> void:
 ## onto the glaziers' ledge and down its stair to the gallery floor.
 func _hub_arrival() -> bool:
 	var start := frames
-	_check(_position().y > 8.5, "PRO-2 Sera should start on the roof (at %s)" % _position())
+	_check(_position().y > 8.5, "PRO-2 Alis should start on the roof (at %s)" % _position())
 	if not await _walk_to(Vector3(3.7, 9.0, -6.6), "hub: across the roof to the tidal hatch", 0.3): return false
 	_check(demo.hub_hatch_hinted, "PRO-2 the hatch hint should appear beside the tidal hatch")
 	# Everything shown before the first shift must be short: two lines of ~80 characters.
@@ -1164,7 +1164,7 @@ func _hub_arrival() -> bool:
 	return true
 
 
-## PRO-5: the Lamplighter sees only its lantern's slice. Out of band, Sera can
+## PRO-5: the Lamplighter sees only its lantern's slice. Out of band, Alis can
 ## stand in its cone and not be seen; shifting into the band gets her caught.
 ## Placement is setup; everything after it is inputs and the warden's own logic.
 func _test_warden_sees_only_its_slice() -> void:
@@ -1184,7 +1184,7 @@ func _test_warden_sees_only_its_slice() -> void:
 	warden.caught.connect(func(): caught[0] = true)
 	await _frames(int(3.0 / STEP))
 	_check(not caught[0] and not warden.in_band(demo.current_w) and warden.suspicion < 0.35,
-		"PRO-5 out of the lantern's band Sera should go unseen in its cone (suspicion %.2f, lantern w %.2f)"
+		"PRO-5 out of the lantern's band Alis should go unseen in its cone (suspicion %.2f, lantern w %.2f)"
 			% [warden.suspicion, warden.lantern_w])
 	# Into its band, in full view: the warden should find her and close in.
 	await _shift_to(warden.lantern_w, "into the Lamplighter's band")
@@ -1193,6 +1193,6 @@ func _test_warden_sees_only_its_slice() -> void:
 			break
 		await _frames(1)
 	_check(caught[0] and _flat_distance(demo.WARDEN_CATCH_RETURN) < 0.5,
-		"PRO-5 in the lantern's band and in its cone, Sera should be caught and folded back (at %s, mode %s)"
+		"PRO-5 in the lantern's band and in its cone, Alis should be caught and folded back (at %s, mode %s)"
 			% [_position(), warden.mode])
 	warden.active = false

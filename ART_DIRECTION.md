@@ -12,7 +12,7 @@ characters, emblems, or recognizable locations.
 In one line: **gritty fantasy meets steampunk.** Surfaces are worn, stained,
 chipped and weathered, never clean or toy-like. Brass, gears, rivets, pipes,
 gauges and wrought iron carry the machinery of the Keep, the Seamfinder lens
-and Sera's gloves, alongside the gothic stone.
+and Alis's gloves, alongside the gothic stone.
 
 The signature shape is the **Fourfold Rose**: four colored glass petals around
 an empty center. It is the Keep's heraldry and a visual shorthand for the
@@ -116,7 +116,7 @@ self-illuminated: this is what lets the scene hold contrast.
 - The sphere's broad middle slice exposes the seal and the first line of its
   inscription. Jumping into the high slice contracts the cross-section, resolves
   the eastern saltstone shelf and exit landing, and reveals a second line that
-  addresses Sera. The change in geometry is the narrative reveal.
+  addresses Alis. The change in geometry is the narrative reveal.
 - Chapter exits are pointed saltstone folds with inset brass reveals, a
   restrained tidal-glass aperture, a worn threshold, and the Fourfold Rose.
   Their lintel inscriptions carry a different story beat in each chapter;
@@ -137,7 +137,7 @@ self-illuminated: this is what lets the scene hold contrast.
 
 - **Camera-relative 3D movement and jumping:** arrows/WASD move, Space/J jumps,
   right-drag orbits the camera, and the wheel zooms.
-- **Slice navigation:** Q/E moves Sera through `w`. The HUD gives her current
+- **Slice navigation:** Q/E moves Alis through `w`. The HUD gives her current
   slice; ghost geometry previews off-slice objects. Only geometry intersecting
   the current slice is solid.
 - **A readable route with a secret:** learn the shifting stair, find a slice
@@ -147,7 +147,7 @@ self-illuminated: this is what lets the scene hold contrast.
   reach the extraction fold. Falling below the level restarts the heist and
   resets its objectives.
 - **Story transition:** completing the heist reveals why the Folded Heart and
-  Sera's fourth-dimensional ability matter, then Enter continues into Level
+  Alis's fourth-dimensional ability matter, then Enter continues into Level
   One; finishing the Ward continues into the Saltbreak Causeway, then the
   Drowned Index. Run `make level-one`, `make level-two`, or `make level-three`
   to launch a chapter directly.
@@ -158,10 +158,10 @@ The project opens on a restrained title briefing for **Vesperglass: The Fourth
 Seam**. The backdrop should evoke the Keep at dusk above the black tide, using
 pointed silhouettes, worn-brass window light, tide-glass, and displaced
 architectural contours to suggest off-slice geometry. Keep a dark reading
-field for the controls and a clear **Begin Heist** action. Sera already wears
+field for the controls and a clear **Begin Heist** action. Alis already wears
 the Seamfinder; do not make her find a second device.
 
-Play from Sera's eye line. The HUD is a restrained goggle overlay: lens
+Play from Alis's eye line. The HUD is a restrained goggle overlay: lens
 corners, a Fourfold Rose reticle, a current-slice gauge, and a compact
 Parallax Prism panel. The prism pulse is short and local; it labels the
 `w`-bands of nearby ghost geometry rather than solving the route.
@@ -204,19 +204,19 @@ ring ornaments have been removed.
 The three Echo Latches teach recognition, displaced-route navigation, and
 convergence across a narrow slice overlap. A high-slice phase baffle forces a
 choice between a narrow side passage and a lower-slice route. After the Chord
-Gate, the Bell's sweep closes a marked seam on a readable rhythm. Sera must
+Gate, the Bell's sweep closes a marked seam on a readable rhythm. Alis must
 time the crossing, then jump from the low bridge and shift to high `w` in
 midair to land on the raised span. Checkpoints after each latch keep
 experimentation from restarting the chapter.
 
-An optional voice ledger addresses Sera by name and says the Folded Heart has
+An optional voice ledger addresses Alis by name and says the Folded Heart has
 "returned." The ending reveals a route beneath the Ward and a second answering
 bell, while leaving the client's motive unresolved. Decorative cross-sections
 of the Ward's architecture move slowly and never collide; they should read as
 misregistered structural echoes, not isolated sky ornaments.
 
 There are no enemies in this level. The obstacles are the Ward's architecture,
-the player's understanding of `w`, and the revelation that Sera's client
+the player's understanding of `w`, and the revelation that Alis's client
 deliberately sent her to a place that seems to know her.
 
 ## Level Two: The Saltbreak Causeway
@@ -227,11 +227,11 @@ piers, cross-ties, and bridge undersides read as one load-bearing structure.
 Repeated pointed frames and restrained, weathered brass lead the eye toward
 the Outer Beacon. Keep lantern light localized and warm, not scattered as
 bright yellow highlights. Slice spans should read clearly as ghost decks
-before Sera commits to a jump. The broad tide isle is a quiet checkpoint; the
+before Alis commits to a jump. The broad tide isle is a quiet checkpoint; the
 optional chart belongs on a raised side plinth, not in the mandatory route.
 
 The Fourfold Helix is a single causeway whose visible deck corkscrews in
-position and elevation as Sera changes `w`. Repeated pointed frames and
+position and elevation as Alis changes `w`. Repeated pointed frames and
 slice-specific pier pairs make the shifting path read as connected
 architecture rather than floating platforms. Each jump asks the player to
 predict the next cross-section and shift while airborne. The tide isle keeps
@@ -256,10 +256,10 @@ mounting plates on the piers; avoid isolated blue squares in the arch opening,
 which can read as floating platforms or pickups.
 
 The beacon is the chapter's visual anchor and narrative handoff. Its light
-resolves only when Sera reaches the high slice, echoing the game's theme that
+resolves only when Alis reaches the high slice, echoing the game's theme that
 the world is revealed locally rather than all at once.
 
-Sera should read at a glance as a person equipped for a cold, wet break-in:
+Alis should read at a glance as a person equipped for a cold, wet break-in:
 layered stormcoat, high collar and hood, fitted gloves, reinforced boots,
 cross-body instrument harness, and a distinct wrist-mounted Seamfinder.
 Articulated limbs and a restrained walking gait keep her silhouette human
@@ -285,31 +285,31 @@ Seamfinder's local cross-section information essential, not decorative.
 
 ### The thief
 
-**Sera Vey** is a jewel thief with the rare ability to step along the fourth
+**Alis Coxwell** is a jewel thief with the rare ability to step along the fourth
 spatial direction. She calls the sensation *the sideways*. It is not
-teleportation: Sera changes which three-dimensional slice she occupies, and
+teleportation: Alis changes which three-dimensional slice she occupies, and
 the world changes around her. Most people, guards, locks, and machines are
-constrained to three dimensions. To them, a wall is simply continuous; Sera
+constrained to three dimensions. To them, a wall is simply continuous; Alis
 can discover the slice where it ends.
 
 Her **Seamfinder** is a salvaged brass-and-glass instrument built into her
 glove and visor. It does not give her the power. It translates that power into
 a usable navigation display: current slice, nearby off-slice silhouettes,
 and warnings when a shift would place her inside solid geometry. Its limits
-matter—Sera can read the local seam, not see every route through the whole
+matter—Alis can read the local seam, not see every route through the whole
 Keep.
 
 ### The job
 
 The first chapter takes place in **Vesperglass Keep**, a fortified reliquary
 built around a bell that has never been heard ringing. A masked client hires
-Sera to steal the **Folded Heart**, an amber relic locked inside the doorless
+Alis to steal the **Folded Heart**, an amber relic locked inside the doorless
 vault. The client claims it is only a jewel. The Keep's two **resonance seals**
 open the vault's ward, and each occupies a different slice. Every door of the
 Keep is barred to anyone who walks in three dimensions, which is why the client
-needs Sera, and why she comes in from the clerestory roof (spec 012).
+needs Alis, and why she comes in from the clerestory roof (spec 012).
 
-Sera's route teaches the player to use the Seamfinder rather than fight:
+Alis's route teaches the player to use the Seamfinder rather than fight:
 
 1. **The Salt Gallery:** The opening title briefing establishes the controls;
    a required, safe phase partition teaches ghost-to-solid slice shifting.
@@ -322,7 +322,7 @@ Sera's route teaches the player to use the Seamfinder rather than fight:
    glass sphere to recover the second seal. Its apparent size is a slice, not
    a growing or shrinking physical object.
 4. **The Unwritten Exit:** Bring the seals and Heart to the extraction fold.
-   As Sera escapes, the Heart sounds a fourth note through the Seamfinder and
+   As Alis escapes, the Heart sounds a fourth note through the Seamfinder and
    reveals a passage missing from the Keep's official plans.
 
 There are no combat encounters in this first chapter. The Keep is the
@@ -333,13 +333,13 @@ who assume every intruder is three-dimensional.
 
 The client has been collecting artifacts that all contain the same four-note
 resonance. The Keep's archives suggest the Folded Heart is not a key but a
-piece of a structure that has been deliberately divided across slices. Sera's
+piece of a structure that has been deliberately divided across slices. Alis's
 power may be connected to that division, but the client knows more about her
 than they admit. The prologue's final note exposes the Unwritten Ward; Level
-One establishes that the district is active and somehow recognizes Sera.
+One establishes that the district is active and somehow recognizes Alis.
 
 Later chapters can follow the trail from the Keep into places that were never
 built to be seen in one slice. The long-term choice is not simply who owns the
-Heart: Sera must decide whether to reunite the divided structure, leave it
+Heart: Alis must decide whether to reunite the divided structure, leave it
 safely broken, or use the hidden routes for herself. This is a working story
 direction, not fixed canon.

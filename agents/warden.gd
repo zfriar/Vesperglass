@@ -2,7 +2,7 @@ class_name Warden
 extends Node3D
 ## The Lamplighter: the Keep's night warden (specs/010-sellable-prologue.md, PRO-5).
 ##
-## Its lantern is tuned to one band of w. It sees Sera only when she is in its
+## Its lantern is tuned to one band of w. It sees Alis only when she is in its
 ## cone, in line of sight, AND inside that band. It never knows where she is:
 ## it keeps a ParticleBelief over (x, z, w), feeds it what it sees, fails to
 ## see, hears and fails to hear, plans with PatrolPlanner over the rooms it
@@ -68,24 +68,24 @@ func exclude_from_sight(rid: RID) -> void:
 	_space_exclude.append(rid)
 
 
-## One physics step. Returns true on the step it catches Sera.
-func tick(delta: float, sera: Vector3, sera_w: float, shifting: bool) -> bool:
+## One physics step. Returns true on the step it catches Alis.
+func tick(delta: float, alis: Vector3, alis_w: float, shifting: bool) -> bool:
 	if not active:
 		return false
-	var seen := _can_see(sera, sera_w)
-	_update_suspicion(delta, seen, sera, sera_w)
+	var seen := _can_see(alis, alis_w)
+	_update_suspicion(delta, seen, alis, alis_w)
 	_belief_clock += delta
 	if _belief_clock >= BELIEF_PERIOD:
-		_update_belief(_belief_clock, seen, sera, sera_w, shifting)
+		_update_belief(_belief_clock, seen, alis, alis_w, shifting)
 		_belief_clock = 0.0
 	_plan_clock += delta
 	if _plan_clock >= PLAN_PERIOD or path.is_empty():
 		_plan()
 		_plan_clock = 0.0
-	_retune(delta, seen, sera_w)
-	_move(delta, sera)
-	_update_look(sera_w)
-	if mode == "found" and seen and Vector2(sera.x - position.x, sera.z - position.z).length() < CATCH_DISTANCE:
+	_retune(delta, seen, alis_w)
+	_move(delta, alis)
+	_update_look(alis_w)
+	if mode == "found" and seen and Vector2(alis.x - position.x, alis.z - position.z).length() < CATCH_DISTANCE:
 		caught.emit()
 		return true
 	return false
@@ -110,25 +110,25 @@ func _eye() -> Vector3:
 	return position + Vector3(0, 1.6, 0)
 
 
-func _can_see(sera: Vector3, sera_w: float) -> bool:
-	if not in_band(sera_w):
+func _can_see(alis: Vector3, alis_w: float) -> bool:
+	if not in_band(alis_w):
 		return false
-	var offset := Vector2(sera.x - position.x, sera.z - position.z)
+	var offset := Vector2(alis.x - position.x, alis.z - position.z)
 	if offset.length() > SIGHT_REACH:
 		return false
 	if offset.length() > 0.6 and offset.normalized().dot(facing) < cos(SIGHT_HALF_ANGLE):
 		return false
 	if not is_inside_tree():
 		return true
-	var query := PhysicsRayQueryParameters3D.create(_eye(), sera + Vector3(0, 1.0, 0))
+	var query := PhysicsRayQueryParameters3D.create(_eye(), alis + Vector3(0, 1.0, 0))
 	query.exclude = _space_exclude
 	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 
-func _update_suspicion(delta: float, seen: bool, sera: Vector3, sera_w: float) -> void:
+func _update_suspicion(delta: float, seen: bool, alis: Vector3, alis_w: float) -> void:
 	if seen:
 		suspicion = minf(1.0, suspicion + delta / SUSPICION_RISE)
-		last_seen = Vector3(sera.x, sera.z, sera_w)
+		last_seen = Vector3(alis.x, alis.z, alis_w)
 		lost_timer = 0.0
 	else:
 		suspicion = maxf(0.0, suspicion - delta / SUSPICION_FALL)
@@ -143,17 +143,17 @@ func _update_suspicion(delta: float, seen: bool, sera: Vector3, sera_w: float) -
 		_set_mode("searching")
 
 
-func _update_belief(dt: float, seen: bool, sera: Vector3, sera_w: float, shifting: bool) -> void:
+func _update_belief(dt: float, seen: bool, alis: Vector3, alis_w: float, shifting: bool) -> void:
 	belief.predict(dt)
 	var here := Vector2(position.x, position.z)
 	if seen:
-		belief.observe_seen(Vector2(sera.x, sera.z), sera_w)
+		belief.observe_seen(Vector2(alis.x, alis.z), alis_w)
 	else:
 		belief.observe_unseen_cone(here, facing, SIGHT_HALF_ANGLE, SIGHT_REACH, lantern_w, LANTERN_BAND)
 	var radius := HEARING_RADIUS_SHIFTING if shifting else HEARING_RADIUS
-	var distance := Vector2(sera.x, sera.z).distance_to(here)
+	var distance := Vector2(alis.x, alis.z).distance_to(here)
 	var heard := distance < radius
-	belief.observe_hum(here, heard, distance + rng.randfn(0.0, 1.0), sera_w + rng.randfn(0.0, 0.5), radius)
+	belief.observe_hum(here, heard, distance + rng.randfn(0.0, 1.0), alis_w + rng.randfn(0.0, 0.5), radius)
 	belief.normalize()
 	if belief.effective_sample_size() < PARTICLES * 0.5:
 		belief.resample()
@@ -175,7 +175,7 @@ func _plan() -> void:
 		var door: Vector3 = doors.get("%s|%s" % [room, next], rooms[next]["anchor"])
 		path = [door, rooms[next]["anchor"]]
 		return
-	# Stay and hunt: walk to where the belief says Sera is in this room.
+	# Stay and hunt: walk to where the belief says Alis is in this room.
 	var guess := belief.mean(room)
 	var target: Vector3 = rooms[room]["anchor"]
 	if guess.x > -1.0:
@@ -187,15 +187,15 @@ func _plan() -> void:
 	path = [_clamp_to_rooms(target)]
 
 
-func _retune(delta: float, seen: bool, sera_w: float) -> void:
-	var goal := sera_w if seen else belief.mean(room if mode == "patrol" else "").z
+func _retune(delta: float, seen: bool, alis_w: float) -> void:
+	var goal := alis_w if seen else belief.mean(room if mode == "patrol" else "").z
 	if goal < 0.0:
 		return
 	var rate := RETUNE_RATE_SEEN if seen else RETUNE_RATE
 	lantern_w = move_toward(lantern_w, goal, rate * delta)
 
 
-func _move(delta: float, sera: Vector3) -> void:
+func _move(delta: float, alis: Vector3) -> void:
 	var speed := CHASE_SPEED if mode == "found" else PATROL_SPEED
 	var target: Vector3
 	if mode == "found" and last_seen != Vector3.INF:
@@ -336,16 +336,16 @@ func _build_body() -> void:
 	add_child(_sight)
 
 
-## In Sera's slice the warden is solid and its lantern shines; out of it the
+## In Alis's slice the warden is solid and its lantern shines; out of it the
 ## warden is a ghost in teal glass, like any other structure in another slice.
-func _update_look(sera_w: float) -> void:
+func _update_look(alis_w: float) -> void:
 	if _robe == null:
 		return
 	var colour: Color = {"patrol": Color("#d9c99f"), "searching": Color("#e0b070"), "found": Color("#c4485e")}[mode]
 	_flame.albedo_color = colour
 	_lantern_light.light_color = colour
 	_sight.light_color = colour
-	var solid := in_band(sera_w)
+	var solid := in_band(alis_w)
 	_robe.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED if solid else BaseMaterial3D.TRANSPARENCY_ALPHA
 	_robe.albedo_color = Color("#1b2430") if solid else Color(0.31, 0.72, 0.71, 0.28)
 	_sight.visible = solid

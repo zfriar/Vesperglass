@@ -149,7 +149,7 @@ public:
         }
     }
 
-    // Heard: reweight by noisy distance and w. Not heard: Sera is not within radius.
+    // Heard: reweight by noisy distance and w. Not heard: Alis is not within radius.
     void observeHum(double ox, double oz, bool heard, double distanceHeard, double wHeard,
                     double radius, double sigmaDistance = 1.5, double sigmaW = 0.7) {
         for (Particle& p : particles) {

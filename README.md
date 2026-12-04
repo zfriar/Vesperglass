@@ -3,7 +3,7 @@
 [![ci](https://github.com/zfriar/Vesperglass/actions/workflows/ci.yml/badge.svg)](https://github.com/zfriar/Vesperglass/actions/workflows/ci.yml)
 [![docs](https://github.com/zfriar/Vesperglass/actions/workflows/docs.yml/badge.svg)](https://zfriar.github.io/Vesperglass/)
 
-**A first-person heist through the fourth dimension.** Sera Vey is a jewel
+**A first-person heist through the fourth dimension.** Alis Coxwell is a jewel
 thief who can step sideways out of the world. Walls that stop everyone else are
 only walls in *this* slice of space; shift along `w` and the Keep rearranges
 itself around her.
@@ -89,7 +89,7 @@ warden is a real partially observing agent:
 
 - **Slices, rotations and hyperspheres:** 4D vectors, rotations in six planes,
   and what a tesseract or hypersphere looks like one slice at a time.
-- **The Lamplighter:** a particle-filter belief over Sera's `(x, z, w)` and
+- **The Lamplighter:** a particle-filter belief over Alis's `(x, z, w)` and
   value iteration over the room graph.
 
 Each idea is taught in a C++ learning track of nine Catch2 lessons

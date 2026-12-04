@@ -313,7 +313,7 @@ static void render(const World& world, bool useColor) {
     std::printf("Relics %d/%d | x=%.1f y=%.1f z=%.1f  w=%.1f (your slice)\n",
                 world.collected, static_cast<int>(world.gems.size()),
                 playerCenter.x, player.box.min.y, playerCenter.z, playerCenter.w);
-    std::printf("Legend: P Sera  # saltstone  . off-slice  * relic  | column  ^ arch  : glass  O ring  ! banner\n\n");
+    std::printf("Legend: P Alis  # saltstone  . off-slice  * relic  | column  ^ arch  : glass  O ring  ! banner\n\n");
 }
 
 static void flushEvents(World& world) {

@@ -118,7 +118,7 @@ func _build_screen() -> void:
 	var premise := Label.new()
 	premise.name = "HeistPremise"
 	premise.text = (
-		"Every map has an edge. Sera Vey can step beyond it. Steal the Folded Heart "
+		"Every map has an edge. Alis Coxwell can step beyond it. Steal the Folded Heart "
 		+ "from a fortress whose walls change with the slice."
 	)
 	premise.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

@@ -854,7 +854,7 @@ func _build_foundations() -> void:
 			Vector3(r.size.x + 1.6, 4.0, r.size.y + 1.6), rock)
 
 
-## The first thing Sera sees from the roof: the Fourfold Rose in the loft's west
+## The first thing Alis sees from the roof: the Fourfold Rose in the loft's west
 ## face, lit from within, between two crimson seam banners.
 func _dress_loft_west_face(loft: Dictionary) -> void:
 	var r := _rect(loft)
@@ -968,11 +968,11 @@ func _multimesh(label: String, mesh: Mesh, material: Material, xforms: Array,
 	main.add_child(node)
 
 
-# --- the roof: where Sera arrives ----------------------------------------------
+# --- the roof: where Alis arrives ----------------------------------------------
 
 ## The clerestory roof walk. Its north side is the gallery's clerestory: jewel
 ## lancets lit from below. One pane is tidal glass that exists only in the slice
-## Sera arrives in; shifting out of it is how she gets into the Keep.
+## Alis arrives in; shifting out of it is how she gets into the Keep.
 const HATCH_CENTRE := Vector3(3.7, 10.35, -5.78)
 const HATCH_W := Vector2(0.0, 1.3)
 
@@ -1024,7 +1024,7 @@ func _dress_roof(room: Dictionary) -> void:
 		main._add_visual_box(dress, Vector3(end_x, y + 0.5, r.get_center().y), Vector3(0.5, 1.0, r.size.y), stone)
 		_wall_collider("Roof end parapet", Vector3(end_x, y + 1.5, r.get_center().y), Vector3(0.5, 3.0, r.size.y))
 		_pinnacle(dress, Vector3(end_x, y + 1.0, parapet_z), 0.7, 3.0, stone)
-	# A brass lantern hook where Sera's line came down.
+	# A brass lantern hook where Alis's line came down.
 	main._add_visual_box(dress, Vector3(r.position.x + 0.5, y + 0.05, r.get_center().y), Vector3(0.5, 0.1, 0.5), brass)
 	var lantern := OmniLight3D.new()
 	lantern.name = "Roof lantern"
@@ -1037,7 +1037,7 @@ func _dress_roof(room: Dictionary) -> void:
 	_dress_entrance(dress, r, y, parapet_z, merlons)
 
 
-# --- the entrance (STO-4): how Sera got here, and why not by a door ---------------
+# --- the entrance (STO-4): how Alis got here, and why not by a door ---------------
 
 ## Only the skiff carries this group: its halo is a billboard, which merging into
 ## the roof dressing would break. Everything else merges with the roof.
@@ -1045,11 +1045,11 @@ const ENTRANCE_GROUP := &"entrance_story"
 const MERLON_WIDTH := 0.55
 # The crenel the client's line goes over (a gap between merlons, checked by test).
 const LINE_CRENEL := Vector3(2.0, 10.0, -9.45)
-# Straight out to sea from the start, through the crenel in front of her: Sera's
+# Straight out to sea from the start, through the crenel in front of her: Alis's
 # eye is 0.6 m above the sill, so the parapet hides the sea for the first ~43 m.
 const SKIFF_AT := Vector3(3.5, -13.45, -98.0)
 const SKIFF_LAMP_HEIGHT := 2.6
-# The roof stair's door, at the walk's west end beside where Sera starts (the
+# The roof stair's door, at the walk's west end beside where Alis starts (the
 # east end would hide the Bell and the Rose from the roof).
 const STAIR_DOOR_AT := Vector3(0.2, 9.0, -8.6)
 

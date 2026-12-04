@@ -58,7 +58,7 @@ matches the mood board and its feel, detail first, desktop only. After the
 relief PR, though, the story and level-design pass comes first (spec 012).
 
 0. **Story and level pass** (spec 012, in progress). Done: the radio follows
-   the hub (STO-1..3). The opening says why it is Sera, the beats fire by room
+   the hub (STO-1..3). The opening says why it is Alis, the beats fire by room
    in the hub's order, and the way out follows the Orrery. The entrance is
    shown (STO-4): the client's line, the skiff offshore, the barred stair door.
    Tightening is measured (LD-9): the bot plays the hub in 55 s with no gap
@@ -126,7 +126,7 @@ relief PR, though, the story and level-design pass comes first (spec 012).
 ## Decisions needed
 
 0. **The entrance** (spec 012, built as STO-4): the Keep is barred to anyone
-   who walks in three dimensions, so the client's skiff and line put Sera on
+   who walks in three dimensions, so the client's skiff and line put Alis on
    the clerestory roof, and the tide-glass pane is her way in. She shifts and
    falls into the gallery. The line, the skiff and the barred stair door are
    in `_dress_entrance` (`levels/hub_builder.gd`): veto or change it there.
@@ -169,7 +169,7 @@ jump; the Lamplighter wakes at the first seal; the Prologue is a compact hub.
     - the tide engine has no south merlons where nothing stands beyond it.
     Nothing tests the exterior MultiMeshes; fix with the roofs pass.
 - **Fall restart in the hub** (found reviewing PR #18): `_reset_demo` puts
-  Sera on the gallery floor, not the roof, and keeps `story_seen` and the
+  Alis on the gallery floor, not the roof, and keeps `story_seen` and the
   opened wards while the seals and the Heart reset. A fall from the roof before
   the first shift skips the entrance, and the seals' and Heart's beats do not
   replay; a retaken Heart gives no direction, as its ward is already open.

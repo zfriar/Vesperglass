@@ -1,6 +1,6 @@
 # 000 Vision: a full, immersive game in four dimensions
 
-North star: **you are Sera Vey, and the fourth dimension is a place you
+North star: **you are Alis Coxwell, and the fourth dimension is a place you
 live in, not a mechanic you operate.** Every system (space, light, sound, story,
 interface) speaks `w`. The player should leave able to *think* in slices.
 
@@ -37,7 +37,7 @@ playable. Exit criteria are measurable where possible.
 | M2 Arrival | The first three minutes bring the player into the Keep and into `w`. | No on-screen text block over 2 lines before the first player-made shift; the full control list is shown on demand (H / first use), not permanently; first shift happens within 60 s in a scripted run; playtest: new player shifts unprompted. |
 | M3 4D-native feel | `w` is perceptible without the gauge. | Hum pitch, ghost glow, wrist lens tint and fog tint all vary with `w` (tested); each chapter introduces one named 4D idea and reuses an earlier one; playtest: player predicts what a shift changes before doing it. |
 | M4 Whole game | One continuous heist. | Title -> Prologue -> L1 -> L2 -> L3 -> ending, with continue/save, options (volume, brightness, sensitivity), and a written ending beat. |
-| M5 Adversaries and deep puzzles | People to avoid who reason in 4D, and puzzles with real depth. | Wardens are partially-observing agents: they cannot see `w` directly and keep a belief over Sera's slice (particle filter over (x, z, w), updated from sight lines and the seam hum's audible pitch); patrols are planned (value iteration or MCTS over the slice graph) and can be tuned with RL against the traversal bot. Puzzles use non-commuting plane rotations (the Orrery as an SO(4) alignment puzzle), hypersphere and tesseract cross-sections, and projection shadows. Property tests prove the maths (rotations orthonormal, Bellman backups contract, belief stays a distribution). |
+| M5 Adversaries and deep puzzles | People to avoid who reason in 4D, and puzzles with real depth. | Wardens are partially-observing agents: they cannot see `w` directly and keep a belief over Alis's slice (particle filter over (x, z, w), updated from sight lines and the seam hum's audible pitch); patrols are planned (value iteration or MCTS over the slice graph) and can be tuned with RL against the traversal bot. Puzzles use non-commuting plane rotations (the Orrery as an SO(4) alignment puzzle), hypersphere and tesseract cross-sections, and projection shadows. Property tests prove the maths (rotations orthonormal, Bellman backups contract, belief stays a distribution). |
 | M6 Polish | Finished feel. | 60 fps on the reference iGPU, accessibility pass (subtitle size, colour-blind-safe slice cues), audio mix sign-off. |
 
 ## The feedback loop
