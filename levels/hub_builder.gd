@@ -235,6 +235,8 @@ func _build_walls(name: String, room: Dictionary) -> void:
 			_solid("%s %s wall" % [name, side], centre, size, main.KEEP_STONE_COLOR, main.saltstone_texture)
 
 
+# Rooms share a wall only where their walls overlap at least this high.
+const MIN_SHARED_HEIGHT := 2.0
 const OPPOSITE := {"north": "south", "south": "north", "east": "west", "west": "east"}
 
 
@@ -267,8 +269,11 @@ func _shared_side(name: String, side: String) -> Dictionary:
 		var o_base := _floor_y(o)
 		var o_top: float = o_base + o.get("walls", 5.0)
 		var overlap := minf(span.y, o_span.y) - maxf(span.x, o_span.x)
+		# They must stand side by side, not one above the other: the loft over the
+		# hall meets the gallery's wall top by 0.5 m, and sharing there once
+		# dropped the loft's doorless wall to the floor across the gallery door.
 		if gap < -0.001 or gap >= WALL_THICKNESS or overlap < 0.5 \
-				or minf(top, o_top) <= maxf(base, o_base):
+				or minf(top, o_top) - maxf(base, o_base) < MIN_SHARED_HEIGHT:
 			continue
 		var mine := span.x <= o_span.x + 0.01 and span.y >= o_span.y - 0.01
 		var theirs := o_span.x <= span.x + 0.01 and o_span.y >= span.y - 0.01
@@ -366,17 +371,17 @@ func build_relief() -> void:
 				face["at"] += face["inward"] * (WALL_THICKNESS - shared["gap"])
 			face["brass"] = room.get("plinth_brass", false)
 			var run := _dress_face(name, side, face, dressing, box, trim)
-			if not run.is_empty():
+			if run.has("brass"):
 				bands.append_array(run["brass"])
 				run.erase("brass")
-				runs.append(run)
+			runs.append(run)
 		_multimesh("%s plinth brass" % name, box, brass, bands, "hub_relief")
 	main.hub_wall_runs = runs
 
 
 ## Relief for one wall face. Returns {room, side, free, pilasters, xforms (the
-## instance transforms its MultiMesh was given), brass}, or {} for a face that a
-## doorway fills.
+## instance transforms its MultiMesh was given), brass}, or {room, side,
+## doorway: true} for a face that one doorway fills.
 func _dress_face(name: String, side: String, face: Dictionary, dressing: Array,
 		box: Mesh, trim: Material) -> Dictionary:
 	var span: Vector2 = face["span"]
@@ -391,7 +396,7 @@ func _dress_face(name: String, side: String, face: Dictionary, dressing: Array,
 	openings.sort_custom(func(p, q): return p.x < q.x)
 	if openings.size() == 1 and is_equal_approx(openings[0].x, span.x) \
 			and is_equal_approx(openings[0].y, span.y):
-		return {}
+		return {"room": name, "side": side, "doorway": true}
 	# Obstacles in face terms: Rect2(along, y) of each box in front of the face.
 	var obstacles: Array[Rect2] = []
 	for aabb: AABB in dressing:

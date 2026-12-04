@@ -39,8 +39,12 @@ before it runs:
   space themselves round it;
 - shorter things (a balcony slab, a stair) cut through the bands and pilasters.
 
-Rooms whose walls touch share one wall, owned by the room whose side spans the
-other's. Each face is its own MultiMesh, so it gathers only the lights whose
+Rooms side by side (closer than a wall's thickness, with at least 2 m of wall
+height in common) share one wall, owned by the room whose side spans the
+other's. The other room's face moves out to that wall's far side, by up to 0.6
+m, so keep dressing on a shared side clear of its first 0.6 m. A room stacked
+over another (the loft over the hall) never shares with its neighbour's wall
+top. `_test_hub_doorways_open` casts a ray through every doorway. Each face is its own MultiMesh, so it gathers only the lights whose
 range reaches it. The traversal test checks each face's free runs and
 pilasters (`main.hub_wall_runs`).
 

@@ -48,8 +48,8 @@ Merged so far:
   glowing as if they were slice feedback; with only phase and vault colours
   glowing now (REN-6), both renderers draw the same frame.
 - wall relief in dressed limestone on every built hub wall (ATM-13, partial).
-  No bare run is over 6 m, it works round existing dressing, and touching rooms
-  now share one wall.
+  No bare run is over 6 m, it works round existing dressing, and rooms side by
+  side now share one wall (a doorway test guards every door).
 
 ATM-1, 3 and 4 are partial: they need key lights and roofs, not grading.
 

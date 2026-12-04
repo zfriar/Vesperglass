@@ -40,6 +40,8 @@ A night heist through one connected building, about ten minutes.
   clerestory with one pane of teal tide-glass. Nobody tells you how to get in.
 - **Learn `w` by doing.** The gallery's partition opens in one slice only; its
   stairs exist in others.
+
+![The Chart Hall under the Bell: the Chart of Four Waters, jewel glass, and dressed-stone pilasters and cornices](docs/images/hall.jpg)
 - **The Orrery Wing.** A rotating tesseract, slanted spans that slide as you
   shift, a tide stone that drifts through `w`, and five records of the
   surveyors who built the Keep.
