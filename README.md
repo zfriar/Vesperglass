@@ -10,12 +10,13 @@ itself around her.
 
 ![Vesperglass Keep above the black tide](docs/images/title.jpg)
 
-**[Play the latest build in your browser](https://zfriar.github.io/Vesperglass/play/)**
-(desktop, WebGL 2) · [Docs site](https://zfriar.github.io/Vesperglass/) ·
-[Devlog](docs/devlog/README.md)
+**Desktop only:** clone it and run `make godot` (Godot 4.7.2).
 
-> **Work in progress.** This is an in-development game, not a release. The
-> browser build is rebuilt from `main` on every merge, so it changes often.
+[Docs site](https://zfriar.github.io/Vesperglass/) · [Devlog](docs/devlog/README.md)
+
+> **Work in progress.** This is an in-development game, not a release, and
+> `main` changes often. It is built for detail on the desktop; there is no
+> browser build ([ADR 0015](docs/adr/0015-desktop-only.md)).
 
 ## The idea
 
@@ -118,9 +119,8 @@ team:
 ## Contributing
 
 Contributions are welcome in any role: playtesting notes, level ideas, art
-direction, music, code. The most useful thing right now is to
-[play the browser build](https://zfriar.github.io/Vesperglass/play/) and open an
-issue saying where you got stuck, lost or bored.
+direction, music, code. The most useful thing right now is to play it
+(`make godot`) and open an issue saying where you got stuck, lost or bored.
 
 For code, read [CONTRIBUTING.md](CONTRIBUTING.md). In short:
 
@@ -128,7 +128,7 @@ For code, read [CONTRIBUTING.md](CONTRIBUTING.md). In short:
 make hooks   # once: leak scan and affected checks on commit, full CI on push
 make test    # Godot import, scene boots, unit, property, smoke, traversal bots
 make ci      # everything CI runs
-make help    # every other target (art, shots, profile, web, docs, prototype)
+make help    # every other target (art, shots, profile, docs, prototype)
 ```
 
 Work happens on feature branches that are squash-merged into `main`.

@@ -2,7 +2,7 @@
 
 <!-- What happened, and what should have happened. Link the issue if there is one. -->
 
-**Seen in:** <!-- browser build / `make godot` / a test, and where in the Keep -->
+**Seen in:** <!-- `make godot` / a test, and where in the Keep -->
 
 ## Cause
 
