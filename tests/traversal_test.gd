@@ -36,6 +36,7 @@ func _run() -> void:
 	await _test_hub_wards_hold_until_their_gates()
 	await _test_hub_wall_relief()
 	await _test_hub_doorways_open()
+	await _test_hub_walls_stay_out_of_rooms()
 	await _test_warden_sees_only_its_slice()
 	# The audio thread frees stopped playbacks on its own real-time mix cycle;
 	# fixed-fps frames run faster than that, so give it wall-clock time to drain.
@@ -628,31 +629,63 @@ func _test_hub_critical_path() -> void:
 	_check(overlap_violations == 0, "TRV-6 violations on the hub path: %d" % overlap_violations)
 
 
-## Every doorway in the room graph stays open: rays through it, at head height
-## above the floor at each end, meet no wall. (Sharing walls once sealed the gallery
-## door with the loft's wall, and the critical path never walks that link.)
+## Every doorway in the room graph stays open across its whole opening: rays
+## through the wall, 1 m each side, at its centre and near both jambs, at head
+## height above the floor at each end and just under its head, meet no wall.
+## (Sharing walls once sealed the gallery door with the loft's wall, and the
+## critical path never walks that link.)
 func _test_hub_doorways_open() -> void:
 	await _load_prologue()
 	await physics_frame
 	var space: PhysicsDirectSpaceState3D = demo.player.get_world_3d().direct_space_state
-	_check(demo.hub_door_points.size() >= 10, "LD-7: doorways are published")
-	for key: String in demo.hub_door_points:
-		var floors: Vector2 = demo.hub_door_floors[key]
-		# Head height above each floor: a doorway between floors (the tide-engine
-		# stairs) must be open at both ends.
-		for y: float in [floors.x + 1.2, floors.y + 1.2]:
-			var point: Vector3 = demo.hub_door_points[key]
-			point.y = y
-			# The doorway's axis is not published, so try both: a cross with a 1 m
-			# arm through the wall and a 0.3 m arm along it. Hits from inside count,
-			# so a wall standing in the doorway fails both.
-			var open := false
-			for reach: Vector3 in [Vector3(1.0, 0.0, 0.3), Vector3(0.3, 0.0, 1.0)]:
-				var blocked := false
-				for axis: Vector3 in [Vector3(reach.x, 0.0, 0.0), Vector3(0.0, 0.0, reach.z)]:
-					blocked = blocked or _wall_between(space, point - axis, point + axis)
-				open = open or not blocked
-			_check(open, "LD-7: the %s doorway is open at y %.1f" % [key, y])
+	_check(demo.hub_door_frames.size() >= 10, "LD-7: doorways are published")
+	for key: String in demo.hub_door_frames:
+		var frame: Dictionary = demo.hub_door_frames[key]
+		var floors: Vector2 = frame["floors"]
+		var east_west: bool = frame["east_west"]
+		var through := Vector3.RIGHT if east_west else Vector3.BACK
+		var along := Vector3.BACK if east_west else Vector3.RIGHT
+		var side: float = frame["width"] * 0.5 - 0.15
+		var heights: Array[float] = [floors.x + 1.2, floors.y + 1.2, frame["head"] - 0.15]
+		for y: float in heights:
+			for offset: float in [-side, 0.0, side]:
+				var point: Vector3 = frame["centre"] + along * offset
+				point.y = y
+				_check(not _wall_between(space, point - through, point + through),
+					"LD-7: the %s doorway is open at y %.1f, %.2f m from its middle" % [key, y, offset])
+
+
+## No wall stands inside a room, except a neighbour's shared wall along the
+## side it serves (main.hub_shared_sides), at most WALL_THICKNESS deep.
+func _test_hub_walls_stay_out_of_rooms() -> void:
+	await _load_prologue()
+	var depth := HubBuilder.WALL_THICKNESS + 0.01
+	for node in demo.get_tree().get_nodes_in_group(HubBuilder.WALL_GROUP):
+		var wall: AABB = (node as SliceBlock).spatial_bounds
+		for name: String in PrologueHub.ROOMS:
+			var room: Dictionary = PrologueHub.ROOMS[name]
+			if room.get("built_by", "") == "existing" or room.get("mezzanine", false):
+				continue
+			var centre: Vector3 = room["centre"]
+			var size: Vector2 = room["size"]
+			var rect := Rect2(centre.x - size.x * 0.5, centre.z - size.y * 0.5, size.x, size.y)
+			var floor_y: float = centre.y
+			var top: float = floor_y + room.get("walls", 5.0)
+			var flat := Rect2(wall.position.x, wall.position.z, wall.size.x, wall.size.z)
+			var inside := rect.intersection(flat)
+			if inside.size.x < 0.01 or inside.size.y < 0.01 \
+					or minf(wall.end.y, top) - maxf(wall.position.y, floor_y) < 0.01:
+				continue
+			var allowed := false
+			for side: String in ["north", "south", "east", "west"]:
+				if not "%s %s" % [name, side] in demo.hub_shared_sides:
+					continue
+				match side:
+					"north": allowed = allowed or inside.position.y >= rect.end.y - depth
+					"south": allowed = allowed or inside.end.y <= rect.position.y + depth
+					"east": allowed = allowed or inside.position.x >= rect.end.x - depth
+					"west": allowed = allowed or inside.end.x <= rect.position.x + depth
+			_check(allowed, "LD-7: %s stands inside the %s at %s" % [node.name, name, inside])
 
 
 func _wall_between(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> bool:

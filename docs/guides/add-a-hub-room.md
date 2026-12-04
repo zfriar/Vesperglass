@@ -44,13 +44,18 @@ height in common) share one wall, owned by the room whose side spans the
 other's. Where the rooms overlap, it rises to the taller room's top and drops
 to the lower floor; elsewhere it keeps its own room's height. The other room's
 face moves out to that wall's far side, by up to 0.6 m, so keep dressing on a
-shared side clear of its first 0.6 m. A room stacked over another (the loft
-over the hall) never shares with its neighbour's wall top.
+shared side clear of its first 0.6 m. Its east and west walls, which reach
+past its corners, stop at the shared wall's face instead of standing in the
+neighbour. A room stacked over another (the loft over the hall) never shares
+with its neighbour's wall top.
 
 Hub walls are in the `hub_wall` group (`HubBuilder.WALL_GROUP`), because
-repeated sibling names get renamed. Two traversal tests guard them:
-- `_test_hub_doorways_open` casts rays through every published doorway at head
-  height above the floor at each end;
+repeated sibling names get renamed. Three traversal tests guard them:
+- `_test_hub_doorways_open` casts rays through every published doorway
+  (`main.hub_door_frames`), at its middle and near both jambs, at head height
+  above the floor at each end and just under its head;
+- `_test_hub_walls_stay_out_of_rooms` fails if any wall stands inside a room,
+  except a neighbour's shared wall along the side it serves;
 - `_test_hub_wall_relief` checks that each face lies on its wall's surface and
   that its pieces back onto it.
 

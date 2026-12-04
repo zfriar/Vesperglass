@@ -208,10 +208,24 @@ func _build_walls(name: String, room: Dictionary) -> void:
 		var overlap := Vector2.ZERO
 		if not shared.is_empty():
 			if not shared["owner"]:
+				main.hub_shared_sides.append("%s %s" % [name, side])
 				continue
 			both = Vector2(minf(own.x, shared["base"]), maxf(own.y, shared["top"]))
 			overlap = shared["span"]
 		var info: Dictionary = sides[side]
+		if not info["x_axis"]:
+			# East and west walls reach past the corners to meet the north and south
+			# walls. Where the neighbour's wall serves that end, stop at its face.
+			for end: String in ["south", "north"]:
+				var other := _shared_side(name, end)
+				if not other.is_empty() and not other["owner"]:
+					var trim: float = WALL_THICKNESS - other["gap"]
+					var reach: Vector2 = info["along"]
+					if end == "north":
+						reach.y -= trim
+					else:
+						reach.x += trim
+					info["along"] = reach
 		var openings: Array = room_doors.get(side, [])
 		openings.sort_custom(func(p, q): return p.x < q.x)
 		var cursor: float = info["along"].x
@@ -229,7 +243,7 @@ func _build_walls(name: String, room: Dictionary) -> void:
 			var along: Vector2 = entry[0]
 			var cuts: Array[float] = [along.x, along.y]
 			for at: float in [overlap.x, overlap.y]:
-				if at > along.x and at < along.y:
+				if not shared.is_empty() and at > along.x and at < along.y:
 					cuts.append(at)
 			cuts.sort()
 			for i in range(1, cuts.size()):
@@ -689,10 +703,12 @@ func _publish_doors() -> void:
 			else Vector3(site["along"], site["low"], site["across"])
 		main.hub_door_points["%s|%s" % [site["link"]["from"], site["link"]["to"]]] = point
 		main.hub_door_points["%s|%s" % [site["link"]["to"], site["link"]["from"]]] = point
-		# Floors at both ends: a doorway between floors must be open at both.
-		var floors := Vector2(site["low"], site["top"] - DOOR_HEIGHT)
-		main.hub_door_floors["%s|%s" % [site["link"]["from"], site["link"]["to"]]] = floors
-		main.hub_door_floors["%s|%s" % [site["link"]["to"], site["link"]["from"]]] = floors
+		# The opening, so tests can look through all of it: floors at both ends
+		# (a doorway between floors must be open at both), width and head.
+		var frame := {"centre": point, "east_west": site["east_west"], "width": DOOR_WIDTH,
+			"floors": Vector2(site["low"], site["top"] - DOOR_HEIGHT), "head": site["top"]}
+		main.hub_door_frames["%s|%s" % [site["link"]["from"], site["link"]["to"]]] = frame
+		main.hub_door_frames["%s|%s" % [site["link"]["to"], site["link"]["from"]]] = frame
 
 
 # --- the Gothic exterior ------------------------------------------------------
