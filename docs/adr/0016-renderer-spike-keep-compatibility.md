@@ -26,8 +26,14 @@ subtraction found the grey:
 ### The fix
 Textured blocks now glow only above `FEEDBACK_SATURATION` (0.5), which keeps
 phase teal (0.62) and vault crimson (0.53). Plain blocks are unchanged.
-- The specimen shelf and the Farshore plinth (#6a7cbb, s = 0.43) lose their glow
-  too. They are props, not feedback.
+- The fold bridge's high slice in the corridor fixture (#63b7c8, s = 0.505)
+  also keeps its glow.
+- Some blocks lose their glow:
+  - the specimen shelf and the Farshore plinth (#6a7cbb, s = 0.43), which are
+    props, not feedback;
+  - the calibration and Index phase partitions (#6a5360, s = 0.22), which
+    had only the faint 0.08 lift. Off-slice, their ghost shader still marks
+    them.
 - Under Compatibility the glow was faint but not zero. Removing it darkens slate
   blocks a little: up to a mean of 3.8 levels of 255 per view, p99 13-23, on
   about 10% of the pixels at most. The vault partition is unchanged (p99 8).
@@ -62,7 +68,8 @@ the rule.
 - On the reference iGPU, Compatibility measured 8-14 ms p95 in this run, while
   Forward+ alone went over the 16.7 ms budget in three of four views. PRO-7
   itself stays partial: hot runs still reach 16-18 ms.
-- Option (c) of the spike, SDFGI, is moot here: it costs more than SSIL.
+- Option (c) of the spike, SDFGI, is moot here and was not measured. It is
+  Forward+-only, and Forward+ alone already misses the budget.
   Baked lightmaps (`LightmapGI`) also work under Compatibility, so they are the
   path to deeper shadows and candle bounce on this hardware.
 - Revisit if the minimum spec becomes a discrete GPU: `--rendering-method

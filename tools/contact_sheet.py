@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Before/after contact sheet for a look change (specs/003-look.md, LOOK-6).
 
-Usage: python3 tools/contact_sheet.py [--moodboard] [--labels=LEFT,RIGHT] BEFORE_DIR AFTER_DIR OUT.jpg "Title" shot [shot ...]
+Usage: python3 tools/contact_sheet.py [--moodboard] [--labels=LEFT,RIGHT]
+       BEFORE_DIR AFTER_DIR OUT.jpg "Title" shot [shot ...]
 Each row shows one shot: before on the left, after on the right. --moodboard
 puts the mood board's interior panels on top, as the target (spec 011 ATM-7).
---labels renames the columns, e.g. --labels=Compatibility,Forward+ for an A/B.
+--labels replaces "before" and "after" in each thumbnail's caption, for an A/B
+such as --labels=Compatibility,Forward+. It splits at the first comma only.
 """
 import sys
 from pathlib import Path
@@ -44,12 +46,15 @@ def font(size: int):
 
 
 def main() -> int:
-    args = [a for a in sys.argv[1:] if a != "--moodboard" and not a.startswith("--labels=")]
+    args = [a for a in sys.argv[1:] if a != "--moodboard" and not a.startswith("--labels")]
     with_board = "--moodboard" in sys.argv
     labels = ("before", "after")
     for a in sys.argv[1:]:
-        if a.startswith("--labels="):
+        if a.startswith("--labels"):
             left, _, right = a.removeprefix("--labels=").partition(",")
+            if not a.startswith("--labels=") or not left or not right:
+                print("--labels needs two names: --labels=LEFT,RIGHT")
+                return 2
             labels = (left, right)
     if len(args) < 5:
         print(__doc__)
@@ -70,7 +75,7 @@ def main() -> int:
     for shot in shots:
         for column, (folder, tag) in enumerate(zip((before, after), labels)):
             x = PAD + column * (THUMB[0] + PAD)
-            draw.text((x, y + 4), f"{shot}  ({tag})", fill=(189, 155, 104), font=font(15))
+            draw.text((x, y + 4), f"{shot}  -  {tag}", fill=(189, 155, 104), font=font(15))
             path = folder / f"{shot}.png"
             if path.exists():
                 sheet.paste(Image.open(path).convert("RGB").resize(THUMB, Image.LANCZOS), (x, y + LABEL_H))

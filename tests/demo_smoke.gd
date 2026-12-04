@@ -207,6 +207,7 @@ func _run_tests() -> void:
 	# Every material slot counts: the override and each surface override.
 	var glowing_stone := 0
 	var glowing_blocks := 0
+	var feedback_glowing := 0
 	var block_meshes := {}
 	for block: SliceBlock in demo.slice_blocks:
 		for mesh in block.find_children("*", "MeshInstance3D", true, false):
@@ -223,16 +224,27 @@ func _run_tests() -> void:
 				var shader := surface as ShaderMaterial
 				var energy: Variant = shader.get_shader_parameter("emission_energy")
 				var glow: Variant = shader.get_shader_parameter("emission_color")
-				if energy != null and float(energy) > 0.0 and glow is Color \
-						and (glow as Color).s <= demo.FEEDBACK_SATURATION:
-					glowing_stone += 1
+				if energy != null and float(energy) > 0.0 and glow is Color:
+					if (glow as Color).s <= demo.FEEDBACK_SATURATION:
+						glowing_stone += 1
+					else:
+						feedback_glowing += 1
 			elif standard != null and standard.albedo_texture != null \
-					and standard.emission_enabled and block_meshes.has(geometry) \
-					and standard.emission.s <= demo.FEEDBACK_SATURATION:
-				glowing_blocks += 1
+					and standard.emission_enabled and block_meshes.has(geometry):
+				if standard.emission.s <= demo.FEEDBACK_SATURATION:
+					glowing_blocks += 1
+				else:
+					feedback_glowing += 1
 	_check(glowing_stone == 0 and glowing_blocks == 0,
 		"Only slice-feedback stone and blocks should glow (REN-6); %d stone, %d blocks do."
 		% [glowing_stone, glowing_blocks])
+	# The line sits between slate and the feedback colours, and they still glow.
+	_check(demo.PLATFORM_COLOR.s < demo.FEEDBACK_SATURATION
+		and demo.FEEDBACK_SATURATION < demo.VAULT_COLOR.s
+		and demo.FEEDBACK_SATURATION < demo.PHASE_COLOR.s,
+		"FEEDBACK_SATURATION should part slate from phase and vault colours (REN-6).")
+	_check(feedback_glowing > 0,
+		"Phase and vault slice blocks should keep their feedback glow (REN-6).")
 	_check(demo.get_tree().get_nodes_in_group("goggle_reticle").size() == 1
 		and demo.find_child("ScreenVignette", true, false) is TextureRect,
 		"The goggle HUD should include a screen vignette.")
