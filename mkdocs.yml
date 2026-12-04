@@ -88,7 +88,6 @@ extra:
 nav:
   - Home:
       - index.md
-      - Play in the browser: play.md
       - What's in progress: HANDOFF.md
   - Devlog:
       - blog/index.md
@@ -139,5 +138,6 @@ nav:
           - "0012 Level stone kits": adr/0012-level-stone-kits.md
           - "0013 Ornate fittings": adr/0013-procedural-ornate-fittings.md
           - "0014 Gloved hands": adr/0014-procedural-gloved-hands.md
+          - "0015 Desktop only": adr/0015-desktop-only.md
           - Template: adr/0000-template.md
       - License: LICENSE.md

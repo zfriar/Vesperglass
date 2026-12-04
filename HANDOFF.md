@@ -4,9 +4,9 @@ Where the project stands, what is next, and what needs a human. This file
 holds the current state only: the history lives in `git log`, the
 [ADRs](docs/adr/README.md) and the devlog (`docs/devlog/`).
 
-**Status (2026-12-02).** The Prologue is the hub, from the roof arrival to the
-sea gate, and a bot plays it end to end. The browser build deploys from `main`
-to the docs site. Specs PRO-1..6 and PRO-8 are verified. PRO-7 (60 fps every
+**Status (2026-12-03).** The Prologue is the hub, from the roof arrival to the
+sea gate, and a bot plays it end to end. The game is desktop-only
+([ADR 0015](docs/adr/0015-desktop-only.md)); the docs site deploys from `main`. Specs PRO-1..6 and PRO-8 are verified. PRO-7 (60 fps every
 frame) is still partial after the candle clusters ([ADR 0010](docs/adr/0010-candle-clusters.md)).
 The repository is hardened: reviewed, checked squash merges and pinned
 actions ([ADR 0009](docs/adr/0009-feature-branches-and-local-gates.md)).
@@ -15,7 +15,7 @@ repetitive, and no stranger has played it yet.
 
 ## Goal for the next milestone (M6: atmosphere and proof)
 
-> Three uncoached players finish the **browser** Prologue in 8-15 minutes and
+> Three uncoached players finish the **desktop** Prologue in 8-15 minutes and
 > none of them calls it cartoony in their written notes (`specs/playtests/`, to
 > be created).
 > Every hub viewpoint passes the strict image stats plus new stone-repetition
@@ -43,44 +43,41 @@ Merged so far:
 
 ATM-1, 3 and 4 are partial: they need key lights and roofs, not grading.
 
-1. **A web quality tier** (S, next). The maintainer plays natively; only the
-   docs site's Play page needs frame rate. When `OS.has_feature("web")`, cut
-   the cost: the stone shader's face detail fades closer (`face_fade_*`),
-   a 0.75 render scale, no MSAA, and tighter candle clusters. Native keeps
-   full quality. Measure web frame times in Chrome for both tiers.
-2. **The feature mosaic** (S). Per-level kits and flagstone floors landed
-   (ATM-11, ADR 0012). The mosaic now appears only in the Chart Hall, the vault and
-   the Ward's archive, but up close it still reads as a fine pixel grid. Give
-   it larger tesserae, uneven grout and a compass-rose design for the hall.
-   Soot under specific fittings and sills (rather than the even streaks
-   across the walls) can come with the fittings.
-3. **Sconces, lanterns and soot** (S). The chandeliers and candelabra are
-   ornate now (ATM-10). Give the wall candles and lanterns the same lathe and
-   sweep treatment, and add soot above each flame on the stone.
-4. **First-person hands** (S, ATM-12): rebuilt (ADR 0014), and partial. Next,
-   an asymmetric pose: the left hand raising the Seamfinder, the right holding
-   a tool, through `Hands.arm`. Creases that follow the knuckles and wrist.
-   Then the maintainer's eye: if they still read "off", say which part.
-5. **Renderer spike, spec and an ADR** (M), which confirms or supersedes
-   ADR 0002. Pick the best out-of-the-box open-source option for the game,
-   whether that is Godot or not, and take as much C++ learning as fits around
-   it (lessons, desktop-only experiments). The browser build ships only
-   Compatibility, and a GDExtension needs a matching wasm build there. Use paired A/B (`tools/profile.gd --ab=...`) at the gallery, Chart Hall
-   and roof, for these setups:
-    - (a) Compatibility as it is now;
-    - (b) Compatibility plus AO baked onto the static shell only (this reopens
-      ADR 0010's case against baking);
-    - (c) Forward+ on the desktop with SSAO, SSIL and volumetric fog;
-    - the web build's frame times in Chrome for (a) and (b).
+The maintainer's direction (2026-12-03): keep doing art passes until the game
+matches the mood board and its feel, detail first, desktop only.
 
-   Godot's web export is Compatibility-only, so Forward+ could only ever be a
-   desktop upgrade.
-6. **Relief and roofs** (M). The hub walls are flat slabs
+1. **Renderer spike, spec and an ADR** (M, next), which confirms or supersedes
+   ADR 0002. With the browser build gone (ADR 0015), nothing holds the game
+   to Compatibility. Pick the best out-of-the-box open-source option for the
+   look, whether that is Godot or not, and take as much C++ learning as fits
+   around it. Use paired A/B (`tools/profile.gd --ab=...`) and contact sheets
+   at the gallery, Chart Hall and roof, for:
+    - (a) Compatibility as it is now;
+    - (b) Forward+ with SSAO, SSIL, volumetric fog and glow, judged against
+      the board's deep shadows and candle haze (ATM-1, 3, 4);
+    - (c) if (b) is short of the board, SDFGI or baked lightmaps on the shell.
+2. **Relief and roofs** (M). The hub walls are flat slabs
    (`levels/hub_builder.gd`), every room is open to the sky, and the mosaic
    floor is everywhere. Add plinths, string courses, cornices, deep door
    reveals and ribs every 4-6 m, rib vaults over the hall and tide engine, and
    flagstones outside. Done when no unbroken wall run is longer than 6 m and
-   every room has a roof or a stated reason for its sky.
+   every room has a roof or a stated reason for its sky. Judge it on the
+   renderer step 1 picks.
+3. **The feature mosaic** (S). Per-level kits and flagstone floors landed
+   (ATM-11, ADR 0012). The mosaic now appears only in the Chart Hall, the vault and
+   the Ward's archive, but up close it still reads as a fine pixel grid. Give
+   it larger tesserae, uneven grout and a compass-rose design for the hall.
+4. **Sconces, lanterns and soot** (S). The chandeliers and candelabra are
+   ornate now (ATM-10). Give the wall candles and lanterns the same lathe and
+   sweep treatment, and add soot above each flame on the stone (rather than
+   the even streaks across the walls).
+5. **First-person hands** (S, ATM-12): rebuilt (ADR 0014), and partial. Next,
+   an asymmetric pose: the left hand raising the Seamfinder, the right holding
+   a tool, through `Hands.arm`. Creases that follow the knuckles and wrist.
+   Then the maintainer's eye: if they still read "off", say which part.
+6. **Art review against the board.** After each of 1-5, a contact sheet of
+   every hub viewpoint beside the board, and the maintainer's verdict. Repeat
+   passes until both say it matches.
 7. **Calibration jump** (S-M, decided). Slice stairs A (`w` 0-2.7) and B
    (3.3-5.7) share no `w` at all (`main.gd` `_build_calibration_gallery`), which
    breaks TRV-4's ≥0.4 overlap. Widen the overlap so the first jump needs no
@@ -114,8 +111,8 @@ ATM-1, 3 and 4 are partial: they need key lights and roofs, not grading.
 
 ## Decisions needed
 
-1. **Renderer** (after step 5): stay on Compatibility everywhere, or add
-   Forward+ for the desktop build only, so the two builds look different?
+1. **Renderer** (after step 1): with one desktop build, the spike's contact
+   sheets decide; the maintainer approves the switch.
 2. **Orrery difficulty** (TRV-9): the bot needs 27 s, so a careful player
    might take 3-6 minutes. Accept it, add a third tide crossing, or narrow the
    overlap window? Needs a playtest.
@@ -148,7 +145,6 @@ jump; the Lamplighter wakes at the first seal; the Prologue is a compact hub.
 - **HUD shots at 1920x1080:** the reference laptop's screen cannot fit the
   window, so `make shots` takes them at 1850x1040 (`capture.gd` now says so).
 - **Never measured:**
-    - web performance (PUB-6 only checks that it boots);
     - a playtest of any kind, so "sellable" is unproven.
 
 ## Play and check

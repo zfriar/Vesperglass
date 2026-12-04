@@ -7,7 +7,7 @@ PROTOTYPE := $(PROTOTYPE_DIR)/jewel4d
 PROTOTYPE_SOURCES := $(PROTOTYPE_DIR)/main.cpp $(PROTOTYPE_DIR)/game.cpp $(PROTOTYPE_DIR)/level.cpp
 PROTOTYPE_HEADERS := $(PROTOTYPE_DIR)/game.h $(PROTOTYPE_DIR)/vec4.h
 
-.PHONY: all help run godot level-one level-two level-three check-godot import art test prototype prototype-run prototype-demo prototype-lab prototype-test learn shots web ci reference profile renderer-check hooks venv tools-test docs clean
+.PHONY: all help run godot level-one level-two level-three check-godot import art test prototype prototype-run prototype-demo prototype-lab prototype-test learn shots ci reference profile renderer-check hooks venv tools-test docs clean
 
 all: help
 
@@ -29,7 +29,6 @@ help:
 		'  tools-test        Python tool unit and Hypothesis property tests' \
 		'  docs              Build the MkDocs site into site/ (with the Reference pages)' \
 		'  reference         Generate the API and test-coverage pages only' \
-		'  web               Export the browser build into build/web (needs the web template)' \
 		'  hub               Walk the Prologue hub rebuild in progress' \
 		'  profile           Frame times and master-bus peak (needs a window)' \
 		'  renderer-check    Toggle each renderer feature and check it shows (needs a window)' \
@@ -161,11 +160,6 @@ reference: venv check-godot
 	COVERAGE_FILE=$(COVERAGE_BUILD)/.coverage $(PY) -m pytest -q -p no:cacheprovider --cov=tools --cov-report=json:$(COVERAGE_BUILD)/python.json tools/tests >/dev/null
 	$(PY) tools/gen_reference.py coverage --root . --gcovr $(COVERAGE_BUILD)/cpp.json --pycov $(COVERAGE_BUILD)/python.json --out $(REF)/coverage.md
 
-# Browser build (single-threaded, so GitHub Pages needs no cross-origin headers).
-web: import
-	rm -rf build/web && mkdir -p build/web
-	$(GODOT) --headless --path . --export-release "Web" build/web/index.html
-
 # Frame times at the gallery and Orrery chamber, and the master-bus peak (needs a window).
 profile: import
 	$(GODOT) --path . --script tools/profile.gd
@@ -180,13 +174,8 @@ hooks:
 	git config core.hooksPath tools/hooks
 	@echo "Installed tools/hooks: pre-commit, commit-msg, pre-push."
 
-WEB_TEMPLATE := $(HOME)/.local/share/godot/export_templates/4.7.2.stable/web_nothreads_release.zip
-
-# Everything the CI and docs workflows run. The web export runs when its
-# template is installed (CI always installs it).
+# Everything the CI and docs workflows run.
 ci: test prototype-test learn tools-test docs
-	@if [ -f "$(WEB_TEMPLATE)" ]; then $(MAKE) --no-print-directory web; \
-	else echo "ci: skipped the web export (no web template; CI still builds it)."; fi
 	@echo "All CI checks passed."
 
 SHOTS ?= shots/current

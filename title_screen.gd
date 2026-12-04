@@ -25,7 +25,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
 		_begin_heist()
-	elif event.keycode == KEY_ESCAPE and not OS.has_feature("web"):
+	elif event.keycode == KEY_ESCAPE:
 		get_tree().quit()
 
 
@@ -185,8 +185,6 @@ func _build_screen() -> void:
 	exit_button.add_theme_stylebox_override("hover", _button_style(Color("#2a3d4b")))
 	exit_button.add_theme_stylebox_override("focus", _focus_style())
 	exit_button.pressed.connect(_quit_game)
-	# A browser tab cannot be quit; the web build closes with the tab.
-	exit_button.visible = not OS.has_feature("web")
 	content.add_child(exit_button)
 
 	# The briefing fades in over the key art

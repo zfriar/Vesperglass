@@ -69,7 +69,7 @@ Keep the tile's bond, and vary each block in every copy of the tile.
   inside ATM-6's +0.5 ms. To get there: one PCG call per block (eight 8-bit
   values), projections under 3% weight skipped, anisotropic filtering only on
   albedo and normal, and the face detail faded out by texel footprint (an LOD past about 20 m,
-  where its grain is sub-pixel; `face_fade_*` can be lowered by a web tier). A first
+  where its grain is sub-pixel; `face_fade_*` sets the distance). A first
   A-then-B measure under-read the cost; ABBA order fixed that.
 - **The macro layer moved into world space, as intended.** StandardMaterial3D
   had been projecting it in each block's local coordinates. Its near-black

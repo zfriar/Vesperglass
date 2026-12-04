@@ -97,7 +97,7 @@ flowchart TD
     COMMIT --> PUSH{"pre-push<br/>make ci"}
     PUSH --> PR["Pull request<br/>CI: godot, cpp,<br/>python, leaks"]
     PR --> MERGE["Squash merge<br/>to main"]
-    MERGE --> PAGES["Pages: docs site<br/>+ browser build"]
+    MERGE --> PAGES["Pages: docs site"]
 ```
 
 Every step is described in [CONTRIBUTING](../CONTRIBUTING.md) and

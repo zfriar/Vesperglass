@@ -36,7 +36,7 @@ uniform float metallic = 0.04;       // as the StandardMaterial3D it replaces
 // Face detail fades out between these footprints (face texels per pixel), an
 // LOD for cost: its fine grain is sub-pixel by then, though its broad tone
 // would still show. Doubling the distance changed the probes not at all and
-// cost about +0.1 ms (ATM-6/9). A web quality tier may lower these.
+// cost about +0.1 ms (ATM-6/9).
 uniform float face_fade_start = 16.0;
 uniform float face_fade_end = 32.0;
 
