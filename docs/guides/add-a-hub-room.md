@@ -27,15 +27,22 @@ face each other within 4 m, bridges gaps, adds stairs between floor heights
 Room-specific set pieces go in their own `_dress_<room>` function.
 
 Every built wall face also gets relief in dressed stone (ATM-13):
-- a plinth and a cornice;
+- a plinth and a cornice under the ceiling;
 - a string course over the doorways on walls of 5 m or more;
 - a frame round each doorway;
 - pilasters at most 4.8 m apart.
 
-So no bare run passes 6 m. Each face is its own MultiMesh, so it gathers only
-its own wall's lights. Wall-mounted dressing (windows, banners, sconces) should
-sit between pilasters. The run breaks are in `hub_wall_runs`, and the traversal
-test checks them.
+So no bare run passes 6 m. `HubBuilder.build_relief` runs after all wall
+dressing exists, so give your `_dress_<room>` pieces their final positions
+before it runs:
+- tall dressing (a window, a pier, a banner) breaks the wall, and pilasters
+  space themselves round it;
+- shorter things (a balcony slab, a stair) cut through the bands and pilasters.
+
+Rooms whose walls touch share one wall, owned by the room whose side spans the
+other's. Each face is its own MultiMesh, so it gathers only the lights whose
+range reaches it. The traversal test checks each face's free runs and
+pilasters (`main.hub_wall_runs`).
 
 ### 5. Look at it
 Add viewpoints to `tools/capture.gd` (scene `res://main.tscn`) and run

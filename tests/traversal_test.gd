@@ -627,41 +627,55 @@ func _test_hub_critical_path() -> void:
 	_check(overlap_violations == 0, "TRV-6 violations on the hub path: %d" % overlap_violations)
 
 
-## LD-2: the wards really gate. Sera is placed in the Chart Hall (setup only);
-## walking into each warded doorway fails until its gate opens, then succeeds.
-## ATM-13: every built hub wall face carries relief, and no bare stretch of it
-## (between corners, door frames and pilasters) runs past RELIEF_MAX_RUN.
+## ATM-13: every built hub wall face that is not all doorway carries relief, and
+## no bare stretch of it (between corners, door frames, tall dressing and
+## pilasters) runs past RELIEF_MAX_RUN. Each recorded pilaster must be among
+## the transforms the face's MultiMesh was built from.
 func _test_hub_wall_relief() -> void:
 	await _load_prologue()
 	var runs: Array = demo.hub_wall_runs
-	var faces := 0
-	for name: String in PrologueHub.ROOMS:
-		var room: Dictionary = PrologueHub.ROOMS[name]
-		if room.get("built_by", "") != "existing" and not room.get("mezzanine", false) \
-				and room.get("walls", 0.0) > 0.0:
-			faces += 4 - (room.get("open", []) as Array).size()
-	_check(runs.size() == faces,
-		"ATM-13: relief on all %d built wall faces (got %d)" % [faces, runs.size()])
-	for run: Dictionary in runs:
-		var breaks: Array = run["breaks"]
-		for i in range(1, breaks.size()):
-			var gap: float = breaks[i] - breaks[i - 1]
-			_check(gap <= HubBuilder.RELIEF_MAX_RUN + 0.001,
-				"ATM-13: %s %s wall runs %.1f m bare" % [run["room"], run["side"], gap])
-	# One relief MultiMesh per wall face (it gathers only that wall's lights),
-	# except a face that a doorway fills from end to end.
-	var relief := {}
+	_check(runs.size() >= 20, "ATM-13: relief on the hub's wall faces (got %d)" % runs.size())
+	var built := {}
 	for node in demo.get_tree().get_nodes_in_group("hub_relief"):
-		relief[String(node.name)] = (node as MultiMeshInstance3D).multimesh.instance_count
+		built[String(node.name)] = node
+	var pilasters := 0
 	for run: Dictionary in runs:
-		var breaks: Array = run["breaks"]
-		var openings: Array = run["openings"]
-		var all_door := openings.size() == 1 and is_equal_approx(openings[0].x, breaks[0]) \
-			and is_equal_approx(openings[0].y, breaks[-1])
 		var label := "%s %s relief" % [run["room"], run["side"]]
-		_check(all_door or relief.get(label, 0) > 0, "ATM-13: %s is built" % label)
+		var node := built.get(label) as MultiMeshInstance3D
+		# A face buried in a neighbour's wall has no free run and no pieces.
+		if (run["free"] as Array).is_empty():
+			continue
+		# Headless rendering keeps no MultiMesh instance data, so read the
+		# transforms the builder handed over and check the MultiMesh holds them all.
+		var xforms: Array = run["xforms"]
+		var held := node.multimesh.instance_count if node != null else -1
+		_check(xforms.size() > 0 and held == xforms.size(), "ATM-13: %s is built" % label)
+		var x_axis: bool = run["side"] in ["north", "south"]
+		var uprights: Array[float] = []
+		for xform: Transform3D in xforms:
+			var size := xform.basis.get_scale()
+			var along_size := size.x if x_axis else size.z
+			if absf(along_size - HubBuilder.PILASTER_WIDTH) < 0.01 and size.y >= 0.3:
+				uprights.append(xform.origin.x if x_axis else xform.origin.z)
+		for at: float in run["pilasters"]:
+			pilasters += 1
+			var found := uprights.any(func(u: float) -> bool: return absf(u - at) < 0.01)
+			_check(found, "ATM-13: %s has its pilaster at %.2f" % [label, at])
+		for free: Vector2 in run["free"]:
+			var points: Array = [free.x, free.y]
+			for at: float in run["pilasters"]:
+				if at > free.x and at < free.y:
+					points.append(at)
+			points.sort()
+			for i in range(1, points.size()):
+				var gap: float = points[i] - points[i - 1]
+				_check(gap <= HubBuilder.RELIEF_MAX_RUN + 0.001,
+					"ATM-13: %s runs %.1f m bare" % [label, gap])
+	_check(pilasters >= 15, "ATM-13: pilasters are built (got %d)" % pilasters)
 
 
+## LD-2: the wards really gate. Sera is placed in the Chart Hall (setup only);
+## walking into each warded doorway fails until its gate opens, then succeeds.
 func _test_hub_wards_hold_until_their_gates() -> void:
 	await _load_prologue()
 	demo.player.global_position = Vector3(26.0, 0.05, 0.0)

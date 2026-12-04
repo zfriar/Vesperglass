@@ -1359,8 +1359,11 @@ func _build_level() -> void:
 # the Orrery Wing as they are, around a shell built from levels/prologue_hub.gd.
 func _build_prologue_hub() -> void:
 	_build_calibration_gallery()
-	HubBuilder.new(self).build()
+	var hub := HubBuilder.new(self)
+	hub.build()
 	_dress_hub_gallery()
+	# After all wall dressing, before merging it: the relief works round it.
+	hub.build_relief()
 	_merge_static_dressing(HUB_STATIC_ROOTS)
 	_build_warden()
 	# Sera arrives on the clerestory roof, facing east along the walk.
