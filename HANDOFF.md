@@ -169,7 +169,10 @@ jump; the Lamplighter wakes at the first seal; the Prologue is a compact hub.
   Sera on the gallery floor, not the roof, and keeps `story_seen` and the
   opened wards while the seals and the Heart reset. A fall from the roof before
   the first shift skips the entrance, and the seals' and Heart's beats do not
-  replay. Decide the hub's restart point and what a fall resets.
+  replay; a retaken Heart gives no direction, as its ward is already open.
+  Decide the hub's restart point and what a fall resets.
+- **HUD "EXIT OPEN"** shows once the Heart is taken, even when the Orrery is
+  unsolved and the tide engine is still warded.
 - **HUD:** the directive panel covers about 15-20% of every hub frame and
   says "CALIBRATION" even at the tide engine.
 - **HUD shots at 1920x1080:** the reference laptop's screen cannot fit the

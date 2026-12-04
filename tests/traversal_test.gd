@@ -610,8 +610,12 @@ func _test_hub_critical_path() -> void:
 	await _frames(5)
 	var shown: String = demo.notice_label.text
 	_check(demo.notice_label.visible and shown.contains("sea gate unlatches")
-		and not shown.contains("still hold") and not shown.contains("Find both"),
+		and not shown.contains("still hold"),
 		"STO-3: with the Orrery solved, the Heart sends Sera to the sea gate (shows \"%s\")" % shown)
+	# The pickup notices that the ward replaces still reach the field log.
+	for notice: String in demo.notice_history:
+		_check(not notice.contains("Find both") and not notice.contains("All three relics"),
+			"STO-3: no corridor-era notice in the hub: \"%s\"" % notice)
 	_log_time("hub: oculus drop + Heart", vault_start)
 
 	# Out through the Heart-opened service door, down to the tide engine and the sea gate.
@@ -667,11 +671,20 @@ func _test_story_follows_any_order() -> void:
 	for line: Array in demo.story_queue:
 		_check(not String(line[1]).contains("sea gate"),
 			"STO-2: no line sends Sera to the sea gate before the Orrery: \"%s\"" % line[1])
-	_check(demo.hub_ward_notice("heart").contains("still hold"),
-		"STO-3: the Heart's ward notice says the tide engine is still warded")
+	# What the opened ward actually shows, not just the helper.
+	demo.notice_history.clear()
+	demo._update_hub()
+	var shown := "\n".join(demo.notice_history)
+	_check(shown.contains("still hold") and not shown.contains("Past the tide engine"),
+		"STO-3: the Heart's ward says the tide engine is still warded (shows %s)" % shown)
+	# A queued "warded" line is dropped once the Orrery opens the way.
+	demo.story_queue.clear()
+	demo.story_queue.append(demo.STORY_LINES["p_way_shut"][0])
 	demo.orrery_awakened = true
 	demo._story_tick(0.0)
 	_check(demo.story_seen.has("p_way_out"), "STO-2: solving the Orrery then gives the way out")
+	_check(not demo.story_queue.has(demo.STORY_LINES["p_way_shut"][0]),
+		"STO-2: the stale \"warded\" line is dropped once the Orrery opens the way")
 	_check(not demo.hub_ward_notice("heart").contains("still hold"),
 		"STO-3: with the Orrery solved, the Heart's ward notice sends Sera on")
 

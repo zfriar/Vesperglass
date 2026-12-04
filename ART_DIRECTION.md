@@ -305,7 +305,9 @@ The first chapter takes place in **Vesperglass Keep**, a fortified reliquary
 built around a bell that has never been heard ringing. A masked client hires
 Sera to steal the **Folded Heart**, an amber relic locked inside the doorless
 vault. The client claims it is only a jewel. The Keep's two **resonance seals**
-are needed to open an extraction fold, and each occupies a different slice.
+open the vault's ward, and each occupies a different slice. Every door of the
+Keep is barred to anyone who walks in three dimensions, which is why the client
+needs Sera, and why she comes in from the clerestory roof (spec 012).
 
 Sera's route teaches the player to use the Seamfinder rather than fight:
 

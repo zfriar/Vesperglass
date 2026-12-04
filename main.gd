@@ -128,13 +128,13 @@ const STORY_LINES := {
 	# The way out: the sea gate lies past the tide engine, which the Orrery opens.
 	# Taking the Heart before the Orrery must not send Sera to a shut door.
 	"p_way_out": [
-		["CLIENT", "The sea gate, under the tide engine. Go."]
+		["CLIENT", "The sea gate, past the tide engine. Go."]
 	],
 	"p_way_shut": [
-		["SERA", "The tide engine is warded in every slice I can reach. That wing off your plans: it's the key."]
+		["SERA", "The tide engine is warded in every slice I can reach. Whatever wakes it is under that dome."]
 	],
 	"p_tide": [
-		["SERA", "An engine that moves the slices. Your plans never mentioned this either."]
+		["SERA", "An engine that moves the slices. No wonder the Keep never sits still."]
 	],
 	"l1_open": [
 		["SERA", "A whole district, missing from every map. And the walls here are tuned to a bell."],
@@ -1619,7 +1619,7 @@ func _hub_gate_open(gate: String) -> bool:
 
 const HUB_WARD_NOTICES := {
 	"seals_2": "Both seals answer. The vault's ward thins to nothing.",
-	"heart": "The Heart beats once in your hand. Below the tide engine, the sea gate unlatches.",
+	"heart": "The Heart beats once in your hand. Past the tide engine, the sea gate unlatches.",
 	"orrery_solved": "The tide engine wakes. Its wards draw back like a held breath.",
 }
 
@@ -5982,10 +5982,21 @@ func hub_room_at(at: Vector3) -> String:
 	return best
 
 
+## Beats a later beat makes untrue: their lines still waiting in the queue are
+## dropped (the line on screen finishes).
+const STORY_SUPERSEDES := {
+	"p_heart": ["p_seals"],  # "Go and take the Heart"
+	"p_way_out": ["p_way_shut"],  # "The tide engine is warded"
+}
+
+
 func _fire_story(beat: String) -> void:
 	if story_seen.has(beat) or not STORY_LINES.has(beat):
 		return
 	story_seen[beat] = true
+	for stale: String in STORY_SUPERSEDES.get(beat, []):
+		for line in STORY_LINES[stale]:
+			story_queue.erase(line)
 	for line in STORY_LINES[beat]:
 		story_queue.append(line)
 
