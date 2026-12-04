@@ -102,28 +102,36 @@ const STORY_LINES := {
 	# The Prologue, in the hub's order (spec 012): the roof, the fall into the
 	# gallery, the Orrery Wing (either side of the seals), both seals, the Heart.
 	"p_open": [
-		["CLIENT", "Sera. Every door in Vesperglass is barred to anyone who walks in three dimensions."],
+		["CLIENT", "Sera. Every door in the Keep is barred to anyone who walks in three dimensions."],
 		["SERA", "Which is why you hired someone who doesn't."]
 	],
 	"p_shift": [
 		["SERA", "The pane didn't open. I did the moving. I'm still not used to how that sounds."]
 	],
 	"p_inside": [
-		["CLIENT", "The surveyors' gallery. Two resonance seals open the vault; one of them is in there with you."],
+		["CLIENT", "The surveyors' gallery. Two resonance seals open the vault; the surveyors kept one."],
 		["SERA", "And not one door opened to let me in."]
 	],
 	"p_wing": [
 		["CLIENT", "That wing isn't on my plans."],
-		["SERA", "Then your plans are wrong. Somebody built a whole observatory and left it off the map."]
+		["SERA", "Then your plans are wrong. Somebody built a whole wing and left it off the map."]
 	],
 	"p_seals": [
 		["CLIENT", "Both seals. The vault will know them now. Go and take the Heart."],
 		["SERA", "Know them. You talk about this place as if it's listening."]
 	],
 	"p_heart": [
-		["CLIENT", "You have it. Out through the sea gate, before the Keep wakes."],
+		["CLIENT", "You have it. Now get out, before the Keep wakes."],
 		["SERA", "It's humming. A fourth note. Jewels don't hum."],
 		["CLIENT", "Don't ask it questions."]
+	],
+	# The way out: the sea gate lies past the tide engine, which the Orrery opens.
+	# Taking the Heart before the Orrery must not send Sera to a shut door.
+	"p_way_out": [
+		["CLIENT", "The sea gate, under the tide engine. Go."]
+	],
+	"p_way_shut": [
+		["SERA", "The tide engine is warded in every slice I can reach. That wing off your plans: it's the key."]
 	],
 	"p_tide": [
 		["SERA", "An engine that moves the slices. Your plans never mentioned this either."]
@@ -1611,9 +1619,17 @@ func _hub_gate_open(gate: String) -> bool:
 
 const HUB_WARD_NOTICES := {
 	"seals_2": "Both seals answer. The vault's ward thins to nothing.",
-	"heart": "The Heart beats once in your hand. Somewhere below, a tide door unlatches.",
+	"heart": "The Heart beats once in your hand. Below the tide engine, the sea gate unlatches.",
 	"orrery_solved": "The tide engine wakes. Its wards draw back like a held breath.",
 }
+
+
+## What opening a ward tells Sera. With the Heart taken before the Orrery is
+## solved, the sea gate unlatches but the tide engine is still warded (STO-3).
+func hub_ward_notice(gate: String) -> String:
+	if gate == "heart" and not orrery_awakened:
+		return "The Heart beats once in your hand. The sea gate unlatches, but the tide engine's wards still hold."
+	return HUB_WARD_NOTICES.get(gate, "A ward opens.")
 
 
 func _update_hub() -> void:
@@ -1635,7 +1651,7 @@ func _update_hub() -> void:
 		block.visible = false
 		if audio != null:
 			audio.play("chime_checkpoint", -6.0)
-		_show_notice(HUB_WARD_NOTICES.get(ward["gate"], "A ward opens."))
+		_show_notice(hub_ward_notice(ward["gate"]))
 	if hub_return_visual != null:
 		hub_return_visual.visible = orrery_awakened
 	if orrery_awakened and hub_return_fold != Vector3.INF:
@@ -5928,6 +5944,8 @@ func _story_tick(delta: float) -> void:
 				_fire_story("p_seals")
 			if heart_stolen:
 				_fire_story("p_heart")
+				if prologue_layout == "hub":
+					_fire_story("p_way_out" if orrery_awakened else "p_way_shut")
 		"level_one":
 			if echo_latches_activated >= 1:
 				_fire_story("l1_latch1")
@@ -5947,7 +5965,7 @@ func _story_tick(delta: float) -> void:
 
 
 ## The hub room the point stands in, from PrologueHub.ROOMS ("" outside all of
-## them). Raised floors (mezzanines, the roof) win over the room they stand in.
+## them). Where rooms overlap (a mezzanine over its room), the smaller wins.
 func hub_room_at(at: Vector3) -> String:
 	var best := ""
 	var best_area := INF
@@ -6548,11 +6566,12 @@ func _update_relics() -> void:
 					_show_notice("Resonance seal recovered. %d of 2." % seals_collected)
 			elif relic["kind"] == "heart":
 				heart_stolen = true
-				if seals_collected >= 2:
-					_show_notice("The Heart answers with a fourth note. Take it out through the sea gate.")
+				if prologue_layout == "hub" and campaign_stage == "prologue":
+					# The ward notice that follows says where to go (hub_ward_notice).
+					_show_notice("The Heart answers with a fourth note.")
 				else:
 					_show_notice("The Heart answers with a fourth note. Find both resonance seals and wake the extraction fold.")
-			if relics_collected == 3:
+			if relics_collected == 3 and not (prologue_layout == "hub" and campaign_stage == "prologue"):
 				_show_notice("All three relics resonate. The extraction fold is awake.")
 	_update_objective_hud()
 

@@ -165,6 +165,11 @@ jump; the Lamplighter wakes at the first seal; the Prologue is a compact hub.
     - the loft's west buttresses dip into the top of the gallery;
     - the tide engine has no south merlons where nothing stands beyond it.
     Nothing tests the exterior MultiMeshes; fix with the roofs pass.
+- **Fall restart in the hub** (found reviewing PR #18): `_reset_demo` puts
+  Sera on the gallery floor, not the roof, and keeps `story_seen` and the
+  opened wards while the seals and the Heart reset. A fall from the roof before
+  the first shift skips the entrance, and the seals' and Heart's beats do not
+  replay. Decide the hub's restart point and what a fall resets.
 - **HUD:** the directive panel covers about 15-20% of every hub frame and
   says "CALIBRATION" even at the tide engine.
 - **HUD shots at 1920x1080:** the reference laptop's screen cannot fit the

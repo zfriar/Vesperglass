@@ -37,6 +37,7 @@ func _run() -> void:
 	await _test_hub_wall_relief()
 	await _test_hub_doorways_open()
 	await _test_hub_walls_stay_out_of_rooms()
+	await _test_story_follows_any_order()
 	await _test_warden_sees_only_its_slice()
 	# The audio thread frees stopped playbacks on its own real-time mix cycle;
 	# fixed-fps frames run faster than that, so give it wall-clock time to drain.
@@ -605,12 +606,12 @@ func _test_hub_critical_path() -> void:
 	if not await _walk_to(Vector3(34.0, 0.0, 0.0), "hub: at the Heart", 0.25): return
 	await _frames(10)
 	_check(demo.heart_stolen, "LD-7 hub: the Folded Heart should be taken")
-	var heart_notice := ""
-	for notice: String in demo.notice_history:
-		if notice.contains("fourth note"):
-			heart_notice = notice
-	_check(heart_notice.contains("sea gate") and not heart_notice.contains("Find both"),
-		"STO-3: with both seals held, the Heart sends Sera to the sea gate (got \"%s\")" % heart_notice)
+	# What is on screen once the Heart's ward opens, not just the field log.
+	await _frames(5)
+	var shown: String = demo.notice_label.text
+	_check(demo.notice_label.visible and shown.contains("sea gate unlatches")
+		and not shown.contains("still hold") and not shown.contains("Find both"),
+		"STO-3: with the Orrery solved, the Heart sends Sera to the sea gate (shows \"%s\")" % shown)
 	_log_time("hub: oculus drop + Heart", vault_start)
 
 	# Out through the Heart-opened service door, down to the tide engine and the sea gate.
@@ -636,10 +637,43 @@ func _test_hub_critical_path() -> void:
 	# before she shifts; every beat fires after what it speaks of.
 	_check(String(demo.STORY_LINES["p_open"][0][1]).contains("three dimensions"),
 		"STO-1: the opening says why the Keep needs Sera")
+	# Nothing Sera cannot see from the roof.
+	for line: Array in demo.STORY_LINES["p_open"]:
+		for unseen: String in ["gallery", "vault", "partition", "hall", "seal"]:
+			_check(not String(line[1]).to_lower().contains(unseen),
+				"STO-1: the opening names no %s, which the roof cannot show" % unseen)
 	var fired: Array = demo.story_seen.keys()
-	var expected := ["p_open", "p_shift", "p_inside", "p_wing", "p_seals", "p_heart", "p_tide"]
+	var expected := ["p_open", "p_shift", "p_inside", "p_wing", "p_seals", "p_heart", "p_way_out",
+		"p_tide"]
 	_check(fired == expected, "STO-2: the Prologue's beats fire in the hub's order (got %s)" % [fired])
 	_check(overlap_violations == 0, "TRV-6 violations on the hub path: %d" % overlap_violations)
+
+
+## STO-2, STO-3 off the bot's route: the Heart taken before the Orrery is solved
+## (gallery seal, hall, loft seal, vault) must not send Sera to the shut tide
+## engine; solving the Orrery afterwards gives the way out.
+func _test_story_follows_any_order() -> void:
+	await _load_prologue()
+	demo.story_seen.clear()
+	demo.story_queue.clear()
+	demo.story_seen["p_open"] = true
+	demo.player.global_position = Vector3(22.5, 0.1, -4.0)  # the Chart Hall: no room beat
+	demo.seals_collected = 2
+	demo.heart_stolen = true
+	demo.orrery_awakened = false
+	demo._story_tick(0.0)
+	_check(demo.story_seen.has("p_way_shut") and not demo.story_seen.has("p_way_out"),
+		"STO-2: Heart before the Orrery points at the wing, not the sea gate (%s)" % [demo.story_seen.keys()])
+	for line: Array in demo.story_queue:
+		_check(not String(line[1]).contains("sea gate"),
+			"STO-2: no line sends Sera to the sea gate before the Orrery: \"%s\"" % line[1])
+	_check(demo.hub_ward_notice("heart").contains("still hold"),
+		"STO-3: the Heart's ward notice says the tide engine is still warded")
+	demo.orrery_awakened = true
+	demo._story_tick(0.0)
+	_check(demo.story_seen.has("p_way_out"), "STO-2: solving the Orrery then gives the way out")
+	_check(not demo.hub_ward_notice("heart").contains("still hold"),
+		"STO-3: with the Orrery solved, the Heart's ward notice sends Sera on")
 
 
 ## Every doorway in the room graph stays open across its whole opening: rays
