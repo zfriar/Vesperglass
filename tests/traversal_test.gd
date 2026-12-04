@@ -641,6 +641,10 @@ func _test_hub_doorways_open() -> void:
 	_check(demo.hub_door_frames.size() >= 10, "LD-7: doorways are published")
 	for key: String in demo.hub_door_frames:
 		var frame: Dictionary = demo.hub_door_frames[key]
+		# The published frame follows DOOR_WIDTH and DOOR_HEIGHT; hold those to
+		# sizes a player walks through without ducking or turning sideways.
+		_check(frame["width"] >= 2.4 and frame["head"] - frame["floors"].y >= 2.6,
+			"LD-7: the %s doorway is full size" % key)
 		var floors: Vector2 = frame["floors"]
 		var east_west: bool = frame["east_west"]
 		var through := Vector3.RIGHT if east_west else Vector3.BACK
@@ -687,6 +691,82 @@ func _test_hub_walls_stay_out_of_rooms() -> void:
 					"east": allowed = allowed or inside.position.x >= rect.end.x - depth
 					"west": allowed = allowed or inside.end.x <= rect.position.x + depth
 			_check(allowed, "LD-7: %s stands inside the %s at %s" % [node.name, name, inside])
+	await physics_frame
+	var space: PhysicsDirectSpaceState3D = demo.player.get_world_3d().direct_space_state
+	var probed := 0
+	for served: String in demo.hub_shared_sides:
+		if _check_served_side(space, served):
+			probed += 1
+	_check(probed >= 3, "LD-7: served sides are probed (%d)" % probed)
+
+
+## A side a neighbour's wall serves is closed: the wall reaches this room's own
+## top, and the room's side walls meet it with no slit at either corner. Returns
+## whether any of the side could be probed (it is not all doorway).
+func _check_served_side(space: PhysicsDirectSpaceState3D, served: String) -> bool:
+	var name := served.get_slice(" ", 0)
+	var side := served.get_slice(" ", 1)
+	var room: Dictionary = PrologueHub.ROOMS[name]
+	var centre: Vector3 = room["centre"]
+	var size: Vector2 = room["size"]
+	var floor_y: float = centre.y
+	var top: float = floor_y + room.get("walls", 5.0)
+	var x_axis := side in ["north", "south"]
+	var outward := Vector3(0, 0, 1) if side == "north" else Vector3(0, 0, -1) if side == "south" \
+		else Vector3(1, 0, 0) if side == "east" else Vector3(-1, 0, 0)
+	var along := Vector3.RIGHT if x_axis else Vector3.BACK
+	var half_along := (size.x if x_axis else size.y) * 0.5
+	var half_across := (size.y if x_axis else size.x) * 0.5
+	# From well inside the room, every metre along the side (doorways aside), the
+	# shared wall stands at head height and just under this room's top.
+	var inner := Vector3(centre.x, 0.0, centre.z) + outward * (half_across - 1.5)
+	var face := INF
+	var probes := 0
+	var offset := -half_along + 0.5
+	while offset < half_along - 0.4:
+		for y: float in [floor_y + 1.5, top - 0.2]:
+			var from := inner + along * offset + Vector3(0, y, 0)
+			if _in_doorway(from + outward * 1.5):
+				continue
+			probes += 1
+			var hit := _wall_hit(space, from, from + outward * 2.5)
+			_check(hit != Vector3.INF, "LD-7: the wall serving %s reaches y %.1f at %.1f m"
+				% [served, y, offset])
+			if hit != Vector3.INF:
+				face = hit.dot(outward)
+		offset += 1.0
+	if face == INF:
+		return false  # all doorway (the service run's north side), or reported above
+	# Just short of that face, each end of the side meets a side wall.
+	for end: float in [-1.0, 1.0]:
+		var perpendicular := along * end
+		var corner_side := _side_of(perpendicular)
+		if corner_side in room.get("open", []):
+			continue
+		var at := Vector3(centre.x, floor_y + 1.5, centre.z) + perpendicular * (half_along - 0.3)
+		at += outward * (face - at.dot(outward) - 0.2)
+		_check(_wall_between(space, at, at + perpendicular * 1.0),
+			"LD-7: %s's %s wall meets the wall serving its %s side" % [name, corner_side, side])
+	return true
+
+
+func _side_of(direction: Vector3) -> String:
+	if direction.x > 0.5:
+		return "east"
+	if direction.x < -0.5:
+		return "west"
+	return "north" if direction.z > 0.0 else "south"
+
+
+func _in_doorway(point: Vector3) -> bool:
+	for key: String in demo.hub_door_frames:
+		var frame: Dictionary = demo.hub_door_frames[key]
+		var c: Vector3 = frame["centre"]
+		var off := absf(point.z - c.z) if frame["east_west"] else absf(point.x - c.x)
+		if off < frame["width"] * 0.5 + 0.2 and point.y < frame["head"] + 0.1 \
+				and point.y > frame["floors"].x - 0.1:
+			return true
+	return false
 
 
 func _wall_between(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> bool:

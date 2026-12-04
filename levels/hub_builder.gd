@@ -323,6 +323,12 @@ func _shared_side(name: String, side: String) -> Dictionary:
 	return {}
 
 
+## True if a neighbour's shared wall serves this side, so the room builds none.
+func _served(name: String, side: String) -> bool:
+	var shared := _shared_side(name, side)
+	return not shared.is_empty() and not shared["owner"]
+
+
 # --- interior relief (ATM-13) --------------------------------------------------
 
 const RELIEF_MAX_RUN := 6.0  # ATM-13: no bare interior wall run longer than this
@@ -763,13 +769,20 @@ func _build_exterior() -> void:
 						var lancet_h := minf(3.4, walls * 0.45)
 						parts["lancet"].append(_quad_xform(face.call(mid, 0.03,
 							base + walls * 0.58), Vector2(1.0, lancet_h), outward))
-			if not capped and _is_outside(face.call((from + to) * 0.5, 1.4, top - 0.5), name, base, top):
+			if not capped and not _served(name, side) \
+					and _is_outside(face.call((from + to) * 0.5, 1.4, top - 0.5), name, base, top):
 				var m := from + 0.45
 				while m < to - 0.3:
 					parts["merlon"].append(_box_xform(face.call(m, -WALL_THICKNESS * 0.5, top + 0.3), Vector3(0.6, 0.6, WALL_THICKNESS + 0.08), east_west))
 					m += 1.2
 		if not capped:
 			for corner: Vector2 in [r.position, Vector2(r.end.x, r.position.y), Vector2(r.position.x, r.end.y), r.end]:
+				# No corner pier where a neighbour's wall serves either side: it
+				# would stand on nothing, inside the neighbour.
+				var ns := "north" if is_equal_approx(corner.y, r.end.y) else "south"
+				var ew := "east" if is_equal_approx(corner.x, r.end.x) else "west"
+				if _served(name, ns) or _served(name, ew):
+					continue
 				var at := Vector3(corner.x + signf(corner.x - r.get_center().x) * WALL_THICKNESS * 0.5, top,
 					corner.y + signf(corner.y - r.get_center().y) * WALL_THICKNESS * 0.5)
 				parts["shaft"].append(_box_xform(at + Vector3(0, 1.0, 0), Vector3(0.9, 2.0, 0.9), false))
@@ -918,9 +931,9 @@ func _quad_xform(centre: Vector3, size: Vector2, outward: Vector3) -> Transform3
 
 
 func _multimesh(label: String, mesh: Mesh, material: Material, xforms: Array,
-		group := "keep_exterior") -> MultiMeshInstance3D:
+		group := "keep_exterior") -> void:
 	if xforms.is_empty():
-		return null
+		return
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = mesh
@@ -933,7 +946,6 @@ func _multimesh(label: String, mesh: Mesh, material: Material, xforms: Array,
 	node.material_override = material
 	node.add_to_group(group)
 	main.add_child(node)
-	return node
 
 
 # --- the roof: where Sera arrives ----------------------------------------------
