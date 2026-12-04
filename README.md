@@ -51,6 +51,8 @@ A night heist through one connected building, about ten minutes.
   belief. Hide in another slice and it walks straight past you.
 - **The Folded Heart,** and out through the sea gate.
 
+![The Chart Hall under the Bell, with the Chart of Four Waters and a jewel window](docs/images/hall.jpg)
+
 Three earlier chapters (the Unwritten Ward, the Saltbreak Causeway and the
 Drowned Index) still run with `make level-one`, `level-two` and
 `level-three` while they are rebuilt to the Prologue's standard.

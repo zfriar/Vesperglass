@@ -75,8 +75,9 @@ func _floor_y(room: Dictionary) -> float:
 	return (room["centre"] as Vector3).y
 
 
-func _solid(label: String, centre: Vector3, size: Vector3, color: Color, texture: Texture2D) -> void:
-	main._add_block(label, centre, size, ALWAYS.x, ALWAYS.y, color, texture)
+func _solid(label: String, centre: Vector3, size: Vector3, color: Color,
+		texture: Texture2D) -> SliceBlock:
+	return main._add_block(label, centre, size, ALWAYS.x, ALWAYS.y, color, texture)
 
 
 # Facing sides of two rooms that sit next to each other with a small gap.
@@ -139,7 +140,8 @@ func _plan_door(link: Dictionary) -> void:
 				else Vector3(middle + offset, low + wall_height * 0.5, across)
 			var wall_size := Vector3(depth, wall_height, WALL_THICKNESS) if east_west \
 				else Vector3(WALL_THICKNESS, wall_height, depth)
-			_solid("%s-%s passage wall" % [from, to], wall_centre, wall_size, main.KEEP_STONE_COLOR, main.saltstone_texture)
+			_solid("%s-%s passage wall" % [from, to], wall_centre, wall_size,
+				main.KEEP_STONE_COLOR, main.saltstone_texture).add_to_group(WALL_GROUP)
 
 
 # --- rooms --------------------------------------------------------------------
@@ -184,11 +186,9 @@ func _build_mezzanine(name: String, room: Dictionary) -> void:
 
 
 func _build_walls(name: String, room: Dictionary) -> void:
-	var height: float = room.get("walls", 5.0)
-	if height <= 0.0:
+	if room.get("walls", 5.0) <= 0.0:
 		return
 	var r := _rect(room)
-	var base := _floor_y(room)
 	var open: Array = room.get("open", [])
 	var sides := {
 		"north": {"along": Vector2(r.position.x, r.end.x), "at": r.end.y + WALL_THICKNESS * 0.5, "x_axis": true},
@@ -200,19 +200,58 @@ func _build_walls(name: String, room: Dictionary) -> void:
 	for side in sides:
 		if side in open:
 			continue
+		# Rooms side by side share one wall (see _shared_side); the other skips it.
+		# Where they overlap, the wall spans both rooms' heights; elsewhere, its own.
+		var shared := _shared_side(name, side)
+		var own := Vector2(_floor_y(room), _floor_y(room) + room.get("walls", 5.0))
+		var both := own
+		var overlap := Vector2.ZERO
+		if not shared.is_empty():
+			if not shared["owner"]:
+				main.hub_shared_sides.append("%s %s" % [name, side])
+				continue
+			both = Vector2(minf(own.x, shared["base"]), maxf(own.y, shared["top"]))
+			overlap = shared["span"]
 		var info: Dictionary = sides[side]
+		if not info["x_axis"]:
+			# East and west walls reach past the corners to meet the north and south
+			# walls. Where the neighbour's wall serves that end, stop at its face.
+			for end: String in ["south", "north"]:
+				var other := _shared_side(name, end)
+				if not other.is_empty() and not other["owner"]:
+					var trim: float = WALL_THICKNESS - other["gap"]
+					var reach: Vector2 = info["along"]
+					if end == "north":
+						reach.y -= trim
+					else:
+						reach.x += trim
+					info["along"] = reach
 		var openings: Array = room_doors.get(side, [])
 		openings.sort_custom(func(p, q): return p.x < q.x)
 		var cursor: float = info["along"].x
-		var segments: Array = []
+		var spans: Array = []  # [along, doorway head or NAN]
 		for opening: Vector3 in openings:
 			if opening.x > cursor:
-				segments.append([Vector2(cursor, opening.x), base, height])
+				spans.append([Vector2(cursor, opening.x), NAN])
 			# Lintel above the doorway, if the wall reaches that high.
-			segments.append([Vector2(opening.x, opening.y), opening.z, base + height - opening.z])
+			spans.append([Vector2(opening.x, opening.y), opening.z])
 			cursor = opening.y
 		if info["along"].y > cursor:
-			segments.append([Vector2(cursor, info["along"].y), base, height])
+			spans.append([Vector2(cursor, info["along"].y), NAN])
+		var segments: Array = []
+		for entry: Array in spans:
+			var along: Vector2 = entry[0]
+			var cuts: Array[float] = [along.x, along.y]
+			for at: float in [overlap.x, overlap.y]:
+				if not shared.is_empty() and at > along.x and at < along.y:
+					cuts.append(at)
+			cuts.sort()
+			for i in range(1, cuts.size()):
+				var piece := Vector2(cuts[i - 1], cuts[i])
+				var mid := (piece.x + piece.y) * 0.5
+				var heights := both if mid > overlap.x and mid < overlap.y else own
+				var bottom: float = heights.x if is_nan(entry[1]) else entry[1]
+				segments.append([piece, bottom, heights.y - bottom])
 		for segment in segments:
 			var span: Vector2 = segment[0]
 			var bottom: float = segment[1]
@@ -224,7 +263,359 @@ func _build_walls(name: String, room: Dictionary) -> void:
 				else Vector3(info["at"], bottom + tall * 0.5, mid)
 			var size := Vector3(span.y - span.x, tall, WALL_THICKNESS) if info["x_axis"] \
 				else Vector3(WALL_THICKNESS, tall, span.y - span.x)
-			_solid("%s %s wall" % [name, side], centre, size, main.KEEP_STONE_COLOR, main.saltstone_texture)
+			var wall := _solid("%s %s wall" % [name, side], centre, size,
+				main.KEEP_STONE_COLOR, main.saltstone_texture)
+			wall.add_to_group(WALL_GROUP)  # sibling names repeat, so tests find walls by group
+
+
+# Rooms share a wall only where their walls overlap at least this high. The
+# vault and the service run overlap by 2.0 m and share; the loft, stacked over
+# the hall, meets the gallery's wall top by 0.5 m and must not.
+const MIN_SHARED_HEIGHT := 1.0
+const WALL_GROUP := &"hub_wall"
+const OPPOSITE := {"north": "south", "south": "north", "east": "west", "west": "east"}
+
+
+## Two walled rooms whose facing sides are closer than WALL_THICKNESS would each
+## build a wall outside their own rect, so each wall would stand inside the
+## other room. They share one instead: the room whose side spans the other's
+## owns it and raises it to the taller room's top; the other skips its side.
+## Returns {} if `side` is not shared, else {owner, gap, base, top (the
+## neighbour's floor and wall top), span (where the two sides overlap)}.
+func _shared_side(name: String, side: String) -> Dictionary:
+	var room: Dictionary = rooms[name]
+	var r := _rect(room)
+	var x_axis: bool = side in ["north", "south"]
+	var span := Vector2(r.position.x, r.end.x) if x_axis else Vector2(r.position.y, r.end.y)
+	var plane: float = {"north": r.end.y, "south": r.position.y,
+		"east": r.end.x, "west": r.position.x}[side]
+	var outward := 1.0 if side in ["north", "east"] else -1.0
+	var base := _floor_y(room)
+	var top: float = base + room.get("walls", 5.0)
+	for other: String in rooms:
+		var o: Dictionary = rooms[other]
+		if other == name or o.get("built_by", "") == "existing" or o.get("mezzanine", false) \
+				or o.get("walls", 5.0) <= 0.0 or OPPOSITE[side] in o.get("open", []):
+			continue
+		var q := _rect(o)
+		var o_span := Vector2(q.position.x, q.end.x) if x_axis else Vector2(q.position.y, q.end.y)
+		var o_plane: float = {"north": q.position.y, "south": q.end.y,
+			"east": q.position.x, "west": q.end.x}[side]
+		var gap := (o_plane - plane) * outward
+		var o_base := _floor_y(o)
+		var o_top: float = o_base + o.get("walls", 5.0)
+		var overlap := minf(span.y, o_span.y) - maxf(span.x, o_span.x)
+		# They must stand side by side, not one above the other: the loft over the
+		# hall meets the gallery's wall top by 0.5 m, and sharing there once
+		# dropped the loft's doorless wall to the floor across the gallery door.
+		if gap < -0.001 or gap >= WALL_THICKNESS or overlap < 0.5 \
+				or minf(top, o_top) - maxf(base, o_base) < MIN_SHARED_HEIGHT:
+			continue
+		var mine := span.x <= o_span.x + 0.01 and span.y >= o_span.y - 0.01
+		var theirs := o_span.x <= span.x + 0.01 and o_span.y >= span.y - 0.01
+		if not mine and not theirs:
+			continue  # neither wall covers the other: both stay
+		var owner := mine and not theirs
+		if mine and theirs:
+			owner = top > o_top or (is_equal_approx(top, o_top) and name < other)
+		return {"owner": owner, "gap": gap, "base": o_base, "top": o_top,
+			"span": Vector2(maxf(span.x, o_span.x), minf(span.y, o_span.y))}
+	return {}
+
+
+## How far nearer the room a neighbour's shared wall stands than this room's own
+## wall would (0 if the room builds this side itself).
+func _served_shift(name: String, side: String) -> float:
+	var shared := _shared_side(name, side)
+	if shared.is_empty() or shared["owner"]:
+		return 0.0
+	return WALL_THICKNESS - shared["gap"]
+
+
+## Whether a parapet (merlons, corner piers) along this side would show: always
+## on the room's own wall; on a neighbour's shared wall, only where this room
+## stands taller (the sea gate over the tide engine), not where the neighbour's
+## wall runs on above it.
+func _parapet_shows(name: String, side: String, top: float) -> bool:
+	var shared := _shared_side(name, side)
+	return shared.is_empty() or shared["owner"] or top > shared["top"] + 0.1
+
+
+# --- interior relief (ATM-13) --------------------------------------------------
+
+const RELIEF_MAX_RUN := 6.0  # ATM-13: no bare interior wall run longer than this
+const PILASTER_SPACING := 4.8
+const PILASTER_WIDTH := 0.7
+const PILASTER_PROUD := 0.3
+const PLINTH_HEIGHT := 0.6
+const PLINTH_PROUD := 0.18
+const STRING_HEIGHT := 0.26
+const STRING_PROUD := 0.2
+const STRING_ABOVE := 3.8  # over the doorways (DOOR_HEIGHT 3.4)
+const CORNICE_HEIGHT := 0.42
+const CORNICE_PROUD := 0.4
+const ARCHITRAVE_WIDTH := 0.4
+const ARCHITRAVE_PROUD := 0.2
+# What already stands in front of a face: anything within this depth of it.
+const RELIEF_ZONE_DEPTH := 0.45
+# Dressing at least this tall (windows, piers, the Rose) is a break in the wall:
+# pilasters keep clear of it. Shorter things (slabs, skirting) only cut pieces.
+const TALL_DRESSING := 1.2
+const MAX_DRESSING_DEPTH := 3.0
+# A brass band along the plinth, in rooms whose table entry sets "plinth_brass".
+const PLINTH_BRASS := Vector2(0.36, 0.5)  # its height above the floor
+# Dressed limestone: the flagstone kit's big smooth slabs, warmer than the rubble
+# walls, so bands and pilasters read as cut stone and catch the candlelight.
+const RELIEF_TINT := Color("#d2c8b8")
+
+## Every built interior wall face gets a plinth, a cornice under its ceiling, a
+## string course over the doorways on walls of 5 m or more, frames round its
+## doorways, and pilasters at most PILASTER_SPACING apart. Call it after all wall
+## dressing exists (main.gd runs it after the gallery is dressed): it measures
+## what stands in front of each face and works around it.
+##   - Tall dressing (windows, piers, the vault Rose) breaks the wall; pilasters
+##     are spaced over the free runs between door frames and such dressing.
+##   - Anything in the way cuts bands and pilasters, so nothing pierces a window
+##     or a balcony, and faces buried in a neighbour's wall get nothing.
+## So no bare run passes RELIEF_MAX_RUN. Pieces are decorative (no collision)
+## boxes in world-triplanar dressed stone, one MultiMesh per wall face: under
+## Compatibility an object is drawn once per light that reaches it, and a face
+## reaches fewer lights than a room. Each face's free runs and pilasters go to
+## main.hub_wall_runs.
+func build_relief() -> void:
+	var trim: StandardMaterial3D = main._make_material(
+		RELIEF_TINT, 1.0, true, main.flagstone_texture)
+	# World, not local, triplanar: each piece is a scaled unit box.
+	trim.uv1_world_triplanar = true
+	# Smooth dressed slabs need no per-block variation; StandardMaterial3D with
+	# the flagstone's normal and roughness maps costs less fill rate.
+	trim.set_meta(StoneMaterial.KEEP_STANDARD, true)
+	var box := BoxMesh.new()
+	var dressing := _dressing_boxes()
+	var brass: StandardMaterial3D = main._make_material(main.KEEP_BRASS_COLOR, 1.0, true)
+	brass.uv1_world_triplanar = true
+	var runs: Array = []
+	for name: String in rooms:
+		var room: Dictionary = rooms[name]
+		var height: float = room.get("walls", 5.0)
+		if room.get("built_by", "") == "existing" or room.get("mezzanine", false) or height <= 0.0:
+			continue
+		var r := _rect(room)
+		var base := _floor_y(room)
+		var top := base + height
+		if _room_above(name, r, top):
+			top -= FLOOR_THICKNESS  # the cornice sits under the floor above
+		var along_x := Vector2(r.position.x, r.end.x)
+		var along_z := Vector2(r.position.y, r.end.y)
+		var faces := {
+			"north": {"span": along_x, "at": r.end.y, "inward": -1.0, "x_axis": true},
+			"south": {"span": along_x, "at": r.position.y, "inward": 1.0, "x_axis": true},
+			"east": {"span": along_z, "at": r.end.x, "inward": -1.0, "x_axis": false},
+			"west": {"span": along_z, "at": r.position.x, "inward": 1.0, "x_axis": false},
+		}
+		var bands: Array = []
+		for side: String in faces:
+			if side in room.get("open", []):
+				continue
+			var face: Dictionary = faces[side]
+			face["base"] = base
+			face["top"] = top
+			# On a side that a neighbour's wall serves, dress that wall's far face.
+			var shared := _shared_side(name, side)
+			if not shared.is_empty() and not shared["owner"]:
+				face["at"] += face["inward"] * (WALL_THICKNESS - shared["gap"])
+			face["brass"] = room.get("plinth_brass", false)
+			var run := _dress_face(name, side, face, dressing, box, trim)
+			if run.has("brass"):
+				bands.append_array(run["brass"])
+				run.erase("brass")
+			runs.append(run)
+		_multimesh("%s plinth brass" % name, box, brass, bands, "hub_relief")
+	main.hub_wall_runs = runs
+
+
+## Relief for one wall face. Returns {room, side, free, pilasters, xforms (the
+## instance transforms its MultiMesh was given), brass, at, inward, base (the
+## face's plane, which way the room lies, and its floor)}, or {room, side,
+## doorway: true} for a face that one doorway fills.
+func _dress_face(name: String, side: String, face: Dictionary, dressing: Array,
+		box: Mesh, trim: Material) -> Dictionary:
+	var span: Vector2 = face["span"]
+	var base: float = face["base"]
+	var top: float = face["top"]
+	var openings: Array = []
+	for opening: Vector3 in doors.get(name, {}).get(side, []):
+		var lo := maxf(opening.x, span.x)
+		var hi := minf(opening.y, span.y)
+		if hi > lo:
+			openings.append(Vector3(lo, hi, opening.z))
+	openings.sort_custom(func(p, q): return p.x < q.x)
+	if openings.size() == 1 and is_equal_approx(openings[0].x, span.x) \
+			and is_equal_approx(openings[0].y, span.y):
+		return {"room": name, "side": side, "doorway": true}
+	# Obstacles in face terms: Rect2(along, y) of each box in front of the face.
+	var obstacles: Array[Rect2] = []
+	for aabb: AABB in dressing:
+		var hit := _in_front(aabb, face)
+		if hit.size.x > 0.0:
+			obstacles.append(hit)
+	var place := func(along: Vector2, y: Vector2, proud: float) -> Transform3D:
+		var mid := (along.x + along.y) * 0.5
+		var out: float = face["at"] + face["inward"] * proud * 0.5
+		var centre := Vector3(mid, (y.x + y.y) * 0.5, out) if face["x_axis"] \
+			else Vector3(out, (y.x + y.y) * 0.5, mid)
+		var size := Vector3(along.y - along.x, y.y - y.x, proud)
+		return _box_xform(centre, size, not face["x_axis"])
+	var pieces: Array = []
+	# Horizontal bands, cut by doorways that rise through them and by obstacles.
+	var levels := [[Vector2(base, base + PLINTH_HEIGHT), PLINTH_PROUD],
+		[Vector2(top - CORNICE_HEIGHT, top), CORNICE_PROUD],
+		[Vector2(top - CORNICE_HEIGHT - 0.12, top - CORNICE_HEIGHT), CORNICE_PROUD * 0.5]]
+	if top - base >= 5.0:
+		var course := base + STRING_ABOVE
+		levels.append([Vector2(course, course + STRING_HEIGHT), STRING_PROUD])
+	var brass: Array = []
+	for level: Array in levels:
+		var y: Vector2 = level[0]
+		for piece: Vector2 in _clear(_cut(span, openings, y.x), obstacles, y):
+			if piece.y - piece.x < 0.3:
+				continue
+			pieces.append(place.call(piece, y, level[1]))
+			if face["brass"] and level == levels[0]:
+				var band := Vector2(base + PLINTH_BRASS.x, base + PLINTH_BRASS.y)
+				brass.append(place.call(piece, band, PLINTH_PROUD + 0.03))
+	# Door frames: jambs either side and a head over the opening.
+	var half := ARCHITRAVE_WIDTH * 0.5
+	var taken: Array = []  # along intervals that break the wall
+	for opening: Vector3 in openings:
+		var jamb_top := minf(opening.z + ARCHITRAVE_WIDTH, top - CORNICE_HEIGHT)
+		for edge: float in [opening.x - half, opening.y + half]:
+			if edge > span.x and edge < span.y:
+				var jamb := Vector2(edge - half, edge + half)
+				for y: Vector2 in _clear_y(jamb, Vector2(base, jamb_top), obstacles):
+					pieces.append(place.call(jamb, y, ARCHITRAVE_PROUD))
+		if opening.z + ARCHITRAVE_WIDTH <= top - CORNICE_HEIGHT:
+			var head_y := Vector2(opening.z, opening.z + ARCHITRAVE_WIDTH)
+			var head := Vector2(opening.x - ARCHITRAVE_WIDTH, opening.y + ARCHITRAVE_WIDTH)
+			for piece: Vector2 in _clear([head], obstacles, head_y):
+				pieces.append(place.call(piece, head_y, ARCHITRAVE_PROUD))
+		taken.append(Vector2(opening.x - ARCHITRAVE_WIDTH, opening.y + ARCHITRAVE_WIDTH))
+	# Tall dressing breaks the wall too.
+	for hit: Rect2 in obstacles:
+		if hit.size.y >= TALL_DRESSING:
+			taken.append(Vector2(hit.position.x, hit.end.x))
+	# Pilasters, evenly over each free run, cut round anything short in the way.
+	var free := _subtract(span, taken)
+	var pilasters: Array = []
+	var shaft := Vector2(base + PLINTH_HEIGHT, top - CORNICE_HEIGHT - 0.12)
+	for run: Vector2 in free:
+		var count := int(ceil((run.y - run.x) / PILASTER_SPACING)) - 1
+		for k in range(1, count + 1):
+			var at := run.x + (run.y - run.x) * float(k) / float(count + 1)
+			var width := Vector2(at - PILASTER_WIDTH * 0.5, at + PILASTER_WIDTH * 0.5)
+			pilasters.append(at)
+			for y: Vector2 in _clear_y(width, shaft, obstacles):
+				pieces.append(place.call(width, y, PILASTER_PROUD))
+	_multimesh("%s %s relief" % [name, side], box, trim, pieces, "hub_relief")
+	return {"room": name, "side": side, "free": free, "pilasters": pilasters,
+		"xforms": pieces, "brass": brass, "at": face["at"], "inward": face["inward"],
+		"base": base}
+
+
+## World boxes of everything already built that could stand against a wall:
+## meshes and MultiMesh instances, but not the exterior shell, particles or
+## slice ghosts.
+func _dressing_boxes() -> Array:
+	var boxes: Array = []
+	for node in main.find_children("*", "GeometryInstance3D", true, false):
+		var geometry := node as GeometryInstance3D
+		# Not is_visible_in_tree(): slice blocks show only after their first w update.
+		if geometry is CPUParticles3D or geometry is GPUParticles3D \
+				or geometry.is_in_group("keep_exterior") or geometry.is_in_group("hub_relief") \
+				or geometry.get_parent() is SliceBlock:
+			continue
+		var found: Array = []
+		var multi := geometry as MultiMeshInstance3D
+		if multi != null and multi.multimesh != null and multi.multimesh.mesh != null:
+			var local := multi.multimesh.mesh.get_aabb()
+			for i in multi.multimesh.instance_count:
+				var instance := multi.multimesh.get_instance_transform(i)
+				found.append(multi.global_transform * instance * local)
+		elif geometry is MeshInstance3D and (geometry as MeshInstance3D).mesh != null:
+			found.append(geometry.global_transform * (geometry as MeshInstance3D).get_aabb())
+		# Wall dressing is thin one way. A box wide both ways is a floor, a ceiling
+		# or a merged mesh (the exterior), whose box says nothing about its walls.
+		for aabb: AABB in found:
+			if aabb.size.x <= MAX_DRESSING_DEPTH or aabb.size.z <= MAX_DRESSING_DEPTH:
+				boxes.append(aabb)
+	return boxes
+
+
+## The part of `aabb` in the zone just in front of a face, as Rect2(along, y);
+## zero size if it is not there.
+func _in_front(aabb: AABB, face: Dictionary) -> Rect2:
+	var at: float = face["at"]
+	var inward: float = face["inward"]
+	var across := Vector2(aabb.position.z, aabb.end.z) if face["x_axis"] \
+		else Vector2(aabb.position.x, aabb.end.x)
+	var along := Vector2(aabb.position.x, aabb.end.x) if face["x_axis"] \
+		else Vector2(aabb.position.z, aabb.end.z)
+	# The zone runs from 1 cm off the face to RELIEF_ZONE_DEPTH into the room.
+	var zone := Vector2(at + inward * 0.01, at + inward * RELIEF_ZONE_DEPTH)
+	zone = Vector2(minf(zone.x, zone.y), maxf(zone.x, zone.y))
+	var span: Vector2 = face["span"]
+	var lo := Vector3(maxf(along.x, span.x), maxf(aabb.position.y, face["base"] + 0.05), 0.0)
+	var hi := Vector3(minf(along.y, span.y), minf(aabb.end.y, face["top"]), 0.0)
+	if across.y <= zone.x or across.x >= zone.y or hi.x <= lo.x or hi.y <= lo.y:
+		return Rect2()
+	return Rect2(lo.x, lo.y, hi.x - lo.x, hi.y - lo.y)
+
+
+## The parts of each interval in `pieces` that no obstacle overlaps at height `y`.
+func _clear(pieces: Array, obstacles: Array[Rect2], y: Vector2) -> Array:
+	var blocked: Array = []
+	for hit: Rect2 in obstacles:
+		if hit.position.y < y.y and hit.end.y > y.x:
+			blocked.append(Vector2(hit.position.x - 0.05, hit.end.x + 0.05))
+	var out: Array = []
+	for piece: Vector2 in pieces:
+		out.append_array(_subtract(piece, blocked))
+	return out
+
+
+## The heights of `y` that no obstacle overlapping `along` takes (pieces >= 0.3 m).
+func _clear_y(along: Vector2, y: Vector2, obstacles: Array[Rect2]) -> Array:
+	var blocked: Array = []
+	for hit: Rect2 in obstacles:
+		if hit.position.x < along.y and hit.end.x > along.x:
+			blocked.append(Vector2(hit.position.y - 0.05, hit.end.y + 0.05))
+	return _subtract(y, blocked).filter(func(v: Vector2) -> bool: return v.y - v.x >= 0.3)
+
+
+## `span` minus the union of `taken` intervals, in order.
+func _subtract(span: Vector2, taken: Array) -> Array:
+	var sorted := taken.duplicate()
+	sorted.sort_custom(func(p, q): return p.x < q.x)
+	var out: Array = []
+	var cursor := span.x
+	for t: Vector2 in sorted:
+		if t.x > cursor:
+			out.append(Vector2(cursor, minf(t.x, span.y)))
+		cursor = maxf(cursor, t.y)
+		if cursor >= span.y:
+			break
+	if span.y > cursor:
+		out.append(Vector2(cursor, span.y))
+	return out.filter(func(v: Vector2) -> bool: return v.y - v.x > 0.001)
+
+
+## The parts of `span` not taken by an opening that reaches above height `y`.
+func _cut(span: Vector2, openings: Array, y: float) -> Array:
+	var taken: Array = []
+	for opening: Vector3 in openings:
+		if opening.z > y:
+			taken.append(Vector2(opening.x, opening.y))
+	return _subtract(span, taken)
 
 
 func _build_light(name: String, room: Dictionary) -> void:
@@ -330,6 +721,12 @@ func _publish_doors() -> void:
 			else Vector3(site["along"], site["low"], site["across"])
 		main.hub_door_points["%s|%s" % [site["link"]["from"], site["link"]["to"]]] = point
 		main.hub_door_points["%s|%s" % [site["link"]["to"], site["link"]["from"]]] = point
+		# The opening, so tests can look through all of it: floors at both ends
+		# (a doorway between floors must be open at both), width and head.
+		var frame := {"centre": point, "east_west": site["east_west"], "width": DOOR_WIDTH,
+			"floors": Vector2(site["low"], site["top"] - DOOR_HEIGHT), "head": site["top"]}
+		main.hub_door_frames["%s|%s" % [site["link"]["from"], site["link"]["to"]]] = frame
+		main.hub_door_frames["%s|%s" % [site["link"]["to"], site["link"]["from"]]] = frame
 
 
 # --- the Gothic exterior ------------------------------------------------------
@@ -357,8 +754,10 @@ func _build_exterior() -> void:
 			var line: float = {"north": r.end.y, "south": r.position.y, "east": r.end.x, "west": r.position.x}[side]
 			var from: float = r.position.y if east_west else r.position.x
 			var to: float = r.end.y if east_west else r.end.x
-			# Walls stand outside the room rect; offsets below are from the wall's outer face.
-			var outer := line + (outward.x + outward.z) * WALL_THICKNESS
+			# Walls stand outside the room rect; offsets below are from the wall's outer
+			# face. A side a neighbour's wall serves uses that wall, nearer the room.
+			var depth := WALL_THICKNESS - _served_shift(name, side)
+			var outer := line + (outward.x + outward.z) * depth
 			var face := func(along: float, out: float, y: float) -> Vector3:
 				return Vector3(outer + outward.x * out, y, along) if east_west else Vector3(along, y, outer + outward.z * out)
 			var count := maxi(1, int((to - from) / BUTTRESS_SPACING))
@@ -384,15 +783,28 @@ func _build_exterior() -> void:
 						var lancet_h := minf(3.4, walls * 0.45)
 						parts["lancet"].append(_quad_xform(face.call(mid, 0.03,
 							base + walls * 0.58), Vector2(1.0, lancet_h), outward))
-			if not capped and _is_outside(face.call((from + to) * 0.5, 1.4, top - 0.5), name, base, top):
+			if not capped and _parapet_shows(name, side, top) \
+					and _is_outside(face.call((from + to) * 0.5, 1.4, top - 0.5), name, base, top):
 				var m := from + 0.45
 				while m < to - 0.3:
 					parts["merlon"].append(_box_xform(face.call(m, -WALL_THICKNESS * 0.5, top + 0.3), Vector3(0.6, 0.6, WALL_THICKNESS + 0.08), east_west))
 					m += 1.2
 		if not capped:
 			for corner: Vector2 in [r.position, Vector2(r.end.x, r.position.y), Vector2(r.position.x, r.end.y), r.end]:
-				var at := Vector3(corner.x + signf(corner.x - r.get_center().x) * WALL_THICKNESS * 0.5, top,
-					corner.y + signf(corner.y - r.get_center().y) * WALL_THICKNESS * 0.5)
+				# Where a neighbour's wall serves a side, the pier stands on that wall,
+				# and only if this room rises above the neighbour there and the pier
+				# stands outside every other room (the loft on the hall covers the
+				# gallery's east corners).
+				var ns := "north" if is_equal_approx(corner.y, r.end.y) else "south"
+				var ew := "east" if is_equal_approx(corner.x, r.end.x) else "west"
+				if not _parapet_shows(name, ns, top) or not _parapet_shows(name, ew, top):
+					continue
+				var off_x := WALL_THICKNESS * 0.5 - _served_shift(name, ew)
+				var off_z := WALL_THICKNESS * 0.5 - _served_shift(name, ns)
+				var at := Vector3(corner.x + signf(corner.x - r.get_center().x) * off_x, top,
+					corner.y + signf(corner.y - r.get_center().y) * off_z)
+				if not _is_outside(at + Vector3(0, 1.0, 0), name, base, top):
+					continue
 				parts["shaft"].append(_box_xform(at + Vector3(0, 1.0, 0), Vector3(0.9, 2.0, 0.9), false))
 				parts["spire"].append(_spire_xform(at + Vector3(0, 2.0, 0), 0.7, 4.2))
 	var stone: Material = main._make_material(main.KEEP_STONE_COLOR, 1.0, true, main.saltstone_texture)
@@ -538,7 +950,8 @@ func _quad_xform(centre: Vector3, size: Vector2, outward: Vector3) -> Transform3
 	return Transform3D(basis, centre)
 
 
-func _multimesh(label: String, mesh: Mesh, material: Material, xforms: Array) -> void:
+func _multimesh(label: String, mesh: Mesh, material: Material, xforms: Array,
+		group := "keep_exterior") -> void:
 	if xforms.is_empty():
 		return
 	var mm := MultiMesh.new()
@@ -551,7 +964,7 @@ func _multimesh(label: String, mesh: Mesh, material: Material, xforms: Array) ->
 	node.name = label
 	node.multimesh = mm
 	node.material_override = material
-	node.add_to_group("keep_exterior")
+	node.add_to_group(group)
 	main.add_child(node)
 
 
@@ -725,10 +1138,6 @@ func _dress_chart_hall(room: Dictionary) -> void:
 	# Transverse pointed arches, the gallery's language carried into the hall.
 	for x in [r.position.x + 1.0, c.x - 3.2, c.x + 3.2, r.end.x - 1.0]:
 		main._add_pointed_arch(hall, Vector3(x, y, c.y), r.size.y - 0.2, room.get("walls", 8.0) - 0.4, 0.5, stone)
-	# Brass skirting band around the walls.
-	for side: float in [-1.0, 1.0]:
-		main._add_visual_box(hall, Vector3(c.x, y + 0.42, c.y + side * (r.size.y * 0.5 - 0.08)),
-			Vector3(r.size.x - 0.4, 0.22, 0.16), brass)
 	# High jewel windows over the balcony (north) and the tide stair (south).
 	for x in [c.x - 4.8, c.x + 4.8]:
 		main._add_stained_glass_window(hall, Vector3(x, y + 5.7, r.end.y - 0.03), Vector2(2.6, 3.4))

@@ -13,7 +13,8 @@ class_name PrologueHub
 ## sides with no wall, `oculus` (a square hole in the floor, metres), `built_by`
 ## "existing" for rooms whose geometry still comes from main.gd builders, and
 ## `content` "existing" for rooms whose floor and fittings come from main.gd but
-## whose walls the hub builds.
+## whose walls the hub builds. `plinth_brass` adds a brass band along the
+## relief's plinth (ATM-13).
 
 const LANDMARKS := ["bell", "orrery_dome", "sea_gate"]
 
@@ -36,6 +37,7 @@ const ROOMS := {
 		"fiction": "the Orrery Wing and its chamber", "idea": "drift + shear",
 		"sees": ["orrery_dome", "bell"]},
 	"hall": {"centre": Vector3(22.5, 0.0, 0.0), "size": Vector2(15.0, 16.0), "walls": 8.0, "floor": "mosaic",
+		"plinth_brass": true,  # a brass band on the plinth (ATM-13)
 		"fiction": "the Chart Hall: the Keep's map table under the Bell", "idea": "",
 		"sees": ["bell", "sea_gate"]},
 	"balcony": {"centre": Vector3(22.5, 3.5, 6.9), "size": Vector2(15.0, 2.2), "mezzanine": true,

@@ -12,7 +12,8 @@ extends SceneTree
 ## difference (B - A):
 ##   godot --path . --script tools/profile.gd -- --ab=stone_shader [--pairs=30]
 ## Features: stone_shader (A: StandardMaterial3D, B: shaders/stone.gdshader);
-## fittings (A: the fittings' meshes hidden, B: shown; their lights stay on).
+## fittings (A: the fittings' meshes hidden, B: shown; their lights stay on);
+## relief (A: the hub's interior relief hidden, B: shown).
 
 const EYE_HEIGHT := 1.56
 const WARMUP_FRAMES := 120
@@ -147,6 +148,13 @@ func _ab_switch(scene: Node) -> Callable:
 			return func(on: bool) -> void:
 				for mesh in meshes:
 					mesh.visible = on
+		"relief":
+			# The hub's interior relief (ATM-13): bands, pilasters and door frames.
+			var nodes := scene.get_tree().get_nodes_in_group("hub_relief")
+			print("%s: %d relief nodes switch" % [ab_feature, nodes.size()])
+			return func(on: bool) -> void:
+				for node in nodes:
+					node.visible = on
 	failures += 1
 	push_error("unknown --ab feature: %s" % ab_feature)
 	return func(_on: bool) -> void: pass

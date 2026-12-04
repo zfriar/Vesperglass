@@ -34,6 +34,9 @@ func _run() -> void:
 	await _test_player_audio()
 	await _test_hub_critical_path()
 	await _test_hub_wards_hold_until_their_gates()
+	await _test_hub_wall_relief()
+	await _test_hub_doorways_open()
+	await _test_hub_walls_stay_out_of_rooms()
 	await _test_warden_sees_only_its_slice()
 	# The audio thread frees stopped playbacks on its own real-time mix cycle;
 	# fixed-fps frames run faster than that, so give it wall-clock time to drain.
@@ -624,6 +627,269 @@ func _test_hub_critical_path() -> void:
 	_log_time("hub: service run + extraction", exit_start)
 	_log_time("hub: critical path total (bot)", start)
 	_check(overlap_violations == 0, "TRV-6 violations on the hub path: %d" % overlap_violations)
+
+
+## Every doorway in the room graph stays open across its whole opening: rays
+## through the wall, 1 m each side, at its centre and near both jambs, at head
+## height above the floor at each end and just under its head, meet no wall.
+## (Sharing walls once sealed the gallery door with the loft's wall, and the
+## critical path never walks that link.)
+func _test_hub_doorways_open() -> void:
+	await _load_prologue()
+	await physics_frame
+	var space: PhysicsDirectSpaceState3D = demo.player.get_world_3d().direct_space_state
+	_check(demo.hub_door_frames.size() >= 10, "LD-7: doorways are published")
+	for key: String in demo.hub_door_frames:
+		var frame: Dictionary = demo.hub_door_frames[key]
+		# The published frame follows DOOR_WIDTH and DOOR_HEIGHT; hold those to
+		# sizes a player walks through without ducking or turning sideways.
+		_check(frame["width"] >= 2.4 and frame["head"] - frame["floors"].y >= 2.6,
+			"LD-7: the %s doorway is full size" % key)
+		var floors: Vector2 = frame["floors"]
+		var east_west: bool = frame["east_west"]
+		var through := Vector3.RIGHT if east_west else Vector3.BACK
+		var along := Vector3.BACK if east_west else Vector3.RIGHT
+		var side: float = frame["width"] * 0.5 - 0.15
+		var heights: Array[float] = [floors.x + 1.2, floors.y + 1.2, frame["head"] - 0.15]
+		for y: float in heights:
+			for offset: float in [-side, 0.0, side]:
+				var point: Vector3 = frame["centre"] + along * offset
+				point.y = y
+				var where := "y %.1f, %.2f m from its middle" % [y, offset]
+				_check(not _wall_between(space, point - through, point + through),
+					"LD-7: the %s doorway is open at %s" % [key, where])
+
+
+## No wall stands inside a room, except a neighbour's shared wall along the
+## side it serves (main.hub_shared_sides), at most WALL_THICKNESS deep.
+## Each served side is then probed closed (see _check_served_side).
+func _test_hub_walls_stay_out_of_rooms() -> void:
+	await _load_prologue()
+	var depth := HubBuilder.WALL_THICKNESS + 0.01
+	for node in demo.get_tree().get_nodes_in_group(HubBuilder.WALL_GROUP):
+		var wall: AABB = (node as SliceBlock).spatial_bounds
+		for name: String in PrologueHub.ROOMS:
+			var room: Dictionary = PrologueHub.ROOMS[name]
+			if room.get("built_by", "") == "existing" or room.get("mezzanine", false):
+				continue
+			var centre: Vector3 = room["centre"]
+			var size: Vector2 = room["size"]
+			var rect := Rect2(centre.x - size.x * 0.5, centre.z - size.y * 0.5, size.x, size.y)
+			var floor_y: float = centre.y
+			var top: float = floor_y + room.get("walls", 5.0)
+			var flat := Rect2(wall.position.x, wall.position.z, wall.size.x, wall.size.z)
+			var inside := rect.intersection(flat)
+			if inside.size.x < 0.01 or inside.size.y < 0.01 \
+					or minf(wall.end.y, top) - maxf(wall.position.y, floor_y) < 0.01:
+				continue
+			var allowed := false
+			for side: String in ["north", "south", "east", "west"]:
+				if not "%s %s" % [name, side] in demo.hub_shared_sides:
+					continue
+				match side:
+					"north": allowed = allowed or inside.position.y >= rect.end.y - depth
+					"south": allowed = allowed or inside.end.y <= rect.position.y + depth
+					"east": allowed = allowed or inside.position.x >= rect.end.x - depth
+					"west": allowed = allowed or inside.end.x <= rect.position.x + depth
+			_check(allowed, "LD-7: %s stands inside the %s at %s" % [node.name, name, inside])
+	await physics_frame
+	var space: PhysicsDirectSpaceState3D = demo.player.get_world_3d().direct_space_state
+	var probed := 0
+	for served: String in demo.hub_shared_sides:
+		if _check_served_side(space, served):
+			probed += 1
+	_check(probed >= 3, "LD-7: served sides are probed (%d)" % probed)
+
+
+## A side a neighbour's wall serves is closed: the wall reaches this room's own
+## top all along, to within 0.1 m of each end, and the room's side walls meet it
+## with no slit at either corner, low or high. Returns false if no probe found
+## the wall: the side is all doorway (the service run's north side), or the
+## misses were reported.
+func _check_served_side(space: PhysicsDirectSpaceState3D, served: String) -> bool:
+	var name := served.get_slice(" ", 0)
+	var side := served.get_slice(" ", 1)
+	var room: Dictionary = PrologueHub.ROOMS[name]
+	var centre: Vector3 = room["centre"]
+	var size: Vector2 = room["size"]
+	var floor_y: float = centre.y
+	var top: float = floor_y + room.get("walls", 5.0)
+	var x_axis := side in ["north", "south"]
+	var outward := Vector3(0, 0, 1) if side == "north" else Vector3(0, 0, -1) if side == "south" \
+		else Vector3(1, 0, 0) if side == "east" else Vector3(-1, 0, 0)
+	var along := Vector3.RIGHT if x_axis else Vector3.BACK
+	var half_along := (size.x if x_axis else size.y) * 0.5
+	var half_across := (size.y if x_axis else size.x) * 0.5
+	# From well inside the room, every metre along the side (doorways aside), the
+	# shared wall stands at head height and just under this room's top.
+	var inner := Vector3(centre.x, 0.0, centre.z) + outward * (half_across - 1.5)
+	var face := INF
+	var offsets: Array[float] = [-half_along + 0.1, half_along - 0.1]
+	var offset := -half_along + 0.5
+	while offset < half_along - 0.4:
+		offsets.append(offset)
+		offset += 1.0
+	for at_along: float in offsets:
+		for y: float in [floor_y + 1.5, top - 0.2]:
+			var from := inner + along * at_along + Vector3(0, y, 0)
+			if _in_doorway(from + outward * 1.5):
+				continue
+			# Only as far as the shared wall can stand (WALL_THICKNESS past the
+			# room's line), so another room's wall behind it cannot answer.
+			var reach := 1.5 + HubBuilder.WALL_THICKNESS + 0.05
+			var hit := _wall_hit(space, from, from + outward * reach)
+			_check(hit != Vector3.INF, "LD-7: the wall serving %s reaches y %.1f at %.1f m"
+				% [served, y, at_along])
+			if hit != Vector3.INF:
+				face = hit.dot(outward)
+	if face == INF:
+		return false  # all doorway (the service run's north side), or reported above
+	# Just short of that face, each end of the side meets a side wall.
+	for end: float in [-1.0, 1.0]:
+		var perpendicular := along * end
+		var corner_side := _side_of(perpendicular)
+		if corner_side in room.get("open", []):
+			continue
+		for y: float in [floor_y + 1.5, top - 0.2]:
+			var at := Vector3(centre.x, y, centre.z) + perpendicular * (half_along - 0.3)
+			at += outward * (face - at.dot(outward) - 0.05)
+			_check(_wall_between(space, at, at + perpendicular * 1.0),
+				"LD-7: %s's %s wall meets the wall serving its %s side at y %.1f"
+				% [name, corner_side, side, y])
+	return true
+
+
+func _side_of(direction: Vector3) -> String:
+	if direction.x > 0.5:
+		return "east"
+	if direction.x < -0.5:
+		return "west"
+	return "north" if direction.z > 0.0 else "south"
+
+
+func _in_doorway(point: Vector3) -> bool:
+	for key: String in demo.hub_door_frames:
+		var frame: Dictionary = demo.hub_door_frames[key]
+		var c: Vector3 = frame["centre"]
+		var off := absf(point.z - c.z) if frame["east_west"] else absf(point.x - c.x)
+		# Near this door's own wall line, not a door on another wall in line with it.
+		var across := absf(point.x - c.x) if frame["east_west"] else absf(point.z - c.z)
+		if off < frame["width"] * 0.5 + 0.2 and across < HubBuilder.WALL_THICKNESS + 0.4 \
+				and point.y < frame["head"] + 0.1 and point.y > frame["floors"].x - 0.1:
+			return true
+	return false
+
+
+func _wall_between(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> bool:
+	return _wall_hit(space, from, to) != Vector3.INF
+
+
+## Where a ray first meets a hub wall, looking past what is not a wall (a slice
+## partition, a ward, dressing); Vector3.INF if it meets none. Hits from inside
+## a wall count, at the ray's start.
+func _wall_hit(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> Vector3:
+	var query := PhysicsRayQueryParameters3D.create(from, to)
+	query.hit_from_inside = true
+	query.exclude = [demo.player.get_rid()]
+	for attempt in 16:
+		var hit := space.intersect_ray(query)
+		if hit.is_empty():
+			return Vector3.INF
+		var node := hit["collider"] as Node
+		while node != null:
+			if node.is_in_group(HubBuilder.WALL_GROUP):
+				return hit["position"]
+			node = node.get_parent()
+		query.exclude = query.exclude + [hit["rid"]]
+	return Vector3.INF
+
+
+## ATM-13: every built hub wall face that is not all doorway carries relief, and
+## no bare stretch of it (between corners, door frames, tall dressing and
+## pilasters) runs past RELIEF_MAX_RUN. Each recorded pilaster must be among
+## the transforms the face's MultiMesh was built from.
+func _test_hub_wall_relief() -> void:
+	await _load_prologue()
+	await physics_frame
+	var space: PhysicsDirectSpaceState3D = demo.player.get_world_3d().direct_space_state
+	var runs: Array = demo.hub_wall_runs
+	# Every built face is recorded: walled rooms, less open sides. A side that
+	# one doorway fills is recorded as such, and must be a published doorway.
+	var recorded := {}
+	for run: Dictionary in runs:
+		recorded["%s %s" % [run["room"], run["side"]]] = true
+	for name: String in PrologueHub.ROOMS:
+		var room: Dictionary = PrologueHub.ROOMS[name]
+		if room.get("built_by", "") == "existing" or room.get("mezzanine", false) \
+				or room.get("walls", 5.0) <= 0.0:
+			continue
+		for side: String in ["north", "south", "east", "west"]:
+			if not side in room.get("open", []):
+				var face := "%s %s" % [name, side]
+				_check(recorded.has(face), "ATM-13: %s has relief" % face)
+	var built := {}
+	for node in demo.get_tree().get_nodes_in_group("hub_relief"):
+		built[String(node.name)] = node
+	var pilasters := 0
+	for run: Dictionary in runs:
+		var label := "%s %s relief" % [run["room"], run["side"]]
+		if run.get("doorway", false):
+			var door := false
+			for key: String in demo.hub_door_points:
+				door = door or key.begins_with(run["room"] + "|")
+			_check(door, "ATM-13: %s is all doorway, so the room has one" % label)
+			continue
+		var node := built.get(label) as MultiMeshInstance3D
+		# Headless rendering keeps no MultiMesh instance data, so read the
+		# transforms the builder handed over and check the MultiMesh holds them all.
+		var xforms: Array = run["xforms"]
+		var held := node.multimesh.instance_count if node != null else -1
+		_check(xforms.size() > 0 and held == xforms.size(), "ATM-13: %s is built" % label)
+		var x_axis: bool = run["side"] in ["north", "south"]
+		# The face lies on its wall's room-side surface, and every piece backs on
+		# it: a face left inside a shared wall would be hidden.
+		var plane: float = run["at"]
+		var inward: float = run["inward"]
+		if (run["free"] as Array).is_empty():
+			_check(false, "ATM-13: %s has no free wall: is it buried in another wall?" % label)
+			continue
+		var first: Vector2 = run["free"][0]
+		var middle := (first.x + first.y) * 0.5
+		var from := Vector3(middle, run["base"] + 1.5, plane + inward * 0.4) if x_axis \
+			else Vector3(plane + inward * 0.4, run["base"] + 1.5, middle)
+		var to := from - (Vector3(0, 0, inward) if x_axis else Vector3(inward, 0, 0)) * 0.8
+		var surface := _wall_hit(space, from, to)
+		var wall_at := (surface.z if x_axis else surface.x) if surface != Vector3.INF else INF
+		_check(absf(wall_at - plane) < 0.02,
+			"ATM-13: %s is on its wall (wall at %.2f, face at %.2f)" % [label, wall_at, plane])
+		for xform: Transform3D in xforms:
+			var across := xform.origin.z if x_axis else xform.origin.x
+			var scale := xform.basis.get_scale()
+			var back := across - inward * (scale.z if x_axis else scale.x) * 0.5
+			if absf(back - plane) > 0.01:
+				_check(false, "ATM-13: a %s piece stands off its face" % label)
+				break
+		var uprights: Array[float] = []
+		for xform: Transform3D in xforms:
+			var size := xform.basis.get_scale()
+			var along_size := size.x if x_axis else size.z
+			if absf(along_size - HubBuilder.PILASTER_WIDTH) < 0.01 and size.y >= 0.3:
+				uprights.append(xform.origin.x if x_axis else xform.origin.z)
+		for at: float in run["pilasters"]:
+			pilasters += 1
+			var found := uprights.any(func(u: float) -> bool: return absf(u - at) < 0.01)
+			_check(found, "ATM-13: %s has its pilaster at %.2f" % [label, at])
+		for free: Vector2 in run["free"]:
+			var points: Array = [free.x, free.y]
+			for at: float in run["pilasters"]:
+				if at > free.x and at < free.y:
+					points.append(at)
+			points.sort()
+			for i in range(1, points.size()):
+				var gap: float = points[i] - points[i - 1]
+				_check(gap <= HubBuilder.RELIEF_MAX_RUN + 0.001,
+					"ATM-13: %s runs %.1f m bare" % [label, gap])
+	_check(pilasters >= 15, "ATM-13: pilasters are built (got %d)" % pilasters)
 
 
 ## LD-2: the wards really gate. Sera is placed in the Chart Hall (setup only);

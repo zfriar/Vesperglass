@@ -47,19 +47,25 @@ Merged so far:
   with SSAO, SSIL and volumetric fog). The spike also found slate slice blocks
   glowing as if they were slice feedback; with only phase and vault colours
   glowing now (REN-6), both renderers draw the same frame.
+- wall relief in dressed limestone on every built hub wall (ATM-13, partial).
+  No bare run is over 6 m, it works round existing dressing, and rooms side by
+  side now share one wall (a doorway test guards every door).
 
 ATM-1, 3 and 4 are partial: they need key lights and roofs, not grading.
 
 The maintainer's direction (2026-12-03): keep doing art passes until the game
 matches the mood board and its feel, detail first, desktop only.
 
-1. **Relief and roofs** (M, next). The hub walls are flat slabs
-   (`levels/hub_builder.gd`), every room is open to the sky, and the mosaic
-   floor is everywhere. Add plinths, string courses, cornices, deep door
-   reveals and ribs every 4-6 m, rib vaults over the hall and tide engine, and
-   flagstones outside. Done when no unbroken wall run is longer than 6 m and
-   every room has a roof or a stated reason for its sky. Judge it under
-   Compatibility (ADR 0016).
+1. **Roofs and vaults** (M, next). Wall relief has landed (ATM-13): every
+   built hub wall has plinths, a cornice, door frames, pilasters at most
+   4.8 m apart and string courses, in dressed limestone. It costs +0.3-0.4 ms,
+   close to ATM-6's limit, so further dressing must be cheap. Still to do:
+    - rib vaults over the hall and the tide engine;
+    - a roof, or a stated reason for its sky, in every room;
+    - deep door reveals, not just frames;
+    - flagstones outside.
+
+   Judge it under Compatibility (ADR 0016).
 2. **The feature mosaic** (S). Per-level kits and flagstone floors landed
    (ATM-11, ADR 0012). The mosaic now appears only in the Chart Hall, the vault and
    the Ward's archive, but up close it still reads as a fine pixel grid. Give
@@ -138,6 +144,13 @@ jump; the Lamplighter wakes at the first seal; the Prologue is a compact hub.
     - `make hub` and `prologue_hub.tscn` are cited in the Makefile help,
       `009`, `tools/capture.gd` and a `main.gd` comment, but neither exists.
     - The Makefile help still says "Jewel Thief 4D".
+- **Exterior pieces (from the relief PR's reviews, unchanged on main):**
+    - the tide engine's north buttresses stand up to 0.65 m into the Chart
+      Hall, from its floor to about 4.7 m, and its corner piers there sink
+      0.35 m into the hall's south wall;
+    - the loft's west buttresses dip into the top of the gallery;
+    - the tide engine has no south merlons where nothing stands beyond it.
+    Nothing tests the exterior MultiMeshes; fix with the roofs pass.
 - **HUD:** the directive panel covers about 15-20% of every hub frame and
   says "CALIBRATION" even at the tide engine.
 - **HUD shots at 1920x1080:** the reference laptop's screen cannot fit the
