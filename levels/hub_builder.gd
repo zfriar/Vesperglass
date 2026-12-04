@@ -323,10 +323,22 @@ func _shared_side(name: String, side: String) -> Dictionary:
 	return {}
 
 
-## True if a neighbour's shared wall serves this side, so the room builds none.
-func _served(name: String, side: String) -> bool:
+## How far nearer the room a neighbour's shared wall stands than this room's own
+## wall would (0 if the room builds this side itself).
+func _served_shift(name: String, side: String) -> float:
 	var shared := _shared_side(name, side)
-	return not shared.is_empty() and not shared["owner"]
+	if shared.is_empty() or shared["owner"]:
+		return 0.0
+	return WALL_THICKNESS - shared["gap"]
+
+
+## Whether a parapet (merlons, corner piers) along this side would show: always
+## on the room's own wall; on a neighbour's shared wall, only where this room
+## stands taller (the sea gate over the tide engine), not where the neighbour's
+## wall runs on above it.
+func _parapet_shows(name: String, side: String, top: float) -> bool:
+	var shared := _shared_side(name, side)
+	return shared.is_empty() or shared["owner"] or top > shared["top"] + 0.1
 
 
 # --- interior relief (ATM-13) --------------------------------------------------
@@ -742,8 +754,10 @@ func _build_exterior() -> void:
 			var line: float = {"north": r.end.y, "south": r.position.y, "east": r.end.x, "west": r.position.x}[side]
 			var from: float = r.position.y if east_west else r.position.x
 			var to: float = r.end.y if east_west else r.end.x
-			# Walls stand outside the room rect; offsets below are from the wall's outer face.
-			var outer := line + (outward.x + outward.z) * WALL_THICKNESS
+			# Walls stand outside the room rect; offsets below are from the wall's outer
+			# face. A side a neighbour's wall serves uses that wall, nearer the room.
+			var depth := WALL_THICKNESS - _served_shift(name, side)
+			var outer := line + (outward.x + outward.z) * depth
 			var face := func(along: float, out: float, y: float) -> Vector3:
 				return Vector3(outer + outward.x * out, y, along) if east_west else Vector3(along, y, outer + outward.z * out)
 			var count := maxi(1, int((to - from) / BUTTRESS_SPACING))
@@ -769,7 +783,7 @@ func _build_exterior() -> void:
 						var lancet_h := minf(3.4, walls * 0.45)
 						parts["lancet"].append(_quad_xform(face.call(mid, 0.03,
 							base + walls * 0.58), Vector2(1.0, lancet_h), outward))
-			if not capped and not _served(name, side) \
+			if not capped and _parapet_shows(name, side, top) \
 					and _is_outside(face.call((from + to) * 0.5, 1.4, top - 0.5), name, base, top):
 				var m := from + 0.45
 				while m < to - 0.3:
@@ -777,14 +791,16 @@ func _build_exterior() -> void:
 					m += 1.2
 		if not capped:
 			for corner: Vector2 in [r.position, Vector2(r.end.x, r.position.y), Vector2(r.position.x, r.end.y), r.end]:
-				# No corner pier where a neighbour's wall serves either side: it
-				# would stand on nothing, inside the neighbour.
+				# Where a neighbour's wall serves a side, the pier stands on that wall,
+				# and only if this room rises above the neighbour there.
 				var ns := "north" if is_equal_approx(corner.y, r.end.y) else "south"
 				var ew := "east" if is_equal_approx(corner.x, r.end.x) else "west"
-				if _served(name, ns) or _served(name, ew):
+				if not _parapet_shows(name, ns, top) or not _parapet_shows(name, ew, top):
 					continue
-				var at := Vector3(corner.x + signf(corner.x - r.get_center().x) * WALL_THICKNESS * 0.5, top,
-					corner.y + signf(corner.y - r.get_center().y) * WALL_THICKNESS * 0.5)
+				var off_x := WALL_THICKNESS * 0.5 - _served_shift(name, ew)
+				var off_z := WALL_THICKNESS * 0.5 - _served_shift(name, ns)
+				var at := Vector3(corner.x + signf(corner.x - r.get_center().x) * off_x, top,
+					corner.y + signf(corner.y - r.get_center().y) * off_z)
 				parts["shaft"].append(_box_xform(at + Vector3(0, 1.0, 0), Vector3(0.9, 2.0, 0.9), false))
 				parts["spire"].append(_spire_xform(at + Vector3(0, 2.0, 0), 0.7, 4.2))
 	var stone: Material = main._make_material(main.KEEP_STONE_COLOR, 1.0, true, main.saltstone_texture)

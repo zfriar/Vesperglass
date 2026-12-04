@@ -744,7 +744,7 @@ func _check_served_side(space: PhysicsDirectSpaceState3D, served: String) -> boo
 		if corner_side in room.get("open", []):
 			continue
 		var at := Vector3(centre.x, floor_y + 1.5, centre.z) + perpendicular * (half_along - 0.3)
-		at += outward * (face - at.dot(outward) - 0.2)
+		at += outward * (face - at.dot(outward) - 0.05)
 		_check(_wall_between(space, at, at + perpendicular * 1.0),
 			"LD-7: %s's %s wall meets the wall serving its %s side" % [name, corner_side, side])
 	return true
@@ -763,8 +763,10 @@ func _in_doorway(point: Vector3) -> bool:
 		var frame: Dictionary = demo.hub_door_frames[key]
 		var c: Vector3 = frame["centre"]
 		var off := absf(point.z - c.z) if frame["east_west"] else absf(point.x - c.x)
-		if off < frame["width"] * 0.5 + 0.2 and point.y < frame["head"] + 0.1 \
-				and point.y > frame["floors"].x - 0.1:
+		# Near this door's own wall line, not a door on another wall in line with it.
+		var across := absf(point.x - c.x) if frame["east_west"] else absf(point.z - c.z)
+		if off < frame["width"] * 0.5 + 0.2 and across < HubBuilder.WALL_THICKNESS + 0.4 \
+				and point.y < frame["head"] + 0.1 and point.y > frame["floors"].x - 0.1:
 			return true
 	return false
 
