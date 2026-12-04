@@ -6,7 +6,8 @@ holds the current state only: the history lives in `git log`, the
 
 **Status (2026-12-03).** The Prologue is the hub, from the roof arrival to the
 sea gate, and a bot plays it end to end. The game is desktop-only
-([ADR 0015](docs/adr/0015-desktop-only.md)); the docs site deploys from `main`. Specs PRO-1..6 and PRO-8 are verified. PRO-7 (60 fps every
+([ADR 0015](docs/adr/0015-desktop-only.md)); the docs site deploys from
+`main`. Specs PRO-1..6 and PRO-8 are verified. PRO-7 (60 fps every
 frame) is still partial after the candle clusters ([ADR 0010](docs/adr/0010-candle-clusters.md)).
 The repository is hardened: reviewed, checked squash merges and pinned
 actions ([ADR 0009](docs/adr/0009-feature-branches-and-local-gates.md)).

@@ -2,8 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-12-03
-- **Specs:** PUB-6 (withdrawn), specs/011-atmosphere.md; supersedes the browser
-  half of the publishing plan in ADR 0009
+- **Specs:** PUB-6 (withdrawn); ATM-6 (specs/011-atmosphere.md)
 
 ## Context
 Since PUB-6 the docs site had a "Play in the browser" page: a single-threaded
@@ -24,7 +23,8 @@ Vesperglass is a desktop game. Its players run it with `make godot`
 
 We removed:
 - the Web export preset (`export_presets.cfg`) and `make web`;
-- the web template download and the `play/` page in the docs workflow;
+- the docs workflow's web template download, its `make web`, and the copy of
+  the game to `site/game/`;
 - the docs site's Play page;
 - the title screen's web-only branches.
 
@@ -39,5 +39,5 @@ The docs site still deploys from `main`.
 - **Harder to try the game:** playtesters and contributors need Godot, or a
   desktop export, to play. When playtests begin (HANDOFF step 10), add a
   desktop export (Linux and Windows) as a release artefact, not a Pages page.
-- **Stale links:** the old `play/` URL disappears from the Pages site at the
-  next deploy.
+- **Stale links:** the old `play/` page and `game/` build disappear from the
+  Pages site at the next deploy.

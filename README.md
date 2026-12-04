@@ -10,9 +10,9 @@ itself around her.
 
 ![Vesperglass Keep above the black tide](docs/images/title.jpg)
 
-**Desktop only:** clone it and run `make godot` (Godot 4.7.2). ·
-[Docs site](https://zfriar.github.io/Vesperglass/) ·
-[Devlog](docs/devlog/README.md)
+**Desktop only:** clone it and run `make godot` (Godot 4.7.2).
+
+[Docs site](https://zfriar.github.io/Vesperglass/) · [Devlog](docs/devlog/README.md)
 
 > **Work in progress.** This is an in-development game, not a release, and
 > `main` changes often. It is built for detail on the desktop; there is no

@@ -1,8 +1,9 @@
 name: docs
 
 # Builds the MkDocs site (with its generated API and coverage pages) on every
-# pull request and publishes it to GitHub Pages from main (specs/008-quality.md
-# PUB-2, PUB-7). The game is desktop-only (docs/adr/0015-desktop-only.md). Free for a public
+# pull request and publishes it to GitHub Pages from main
+# (specs/008-quality.md PUB-2, PUB-7). The game is desktop-only
+# (docs/adr/0015-desktop-only.md). Free for a public
 # repository; Pages' source is set to "GitHub Actions" in the repository settings.
 on:
   push:
