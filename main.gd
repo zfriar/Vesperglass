@@ -99,26 +99,34 @@ const ORRERY_RECORDS := [
 	}
 ]
 const STORY_LINES := {
+	# The Prologue, in the hub's order (spec 012): the roof, the fall into the
+	# gallery, the Orrery Wing (either side of the seals), both seals, the Heart.
 	"p_open": [
-		["CLIENT", "Sera. Can you hear me? Good. The vault is east of the gallery. Touch nothing on the way."],
-		["SERA", "I never do."],
-		["CLIENT", "The partition ahead is a wall in one slice and nothing in another. Find where it ends."]
+		["CLIENT", "Sera. Every door in Vesperglass is barred to anyone who walks in three dimensions."],
+		["SERA", "Which is why you hired someone who doesn't."]
 	],
 	"p_shift": [
-		["SERA", "There. The wall didn't move. I did. I'm still not used to how that sounds."]
+		["SERA", "The pane didn't open. I did the moving. I'm still not used to how that sounds."]
+	],
+	"p_inside": [
+		["CLIENT", "The surveyors' gallery. Two resonance seals open the vault; one of them is in there with you."],
+		["SERA", "And not one door opened to let me in."]
 	],
 	"p_wing": [
-		["CLIENT", "You're off the route. Nothing on my plans is out there."],
-		["SERA", "That's what makes it interesting. Somebody built a whole wing and left it off the map."]
-	],
-	"p_heart": [
-		["CLIENT", "You have it. Now the seals, and then out. The Heart will hum when you are close."],
-		["SERA", "It already is. A fourth note. Jewels don't hum."],
-		["CLIENT", "Don't ask it questions."]
+		["CLIENT", "That wing isn't on my plans."],
+		["SERA", "Then your plans are wrong. Somebody built a whole observatory and left it off the map."]
 	],
 	"p_seals": [
-		["CLIENT", "Two seals. Get to the fold, Sera. The Keep is waking up."],
-		["SERA", "It was never asleep. It was waiting for someone who could stand in the right slice."]
+		["CLIENT", "Both seals. The vault will know them now. Go and take the Heart."],
+		["SERA", "Know them. You talk about this place as if it's listening."]
+	],
+	"p_heart": [
+		["CLIENT", "You have it. Out through the sea gate, before the Keep wakes."],
+		["SERA", "It's humming. A fourth note. Jewels don't hum."],
+		["CLIENT", "Don't ask it questions."]
+	],
+	"p_tide": [
+		["SERA", "An engine that moves the slices. Your plans never mentioned this either."]
 	],
 	"l1_open": [
 		["SERA", "A whole district, missing from every map. And the walls here are tuned to a bell."],
@@ -5897,19 +5905,29 @@ func _story_tick(delta: float) -> void:
 			key = "l2"
 		"level_three":
 			key = "l3"
-	if story_clock > 3.5:
+	# A quick first shift must not outrun the opening (STO-1): it queues first.
+	if story_clock > 3.5 or (campaign_stage == "prologue" and absf(current_w - 0.5) > 1.0):
 		_fire_story(key + "_open")
 	var at := player.global_position
 	match campaign_stage:
 		"prologue":
 			if absf(current_w - 0.5) > 1.0:
 				_fire_story("p_shift")
-			if at.z > 20.0:
+			if prologue_layout == "hub":
+				# Rooms from the hub's table, so the story follows the level (STO-2).
+				var room := hub_room_at(at)
+				if room == "gallery":
+					_fire_story("p_inside")
+				elif room in ["annex", "orrery"]:
+					_fire_story("p_wing")
+				elif room == "tide_engine":
+					_fire_story("p_tide")
+			elif at.z > 20.0:
 				_fire_story("p_wing")
-			if heart_stolen:
-				_fire_story("p_heart")
 			if seals_collected >= 2:
 				_fire_story("p_seals")
+			if heart_stolen:
+				_fire_story("p_heart")
 		"level_one":
 			if echo_latches_activated >= 1:
 				_fire_story("l1_latch1")
@@ -5926,6 +5944,24 @@ func _story_tick(delta: float) -> void:
 			if relics_collected >= 3:
 				_fire_story("l3_all")
 	_story_advance(delta)
+
+
+## The hub room the point stands in, from PrologueHub.ROOMS ("" outside all of
+## them). Raised floors (mezzanines, the roof) win over the room they stand in.
+func hub_room_at(at: Vector3) -> String:
+	var best := ""
+	var best_area := INF
+	for name: String in PrologueHub.ROOMS:
+		var data: Dictionary = PrologueHub.ROOMS[name]
+		var centre: Vector3 = data["centre"]
+		var size: Vector2 = data["size"]
+		var rect := Rect2(centre.x - size.x * 0.5, centre.z - size.y * 0.5, size.x, size.y)
+		var height := maxf(data.get("walls", 5.0), 3.0)
+		if rect.has_point(Vector2(at.x, at.z)) and at.y > centre.y - 0.6 \
+				and at.y < centre.y + height and rect.get_area() < best_area:
+			best = name
+			best_area = rect.get_area()
+	return best
 
 
 func _fire_story(beat: String) -> void:
@@ -6512,7 +6548,10 @@ func _update_relics() -> void:
 					_show_notice("Resonance seal recovered. %d of 2." % seals_collected)
 			elif relic["kind"] == "heart":
 				heart_stolen = true
-				_show_notice("The Heart answers with a fourth note. Find both resonance seals and wake the extraction fold.")
+				if seals_collected >= 2:
+					_show_notice("The Heart answers with a fourth note. Take it out through the sea gate.")
+				else:
+					_show_notice("The Heart answers with a fourth note. Find both resonance seals and wake the extraction fold.")
 			if relics_collected == 3:
 				_show_notice("All three relics resonate. The extraction fold is awake.")
 	_update_objective_hud()

@@ -605,6 +605,12 @@ func _test_hub_critical_path() -> void:
 	if not await _walk_to(Vector3(34.0, 0.0, 0.0), "hub: at the Heart", 0.25): return
 	await _frames(10)
 	_check(demo.heart_stolen, "LD-7 hub: the Folded Heart should be taken")
+	var heart_notice := ""
+	for notice: String in demo.notice_history:
+		if notice.contains("fourth note"):
+			heart_notice = notice
+	_check(heart_notice.contains("sea gate") and not heart_notice.contains("Find both"),
+		"STO-3: with both seals held, the Heart sends Sera to the sea gate (got \"%s\")" % heart_notice)
 	_log_time("hub: oculus drop + Heart", vault_start)
 
 	# Out through the Heart-opened service door, down to the tide engine and the sea gate.
@@ -626,6 +632,13 @@ func _test_hub_critical_path() -> void:
 		% [demo.relics_collected, demo.heart_stolen, demo.seals_collected, demo.current_w, _position()])
 	_log_time("hub: service run + extraction", exit_start)
 	_log_time("hub: critical path total (bot)", start)
+	# STO-1, STO-2: the radio follows the hub. The opening says why it is Sera,
+	# before she shifts; every beat fires after what it speaks of.
+	_check(String(demo.STORY_LINES["p_open"][0][1]).contains("three dimensions"),
+		"STO-1: the opening says why the Keep needs Sera")
+	var fired: Array = demo.story_seen.keys()
+	var expected := ["p_open", "p_shift", "p_inside", "p_wing", "p_seals", "p_heart", "p_tide"]
+	_check(fired == expected, "STO-2: the Prologue's beats fire in the hub's order (got %s)" % [fired])
 	_check(overlap_violations == 0, "TRV-6 violations on the hub path: %d" % overlap_violations)
 
 

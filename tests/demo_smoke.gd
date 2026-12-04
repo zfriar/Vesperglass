@@ -336,7 +336,7 @@ func _run_tests() -> void:
 	demo._fire_story("p_shift")
 	demo._story_advance(0.1)
 	_check(demo.story_panel.visible and demo.story_speaker.text == "SERA VEY"
-		and demo.story_text.text.contains("I did"),
+		and demo.story_text.text.contains("I did the moving"),
 		"A fired story beat should appear as a subtitle with its speaker.")
 	demo._story_advance(30.0)
 	_check(not demo.story_panel.visible,
