@@ -406,6 +406,8 @@ var hub_return_fold := Vector3.INF
 var hub_return_visual: Node3D
 var hub_hatch_hinted := false
 var hub_door_points := {}
+# ATM-13: each hub wall face's relief breaks, from HubBuilder._build_relief.
+var hub_wall_runs: Array = []
 # PRO-5: the Lamplighter walks these rooms; it never enters the gallery, roof or wings.
 var warden: Warden
 # The Lamplighter wakes when the first seal is lifted; tests that prove routes turn it off.

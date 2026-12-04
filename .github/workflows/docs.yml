@@ -39,7 +39,7 @@ jobs:
           echo "${GODOT_SHA256}  godot.zip" | sha256sum -c -
           unzip -q godot.zip && sudo install "Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot && rm godot.zip
       - run: make docs
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v4.0.0 (pins upload-artifact itself)
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0 (pins upload-artifact itself)
         with:
           path: site
 

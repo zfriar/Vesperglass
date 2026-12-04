@@ -34,6 +34,7 @@ func _run() -> void:
 	await _test_player_audio()
 	await _test_hub_critical_path()
 	await _test_hub_wards_hold_until_their_gates()
+	await _test_hub_wall_relief()
 	await _test_warden_sees_only_its_slice()
 	# The audio thread frees stopped playbacks on its own real-time mix cycle;
 	# fixed-fps frames run faster than that, so give it wall-clock time to drain.
@@ -628,6 +629,39 @@ func _test_hub_critical_path() -> void:
 
 ## LD-2: the wards really gate. Sera is placed in the Chart Hall (setup only);
 ## walking into each warded doorway fails until its gate opens, then succeeds.
+## ATM-13: every built hub wall face carries relief, and no bare stretch of it
+## (between corners, door frames and pilasters) runs past RELIEF_MAX_RUN.
+func _test_hub_wall_relief() -> void:
+	await _load_prologue()
+	var runs: Array = demo.hub_wall_runs
+	var faces := 0
+	for name: String in PrologueHub.ROOMS:
+		var room: Dictionary = PrologueHub.ROOMS[name]
+		if room.get("built_by", "") != "existing" and not room.get("mezzanine", false) \
+				and room.get("walls", 0.0) > 0.0:
+			faces += 4 - (room.get("open", []) as Array).size()
+	_check(runs.size() == faces,
+		"ATM-13: relief on all %d built wall faces (got %d)" % [faces, runs.size()])
+	for run: Dictionary in runs:
+		var breaks: Array = run["breaks"]
+		for i in range(1, breaks.size()):
+			var gap: float = breaks[i] - breaks[i - 1]
+			_check(gap <= HubBuilder.RELIEF_MAX_RUN + 0.001,
+				"ATM-13: %s %s wall runs %.1f m bare" % [run["room"], run["side"], gap])
+	# One relief MultiMesh per wall face (it gathers only that wall's lights),
+	# except a face that a doorway fills from end to end.
+	var relief := {}
+	for node in demo.get_tree().get_nodes_in_group("hub_relief"):
+		relief[String(node.name)] = (node as MultiMeshInstance3D).multimesh.instance_count
+	for run: Dictionary in runs:
+		var breaks: Array = run["breaks"]
+		var openings: Array = run["openings"]
+		var all_door := openings.size() == 1 and is_equal_approx(openings[0].x, breaks[0]) \
+			and is_equal_approx(openings[0].y, breaks[-1])
+		var label := "%s %s relief" % [run["room"], run["side"]]
+		_check(all_door or relief.get(label, 0) > 0, "ATM-13: %s is built" % label)
+
+
 func _test_hub_wards_hold_until_their_gates() -> void:
 	await _load_prologue()
 	demo.player.global_position = Vector3(26.0, 0.05, 0.0)

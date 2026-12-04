@@ -50,6 +50,7 @@ func build() -> void:
 		_build_stair_for(link["from"], link["to"])
 	_build_wards()
 	_publish_doors()
+	_build_relief()
 	_build_exterior()
 	_dress_roof(rooms["roof"])
 	_build_loft_climb(rooms["hall"], rooms["loft"])
@@ -225,6 +226,136 @@ func _build_walls(name: String, room: Dictionary) -> void:
 			var size := Vector3(span.y - span.x, tall, WALL_THICKNESS) if info["x_axis"] \
 				else Vector3(WALL_THICKNESS, tall, span.y - span.x)
 			_solid("%s %s wall" % [name, side], centre, size, main.KEEP_STONE_COLOR, main.saltstone_texture)
+
+
+# --- interior relief (ATM-13) --------------------------------------------------
+
+const RELIEF_MAX_RUN := 6.0  # ATM-13: no unbroken interior wall run longer than this
+const PILASTER_SPACING := 4.8
+const PILASTER_WIDTH := 0.7
+const PILASTER_PROUD := 0.3
+const PLINTH_HEIGHT := 0.6
+const PLINTH_PROUD := 0.18
+const STRING_HEIGHT := 0.26
+const STRING_PROUD := 0.2
+const STRING_ABOVE := 3.8  # over the doorways (DOOR_HEIGHT 3.4)
+const CORNICE_HEIGHT := 0.42
+const CORNICE_PROUD := 0.4
+const ARCHITRAVE_WIDTH := 0.4
+const ARCHITRAVE_PROUD := 0.2
+# Dressed limestone: the flagstone kit's big smooth slabs, warmer than the rubble
+# walls, so bands and pilasters read as cut stone and catch the candlelight.
+const RELIEF_TINT := Color("#d2c8b8")
+
+## Every built interior wall face gets a plinth, a cornice under its top, a
+## string course over the doorways on walls of 5 m or more, architraves round
+## its doorways, and pilasters at most PILASTER_SPACING apart, so no stretch of
+## bare wall runs past RELIEF_MAX_RUN. The pieces are decorative (no collision)
+## MultiMesh boxes (one per room) in world-triplanar dressed stone, so scaling
+## keeps the texel size.
+## Each face's breaks (corners, door frames, pilasters) go to main.hub_wall_runs.
+func _build_relief() -> void:
+	var trim: StandardMaterial3D = main._make_material(RELIEF_TINT, 1.0, true, main.flagstone_texture)
+	# Smooth dressed slabs need no per-block variation; StandardMaterial3D with
+	# the flagstone's normal and roughness maps costs less fill rate.
+	trim.set_meta(StoneMaterial.KEEP_STANDARD, true)
+	var box := BoxMesh.new()
+	var runs: Array = []
+	for name: String in rooms:
+		var room: Dictionary = rooms[name]
+		var height: float = room.get("walls", 0.0)
+		if room.get("built_by", "") == "existing" or room.get("mezzanine", false) or height <= 0.0:
+			continue
+		var r := _rect(room)
+		var base := _floor_y(room)
+		var top := base + height
+		var along_x := Vector2(r.position.x, r.end.x)
+		var along_z := Vector2(r.position.y, r.end.y)
+		var faces := {
+			"north": {"span": along_x, "at": r.end.y, "inward": -1.0, "x_axis": true},
+			"south": {"span": along_x, "at": r.position.y, "inward": 1.0, "x_axis": true},
+			"east": {"span": along_z, "at": r.end.x, "inward": -1.0, "x_axis": false},
+			"west": {"span": along_z, "at": r.position.x, "inward": 1.0, "x_axis": false},
+		}
+		for side: String in faces:
+			if side in room.get("open", []):
+				continue
+			var face: Dictionary = faces[side]
+			var pieces: Array = []
+			var span: Vector2 = face["span"]
+			var openings: Array = []
+			for opening: Vector3 in doors.get(name, {}).get(side, []):
+				var lo := maxf(opening.x, span.x)
+				var hi := minf(opening.y, span.y)
+				if hi > lo:
+					openings.append(Vector3(lo, hi, opening.z))
+			openings.sort_custom(func(p, q): return p.x < q.x)
+			var place := func(along: Vector2, y: Vector2, proud: float) -> Transform3D:
+				var centre_along := (along.x + along.y) * 0.5
+				var out: float = face["at"] + face["inward"] * proud * 0.5
+				var centre := Vector3(centre_along, (y.x + y.y) * 0.5, out) if face["x_axis"] \
+					else Vector3(out, (y.x + y.y) * 0.5, centre_along)
+				var size := Vector3(along.y - along.x, y.y - y.x, proud)
+				return _box_xform(centre, size, not face["x_axis"])
+			# Horizontal bands, cut where a doorway rises through them.
+			var levels := [[Vector2(base, base + PLINTH_HEIGHT), PLINTH_PROUD],
+				[Vector2(top - CORNICE_HEIGHT, top), CORNICE_PROUD],
+				[Vector2(top - CORNICE_HEIGHT - 0.12, top - CORNICE_HEIGHT), CORNICE_PROUD * 0.5]]
+			if height >= 5.0:
+				var course := base + STRING_ABOVE
+				levels.append([Vector2(course, course + STRING_HEIGHT), STRING_PROUD])
+			for level: Array in levels:
+				var y: Vector2 = level[0]
+				for piece: Vector2 in _cut(span, openings, y.x):
+					pieces.append(place.call(piece, y, level[1]))
+			# Door frames: jambs either side and a head over the opening.
+			var breaks: Array = [span.x, span.y]
+			for opening: Vector3 in openings:
+				var jamb_top := minf(opening.z + ARCHITRAVE_WIDTH, top - CORNICE_HEIGHT)
+				var half := ARCHITRAVE_WIDTH * 0.5
+				for edge: float in [opening.x - half, opening.y + half]:
+					if edge > span.x and edge < span.y:
+						pieces.append(place.call(Vector2(edge - half, edge + half),
+							Vector2(base, jamb_top), ARCHITRAVE_PROUD))
+				if opening.z + ARCHITRAVE_WIDTH <= top - CORNICE_HEIGHT:
+					var head := Vector2(opening.x - ARCHITRAVE_WIDTH, opening.y + ARCHITRAVE_WIDTH)
+					pieces.append(place.call(head,
+						Vector2(opening.z, opening.z + ARCHITRAVE_WIDTH), ARCHITRAVE_PROUD))
+				breaks.append(opening.x)
+				breaks.append(opening.y)
+			# Pilasters along each solid stretch between corners and door frames.
+			for stretch: Vector2 in _cut(span, openings, base):
+				var lo := stretch.x + (ARCHITRAVE_WIDTH if stretch.x > span.x else 0.0)
+				var hi := stretch.y - (ARCHITRAVE_WIDTH if stretch.y < span.y else 0.0)
+				var count := int(ceil((hi - lo) / PILASTER_SPACING)) - 1
+				for k in range(1, count + 1):
+					var at := lo + (hi - lo) * float(k) / float(count + 1)
+					var width := Vector2(at - PILASTER_WIDTH * 0.5, at + PILASTER_WIDTH * 0.5)
+					pieces.append(place.call(width,
+						Vector2(base + PLINTH_HEIGHT, top - CORNICE_HEIGHT), PILASTER_PROUD))
+					breaks.append(at)
+			breaks.sort()
+			runs.append({"room": name, "side": side, "breaks": breaks, "openings": openings})
+			# One MultiMesh per wall face. Compatibility draws an object once per
+			# light that reaches it (up to max_lights_per_object, REN-2): a thin
+			# face along one wall gathers fewer lights than the whole room.
+			_multimesh("%s %s relief" % [name, side], box, trim, pieces, "hub_relief")
+	main.hub_wall_runs = runs
+
+
+## The parts of `span` not taken by an opening that reaches above height `y`.
+func _cut(span: Vector2, openings: Array, y: float) -> Array:
+	var pieces: Array = []
+	var cursor := span.x
+	for opening: Vector3 in openings:
+		if opening.z <= y:
+			continue
+		if opening.x > cursor:
+			pieces.append(Vector2(cursor, opening.x))
+		cursor = maxf(cursor, opening.y)
+	if span.y > cursor:
+		pieces.append(Vector2(cursor, span.y))
+	return pieces
 
 
 func _build_light(name: String, room: Dictionary) -> void:
@@ -538,9 +669,10 @@ func _quad_xform(centre: Vector3, size: Vector2, outward: Vector3) -> Transform3
 	return Transform3D(basis, centre)
 
 
-func _multimesh(label: String, mesh: Mesh, material: Material, xforms: Array) -> void:
+func _multimesh(label: String, mesh: Mesh, material: Material, xforms: Array,
+		group := "keep_exterior") -> MultiMeshInstance3D:
 	if xforms.is_empty():
-		return
+		return null
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = mesh
@@ -551,8 +683,9 @@ func _multimesh(label: String, mesh: Mesh, material: Material, xforms: Array) ->
 	node.name = label
 	node.multimesh = mm
 	node.material_override = material
-	node.add_to_group("keep_exterior")
+	node.add_to_group(group)
 	main.add_child(node)
+	return node
 
 
 # --- the roof: where Sera arrives ----------------------------------------------

@@ -1,6 +1,6 @@
 # Add a room to the hub
 
-Spec: [009 Level design](../specs/009-level-design.md) · ADRs: [0005](../adr/0005-prologue-hub.md), [0006](../adr/0006-level-graph-as-data.md), [0007](../adr/0007-orrery-return-fold.md)
+Spec: [009 Level design](../specs/009-level-design.md) · [011 Atmosphere](../specs/011-atmosphere.md) · ADRs: [0005](../adr/0005-prologue-hub.md), [0006](../adr/0006-level-graph-as-data.md), [0007](../adr/0007-orrery-return-fold.md)
 
 ### 1. Put it on paper
 Add the room to `ROOMS` in `levels/prologue_hub.gd`: `centre` (y is the floor
@@ -25,6 +25,17 @@ the 60 x 60 m footprint must all still hold.
 face each other within 4 m, bridges gaps, adds stairs between floor heights
 (visual steps over a ramp collider), and puts a ward in every gated doorway.
 Room-specific set pieces go in their own `_dress_<room>` function.
+
+Every built wall face also gets relief in dressed stone (ATM-13):
+- a plinth and a cornice;
+- a string course over the doorways on walls of 5 m or more;
+- a frame round each doorway;
+- pilasters at most 4.8 m apart.
+
+So no bare run passes 6 m. Each face is its own MultiMesh, so it gathers only
+its own wall's lights. Wall-mounted dressing (windows, banners, sconces) should
+sit between pilasters. The run breaks are in `hub_wall_runs`, and the traversal
+test checks them.
 
 ### 5. Look at it
 Add viewpoints to `tools/capture.gd` (scene `res://main.tscn`) and run

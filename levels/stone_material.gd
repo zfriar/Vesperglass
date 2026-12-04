@@ -84,6 +84,10 @@ static func tint_of(material: Material) -> Color:
 	return Color(0.0, 0.0, 0.0, 0.0)
 
 
+## Meta flag on a StandardMaterial3D that upgrade() must leave as it is.
+const KEEP_STANDARD := &"stone_keep_standard"
+
+
 static func is_stone(material: Material) -> bool:
 	return material is ShaderMaterial and (material as ShaderMaterial).shader == SHADER
 
@@ -92,6 +96,10 @@ static func _convert(source: Material, kits: Dictionary, uniforms: Dictionary,
 		cache: Dictionary) -> ShaderMaterial:
 	var standard := source as StandardMaterial3D
 	if standard == null or not kits.has(standard.albedo_texture):
+		return null
+	# Dressed stone (smooth slabs, e.g. the hub's relief) opts out: it needs no
+	# per-block variation, and the shader costs it fill rate (ATM-13).
+	if standard.get_meta(KEEP_STANDARD, false):
 		return null
 	if standard.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED \
 			or standard.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
