@@ -792,7 +792,8 @@ func _build_exterior() -> void:
 		if not capped:
 			for corner: Vector2 in [r.position, Vector2(r.end.x, r.position.y), Vector2(r.position.x, r.end.y), r.end]:
 				# Where a neighbour's wall serves a side, the pier stands on that wall,
-				# and only if this room rises above the neighbour there.
+				# and only if this room rises above the neighbour there and nothing
+				# stacked on the neighbour (the loft on the hall) covers it.
 				var ns := "north" if is_equal_approx(corner.y, r.end.y) else "south"
 				var ew := "east" if is_equal_approx(corner.x, r.end.x) else "west"
 				if not _parapet_shows(name, ns, top) or not _parapet_shows(name, ew, top):
@@ -801,6 +802,8 @@ func _build_exterior() -> void:
 				var off_z := WALL_THICKNESS * 0.5 - _served_shift(name, ns)
 				var at := Vector3(corner.x + signf(corner.x - r.get_center().x) * off_x, top,
 					corner.y + signf(corner.y - r.get_center().y) * off_z)
+				if not _is_outside(at + Vector3(0, 1.0, 0), name, base, top):
+					continue
 				parts["shaft"].append(_box_xform(at + Vector3(0, 1.0, 0), Vector3(0.9, 2.0, 0.9), false))
 				parts["spire"].append(_spire_xform(at + Vector3(0, 2.0, 0), 0.7, 4.2))
 	var stone: Material = main._make_material(main.KEEP_STONE_COLOR, 1.0, true, main.saltstone_texture)

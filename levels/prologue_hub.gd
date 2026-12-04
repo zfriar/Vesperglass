@@ -13,7 +13,7 @@ class_name PrologueHub
 ## sides with no wall, `oculus` (a square hole in the floor, metres), `built_by`
 ## "existing" for rooms whose geometry still comes from main.gd builders, and
 ## `content` "existing" for rooms whose floor and fittings come from main.gd but
-## whose walls the hub builds, and `plinth_brass` for a brass band along the
+## whose walls the hub builds. `plinth_brass` adds a brass band along the
 ## relief's plinth (ATM-13).
 
 const LANDMARKS := ["bell", "orrery_dome", "sea_gate"]

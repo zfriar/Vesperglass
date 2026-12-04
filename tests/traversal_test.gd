@@ -662,6 +662,7 @@ func _test_hub_doorways_open() -> void:
 
 ## No wall stands inside a room, except a neighbour's shared wall along the
 ## side it serves (main.hub_shared_sides), at most WALL_THICKNESS deep.
+## Each served side is then probed closed (see _check_served_side).
 func _test_hub_walls_stay_out_of_rooms() -> void:
 	await _load_prologue()
 	var depth := HubBuilder.WALL_THICKNESS + 0.01
@@ -701,8 +702,10 @@ func _test_hub_walls_stay_out_of_rooms() -> void:
 
 
 ## A side a neighbour's wall serves is closed: the wall reaches this room's own
-## top, and the room's side walls meet it with no slit at either corner. Returns
-## whether any of the side could be probed (it is not all doorway).
+## top all along, to within 0.1 m of each end, and the room's side walls meet it
+## with no slit at either corner, low or high. Returns false if no probe found
+## the wall: the side is all doorway (the service run's north side), or the
+## misses were reported.
 func _check_served_side(space: PhysicsDirectSpaceState3D, served: String) -> bool:
 	var name := served.get_slice(" ", 0)
 	var side := served.get_slice(" ", 1)
@@ -721,20 +724,24 @@ func _check_served_side(space: PhysicsDirectSpaceState3D, served: String) -> boo
 	# shared wall stands at head height and just under this room's top.
 	var inner := Vector3(centre.x, 0.0, centre.z) + outward * (half_across - 1.5)
 	var face := INF
-	var probes := 0
+	var offsets: Array[float] = [-half_along + 0.1, half_along - 0.1]
 	var offset := -half_along + 0.5
 	while offset < half_along - 0.4:
+		offsets.append(offset)
+		offset += 1.0
+	for at_along: float in offsets:
 		for y: float in [floor_y + 1.5, top - 0.2]:
-			var from := inner + along * offset + Vector3(0, y, 0)
+			var from := inner + along * at_along + Vector3(0, y, 0)
 			if _in_doorway(from + outward * 1.5):
 				continue
-			probes += 1
-			var hit := _wall_hit(space, from, from + outward * 2.5)
+			# Only as far as the shared wall can stand (WALL_THICKNESS past the
+			# room's line), so another room's wall behind it cannot answer.
+			var reach := 1.5 + HubBuilder.WALL_THICKNESS + 0.05
+			var hit := _wall_hit(space, from, from + outward * reach)
 			_check(hit != Vector3.INF, "LD-7: the wall serving %s reaches y %.1f at %.1f m"
-				% [served, y, offset])
+				% [served, y, at_along])
 			if hit != Vector3.INF:
 				face = hit.dot(outward)
-		offset += 1.0
 	if face == INF:
 		return false  # all doorway (the service run's north side), or reported above
 	# Just short of that face, each end of the side meets a side wall.
@@ -743,10 +750,12 @@ func _check_served_side(space: PhysicsDirectSpaceState3D, served: String) -> boo
 		var corner_side := _side_of(perpendicular)
 		if corner_side in room.get("open", []):
 			continue
-		var at := Vector3(centre.x, floor_y + 1.5, centre.z) + perpendicular * (half_along - 0.3)
-		at += outward * (face - at.dot(outward) - 0.05)
-		_check(_wall_between(space, at, at + perpendicular * 1.0),
-			"LD-7: %s's %s wall meets the wall serving its %s side" % [name, corner_side, side])
+		for y: float in [floor_y + 1.5, top - 0.2]:
+			var at := Vector3(centre.x, y, centre.z) + perpendicular * (half_along - 0.3)
+			at += outward * (face - at.dot(outward) - 0.05)
+			_check(_wall_between(space, at, at + perpendicular * 1.0),
+				"LD-7: %s's %s wall meets the wall serving its %s side at y %.1f"
+				% [name, corner_side, side, y])
 	return true
 
 

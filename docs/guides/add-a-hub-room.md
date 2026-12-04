@@ -48,7 +48,7 @@ shared side clear of its first 0.6 m. Its east and west walls, which reach
 past its corners, stop at the shared wall's face instead of standing in the
 neighbour. Outside, the room's merlons and corner piers on that side stand on
 the shared wall, and only where the room rises above its neighbour (the sea
-gate over the tide engine). A room stacked over another (the loft over the
+gate over the tide engine) and nothing stacked on the neighbour covers them. A room stacked over another (the loft over the
 hall) never shares with its neighbour's wall top.
 
 Hub walls are in the `hub_wall` group (`HubBuilder.WALL_GROUP`), because
