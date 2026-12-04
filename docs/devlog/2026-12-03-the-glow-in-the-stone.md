@@ -33,14 +33,24 @@ stone shader finally made the glow disappear.
 The cause was one line in `_make_block_material`. Every slice block got a
 little emission: 0.08 for neutral colours and 0.30 for "saturated" ones, meant
 for the Seamfinder's slice feedback. Slate (#344958) counts as saturated in
-HSV, because saturation ignores how dark a colour is. Compatibility drew that
-term so faintly that nobody had seen it. Forward+, tonemapping in linear HDR,
-added it to every wall as a flat grey lift.
+HSV, because saturation ignores how dark a colour is. Compatibility drew the
+term faintly. Forward+, which tonemaps in linear HDR, added it to every wall
+as a flat grey lift. The black floor went away with the same fix, though we
+never pinned down why.
+
+## A fix that went too far
+
+The first fix took the glow off every textured block. The no-context review
+asked whether any of them needed it, and a before and after under
+Compatibility answered yes: the vault's crimson partition had lost its glow
+(p99 change 57 levels). The glow was real slice feedback after all, just on
+the wrong colours. The rule now draws the line at saturation 0.5. Phase teal
+(0.62) and vault crimson (0.53) glow; slate (0.41) does not.
 
 ## The answer
 
-With the emission gone, the two renderers draw almost the same frame. The
-choice then came down to cost on the reference machine, an Intel iGPU:
+With the rule fixed, the two renderers draw almost the same frame. The choice
+then came down to cost on the reference machine, an Intel iGPU:
 
 - **Compatibility:** p95 of 8-14 ms.
 - **Forward+, bare:** 13-24 ms.
@@ -51,8 +61,8 @@ flattened the night sky. Compatibility stays (ADR 0016).
 
 ## What we keep
 
-- A smoke check that fails if any textured block or stone glows again. Against
-  the old code it counts 44.
+- A smoke check that fails if stone or a textured block glows in anything but
+  a feedback colour. With the rule switched off, it counts 38.
 - A step in the look guide: take one Forward+ shot after a material change,
   because Forward+ shows what Compatibility hides.
 - The idea for deeper shadows on this hardware: baked lightmaps, which

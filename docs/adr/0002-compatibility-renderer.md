@@ -19,6 +19,3 @@ casts shadows.
 No surface drops a light; only thin trims lose a glint. Measured cost is within
 noise. Forward+ features (SSR, SDFGI, reflection probes for the tide) stay off
 the table until a decision supersedes this one.
-
-Confirmed by [ADR 0016](0016-renderer-spike-keep-compatibility.md) after a
-measured Forward+ spike (2026-12-03).

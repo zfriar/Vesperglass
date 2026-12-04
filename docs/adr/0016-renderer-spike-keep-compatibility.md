@@ -11,18 +11,33 @@ views (hub hall, candles, gallery start, vault, Orrery chamber) under
 Compatibility and under Forward+ (Vulkan 1.3 on the same Intel RPL-U iGPU), then
 measured frame times with `tools/profile.gd`.
 
-The first Forward+ captures looked broken: the walls were a washed-out grey and
-the gallery floor was black. Bisecting by subtraction found the cause. With every
-light, the ambient light, reflections and fog off, the stone still glowed, and
-writing `EMISSION = vec3(0.0)` in `shaders/stone.gdshader` made it dark.
-`_make_block_material` gave every slice block emission: energy 0.08 for neutral
-colours and 0.30 above saturation 0.35, a threshold that slate `PLATFORM_COLOR`
-(#344958, s = 0.41) crosses. Compatibility drew that term so faintly that
-removing it moves its frames by only 1.4-4 levels of 255, so the approved look
-never had it.
+### The first Forward+ frames looked broken
+The walls were a washed-out grey and the gallery floor was black. Bisecting by
+subtraction found the grey:
+- With every light, the ambient light, reflections and fog off, the stone still
+  glowed.
+- Writing `EMISSION = vec3(0.0)` in `shaders/stone.gdshader` made it dark.
 
+### The cause
+`_make_block_material` gave each slice block emission: 0.30 above saturation
+0.35 (meant for slice feedback) and 0.08 below it. Slate `PLATFORM_COLOR`
+(#344958, s = 0.41) and the other blue-grey stone crossed that line.
+
+### The fix
+Textured blocks now glow only above `FEEDBACK_SATURATION` (0.5), which keeps
+phase teal (0.62) and vault crimson (0.53). Plain blocks are unchanged.
+- The specimen shelf and the Farshore plinth (#6a7cbb, s = 0.43) lose their glow
+  too. They are props, not feedback.
+- Under Compatibility the glow was faint but not zero. Removing it darkens slate
+  blocks a little: up to a mean of 3.8 levels of 255 per view, p99 13-23, on
+  about 10% of the pixels at most. The vault partition is unchanged (p99 8).
+  See `shots/contact_17_compatibility_block_glow.jpg`.
+- The black gallery floor also went away with the fix. We did not establish why.
+
+### Frame times
 After the fix, both renderers give near-identical frames
-(`shots/contact_15_forward_plus_parity.jpg`). Frame times, p95 in ms:
+(`shots/contact_15_forward_plus_parity.jpg`). Frame times from one run each, p95
+in ms:
 
 | View | Compatibility | Forward+ | Forward+ with SSAO, SSIL, volumetric fog |
 | --- | --- | --- | --- |
@@ -31,18 +46,22 @@ After the fix, both renderers give near-identical frames
 | chart_hall | 12.6 | 23.7 | 33.3 |
 | orrery_chamber | 8.2 | 13.2 | 19.9 |
 
+Forward+ costs 1.4-1.9x the Compatibility p95, and 2.2-2.6x with the effects.
 The effects add soft contact shadow, but the volumetric fog flattens the night
-exterior to blue-grey (`shots/contact_16_forward_plus_effects.jpg`). Nothing in
-them closes the board's gap, which is in content: roofs, relief, key lights.
+exterior to blue-grey (`shots/contact_16_forward_plus_effects.jpg`, Compatibility
+on the left). None of them closes the board's gap, which is in content: roofs,
+relief and key lights.
 
 ## Decision
-Keep Compatibility, confirming ADR 0002. Textured slice blocks and all stone get
-no emission (REN-6), so the look is the same under either renderer and a later
-switch costs only settings. A smoke check guards it.
+Keep Compatibility, confirming ADR 0002. Stone and textured slice blocks glow
+only in the slice-feedback colours (REN-6), so the frame reads the same under
+either renderer and a later switch costs only settings. A smoke check guards
+the rule.
 
 ## Consequences
-- The 16.7 ms budget (PRO-7) holds on the reference iGPU; on that machine,
-  Forward+ alone misses it in three of four views.
+- On the reference iGPU, Compatibility measured 8-14 ms p95 in this run, while
+  Forward+ alone went over the 16.7 ms budget in three of four views. PRO-7
+  itself stays partial: hot runs still reach 16-18 ms.
 - Option (c) of the spike, SDFGI, is moot here: it costs more than SSIL.
   Baked lightmaps (`LightmapGI`) also work under Compatibility, so they are the
   path to deeper shadows and candle bounce on this hardware.

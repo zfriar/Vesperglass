@@ -44,8 +44,9 @@ Merged so far:
 - the renderer spike: Compatibility is kept
   ([ADR 0016](docs/adr/0016-renderer-spike-keep-compatibility.md)). Forward+
   misses the 16.7 ms p95 budget on the reference iGPU (13-24 ms bare, 20-33 ms
-  with SSAO, SSIL and volumetric fog). The spike also found textured slice
-  blocks glowing; with that fixed (REN-6), both renderers draw the same frame.
+  with SSAO, SSIL and volumetric fog). The spike also found slate slice blocks
+  glowing as if they were slice feedback; with only phase and vault colours
+  glowing now (REN-6), both renderers draw the same frame.
 
 ATM-1, 3 and 4 are partial: they need key lights and roofs, not grading.
 

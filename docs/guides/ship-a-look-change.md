@@ -24,7 +24,7 @@ The statistics catch exposure, not taste. Compare against `assets/moodboard.png`
 and `ART_DIRECTION.md`.
 
 For a material change, take one shot under Forward+ as well. It shows terms that
-Compatibility draws faintly or not at all, such as emission on lit stone (REN-6):
+Compatibility draws only faintly, such as emission on lit stone (REN-6):
 ```sh
 godot --rendering-method forward_plus --path . --script tools/capture.gd -- \
   --out=build/fplus --only=hub_hall,gallery_start

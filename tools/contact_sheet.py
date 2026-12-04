@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Before/after contact sheet for a look change (specs/003-look.md, LOOK-6).
 
-Usage: python3 tools/contact_sheet.py [--moodboard] BEFORE_DIR AFTER_DIR OUT.jpg "Title" shot [shot ...]
+Usage: python3 tools/contact_sheet.py [--moodboard] [--labels=LEFT,RIGHT] BEFORE_DIR AFTER_DIR OUT.jpg "Title" shot [shot ...]
 Each row shows one shot: before on the left, after on the right. --moodboard
 puts the mood board's interior panels on top, as the target (spec 011 ATM-7).
+--labels renames the columns, e.g. --labels=Compatibility,Forward+ for an A/B.
 """
 import sys
 from pathlib import Path
@@ -43,8 +44,13 @@ def font(size: int):
 
 
 def main() -> int:
-    args = [a for a in sys.argv[1:] if a != "--moodboard"]
+    args = [a for a in sys.argv[1:] if a != "--moodboard" and not a.startswith("--labels=")]
     with_board = "--moodboard" in sys.argv
+    labels = ("before", "after")
+    for a in sys.argv[1:]:
+        if a.startswith("--labels="):
+            left, _, right = a.removeprefix("--labels=").partition(",")
+            labels = (left, right)
     if len(args) < 5:
         print(__doc__)
         return 2
@@ -62,7 +68,7 @@ def main() -> int:
         sheet.paste(strip, (PAD, 44 + LABEL_H))
     y = top
     for shot in shots:
-        for column, (folder, tag) in enumerate(((before, "before"), (after, "after"))):
+        for column, (folder, tag) in enumerate(zip((before, after), labels)):
             x = PAD + column * (THUMB[0] + PAD)
             draw.text((x, y + 4), f"{shot}  ({tag})", fill=(189, 155, 104), font=font(15))
             path = folder / f"{shot}.png"
