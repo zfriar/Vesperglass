@@ -663,9 +663,16 @@ func _test_story_follows_any_order() -> void:
 	demo.story_seen["p_open"] = true
 	demo.player.global_position = Vector3(22.5, 0.1, -4.0)  # the Chart Hall: no room beat
 	demo.seals_collected = 2
+	demo.story_seen["p_seals"] = true
+	# A queued "Go and take the Heart" is dropped once she has it. A line ahead
+	# of it is what the tick puts on screen, so it stays queued unless dropped.
+	demo.story_queue.append(["SERA", "(a line already waiting)"])
+	demo.story_queue.append(demo.STORY_LINES["p_seals"][0])
 	demo.heart_stolen = true
 	demo.orrery_awakened = false
 	demo._story_tick(0.0)
+	_check(not demo.story_queue.has(demo.STORY_LINES["p_seals"][0]),
+		"STO-2: the stale \"take the Heart\" line is dropped once she has it")
 	_check(demo.story_seen.has("p_way_shut") and not demo.story_seen.has("p_way_out"),
 		"STO-2: Heart before the Orrery points at the wing, not the sea gate (%s)" % [demo.story_seen.keys()])
 	for line: Array in demo.story_queue:
