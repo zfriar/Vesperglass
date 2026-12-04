@@ -99,26 +99,42 @@ const ORRERY_RECORDS := [
 	}
 ]
 const STORY_LINES := {
+	# The Prologue, in the hub's order (spec 012): the roof, the fall into the
+	# gallery, the Orrery Wing (either side of the seals), both seals, the Heart.
 	"p_open": [
-		["CLIENT", "Sera. Can you hear me? Good. The vault is east of the gallery. Touch nothing on the way."],
-		["SERA", "I never do."],
-		["CLIENT", "The partition ahead is a wall in one slice and nothing in another. Find where it ends."]
+		["CLIENT", "Sera. Every door in the Keep is barred to anyone who walks in three dimensions."],
+		["SERA", "Which is why you hired someone who doesn't."]
 	],
 	"p_shift": [
-		["SERA", "There. The wall didn't move. I did. I'm still not used to how that sounds."]
+		["SERA", "The pane didn't open. I did the moving. I'm still not used to how that sounds."]
+	],
+	"p_inside": [
+		["CLIENT", "The surveyors' gallery. Two resonance seals open the vault; the surveyors kept one."],
+		["SERA", "And not one door opened to let me in."]
 	],
 	"p_wing": [
-		["CLIENT", "You're off the route. Nothing on my plans is out there."],
-		["SERA", "That's what makes it interesting. Somebody built a whole wing and left it off the map."]
-	],
-	"p_heart": [
-		["CLIENT", "You have it. Now the seals, and then out. The Heart will hum when you are close."],
-		["SERA", "It already is. A fourth note. Jewels don't hum."],
-		["CLIENT", "Don't ask it questions."]
+		["CLIENT", "That wing isn't on my plans."],
+		["SERA", "Then your plans are wrong. Somebody built a whole wing and left it off the map."]
 	],
 	"p_seals": [
-		["CLIENT", "Two seals. Get to the fold, Sera. The Keep is waking up."],
-		["SERA", "It was never asleep. It was waiting for someone who could stand in the right slice."]
+		["CLIENT", "Both seals. The vault will know them now. Go and take the Heart."],
+		["SERA", "Know them. You talk about this place as if it's listening."]
+	],
+	"p_heart": [
+		["CLIENT", "You have it. Now get out, before the Keep wakes."],
+		["SERA", "It's humming. A fourth note. Jewels don't hum."],
+		["CLIENT", "Don't ask it questions."]
+	],
+	# The way out: the sea gate lies past the tide engine, which the Orrery opens.
+	# Taking the Heart before the Orrery must not send Sera to a shut door.
+	"p_way_out": [
+		["CLIENT", "The sea gate, past the tide engine. Go."]
+	],
+	"p_way_shut": [
+		["SERA", "The tide engine is warded in every slice I can reach. Whatever wakes it is under that dome."]
+	],
+	"p_tide": [
+		["SERA", "An engine that moves the slices. No wonder the Keep never sits still."]
 	],
 	"l1_open": [
 		["SERA", "A whole district, missing from every map. And the walls here are tuned to a bell."],
@@ -1603,9 +1619,17 @@ func _hub_gate_open(gate: String) -> bool:
 
 const HUB_WARD_NOTICES := {
 	"seals_2": "Both seals answer. The vault's ward thins to nothing.",
-	"heart": "The Heart beats once in your hand. Somewhere below, a tide door unlatches.",
+	"heart": "The Heart beats once in your hand. Past the tide engine, the sea gate unlatches.",
 	"orrery_solved": "The tide engine wakes. Its wards draw back like a held breath.",
 }
+
+
+## What opening a ward tells Sera. With the Heart taken before the Orrery is
+## solved, the sea gate unlatches but the tide engine is still warded (STO-3).
+func hub_ward_notice(gate: String) -> String:
+	if gate == "heart" and not orrery_awakened:
+		return "The Heart beats once in your hand. The sea gate unlatches, but the tide engine's wards still hold."
+	return HUB_WARD_NOTICES.get(gate, "A ward opens.")
 
 
 func _update_hub() -> void:
@@ -1627,7 +1651,7 @@ func _update_hub() -> void:
 		block.visible = false
 		if audio != null:
 			audio.play("chime_checkpoint", -6.0)
-		_show_notice(HUB_WARD_NOTICES.get(ward["gate"], "A ward opens."))
+		_show_notice(hub_ward_notice(ward["gate"]))
 	if hub_return_visual != null:
 		hub_return_visual.visible = orrery_awakened
 	if orrery_awakened and hub_return_fold != Vector3.INF:
@@ -5897,19 +5921,31 @@ func _story_tick(delta: float) -> void:
 			key = "l2"
 		"level_three":
 			key = "l3"
-	if story_clock > 3.5:
+	# A quick first shift must not outrun the opening (STO-1): it queues first.
+	if story_clock > 3.5 or (campaign_stage == "prologue" and absf(current_w - 0.5) > 1.0):
 		_fire_story(key + "_open")
 	var at := player.global_position
 	match campaign_stage:
 		"prologue":
 			if absf(current_w - 0.5) > 1.0:
 				_fire_story("p_shift")
-			if at.z > 20.0:
+			if prologue_layout == "hub":
+				# Rooms from the hub's table, so the story follows the level (STO-2).
+				var room := hub_room_at(at)
+				if room == "gallery":
+					_fire_story("p_inside")
+				elif room in ["annex", "orrery"]:
+					_fire_story("p_wing")
+				elif room == "tide_engine":
+					_fire_story("p_tide")
+			elif at.z > 20.0:
 				_fire_story("p_wing")
-			if heart_stolen:
-				_fire_story("p_heart")
 			if seals_collected >= 2:
 				_fire_story("p_seals")
+			if heart_stolen:
+				_fire_story("p_heart")
+				if prologue_layout == "hub":
+					_fire_story("p_way_out" if orrery_awakened else "p_way_shut")
 		"level_one":
 			if echo_latches_activated >= 1:
 				_fire_story("l1_latch1")
@@ -5928,10 +5964,39 @@ func _story_tick(delta: float) -> void:
 	_story_advance(delta)
 
 
+## The hub room the point stands in, from PrologueHub.ROOMS ("" outside all of
+## them). Where rooms overlap (a mezzanine over its room), the smaller wins.
+func hub_room_at(at: Vector3) -> String:
+	var best := ""
+	var best_area := INF
+	for name: String in PrologueHub.ROOMS:
+		var data: Dictionary = PrologueHub.ROOMS[name]
+		var centre: Vector3 = data["centre"]
+		var size: Vector2 = data["size"]
+		var rect := Rect2(centre.x - size.x * 0.5, centre.z - size.y * 0.5, size.x, size.y)
+		var height := maxf(data.get("walls", 5.0), 3.0)
+		if rect.has_point(Vector2(at.x, at.z)) and at.y > centre.y - 0.6 \
+				and at.y < centre.y + height and rect.get_area() < best_area:
+			best = name
+			best_area = rect.get_area()
+	return best
+
+
+## Beats a later beat makes untrue: their lines still waiting in the queue are
+## dropped (the line on screen finishes).
+const STORY_SUPERSEDES := {
+	"p_heart": ["p_seals"],  # "Go and take the Heart"
+	"p_way_out": ["p_way_shut"],  # "The tide engine is warded"
+}
+
+
 func _fire_story(beat: String) -> void:
 	if story_seen.has(beat) or not STORY_LINES.has(beat):
 		return
 	story_seen[beat] = true
+	for stale: String in STORY_SUPERSEDES.get(beat, []):
+		for line in STORY_LINES[stale]:
+			story_queue.erase(line)
 	for line in STORY_LINES[beat]:
 		story_queue.append(line)
 
@@ -6512,8 +6577,12 @@ func _update_relics() -> void:
 					_show_notice("Resonance seal recovered. %d of 2." % seals_collected)
 			elif relic["kind"] == "heart":
 				heart_stolen = true
-				_show_notice("The Heart answers with a fourth note. Find both resonance seals and wake the extraction fold.")
-			if relics_collected == 3:
+				if prologue_layout == "hub" and campaign_stage == "prologue":
+					# The ward notice that follows says where to go (hub_ward_notice).
+					_show_notice("The Heart answers with a fourth note.")
+				else:
+					_show_notice("The Heart answers with a fourth note. Find both resonance seals and wake the extraction fold.")
+			if relics_collected == 3 and not (prologue_layout == "hub" and campaign_stage == "prologue"):
 				_show_notice("All three relics resonate. The extraction fold is awake.")
 	_update_objective_hud()
 

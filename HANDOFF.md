@@ -54,7 +54,16 @@ Merged so far:
 ATM-1, 3 and 4 are partial: they need key lights and roofs, not grading.
 
 The maintainer's direction (2026-12-03): keep doing art passes until the game
-matches the mood board and its feel, detail first, desktop only.
+matches the mood board and its feel, detail first, desktop only. After the
+relief PR, though, the story and level-design pass comes first (spec 012).
+
+0. **Story and level pass** (spec 012, in progress). Done: the radio follows
+   the hub (STO-1..3). The opening says why it is Sera, the beats fire by room
+   in the hub's order, and the Heart notice sends her to the sea gate. Next:
+    - STO-4: show the entrance (the client's line over the parapet, the
+      skiff's light on the tide, the barred roof stair door);
+    - LD-9: log decision events on the bot's route and cut the dead stretches;
+    - LD-10: one harder, two-idea puzzle per spoke, starting with the vault.
 
 1. **Roofs and vaults** (M, next). Wall relief has landed (ATM-13): every
    built hub wall has plinths, a cornice, door frames, pilasters at most
@@ -114,6 +123,11 @@ matches the mood board and its feel, detail first, desktop only.
 
 ## Decisions needed
 
+0. **The entrance** (spec 012): the Keep is barred to anyone who walks in
+   three dimensions, so the client's skiff and line put Sera on the clerestory
+   roof, and the tide-glass pane is her way in. She shifts and falls into the
+   gallery. Veto or change it before STO-4 builds the grapnel and barred door.
+
 1. **Minimum GPU:** the spike kept Compatibility because the reference
    machine is an iGPU (ADR 0016). If the minimum spec becomes a discrete GPU,
    Forward+ already draws a matching frame; say so and it can be reopened.
@@ -151,6 +165,14 @@ jump; the Lamplighter wakes at the first seal; the Prologue is a compact hub.
     - the loft's west buttresses dip into the top of the gallery;
     - the tide engine has no south merlons where nothing stands beyond it.
     Nothing tests the exterior MultiMeshes; fix with the roofs pass.
+- **Fall restart in the hub** (found reviewing PR #18): `_reset_demo` puts
+  Sera on the gallery floor, not the roof, and keeps `story_seen` and the
+  opened wards while the seals and the Heart reset. A fall from the roof before
+  the first shift skips the entrance, and the seals' and Heart's beats do not
+  replay; a retaken Heart gives no direction, as its ward is already open.
+  Decide the hub's restart point and what a fall resets.
+- **HUD "EXIT OPEN"** shows once the Heart is taken, even when the Orrery is
+  unsolved and the tide engine is still warded.
 - **HUD:** the directive panel covers about 15-20% of every hub frame and
   says "CALIBRATION" even at the tide engine.
 - **HUD shots at 1920x1080:** the reference laptop's screen cannot fit the

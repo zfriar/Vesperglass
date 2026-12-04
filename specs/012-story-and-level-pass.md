@@ -1,0 +1,77 @@
+# 012 Story and level pass: why she falls in, and a Keep worth the climb
+
+**Ask (maintainer, 2026-12-03):** after the relief PR, run story and level-design
+passes "to make sure it is really immersive and fun". Work out the entrance (why
+Sera falls into the Keep), then do lots of tightening, maybe harder puzzles, and
+more interesting levels. The concept is strong, so this is polish, not a
+rethink. Builds on [009](009-level-design.md) (the hub) and [010](010-sellable-prologue.md).
+
+## What is wrong today (audit, 2026-12-04)
+
+The hub replaced the straight corridor, but the story still follows the corridor:
+
+| Where | What the player gets | What the hub actually does |
+| --- | --- | --- |
+| `p_open`, 3.5 s in, on the roof | "The vault is east of the gallery... The partition ahead is a wall in one slice" | The first obstacle is the tide-glass pane in the clerestory; the vault is east of the Chart Hall |
+| `p_wing`, fires at `z > 20` | "You're off the route" | A corridor coordinate; in the hub the Orrery Wing is **required** (009, decision 3) |
+| `p_heart` | "You have it. Now the seals" | The vault opens only after both seals: the Heart comes after them |
+| `p_seals` | "Two seals. Get to the fold" | The Heart is still in the vault |
+| Heart pickup notice | "Find both resonance seals and wake the extraction fold" | Both seals are already held |
+
+And nothing says why Sera is on a roof at all, how she got there, or why a pane
+of glass is the way in rather than a door.
+
+## The entrance (proposal; maintainer may veto)
+
+Vesperglass Keep was built against thieves who walk in three dimensions: every
+door is barred, every lock is a wall that is continuous in every slice the
+builders could imagine. That is the whole reason the masked client hired Sera,
+and the reason she comes in from the top. The client's skiff put her on the sea
+stack; she climbed the Bell tower's outside on the client's line and stands on
+the clerestory roof above the surveyors' gallery. The roof stair's door is
+barred. One pane of the clerestory is tide-glass, solid only in the slice she
+stands in. She steps sideways, the pane she was leaning on is no longer there,
+and she falls into the Keep.
+
+So the first shift is the way in, the first beat says why it is her, and the
+first fall is the first time the Keep is entered by someone it was not built
+against. All of it is shown, not briefed: the radio says why in two short
+lines, the barred door and the grapnel line say the rest.
+
+## Requirements
+
+| ID | Requirement | Evidence | Status |
+| --- | --- | --- | --- |
+| STO-1 | The opening says why: starting on the roof, no later than the first shift (a quick player hears it through the fall), the client's radio says that the Keep is barred to anyone in three dimensions, and Sera answers that she is not; no line names a room or obstacle she cannot see from the roof. | `tests/traversal_test.gd` critical path: the opening is the first beat, ahead of the first shift, and says "three dimensions" | verified (fails if the opening waits its 3.5 s: on main, the bot shifted first and heard it after the fall) |
+| STO-2 | Every Prologue radio beat agrees with the hub's gates: beats fire on entering named hub rooms or on gate events, never on corridor coordinates, and none tells the player to do something already done or not yet possible. | traversal critical path: the beats fire in the expected order, each after its precondition (seals before the vault beat, the Heart before the escape beat) | verified on two orders: the bot's (`p_open, p_shift, p_inside, p_wing, p_seals, p_heart, p_way_out, p_tide`; fails if the seals beat fires at one seal) and the Heart before the Orrery (`_test_story_follows_any_order`: Sera says the wing is the key, `p_way_shut`, and only solving the Orrery gives `p_way_out`; fails if the Heart always sends her to the sea gate) |
+| STO-3 | Notices agree with the hub's order: what shows when the Heart is taken (its ward's notice) sends Sera to the sea gate only once the Orrery has woken the tide engine, and says the tide engine is still warded otherwise. | traversal critical path: the notice on screen after the Heart, and no corridor-era notice in the field log; `_test_story_follows_any_order`: what the opened ward shows with the Orrery unsolved | verified (fails if the ward shows its old notice, and if the old "Find both resonance seals" notice returns) |
+| STO-4 | The entrance is shown: from the roof start, Sera can see how she got there (the client's line over the parapet and the skiff's light on the tide) and why not a door (the roof stair's door, visibly barred). | capture `hub_roof_arrival` and a new `hub_roof_door` view; contact sheet | proposed |
+| LD-9 | Tightening: on the bot's critical path, no stretch longer than 12 s passes without a decision (a shift, a jump, a pickup, a choice of exit) or a story beat. | traversal bot log: gaps between decision events | proposed |
+| LD-10 | Harder puzzles: each spoke ends in one puzzle that combines two learned ideas and has a wrong answer that looks right; first attempts fail safely (LD-6). | per-puzzle bot proof plus a mutation that takes the obvious wrong route; playtest note | proposed |
+
+## Order of work
+
+1. **STO-1..3: the script follows the hub** (this PR). Rewrite the Prologue
+   beats for the hub's order, trigger them by room, fix the Heart notice, and
+   prove the order on the bot's critical path.
+2. **STO-4: the entrance is shown.** The grapnel line, the skiff light and the
+   barred roof door, judged by captures.
+3. **LD-9: measure, then tighten.** Log decision events on the bot's route,
+   find the dead stretches, and cut or fill them.
+4. **LD-10: harder puzzles,** one spoke at a time, starting with the vault.
+
+## Grill (self-review before building)
+
+- *Does a first-time player know what to do on the roof?* The two radio lines
+  say why; the hatch hint (two lines) says how, only once she stands at the
+  pane. PRO-2 still bounds notices before the first shift to two lines.
+- *Could the beats fire out of order?* They are keyed to rooms and gate events
+  and checked on the bot's route. The Orrery and the seals can come in either
+  order, so their lines must read right either way.
+- *Does the client contradict the level?* The client calling the Orrery Wing
+  "not on my plans" is kept on purpose: the escape needs it, so the client's
+  plans are wrong. It foreshadows the ledger ("Engaged: one witness").
+- *Smallest version that can be judged:* the rewritten beats with the order
+  test. The barred door and the grapnel are the next PR, judged by captures.
+- *Out of scope:* voice audio (subtitles only), the Level One to Three
+  chapters, the warden's lines.
