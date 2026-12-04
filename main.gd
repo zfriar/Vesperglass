@@ -4117,8 +4117,14 @@ func _make_block_material(color: Color, surface_texture: Texture2D) -> StandardM
 	# The PBR textures now carry the surface colour, so the palette colour only
 	# nudges the hue; a lifted tint keeps floors and platforms readable at night.
 	material.albedo_color = Color.WHITE.lerp(color, 0.4)
-	# Saturated slice blocks keep a soft glow ("reserve bright colour for the
-	# Seamfinder's slice feedback"); neutral stone is lit by the world only.
+	# Textured blocks (stone, floors) are lit by the world only. Compatibility drew
+	# their emission so faintly that the approved look effectively has none; under
+	# Forward+ it showed as a flat grey lift on every wall (REN-6, ADR 0016).
+	if surface_texture != null:
+		material.emission_enabled = false
+		return material
+	# Saturated plain blocks keep a soft glow ("reserve bright colour for the
+	# Seamfinder's slice feedback").
 	material.emission_enabled = true
 	material.emission = color
 	material.emission_energy_multiplier = 0.3 if color.s > 0.35 else 0.08

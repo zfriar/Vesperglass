@@ -5,4 +5,5 @@ did, what worked, and what went wrong. Newest first. No personal data.
 
 | Date | Entry |
 | --- | --- |
+| 2026-12-03 | [The glow in the stone](2026-12-03-the-glow-in-the-stone.md): a renderer spike finds a hidden glow, then keeps Compatibility on the numbers |
 | 2026-12-02 | [A night on the roof](2026-12-02-a-night-on-the-roof.md): the Prologue becomes a hub, the Keep gets its silhouette, and a warden learns to doubt |

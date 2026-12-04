@@ -21,5 +21,6 @@ changed mind is a new record that supersedes the old one.
 | [0013](0013-procedural-ornate-fittings.md) | Ornate fittings from two procedural tools, lathe and sweep | accepted |
 | [0014](0014-procedural-gloved-hands.md) | Gloved hands from the fittings' tools, with a leather PBR set | accepted |
 | [0015](0015-desktop-only.md) | Desktop only; no browser build | accepted |
+| [0016](0016-renderer-spike-keep-compatibility.md) | Renderer spike: keep Compatibility on the reference iGPU | accepted |
 
 Template: copy [0000-template.md](0000-template.md).

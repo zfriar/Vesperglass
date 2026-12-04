@@ -54,4 +54,4 @@ about 1.55x brighter, the base exposure is 1.6 and the grade saturation 0.82.
 brighter key lights where the frame has none (lit windows, lanterns, light
 spilling through doors), roofs to close the teal sky out of interiors, and
 less mosaic floor. Then retune the ambient. Out of scope here: wall relief in
-geometry, roofs and vaults (HANDOFF step 3), the renderer spike (step 1).
+geometry, roofs and vaults (HANDOFF), and the renderer (decided in ADR 0016).

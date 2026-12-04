@@ -201,6 +201,21 @@ func _run_tests() -> void:
 	_check(brass_probe.normal_enabled and brass_probe.albedo_texture != null
 		and brass_probe.metallic > 0.5,
 		"Brass should be hammered, normal-mapped metal.")
+	# REN-6: textured slice blocks and all stone are lit by the world only. Their
+	# emission was near-invisible under Compatibility but a flat grey under Forward+.
+	var glowing_stone := 0
+	for geometry in demo.find_children("*", "GeometryInstance3D", true, false):
+		var surface: Material = (geometry as GeometryInstance3D).material_override
+		var standard := surface as StandardMaterial3D
+		if StoneMaterial.is_stone(surface):
+			var energy: Variant = (surface as ShaderMaterial).get_shader_parameter("emission_energy")
+			if energy != null and float(energy) > 0.0:
+				glowing_stone += 1
+		elif standard != null and standard.albedo_texture != null and standard.emission_enabled \
+				and geometry.get_parent() is SliceBlock:
+			glowing_stone += 1
+	_check(glowing_stone == 0,
+		"Textured slice blocks and stone should not glow (REN-6); %d do." % glowing_stone)
 	_check(demo.get_tree().get_nodes_in_group("goggle_reticle").size() == 1
 		and demo.find_child("ScreenVignette", true, false) is TextureRect,
 		"The goggle HUD should include a screen vignette.")
