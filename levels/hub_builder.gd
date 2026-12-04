@@ -75,8 +75,8 @@ func _floor_y(room: Dictionary) -> float:
 	return (room["centre"] as Vector3).y
 
 
-func _solid(label: String, centre: Vector3, size: Vector3, color: Color, texture: Texture2D) -> void:
-	main._add_block(label, centre, size, ALWAYS.x, ALWAYS.y, color, texture)
+func _solid(label: String, centre: Vector3, size: Vector3, color: Color, texture: Texture2D) -> SliceBlock:
+	return main._add_block(label, centre, size, ALWAYS.x, ALWAYS.y, color, texture)
 
 
 # Facing sides of two rooms that sit next to each other with a small gap.
@@ -139,7 +139,8 @@ func _plan_door(link: Dictionary) -> void:
 				else Vector3(middle + offset, low + wall_height * 0.5, across)
 			var wall_size := Vector3(depth, wall_height, WALL_THICKNESS) if east_west \
 				else Vector3(WALL_THICKNESS, wall_height, depth)
-			_solid("%s-%s passage wall" % [from, to], wall_centre, wall_size, main.KEEP_STONE_COLOR, main.saltstone_texture)
+			_solid("%s-%s passage wall" % [from, to], wall_centre, wall_size,
+				main.KEEP_STONE_COLOR, main.saltstone_texture).add_to_group(WALL_GROUP)
 
 
 # --- rooms --------------------------------------------------------------------
@@ -198,29 +199,44 @@ func _build_walls(name: String, room: Dictionary) -> void:
 	for side in sides:
 		if side in open:
 			continue
-		# Rooms that touch share one wall (see _shared_side); the other skips it.
+		# Rooms side by side share one wall (see _shared_side); the other skips it.
+		# Where they overlap, the wall spans both rooms' heights; elsewhere, its own.
 		var shared := _shared_side(name, side)
-		var base := _floor_y(room)
-		var height: float = room.get("walls", 5.0)
+		var own := Vector2(_floor_y(room), _floor_y(room) + room.get("walls", 5.0))
+		var both := own
+		var overlap := Vector2.ZERO
 		if not shared.is_empty():
 			if not shared["owner"]:
 				continue
-			var top := maxf(base + height, shared["top"])
-			base = minf(base, shared["base"])
-			height = top - base
+			both = Vector2(minf(own.x, shared["base"]), maxf(own.y, shared["top"]))
+			overlap = shared["span"]
 		var info: Dictionary = sides[side]
 		var openings: Array = room_doors.get(side, [])
 		openings.sort_custom(func(p, q): return p.x < q.x)
 		var cursor: float = info["along"].x
-		var segments: Array = []
+		var spans: Array = []  # [along, doorway head or NAN]
 		for opening: Vector3 in openings:
 			if opening.x > cursor:
-				segments.append([Vector2(cursor, opening.x), base, height])
+				spans.append([Vector2(cursor, opening.x), NAN])
 			# Lintel above the doorway, if the wall reaches that high.
-			segments.append([Vector2(opening.x, opening.y), opening.z, base + height - opening.z])
+			spans.append([Vector2(opening.x, opening.y), opening.z])
 			cursor = opening.y
 		if info["along"].y > cursor:
-			segments.append([Vector2(cursor, info["along"].y), base, height])
+			spans.append([Vector2(cursor, info["along"].y), NAN])
+		var segments: Array = []
+		for entry: Array in spans:
+			var along: Vector2 = entry[0]
+			var cuts: Array[float] = [along.x, along.y]
+			for at: float in [overlap.x, overlap.y]:
+				if at > along.x and at < along.y:
+					cuts.append(at)
+			cuts.sort()
+			for i in range(1, cuts.size()):
+				var piece := Vector2(cuts[i - 1], cuts[i])
+				var mid := (piece.x + piece.y) * 0.5
+				var heights := both if mid > overlap.x and mid < overlap.y else own
+				var bottom: float = heights.x if is_nan(entry[1]) else entry[1]
+				segments.append([piece, bottom, heights.y - bottom])
 		for segment in segments:
 			var span: Vector2 = segment[0]
 			var bottom: float = segment[1]
@@ -232,11 +248,16 @@ func _build_walls(name: String, room: Dictionary) -> void:
 				else Vector3(info["at"], bottom + tall * 0.5, mid)
 			var size := Vector3(span.y - span.x, tall, WALL_THICKNESS) if info["x_axis"] \
 				else Vector3(WALL_THICKNESS, tall, span.y - span.x)
-			_solid("%s %s wall" % [name, side], centre, size, main.KEEP_STONE_COLOR, main.saltstone_texture)
+			var wall := _solid("%s %s wall" % [name, side], centre, size,
+				main.KEEP_STONE_COLOR, main.saltstone_texture)
+			wall.add_to_group(WALL_GROUP)  # sibling names repeat, so tests find walls by group
 
 
-# Rooms share a wall only where their walls overlap at least this high.
-const MIN_SHARED_HEIGHT := 2.0
+# Rooms share a wall only where their walls overlap at least this high. The
+# vault and the service run overlap by 2.0 m and share; the loft, stacked over
+# the hall, meets the gallery's wall top by 0.5 m and must not.
+const MIN_SHARED_HEIGHT := 1.0
+const WALL_GROUP := &"hub_wall"
 const OPPOSITE := {"north": "south", "south": "north", "east": "west", "west": "east"}
 
 
@@ -244,8 +265,8 @@ const OPPOSITE := {"north": "south", "south": "north", "east": "west", "west": "
 ## build a wall outside their own rect, so each wall would stand inside the
 ## other room. They share one instead: the room whose side spans the other's
 ## owns it and raises it to the taller room's top; the other skips its side.
-## Returns {} if `side` is not shared, else {owner, gap, base, top} (the
-## neighbour's floor and wall top).
+## Returns {} if `side` is not shared, else {owner, gap, base, top (the
+## neighbour's floor and wall top), span (where the two sides overlap)}.
 func _shared_side(name: String, side: String) -> Dictionary:
 	var room: Dictionary = rooms[name]
 	var r := _rect(room)
@@ -282,7 +303,8 @@ func _shared_side(name: String, side: String) -> Dictionary:
 		var owner := mine and not theirs
 		if mine and theirs:
 			owner = top > o_top or (is_equal_approx(top, o_top) and name < other)
-		return {"owner": owner, "gap": gap, "base": o_base, "top": o_top}
+		return {"owner": owner, "gap": gap, "base": o_base, "top": o_top,
+			"span": Vector2(maxf(span.x, o_span.x), minf(span.y, o_span.y))}
 	return {}
 
 
@@ -380,7 +402,8 @@ func build_relief() -> void:
 
 
 ## Relief for one wall face. Returns {room, side, free, pilasters, xforms (the
-## instance transforms its MultiMesh was given), brass}, or {room, side,
+## instance transforms its MultiMesh was given), brass, at, inward, base (the
+## face's plane, which way the room lies, and its floor)}, or {room, side,
 ## doorway: true} for a face that one doorway fills.
 func _dress_face(name: String, side: String, face: Dictionary, dressing: Array,
 		box: Mesh, trim: Material) -> Dictionary:
@@ -462,7 +485,8 @@ func _dress_face(name: String, side: String, face: Dictionary, dressing: Array,
 				pieces.append(place.call(width, y, PILASTER_PROUD))
 	_multimesh("%s %s relief" % [name, side], box, trim, pieces, "hub_relief")
 	return {"room": name, "side": side, "free": free, "pilasters": pilasters,
-		"xforms": pieces, "brass": brass}
+		"xforms": pieces, "brass": brass, "at": face["at"], "inward": face["inward"],
+		"base": base}
 
 
 ## World boxes of everything already built that could stand against a wall:
@@ -664,6 +688,10 @@ func _publish_doors() -> void:
 			else Vector3(site["along"], site["low"], site["across"])
 		main.hub_door_points["%s|%s" % [site["link"]["from"], site["link"]["to"]]] = point
 		main.hub_door_points["%s|%s" % [site["link"]["to"], site["link"]["from"]]] = point
+		# Floors at both ends: a doorway between floors must be open at both.
+		var floors := Vector2(site["low"], site["top"] - DOOR_HEIGHT)
+		main.hub_door_floors["%s|%s" % [site["link"]["from"], site["link"]["to"]]] = floors
+		main.hub_door_floors["%s|%s" % [site["link"]["to"], site["link"]["from"]]] = floors
 
 
 # --- the Gothic exterior ------------------------------------------------------

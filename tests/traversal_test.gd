@@ -628,8 +628,8 @@ func _test_hub_critical_path() -> void:
 	_check(overlap_violations == 0, "TRV-6 violations on the hub path: %d" % overlap_violations)
 
 
-## Every doorway in the room graph stays open: a ray through it, a metre either
-## side at head height, meets no wall. (Sharing walls once sealed the gallery
+## Every doorway in the room graph stays open: rays through it, at head height
+## above the floor at each end, meet no wall. (Sharing walls once sealed the gallery
 ## door with the loft's wall, and the critical path never walks that link.)
 func _test_hub_doorways_open() -> void:
 	await _load_prologue()
@@ -637,35 +637,46 @@ func _test_hub_doorways_open() -> void:
 	var space: PhysicsDirectSpaceState3D = demo.player.get_world_3d().direct_space_state
 	_check(demo.hub_door_points.size() >= 10, "LD-7: doorways are published")
 	for key: String in demo.hub_door_points:
-		var point: Vector3 = demo.hub_door_points[key] + Vector3(0.0, 1.2, 0.0)
-		# The doorway's axis is not published, so try both: a cross with a 1 m arm
-		# through the wall and a 0.3 m arm along it. Hits from inside count, so a
-		# wall standing in the doorway fails both.
-		var open := false
-		for reach: Vector3 in [Vector3(1.0, 0.0, 0.3), Vector3(0.3, 0.0, 1.0)]:
-			var blocked := false
-			for axis: Vector3 in [Vector3(reach.x, 0.0, 0.0), Vector3(0.0, 0.0, reach.z)]:
-				blocked = blocked or _wall_between(space, point - axis, point + axis)
-			open = open or not blocked
-		_check(open, "LD-7: the %s doorway is open (no wall through it)" % key)
+		var floors: Vector2 = demo.hub_door_floors[key]
+		# Head height above each floor: a doorway between floors (the tide-engine
+		# stairs) must be open at both ends.
+		for y: float in [floors.x + 1.2, floors.y + 1.2]:
+			var point: Vector3 = demo.hub_door_points[key]
+			point.y = y
+			# The doorway's axis is not published, so try both: a cross with a 1 m
+			# arm through the wall and a 0.3 m arm along it. Hits from inside count,
+			# so a wall standing in the doorway fails both.
+			var open := false
+			for reach: Vector3 in [Vector3(1.0, 0.0, 0.3), Vector3(0.3, 0.0, 1.0)]:
+				var blocked := false
+				for axis: Vector3 in [Vector3(reach.x, 0.0, 0.0), Vector3(0.0, 0.0, reach.z)]:
+					blocked = blocked or _wall_between(space, point - axis, point + axis)
+				open = open or not blocked
+			_check(open, "LD-7: the %s doorway is open at y %.1f" % [key, y])
 
 
 func _wall_between(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> bool:
+	return _wall_hit(space, from, to) != Vector3.INF
+
+
+## Where a ray first meets a hub wall, looking past what is not a wall (a slice
+## partition, a ward, dressing); Vector3.INF if it meets none. Hits from inside
+## a wall count, at the ray's start.
+func _wall_hit(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> Vector3:
 	var query := PhysicsRayQueryParameters3D.create(from, to)
 	query.hit_from_inside = true
 	query.exclude = [demo.player.get_rid()]
-	# Look past what is not a wall (a slice partition, a ward) to any wall behind.
 	for attempt in 16:
 		var hit := space.intersect_ray(query)
 		if hit.is_empty():
-			return false
+			return Vector3.INF
 		var node := hit["collider"] as Node
 		while node != null:
-			if String(node.name).ends_with(" wall"):
-				return true
+			if node.is_in_group(HubBuilder.WALL_GROUP):
+				return hit["position"]
 			node = node.get_parent()
 		query.exclude = query.exclude + [hit["rid"]]
-	return false
+	return Vector3.INF
 
 
 ## ATM-13: every built hub wall face that is not all doorway carries relief, and
@@ -674,6 +685,8 @@ func _wall_between(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3)
 ## the transforms the face's MultiMesh was built from.
 func _test_hub_wall_relief() -> void:
 	await _load_prologue()
+	await physics_frame
+	var space: PhysicsDirectSpaceState3D = demo.player.get_world_3d().direct_space_state
 	var runs: Array = demo.hub_wall_runs
 	# Every built face is recorded: walled rooms, less open sides. A side that
 	# one doorway fills is recorded as such, and must be a published doorway.
@@ -708,6 +721,29 @@ func _test_hub_wall_relief() -> void:
 		var held := node.multimesh.instance_count if node != null else -1
 		_check(xforms.size() > 0 and held == xforms.size(), "ATM-13: %s is built" % label)
 		var x_axis: bool = run["side"] in ["north", "south"]
+		# The face lies on its wall's room-side surface, and every piece backs on
+		# it: a face left inside a shared wall would be hidden.
+		var plane: float = run["at"]
+		var inward: float = run["inward"]
+		if (run["free"] as Array).is_empty():
+			_check(false, "ATM-13: %s has no free wall: is it buried in another wall?" % label)
+			continue
+		var first: Vector2 = run["free"][0]
+		var middle := (first.x + first.y) * 0.5
+		var from := Vector3(middle, run["base"] + 1.5, plane + inward * 0.4) if x_axis \
+			else Vector3(plane + inward * 0.4, run["base"] + 1.5, middle)
+		var to := from - (Vector3(0, 0, inward) if x_axis else Vector3(inward, 0, 0)) * 0.8
+		var surface := _wall_hit(space, from, to)
+		var wall_at := (surface.z if x_axis else surface.x) if surface != Vector3.INF else INF
+		_check(absf(wall_at - plane) < 0.02, "ATM-13: %s is on its wall (wall at %.2f, face at %.2f)"
+			% [label, wall_at, plane])
+		for xform: Transform3D in xforms:
+			var across := xform.origin.z if x_axis else xform.origin.x
+			var scale := xform.basis.get_scale()
+			var back := across - inward * (scale.z if x_axis else scale.x) * 0.5
+			if absf(back - plane) > 0.01:
+				_check(false, "ATM-13: a %s piece stands off its face" % label)
+				break
 		var uprights: Array[float] = []
 		for xform: Transform3D in xforms:
 			var size := xform.basis.get_scale()

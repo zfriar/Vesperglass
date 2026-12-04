@@ -39,14 +39,24 @@ before it runs:
   space themselves round it;
 - shorter things (a balcony slab, a stair) cut through the bands and pilasters.
 
-Rooms side by side (closer than a wall's thickness, with at least 2 m of wall
+Rooms side by side (closer than a wall's thickness, with at least 1 m of wall
 height in common) share one wall, owned by the room whose side spans the
-other's. The other room's face moves out to that wall's far side, by up to 0.6
-m, so keep dressing on a shared side clear of its first 0.6 m. A room stacked
-over another (the loft over the hall) never shares with its neighbour's wall
-top. `_test_hub_doorways_open` casts a ray through every doorway. Each face is its own MultiMesh, so it gathers only the lights whose
-range reaches it. The traversal test checks each face's free runs and
-pilasters (`main.hub_wall_runs`).
+other's. Where the rooms overlap, it rises to the taller room's top and drops
+to the lower floor; elsewhere it keeps its own room's height. The other room's
+face moves out to that wall's far side, by up to 0.6 m, so keep dressing on a
+shared side clear of its first 0.6 m. A room stacked over another (the loft
+over the hall) never shares with its neighbour's wall top.
+
+Hub walls are in the `hub_wall` group (`HubBuilder.WALL_GROUP`), because
+repeated sibling names get renamed. Two traversal tests guard them:
+- `_test_hub_doorways_open` casts rays through every published doorway at head
+  height above the floor at each end;
+- `_test_hub_wall_relief` checks that each face lies on its wall's surface and
+  that its pieces back onto it.
+
+Each face is its own MultiMesh, so it gathers only the lights whose range
+reaches it. The relief test also checks each face's free runs and pilasters
+(`main.hub_wall_runs`).
 
 ### 5. Look at it
 Add viewpoints to `tools/capture.gd` (scene `res://main.tscn`) and run

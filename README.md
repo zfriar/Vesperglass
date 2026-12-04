@@ -40,8 +40,6 @@ A night heist through one connected building, about ten minutes.
   clerestory with one pane of teal tide-glass. Nobody tells you how to get in.
 - **Learn `w` by doing.** The gallery's partition opens in one slice only; its
   stairs exist in others.
-
-![The Chart Hall under the Bell: the Chart of Four Waters, jewel glass, and dressed-stone pilasters and cornices](docs/images/hall.jpg)
 - **The Orrery Wing.** A rotating tesseract, slanted spans that slide as you
   shift, a tide stone that drifts through `w`, and five records of the
   surveyors who built the Keep.
@@ -52,6 +50,8 @@ A night heist through one connected building, about ten minutes.
   you are, from what it saw and what it heard, and plans its patrol from that
   belief. Hide in another slice and it walks straight past you.
 - **The Folded Heart,** and out through the sea gate.
+
+![The Chart Hall under the Bell, with the Chart of Four Waters and a jewel window](docs/images/hall.jpg)
 
 Three earlier chapters (the Unwritten Ward, the Saltbreak Causeway and the
 Drowned Index) still run with `make level-one`, `level-two` and
