@@ -61,8 +61,10 @@ relief PR, though, the story and level-design pass comes first (spec 012).
    the hub (STO-1..3). The opening says why it is Sera, the beats fire by room
    in the hub's order, and the way out follows the Orrery. The entrance is
    shown (STO-4): the client's line, the skiff offshore, the barred stair door.
-   Next:
-    - LD-9: log decision events on the bot's route and cut the dead stretches;
+   Tightening is measured (LD-9): the bot plays the hub in 55 s with no gap
+   over 4.3 s between decisions, and a gate keeps it that way. The walk has no
+   dead stretches; the Prologue is short because every puzzle falls to its
+   first idea. Next:
     - LD-10: one harder, two-idea puzzle per spoke, starting with the vault.
 
 1. **Roofs and vaults** (M, next). Wall relief has landed (ATM-13): every

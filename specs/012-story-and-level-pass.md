@@ -46,8 +46,18 @@ lines, the barred door and the grapnel line say the rest.
 | STO-2 | Every Prologue radio beat agrees with the hub's gates: beats fire on entering named hub rooms or on gate events, never on corridor coordinates, and none tells the player to do something already done or not yet possible. | traversal critical path: the beats fire in the expected order, each after its precondition (seals before the vault beat, the Heart before the escape beat) | verified on two orders: the bot's (`p_open, p_shift, p_inside, p_wing, p_seals, p_heart, p_way_out, p_tide`; fails if the seals beat fires at one seal) and the Heart before the Orrery (`_test_story_follows_any_order`: Sera says the wing is the key, `p_way_shut`, and only solving the Orrery gives `p_way_out`; fails if the Heart always sends her to the sea gate) |
 | STO-3 | Notices agree with the hub's order: what shows when the Heart is taken (its ward's notice) sends Sera to the sea gate only once the Orrery has woken the tide engine, and says the tide engine is still warded otherwise. | traversal critical path: the notice on screen after the Heart, and no corridor-era notice in the field log; `_test_story_follows_any_order`: what the opened ward shows with the Orrery unsolved | verified (fails if the ward shows its old notice, and if the old "Find both resonance seals" notice returns) |
 | STO-4 | The entrance is shown: from the roof start, Sera can see how she got there (the client's line over the parapet and the skiff's light on the tide) and why not a door (the roof stair's door, visibly barred). | captures `hub_roof_door` and `hub_roof_climb` (both new), `hub_roof_arrival` and `hub_roof_east`: `shots/contact_19_entrance_shown.jpg`. `_test_entrance_shown` reads what the builder publishes (`main.hub_entrance`): the line crosses the parapet above the sill and in a crenel, and reaches the tide; the lantern is more than 20 m offshore; the sightline from Sera's eye at the spawn to the lantern clears the parapet through a crenel; at least four bars span the door; a ray finds the door shut | verified (fails if the line goes through a merlon or the sill, if it stops short of the tide, if the skiff sits where the first build put it (hidden by the parapet from the spawn), and if the bars go. The skiff is about 89 m out, through the crenel in front of the spawn, because the parapet hides the sea for the first ~43 m from Sera's eye. The turret is at the walk's west end, so the east view keeps the Bell and the Rose. The lantern is emissive, not a light, so the sea mesh gets no extra pass. Everything but the skiff merges into the roof's draws) |
-| LD-9 | Tightening: on the bot's critical path, no stretch longer than 12 s passes without a decision (a shift, a jump, a pickup, a choice of exit) or a story beat. | traversal bot log: gaps between decision events | proposed |
+| LD-9 | Tightening: on the bot's critical path, no stretch longer than 12 s passes without a decision (a shift starting, a take-off, a drop that lasts, a pickup or record read) or a story beat. | `_test_hub_critical_path` logs every decision by frame (`decision_probe`) and fails on any gap over `LD9_MAX_GAP`; the route log prints the six longest (`LD9_TRACE=1` prints them all) | verified (fails at a 4 s limit: the longest gap is 4.3 s, on the Orrery dais waiting for the tide stone. 49 decisions and beats in 55 s. "A choice of exit" is not logged: the bot never chooses) |
 | LD-10 | Harder puzzles: each spoke ends in one puzzle that combines two learned ideas and has a wrong answer that looks right; first attempts fail safely (LD-6). | per-puzzle bot proof plus a mutation that takes the obvious wrong route; playtest note | proposed |
+
+## What LD-9 found (2026-12-04)
+
+The bot finishes the hub in **55 s** and never goes more than **4.3 s**
+without a decision: there are no dead stretches to cut. The 8-15 minute
+target (M6) is a human's time, so it can only come from thinking, not
+walking. Every puzzle on the path is solved by its first idea, and the bot
+never backtracks. So the next lever is LD-10, not more tightening: harder
+puzzles that make a player stop, try the wrong answer and see why. The LD-9
+gate stays on so harder puzzles do not bring in long walks.
 
 ## Order of work
 
@@ -56,8 +66,7 @@ lines, the barred door and the grapnel line say the rest.
    prove the order on the bot's critical path.
 2. **STO-4: the entrance is shown.** The grapnel line, the skiff light and the
    barred roof door, judged by captures.
-3. **LD-9: measure, then tighten.** Log decision events on the bot's route,
-   find the dead stretches, and cut or fill them.
+3. **LD-9: measure, then tighten** (done). No gap over 4.3 s; see above.
 4. **LD-10: harder puzzles,** one spoke at a time, starting with the vault.
 
 ## Grill (self-review before building)

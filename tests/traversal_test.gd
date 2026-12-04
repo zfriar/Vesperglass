@@ -20,6 +20,8 @@ var overlap_violations := 0
 var frames := 0
 var frame_probe := Callable()  # optional per-frame observer
 var route_log: Array[String] = []
+var decision_probe := Callable()  # LD-9: logs decision events, apart from frame_probe
+var bot_step := ""  # the bot's current step, so a gap can say where it was
 
 
 func _initialize() -> void:
@@ -77,6 +79,8 @@ func _frames(count: int) -> void:
 		_check_no_solid_inside_player()
 		if frame_probe.is_valid():
 			frame_probe.call()
+		if decision_probe.is_valid():
+			decision_probe.call()
 
 
 # spec: TRV-6. No active slice block may ever overlap the player's body. Tested
@@ -158,6 +162,7 @@ func _flat_distance(target: Vector3) -> float:
 
 ## Walk on the ground until within `tolerance` of target (x/z only).
 func _walk_to(target: Vector3, label: String, tolerance := 0.15, timeout := 8.0) -> bool:
+	bot_step = label
 	var limit := int(timeout / STEP)
 	for i in limit:
 		if _flat_distance(target) <= tolerance:
@@ -174,6 +179,7 @@ func _walk_to(target: Vector3, label: String, tolerance := 0.15, timeout := 8.0)
 
 ## Shift w with Q/E until within tolerance of the target slice.
 func _shift_to(target_w: float, label: String, tolerance := 0.05, timeout := 4.0) -> bool:
+	bot_step = label
 	var stalled := 0
 	var last := float(demo.current_w)
 	for i in int(timeout / STEP):
@@ -198,6 +204,7 @@ func _shift_to(target_w: float, label: String, tolerance := 0.05, timeout := 4.0
 
 ## Jump toward target, optionally shifting w mid-air, and land on the floor.
 func _jump_to(target: Vector3, label: String, midair_w := -1.0, tolerance := 0.4) -> bool:
+	bot_step = label
 	_face(target)
 	_key(KEY_W, true)
 	_key(KEY_SPACE, true)
@@ -367,6 +374,7 @@ func _orrery_wing_route(prefix := "") -> bool:
 
 
 func _wait_for(condition: Callable, timeout: float, label: String) -> bool:
+	bot_step = label
 	for i in int(timeout / STEP):
 		if condition.call():
 			return true
@@ -541,6 +549,7 @@ func _test_player_audio() -> void:
 func _test_hub_critical_path() -> void:
 	await _load_prologue()
 	var start := frames
+	var decisions := _start_decision_log()
 	if not await _hub_arrival():
 		return
 	# Calibration and the gallery seal, as in the corridor.
@@ -638,6 +647,7 @@ func _test_hub_critical_path() -> void:
 		% [demo.relics_collected, demo.heart_stolen, demo.seals_collected, demo.current_w, _position()])
 	_log_time("hub: service run + extraction", exit_start)
 	_log_time("hub: critical path total (bot)", start)
+	_report_decision_gaps(decisions, start)
 	# STO-1, STO-2: the radio follows the hub. The opening says why it is Sera,
 	# before she shifts; every beat fires after what it speaks of.
 	_check(String(demo.STORY_LINES["p_open"][0][1]).contains("three dimensions"),
@@ -652,6 +662,78 @@ func _test_hub_critical_path() -> void:
 		"p_tide"]
 	_check(fired == expected, "STO-2: the Prologue's beats fire in the hub's order (got %s)" % [fired])
 	_check(overlap_violations == 0, "TRV-6 violations on the hub path: %d" % overlap_violations)
+
+
+# --- Tightening (spec: LD-9) ---------------------------------------------------
+
+## The longest the bot may go on the critical path without a decision or a beat.
+const LD9_MAX_GAP := 12.0
+
+
+## Logs every decision the bot makes and every beat it hears, by frame: a shift
+## starting, a take-off, a drop that lasts (stepping off an edge), a pickup or
+## a record read, and a radio beat. Walking and waiting are not decisions.
+func _start_decision_log() -> Array:
+	var events: Array = []
+	var state := {"w": float(demo.current_w), "still": 999, "floor": true, "air": 0,
+		"dropped": false, "gains": _gains(), "beats": demo.story_seen.size()}
+	decision_probe = func():
+		var note := func(kind: String): events.append([frames, kind, bot_step])
+		# One shift is one decision: corrections within 0.25 s of the last
+		# movement (following the tide stone) belong to the same shift.
+		var shifting: bool = absf(demo.current_w - state["w"]) > 0.0001
+		if shifting and state["still"] * STEP >= 0.25:
+			note.call("shift")
+		state["still"] = 0 if shifting else state["still"] + 1
+		state["w"] = float(demo.current_w)
+		var on_floor: bool = demo.player.is_on_floor()
+		if state["floor"] and not on_floor and demo.player.velocity.y > 0.5:
+			note.call("jump")
+			state["dropped"] = true
+		if on_floor:
+			state["air"] = 0
+			state["dropped"] = false
+		else:
+			state["air"] += 1
+			if state["air"] * STEP > 0.4 and not state["dropped"]:
+				note.call("drop")
+				state["dropped"] = true
+		state["floor"] = on_floor
+		var gains := _gains()
+		if gains != state["gains"]:
+			note.call("pickup")
+			state["gains"] = gains
+		if demo.story_seen.size() != state["beats"]:
+			note.call("beat " + String(demo.story_seen.keys().back()))
+			state["beats"] = demo.story_seen.size()
+	return events
+
+
+func _gains() -> Array:
+	return [demo.seals_collected, demo.heart_stolen, demo.relics_collected,
+		demo.records_read.size(), demo.orrery_awakened, demo.won]
+
+
+## Prints the longest gaps between decisions and fails LD-9 if any gap passes
+## LD9_MAX_GAP. A gap is timed from one event to the next, and the route's
+## start and finish count as events.
+func _report_decision_gaps(events: Array, start: int) -> void:
+	decision_probe = Callable()
+	var marks: Array = [[start, "spawn", ""]] + events + [[frames, "finish", bot_step]]
+	var gaps: Array = []
+	for i in range(1, marks.size()):
+		gaps.append([float(marks[i][0] - marks[i - 1][0]) * STEP, marks[i - 1], marks[i]])
+	gaps.sort_custom(func(a, b): return a[0] > b[0])
+	route_log.append("LD-9: %d decisions and beats on the hub path; longest gaps:" % events.size())
+	for gap: Array in gaps.slice(0, 6):
+		route_log.append("  %5.1f s  after %s (%s) until %s (%s)" % [gap[0], gap[1][1], gap[1][2],
+			gap[2][1], gap[2][2]])
+	if OS.has_environment("LD9_TRACE"):
+		for mark: Array in marks:
+			print("  %6.1f s  %-14s %s" % [float(mark[0] - start) * STEP, mark[1], mark[2]])
+	for gap: Array in gaps:
+		_check(gap[0] <= LD9_MAX_GAP, "LD-9: %.1f s without a decision or beat, after %s (%s) until %s (%s)"
+			% [gap[0], gap[1][1], gap[1][2], gap[2][1], gap[2][2]])
 
 
 ## STO-4: the entrance is built and seen from the start: the client's line goes
