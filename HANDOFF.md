@@ -41,54 +41,50 @@ Merged so far:
 - gloved first-person hands in a coat sleeve, with the Seamfinder on the left
   wrist and a leather PBR set
   ([ADR 0014](docs/adr/0014-procedural-gloved-hands.md)).
+- the renderer spike: Compatibility is kept
+  ([ADR 0016](docs/adr/0016-renderer-spike-keep-compatibility.md)). Forward+
+  misses the 16.7 ms p95 budget on the reference iGPU (13-24 ms bare, 20-33 ms
+  with SSAO, SSIL and volumetric fog). The spike also found slate slice blocks
+  glowing as if they were slice feedback; with only phase and vault colours
+  glowing now (REN-6), both renderers draw the same frame.
 
 ATM-1, 3 and 4 are partial: they need key lights and roofs, not grading.
 
 The maintainer's direction (2026-12-03): keep doing art passes until the game
 matches the mood board and its feel, detail first, desktop only.
 
-1. **Renderer spike, spec and an ADR** (M, next), which confirms or supersedes
-   ADR 0002. With the browser build gone (ADR 0015), nothing holds the game
-   to Compatibility. Pick the best out-of-the-box open-source option for the
-   look, whether that is Godot or not, and take as much C++ learning as fits
-   around it. Use paired A/B (`tools/profile.gd --ab=...`) and contact sheets
-   at the gallery, Chart Hall and roof, for:
-    - (a) Compatibility as it is now;
-    - (b) Forward+ with SSAO, SSIL, volumetric fog and glow, judged against
-      the board's deep shadows and candle haze (ATM-1, 3, 4);
-    - (c) if (b) is short of the board, SDFGI or baked lightmaps on the shell.
-2. **Relief and roofs** (M). The hub walls are flat slabs
+1. **Relief and roofs** (M, next). The hub walls are flat slabs
    (`levels/hub_builder.gd`), every room is open to the sky, and the mosaic
    floor is everywhere. Add plinths, string courses, cornices, deep door
    reveals and ribs every 4-6 m, rib vaults over the hall and tide engine, and
    flagstones outside. Done when no unbroken wall run is longer than 6 m and
-   every room has a roof or a stated reason for its sky. Judge it on the
-   renderer step 1 picks.
-3. **The feature mosaic** (S). Per-level kits and flagstone floors landed
+   every room has a roof or a stated reason for its sky. Judge it under
+   Compatibility (ADR 0016).
+2. **The feature mosaic** (S). Per-level kits and flagstone floors landed
    (ATM-11, ADR 0012). The mosaic now appears only in the Chart Hall, the vault and
    the Ward's archive, but up close it still reads as a fine pixel grid. Give
    it larger tesserae, uneven grout and a compass-rose design for the hall.
-4. **Sconces, lanterns and soot** (S). The chandeliers and candelabra are
+3. **Sconces, lanterns and soot** (S). The chandeliers and candelabra are
    ornate now (ATM-10). Give the wall candles and lanterns the same lathe and
    sweep treatment, and add soot above each flame on the stone (rather than
    the even streaks across the walls).
-5. **First-person hands** (S, ATM-12): rebuilt (ADR 0014), and partial. Next,
+4. **First-person hands** (S, ATM-12): rebuilt (ADR 0014), and partial. Next,
    an asymmetric pose: the left hand raising the Seamfinder, the right holding
    a tool, through `Hands.arm`. Creases that follow the knuckles and wrist.
    Then the maintainer's eye: if they still read "off", say which part.
-6. **Art review against the board.** After each of 1-5, a contact sheet of
+5. **Art review against the board.** After each of 1-4, a contact sheet of
    every hub viewpoint beside the board, and the maintainer's verdict. Repeat
    passes until both say it matches.
-7. **Calibration jump** (S-M, decided). Slice stairs A (`w` 0-2.7) and B
+6. **Calibration jump** (S-M, decided). Slice stairs A (`w` 0-2.7) and B
    (3.3-5.7) share no `w` at all (`main.gd` `_build_calibration_gallery`), which
    breaks TRV-4's ≥0.4 overlap. Widen the overlap so the first jump needs no
    shift. Then teach the mid-air shift in a safe beat (a fall under 1 m) before
    the Bell steps, with a bot route proof for each.
-8. **Retire the corridor fixture** (M). 10 of LOOK-1's 13 shots and many
+7. **Retire the corridor fixture** (M). 10 of LOOK-1's 13 shots and many
    smoke checks still use `tests/fixtures/prologue_corridor.tscn`.
    Port the shots, then the checks, then delete `prologue_layout`, the corridor
    branch of `_build_level`, `_add_vault` and the unused `_dress_keep` parts.
-9. **Spec and ADR for splitting `main.gd`** (L, after 8). Move it in this
+8. **Spec and ADR for splitting `main.gd`** (L, after 7). Move it in this
    order:
     - (a) the prop kit (candelabra, arches, windows) into `levels/props.gd`;
     - (b) the three hub rooms still built by hand (gallery, annex, Orrery),
@@ -98,11 +94,11 @@ matches the mood board and its feel, detail first, desktop only.
 
    Hold the bot route time to ±1 s and the per-viewpoint pixel diffs under a
    threshold, and get `main.gd` under 3,000 lines.
-10. **Uncoached playtests** (S each, repeated after 1-5). Create
+9. **Uncoached playtests** (S each, repeated after 1-4). Create
    `specs/playtests/` and run three. Then tune the Orrery (TRV-9) and the
    warden (band 0.6, retune 0.45 w/s, hearing 7/11 m are guesses), and add one
    route proof with the warden **on**.
-11. **Keep the learning track in step** (S-M):
+10. **Keep the learning track in step** (S-M):
     - Add a lesson on drift and shear (the Orrery depends on them, and they
       have neither a lesson nor a row in `the-maths.md`).
     - Add golden-value tests that feed the same inputs to Catch2 and the
@@ -112,8 +108,9 @@ matches the mood board and its feel, detail first, desktop only.
 
 ## Decisions needed
 
-1. **Renderer** (after step 1): with one desktop build, the spike's contact
-   sheets decide; the maintainer approves the switch.
+1. **Minimum GPU:** the spike kept Compatibility because the reference
+   machine is an iGPU (ADR 0016). If the minimum spec becomes a discrete GPU,
+   Forward+ already draws a matching frame; say so and it can be reopened.
 2. **Orrery difficulty** (TRV-9): the bot needs 27 s, so a careful player
    might take 3-6 minutes. Accept it, add a third tide crossing, or narrow the
    overlap window? Needs a playtest.

@@ -201,6 +201,50 @@ func _run_tests() -> void:
 	_check(brass_probe.normal_enabled and brass_probe.albedo_texture != null
 		and brass_probe.metallic > 0.5,
 		"Brass should be hammered, normal-mapped metal.")
+	# REN-6: textured slice blocks and all stone are lit by the world only, except
+	# the slice-feedback colours. Slate's glow was faint under Compatibility but a
+	# flat grey under Forward+.
+	# Every material slot counts: the override and each surface override.
+	var glowing_stone := 0
+	var glowing_blocks := 0
+	var feedback_glowing := 0
+	var block_meshes := {}
+	for block: SliceBlock in demo.slice_blocks:
+		for mesh in block.find_children("*", "MeshInstance3D", true, false):
+			block_meshes[mesh] = true
+	for geometry: GeometryInstance3D in demo.find_children("*", "GeometryInstance3D", true, false):
+		var slots: Array[Material] = [geometry.material_override]
+		var mesh_instance := geometry as MeshInstance3D
+		if mesh_instance != null:
+			for index in mesh_instance.get_surface_override_material_count():
+				slots.append(mesh_instance.get_surface_override_material(index))
+		for surface in slots:
+			var standard := surface as StandardMaterial3D
+			if StoneMaterial.is_stone(surface):
+				var shader := surface as ShaderMaterial
+				var energy: Variant = shader.get_shader_parameter("emission_energy")
+				var glow: Variant = shader.get_shader_parameter("emission_color")
+				if energy != null and float(energy) > 0.0 and glow is Color:
+					if (glow as Color).s <= demo.FEEDBACK_SATURATION:
+						glowing_stone += 1
+					else:
+						feedback_glowing += 1
+			elif standard != null and standard.albedo_texture != null \
+					and standard.emission_enabled and block_meshes.has(geometry):
+				if standard.emission.s <= demo.FEEDBACK_SATURATION:
+					glowing_blocks += 1
+				else:
+					feedback_glowing += 1
+	_check(glowing_stone == 0 and glowing_blocks == 0,
+		"Only slice-feedback stone and blocks should glow (REN-6); %d stone, %d blocks do."
+		% [glowing_stone, glowing_blocks])
+	# The line sits between slate and the feedback colours, and they still glow.
+	_check(demo.PLATFORM_COLOR.s < demo.FEEDBACK_SATURATION
+		and demo.FEEDBACK_SATURATION < demo.VAULT_COLOR.s
+		and demo.FEEDBACK_SATURATION < demo.PHASE_COLOR.s,
+		"FEEDBACK_SATURATION should part slate from phase and vault colours (REN-6).")
+	_check(feedback_glowing > 0,
+		"Phase and vault slice blocks should keep their feedback glow (REN-6).")
 	_check(demo.get_tree().get_nodes_in_group("goggle_reticle").size() == 1
 		and demo.find_child("ScreenVignette", true, false) is TextureRect,
 		"The goggle HUD should include a screen vignette.")

@@ -1,6 +1,6 @@
 # Ship a change to the look
 
-Spec: [003 Look](../specs/003-look.md), [002 Renderer](../specs/002-renderer.md) · ADR: [0002](../adr/0002-compatibility-renderer.md)
+Spec: [003 Look](../specs/003-look.md), [002 Renderer](../specs/002-renderer.md) · ADR: [0002](../adr/0002-compatibility-renderer.md), [0016](../adr/0016-renderer-spike-keep-compatibility.md)
 
 ### 1. Capture the before
 ```sh
@@ -22,6 +22,13 @@ more jewel hues with under 2% clipped.
 ### 4. Look at every image
 The statistics catch exposure, not taste. Compare against `assets/moodboard.png`
 and `ART_DIRECTION.md`.
+
+For a material change, take one shot under Forward+ as well. It shows terms that
+Compatibility draws only faintly, such as emission on lit stone (REN-6):
+```sh
+godot --rendering-method forward_plus --path . --script tools/capture.gd -- \
+  --out=build/fplus --only=hub_hall,gallery_start
+```
 
 ### 5. Keep the evidence
 ```sh

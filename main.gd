@@ -35,6 +35,10 @@ const FLOOR_COLOR := Color("#7c7e80")
 const PLATFORM_COLOR := Color("#344958")
 const PHASE_COLOR := Color("#317b82")
 const VAULT_COLOR := Color("#a44d62")
+# Textured slice blocks above this saturation glow as slice feedback (REN-6):
+# PHASE_COLOR is 0.62, VAULT_COLOR 0.53 and the fold bridge cyan 0.505; slate
+# PLATFORM_COLOR is 0.41.
+const FEEDBACK_SATURATION := 0.5
 const RELIC_COLOR := Color("#d9c99f")
 ## ATM-2: a neutral tint; the saltstone texture carries the slate value and hue.
 const KEEP_STONE_COLOR := Color("#c0c6cc")
@@ -4117,8 +4121,15 @@ func _make_block_material(color: Color, surface_texture: Texture2D) -> StandardM
 	# The PBR textures now carry the surface colour, so the palette colour only
 	# nudges the hue; a lifted tint keeps floors and platforms readable at night.
 	material.albedo_color = Color.WHITE.lerp(color, 0.4)
-	# Saturated slice blocks keep a soft glow ("reserve bright colour for the
-	# Seamfinder's slice feedback"); neutral stone is lit by the world only.
+	# Textured stone and floors are lit by the world only; only the slice-feedback
+	# colours (FEEDBACK_SATURATION) glow. Slate (#344958, s 0.41) used to
+	# pass the plain-block test below, which Forward+ showed as a flat grey lift
+	# on every wall (REN-6, ADR 0016).
+	if surface_texture != null and color.s <= FEEDBACK_SATURATION:
+		material.emission_enabled = false
+		return material
+	# Saturated blocks keep a soft glow ("reserve bright colour for the
+	# Seamfinder's slice feedback").
 	material.emission_enabled = true
 	material.emission = color
 	material.emission_energy_multiplier = 0.3 if color.s > 0.35 else 0.08
