@@ -792,8 +792,9 @@ func _build_exterior() -> void:
 		if not capped:
 			for corner: Vector2 in [r.position, Vector2(r.end.x, r.position.y), Vector2(r.position.x, r.end.y), r.end]:
 				# Where a neighbour's wall serves a side, the pier stands on that wall,
-				# and only if this room rises above the neighbour there and nothing
-				# stacked on the neighbour (the loft on the hall) covers it.
+				# and only if this room rises above the neighbour there and the pier
+				# stands outside every other room (the loft on the hall covers the
+				# gallery's east corners).
 				var ns := "north" if is_equal_approx(corner.y, r.end.y) else "south"
 				var ew := "east" if is_equal_approx(corner.x, r.end.x) else "west"
 				if not _parapet_shows(name, ns, top) or not _parapet_shows(name, ew, top):

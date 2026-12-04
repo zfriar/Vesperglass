@@ -145,7 +145,9 @@ jump; the Lamplighter wakes at the first seal; the Prologue is a compact hub.
       `009`, `tools/capture.gd` and a `main.gd` comment, but neither exists.
     - The Makefile help still says "Jewel Thief 4D".
 - **Exterior pieces (from the relief PR's reviews, unchanged on main):**
-    - the tide engine's north buttresses reach into the hall's floor band;
+    - the tide engine's north buttresses stand up to 0.65 m into the Chart
+      Hall, from its floor to about 4.7 m, and its corner piers there sink
+      0.35 m into the hall's south wall;
     - the loft's west buttresses dip into the top of the gallery;
     - the tide engine has no south merlons where nothing stands beyond it.
     Nothing tests the exterior MultiMeshes; fix with the roofs pass.
