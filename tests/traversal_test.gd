@@ -687,7 +687,8 @@ func _test_hub_wall_relief() -> void:
 			continue
 		for side: String in ["north", "south", "east", "west"]:
 			if not side in room.get("open", []):
-				_check(recorded.has("%s %s" % [name, side]), "ATM-13: %s %s has relief" % [name, side])
+				var face := "%s %s" % [name, side]
+				_check(recorded.has(face), "ATM-13: %s has relief" % face)
 	var built := {}
 	for node in demo.get_tree().get_nodes_in_group("hub_relief"):
 		built[String(node.name)] = node
