@@ -651,8 +651,9 @@ func _test_hub_doorways_open() -> void:
 			for offset: float in [-side, 0.0, side]:
 				var point: Vector3 = frame["centre"] + along * offset
 				point.y = y
+				var where := "y %.1f, %.2f m from its middle" % [y, offset]
 				_check(not _wall_between(space, point - through, point + through),
-					"LD-7: the %s doorway is open at y %.1f, %.2f m from its middle" % [key, y, offset])
+					"LD-7: the %s doorway is open at %s" % [key, where])
 
 
 ## No wall stands inside a room, except a neighbour's shared wall along the
