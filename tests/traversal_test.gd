@@ -735,8 +735,8 @@ func _test_hub_wall_relief() -> void:
 		var to := from - (Vector3(0, 0, inward) if x_axis else Vector3(inward, 0, 0)) * 0.8
 		var surface := _wall_hit(space, from, to)
 		var wall_at := (surface.z if x_axis else surface.x) if surface != Vector3.INF else INF
-		_check(absf(wall_at - plane) < 0.02, "ATM-13: %s is on its wall (wall at %.2f, face at %.2f)"
-			% [label, wall_at, plane])
+		_check(absf(wall_at - plane) < 0.02,
+			"ATM-13: %s is on its wall (wall at %.2f, face at %.2f)" % [label, wall_at, plane])
 		for xform: Transform3D in xforms:
 			var across := xform.origin.z if x_axis else xform.origin.x
 			var scale := xform.basis.get_scale()

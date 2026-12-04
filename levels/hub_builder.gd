@@ -75,7 +75,8 @@ func _floor_y(room: Dictionary) -> float:
 	return (room["centre"] as Vector3).y
 
 
-func _solid(label: String, centre: Vector3, size: Vector3, color: Color, texture: Texture2D) -> SliceBlock:
+func _solid(label: String, centre: Vector3, size: Vector3, color: Color,
+		texture: Texture2D) -> SliceBlock:
 	return main._add_block(label, centre, size, ALWAYS.x, ALWAYS.y, color, texture)
 
 
