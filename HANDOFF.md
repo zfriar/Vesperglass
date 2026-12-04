@@ -59,9 +59,9 @@ relief PR, though, the story and level-design pass comes first (spec 012).
 
 0. **Story and level pass** (spec 012, in progress). Done: the radio follows
    the hub (STO-1..3). The opening says why it is Sera, the beats fire by room
-   in the hub's order, and the Heart notice sends her to the sea gate. Next:
-    - STO-4: show the entrance (the client's line over the parapet, the
-      skiff's light on the tide, the barred roof stair door);
+   in the hub's order, and the way out follows the Orrery. The entrance is
+   shown (STO-4): the client's line, the skiff offshore, the barred stair door.
+   Next:
     - LD-9: log decision events on the bot's route and cut the dead stretches;
     - LD-10: one harder, two-idea puzzle per spoke, starting with the vault.
 
@@ -123,10 +123,11 @@ relief PR, though, the story and level-design pass comes first (spec 012).
 
 ## Decisions needed
 
-0. **The entrance** (spec 012): the Keep is barred to anyone who walks in
-   three dimensions, so the client's skiff and line put Sera on the clerestory
-   roof, and the tide-glass pane is her way in. She shifts and falls into the
-   gallery. Veto or change it before STO-4 builds the grapnel and barred door.
+0. **The entrance** (spec 012, built as STO-4): the Keep is barred to anyone
+   who walks in three dimensions, so the client's skiff and line put Sera on
+   the clerestory roof, and the tide-glass pane is her way in. She shifts and
+   falls into the gallery. The line, the skiff and the barred stair door are
+   in `_dress_entrance` (`levels/hub_builder.gd`): veto or change it there.
 
 1. **Minimum GPU:** the spike kept Compatibility because the reference
    machine is an iGPU (ADR 0016). If the minimum spec becomes a discrete GPU,

@@ -1032,7 +1032,156 @@ func _dress_roof(room: Dictionary) -> void:
 	lantern.position = Vector3(r.position.x + 0.6, y + 2.2, r.get_center().y)
 	dress.add_child(lantern)
 	main._register_flicker(lantern, 0.12)
+	_dress_entrance(dress, r, y, parapet_z)
 
+
+# --- the entrance (STO-4): how Sera got here, and why not by a door ---------------
+
+const ENTRANCE_GROUP := &"entrance_story"
+# The crenel the client's line goes over, and where the skiff waits on the tide.
+const LINE_CRENEL := Vector3(2.0, 10.0, -9.45)
+# Offshore, so it shows over the parapet: Sera's eye is only 0.6 m above it.
+const SKIFF_AT := Vector3(-6.0, -13.45, -44.0)
+# The roof stair's door, at the walk's west end beside where Sera starts (the
+# east end would hide the Bell and the Rose from the roof).
+const STAIR_DOOR_AT := Vector3(0.2, 9.0, -8.6)
+
+
+## The client's line runs from the brass ring over the seaward parapet on a
+## grapnel and down to the skiff on the black tide; the roof stair's door is
+## barred, with a ward plate in the vault's crimson. Seen, not told (spec 012).
+func _dress_entrance(dress: Node3D, r: Rect2, y: float, parapet_z: float) -> void:
+	var parent := Node3D.new()
+	parent.name = "Entrance story"
+	parent.add_to_group(ENTRANCE_GROUP)
+	dress.add_child(parent)
+	var hemp := StandardMaterial3D.new()
+	hemp.albedo_color = Color("#4a3d2e")
+	hemp.roughness = 0.95
+	var iron := StandardMaterial3D.new()
+	iron.albedo_color = Color("#2b2d30")
+	iron.metallic = 0.6
+	iron.roughness = 0.55
+	var stone: Material = main._make_material(
+		main.KEEP_STONE_COLOR, 1.0, true, main.saltstone_texture)
+	# The line: tied off at the ring, over the crenel, down the outside face.
+	var ring := Vector3(r.position.x + 0.5, y + 0.1, r.get_center().y)
+	var lip_in := Vector3(LINE_CRENEL.x, LINE_CRENEL.y + 0.04, parapet_z + 0.27)
+	var lip_out := Vector3(LINE_CRENEL.x, LINE_CRENEL.y + 0.04, parapet_z - 0.27)
+	var face := Vector3(LINE_CRENEL.x, LINE_CRENEL.y - 0.4, parapet_z - 0.33)
+	# Straight down the wall to the waterline; the skiff waits offshore.
+	var foot := Vector3(LINE_CRENEL.x, -12.0, parapet_z - 0.4)
+	var points := [ring, lip_in, lip_out, face, foot]
+	for i in points.size() - 1:
+		_rope(parent, points[i], points[i + 1], 0.022, hemp)
+	# The grapnel, its tines hooked over the wall top.
+	main._add_visual_box(parent, Vector3(LINE_CRENEL.x, LINE_CRENEL.y - 0.15, parapet_z - 0.3),
+		Vector3(0.05, 0.4, 0.05), iron)
+	for side: float in [-1.0, 0.0, 1.0]:
+		main._add_visual_box(parent,
+			Vector3(LINE_CRENEL.x + side * 0.1, LINE_CRENEL.y + 0.05, parapet_z - 0.12),
+			Vector3(0.04, 0.04, 0.3), iron, Vector3(0.0, side * 0.5, 0.0))
+	_build_skiff(parent, iron)
+	# Bars a shade lighter than the grapnel, to read against the dark doorway.
+	var bars := iron.duplicate() as StandardMaterial3D
+	bars.albedo_color = Color("#5a5f66")
+	_build_barred_stair_door(parent, stone, bars, y)
+
+
+## A rope as a thin cylinder from a to b.
+func _rope(parent: Node3D, a: Vector3, b: Vector3, radius: float, material: Material) -> void:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius
+	mesh.bottom_radius = radius
+	mesh.height = a.distance_to(b)
+	mesh.radial_segments = 6
+	mesh.rings = 1
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = material
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var up := (b - a).normalized()
+	var other := Vector3.FORWARD if absf(up.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT
+	var side := up.cross(other).normalized()
+	node.transform = Transform3D(Basis(side, up, side.cross(up)), (a + b) * 0.5)
+	parent.add_child(node)
+
+
+## The client's skiff on the tide, its lantern an emissive bulb and halo: a real
+## light would reach the whole sea mesh and cost a pass over it every frame.
+func _build_skiff(parent: Node3D, iron: Material) -> void:
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color("#2e231b")
+	wood.roughness = 0.85
+	var skiff := Node3D.new()
+	skiff.name = "Client's skiff"
+	skiff.position = SKIFF_AT
+	skiff.rotation.y = 0.35
+	parent.add_child(skiff)
+	main._add_visual_box(skiff, Vector3(0.0, 0.0, 0.0), Vector3(1.1, 0.4, 3.0), wood)
+	main._add_visual_box(skiff, Vector3(0.0, 0.0, -1.75), Vector3(0.78, 0.4, 0.78), wood,
+		Vector3(0.0, PI * 0.25, 0.0))
+	main._add_visual_box(skiff, Vector3(0.0, 0.62, 1.2), Vector3(0.05, 1.1, 0.05), iron)
+	var bulb := StandardMaterial3D.new()
+	bulb.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bulb.albedo_color = Color("#ffc27a")
+	var lamp := SphereMesh.new()
+	lamp.radius = 0.11
+	lamp.height = 0.22
+	main._add_mesh_instance(skiff, lamp, Vector3(0.0, 1.2, 1.2), bulb)
+	var halo := StandardMaterial3D.new()
+	halo.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	halo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	halo.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	halo.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	var falloff := Gradient.new()
+	falloff.set_color(0, Color(1, 1, 1, 1))
+	falloff.set_color(1, Color(1, 1, 1, 0))
+	var disc := GradientTexture2D.new()
+	disc.gradient = falloff
+	disc.fill = GradientTexture2D.FILL_RADIAL
+	disc.fill_from = Vector2(0.5, 0.5)
+	disc.fill_to = Vector2(0.5, 0.0)
+	halo.albedo_texture = disc
+	halo.albedo_color = Color(1.0, 0.7, 0.4, 0.55)
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2.4, 2.4)
+	main._add_mesh_instance(skiff, quad, Vector3(0.0, 1.2, 1.2), halo)
+
+
+## The roof stair turret at the walk's east end. Its door is barred in iron
+## with a ward plate in the vault's crimson: the Keep's doors are not her way.
+func _build_barred_stair_door(parent: Node3D, stone: Material, iron: Material, y: float) -> void:
+	var at := STAIR_DOOR_AT
+	var turret := Vector3(at.x - 0.8, y + 1.75, at.z)
+	main._add_visual_box(parent, turret, Vector3(1.6, 3.5, 1.9), stone)
+	_pinnacle(parent, Vector3(turret.x, y + 3.5, turret.z), 1.0, 2.2, stone)
+	_wall_collider("Roof stair turret", turret, Vector3(1.6, 3.5, 1.9))
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color("#0d1114")
+	# The door faces east, onto the walk.
+	main._add_visual_box(parent, Vector3(at.x + 0.01, y + 1.05, at.z),
+		Vector3(0.04, 2.1, 1.0), dark)
+	main._add_pointed_arch(parent, Vector3(at.x + 0.05, y + 2.1, at.z), 1.2, 0.55, 0.16, stone)
+	for offset: float in [-0.36, -0.12, 0.12, 0.36]:
+		main._add_visual_box(parent, Vector3(at.x + 0.08, y + 1.15, at.z + offset),
+			Vector3(0.05, 2.2, 0.05), iron)
+	for height: float in [0.5, 1.6]:
+		main._add_visual_box(parent, Vector3(at.x + 0.1, y + height, at.z),
+			Vector3(0.05, 0.08, 1.05), iron)
+	# A brass ward plate with a dim crimson eye: the vault's colour for "warded".
+	var brass: Material = main._make_material(main.KEEP_BRASS_COLOR, 1.0, true, main.brass_texture)
+	main._add_visual_box(parent, Vector3(at.x + 0.13, y + 1.1, at.z),
+		Vector3(0.03, 0.34, 0.34), brass,
+		Vector3(PI * 0.25, 0.0, 0.0))
+	var ward := StandardMaterial3D.new()
+	ward.albedo_color = main.VAULT_COLOR.darkened(0.3)
+	ward.emission_enabled = true
+	ward.emission = main.VAULT_COLOR
+	ward.emission_energy_multiplier = 0.5
+	main._add_visual_box(parent, Vector3(at.x + 0.15, y + 1.1, at.z),
+		Vector3(0.02, 0.13, 0.13), ward,
+		Vector3(PI * 0.25, 0.0, 0.0))
 
 ## main._add_pointed_arch spans z; this turns it to span x.
 func _arch_across_x(parent: Node3D, base: Vector3, width: float, height: float, depth: float, material: Material) -> void:

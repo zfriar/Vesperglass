@@ -38,6 +38,7 @@ func _run() -> void:
 	await _test_hub_doorways_open()
 	await _test_hub_walls_stay_out_of_rooms()
 	await _test_story_follows_any_order()
+	await _test_entrance_shown()
 	await _test_warden_sees_only_its_slice()
 	# The audio thread frees stopped playbacks on its own real-time mix cycle;
 	# fixed-fps frames run faster than that, so give it wall-clock time to drain.
@@ -651,6 +652,33 @@ func _test_hub_critical_path() -> void:
 		"p_tide"]
 	_check(fired == expected, "STO-2: the Prologue's beats fire in the hub's order (got %s)" % [fired])
 	_check(overlap_violations == 0, "TRV-6 violations on the hub path: %d" % overlap_violations)
+
+
+## STO-4: the entrance is built: the client's line from the ring over the
+## parapet, the skiff offshore with its lantern, and the roof stair's barred door
+## in a solid turret beside where Sera starts (judged by contact_19's captures).
+func _test_entrance_shown() -> void:
+	await _load_prologue()
+	await physics_frame
+	var story := demo.get_tree().get_nodes_in_group(HubBuilder.ENTRANCE_GROUP)
+	_check(story.size() == 1, "STO-4: the entrance story is built")
+	if story.is_empty():
+		return
+	var ropes := 0
+	for node in story[0].find_children("*", "MeshInstance3D", true, false):
+		if (node as MeshInstance3D).mesh is CylinderMesh:
+			ropes += 1
+	_check(ropes >= 4, "STO-4: the line runs ring, wall top, outside face,
+		waterline (%d pieces)" % ropes)
+	_check(story[0].find_child("Client's skiff", true, false) != null,
+		"STO-4: the skiff waits offshore")
+	var space: PhysicsDirectSpaceState3D = demo.player.get_world_3d().direct_space_state
+	var door := HubBuilder.STAIR_DOOR_AT + Vector3(0.0, 1.2, 0.0)
+	var ray := PhysicsRayQueryParameters3D.create(
+		door + Vector3(1.0, 0, 0), door - Vector3(1.0, 0, 0))
+	var hit := space.intersect_ray(ray)
+	_check(not hit.is_empty() and absf(hit["position"].x - HubBuilder.STAIR_DOOR_AT.x) < 0.05,
+		"STO-4: the barred door is shut: Sera cannot walk into the stair turret")
 
 
 ## STO-2, STO-3 off the bot's route: the Heart taken before the Orrery is solved
