@@ -45,6 +45,7 @@ const KEEP_STONE_COLOR := Color("#c0c6cc")
 ## Flagstone floors (ATM-11): a shade under the walls, as worn floors read.
 const FLAG_COLOR := Color("#a9aeb3")
 const KEEP_BRASS_COLOR := Color("#bd9b68")
+const HUB_TIDE_LEVEL := -13.5
 const SALTSTONE_TEXTURE_PATH := "res://assets/textures/saltstone_albedo.png"
 const SALTSTONE_NORMAL_PATH := "res://assets/textures/saltstone_normal.png"
 const SALTSTONE_ROUGH_PATH := "res://assets/textures/saltstone_rough.png"
@@ -424,6 +425,8 @@ var hub_hatch_hinted := false
 var hub_door_points := {}
 # Link "from|to" -> {centre, east_west, width, floors: Vector2(low, high), head}.
 var hub_door_frames := {}
+# STO-4: what the roof entrance built (the line, the lamp, the bars, the parapet).
+var hub_entrance := {}
 # "room side" for each side a neighbour's shared wall serves (see HubBuilder).
 var hub_shared_sides: Array[String] = []
 # ATM-13: each hub wall face's relief breaks, from HubBuilder.build_relief.
@@ -936,7 +939,7 @@ func _build_keep_exterior() -> void:
 	var sea := MeshInstance3D.new()
 	sea.name = "Black tide"
 	sea.mesh = water
-	var tide_level := -7.2 if campaign_stage == "level_two" else -13.5
+	var tide_level := -7.2 if campaign_stage == "level_two" else HUB_TIDE_LEVEL
 	sea.position = Vector3(15.0, tide_level, 0.0)
 	sea.material_override = water_material
 	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
