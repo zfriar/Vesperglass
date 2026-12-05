@@ -51,6 +51,8 @@ func _run() -> void:
 	await _test_chalk_guards()
 	await _test_beacon_stair_wrong()
 	await _test_hidden_charts()
+	await _test_undertide_tide_walk()
+	await _test_undertide_tide_moves()
 	await _test_lure_bay()
 	await _test_rotor_cradle()
 	# The audio thread frees stopped playbacks on its own real-time mix cycle;
@@ -1230,6 +1232,73 @@ func _test_beacon_stair_wrong() -> void:
 		"GAD-3: V on B in the niche should lift it and return the stick")
 	if not await _climb_beacon_stair(): return
 	_check(demo.won, "GAD-3: after lifting B, stair A should lead to the fold (at %s)" % _position())
+
+
+# --- Level Two: the undertide tide walk (spec: LD-11) ---------------------------
+
+## Jump toward the next walk, shifting midair to its band as the tide moves it.
+func _jump_following(block: SliceBlock, target: Vector3, label: String) -> bool:
+	bot_step = label
+	_face(target)
+	_key(KEY_W, true)
+	_key(KEY_SPACE, true)
+	await _frames(1)
+	_key(KEY_SPACE, false)
+	var airborne := false
+	for i in int(3.0 / STEP):
+		_face(target)
+		var centre := clampf((block.w_min + block.w_max) * 0.5, 0.4, 7.6)
+		_key(KEY_E, centre - demo.current_w > 0.05)
+		_key(KEY_Q, centre - demo.current_w < -0.05)
+		_key(KEY_W, _flat_distance(target) > 0.4)
+		await _frames(1)
+		if not demo.player.is_on_floor():
+			airborne = true
+		elif airborne and demo.player.velocity.y <= 0.0:
+			break
+	_release_all()
+	await _frames(2)
+	return _check(demo.player.is_on_floor() and _position().y >= target.y - 0.3,
+		"%s: landed at %s (w %.2f, %s at w %.2f..%.2f)" % [label, _position(), demo.current_w,
+			block.name, block.w_min, block.w_max])
+
+
+## The low road: walk one, then four tide walks, each a midair shift to the
+## next band while following the tide, then up to the beacon deck.
+func _test_undertide_tide_walk() -> void:
+	await _load_saltbreak_at_isle()
+	if not await _walk_to(Vector3(25.5, -0.1, 0.0), "undertide: down to the entry landing", 0.4): return
+	if not await _walk_to(Vector3(28.6, -1.65, 0.0), "undertide: walk one", 0.4): return
+	var route := [
+		["Undertide walk two", Vector3(31.0, -4.9, 0.0), Vector3(32.4, -4.9, 0.0)],
+		["Undertide record gallery", Vector3(35.2, -3.7, 0.0), Vector3(37.2, -3.7, 0.0)],
+		["Undertide walk four", Vector3(39.4, -3.0, 0.0), Vector3(41.4, -3.0, 0.0)],
+		["Undertide walk five", Vector3(43.6, -1.4, 0.0), Vector3(45.2, -1.4, 0.0)],
+	]
+	for leg: Array in route:
+		var walk := _block(leg[0])
+		if not await _jump_following(walk, leg[1], "undertide: onto %s" % leg[0]): return
+		if not await _walk_following(walk, leg[2], "undertide: along %s" % leg[0], 0.4): return
+	if not await _jump_to(Vector3(46.8, -0.2, 0.0), "undertide: ascent one"): return
+	if not await _jump_to(Vector3(49.0, 1.2, 0.0), "undertide: ascent two"): return
+	if not await _jump_to(Vector3(50.6, 2.1, 0.0), "undertide: up to the beacon deck"): return
+	_check(_position().y > 2.0, "LD-11: the tide walk should reach the beacon deck")
+
+
+## The tide moves: standing still on a tide walk, she loses it.
+func _test_undertide_tide_moves() -> void:
+	await _load_saltbreak_at_isle()
+	if not await _walk_to(Vector3(25.5, -0.1, 0.0), "undertide: down to the entry landing", 0.4): return
+	if not await _walk_to(Vector3(28.6, -1.65, 0.0), "undertide: walk one", 0.4): return
+	var walk_two := _block("Undertide walk two")
+	if not await _jump_following(walk_two, Vector3(31.4, -4.9, 0.0), "undertide: onto walk two"): return
+	var dropped := false
+	for i in int(13.0 / STEP):
+		await _frames(1)
+		if _position().y < -6.0 or _position().x < 22.0:
+			dropped = true
+			break
+	_check(dropped, "LD-11: standing still on a tide walk, the tide should take it from under her (at %s)" % _position())
 
 
 # --- Hidden charts (spec: LD-12) -----------------------------------------------

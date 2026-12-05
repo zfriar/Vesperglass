@@ -105,8 +105,12 @@ relief PR, though, the story and level-design pass comes first (spec 012).
       a brass case. A reset (spotted, fallen,
       R) now refills every tool's charges and lifts all chalk, as it already
       restarted the job's pickups: a side review found two wasted Lures
-      could leave Level Three unwinnable. Next: LD-11 (each chapter
-      measurably harder). Level Two's undertide walks still reach the
+      could leave Level Three unwinnable. LD-11 (partial): Level Two's
+      undertide was a free all-w way under the helix; it is now a tide walk
+      (midair shifts between alternating bands while following the tide).
+      Spec 012 has a per-chapter difficulty table. Next: a three-idea room
+      for Level Two (chalk on a tide walk?), and a whole-chapter bot run per
+      chapter for route counts. Level Two's undertide walks still reach the
       beacon in every slice: the chapter needs more of this (LD-11).
    Risks from LD-10:
     - shift and drift guards now test where Alis will be this frame as well

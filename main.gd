@@ -2356,6 +2356,12 @@ func _build_level_one() -> void:
 	_dress_keep()
 
 
+const UNDERTIDE_LOW_W := Vector2(1.2, 2.6)
+const UNDERTIDE_HIGH_W := Vector2(3.6, 5.0)
+const UNDERTIDE_DRIFT := 1.4
+const UNDERTIDE_PERIOD := 12.0
+
+
 func _build_saltbreak() -> void:
 	exit_position = Vector3(65.15, 5.0, 0.0)  # on the beacon plinth (GAD-3, GAD-5)
 	_add_block("Saltbreak departure pier", Vector3(4.0, -0.4, 0.0),
@@ -2380,14 +2386,24 @@ func _build_saltbreak() -> void:
 		Vector3(3.0, 0.4, 2.4), 0.0, 8.0, Color("#3d555d"), saltstone_texture)
 	_add_block("Undertide walk one", Vector3(28.0, -1.9, 0.0),
 		Vector3(3.0, 0.4, 1.7), 0.0, 8.0, Color("#405961"), saltstone_texture)
-	_add_block("Undertide walk two", Vector3(32.0, -3.7, 0.0),
-		Vector3(3.2, 0.4, 1.7), 0.0, 8.0, Color("#394f57"), saltstone_texture)
-	_add_block("Undertide record gallery", Vector3(36.2, -3.9, 0.0),
-		Vector3(3.2, 0.4, 1.7), 0.0, 8.0, Color("#435c61"), saltstone_texture)
-	_add_block("Undertide walk four", Vector3(40.4, -3.2, 0.0),
-		Vector3(3.2, 0.4, 1.7), 0.0, 8.0, Color("#394f57"), saltstone_texture)
-	_add_block("Undertide walk five", Vector3(44.6, -2.0, 0.0),
-		Vector3(3.2, 0.4, 1.7), 0.0, 8.0, Color("#405961"), saltstone_texture)
+	# LD-11: the undertide is a tide walk, not a free way under the helix. Its
+	# four middle walks alternate low and high bands, so every crossing is a
+	# midair shift, and the tide carries all four bands together, so she
+	# shifts with it to keep her footing: two ideas at once.
+	var tide_walks := [
+		["Undertide walk two", Vector3(31.6, -5.1, 0.0), UNDERTIDE_LOW_W, Color("#394f57")],
+		["Undertide record gallery", Vector3(36.2, -3.9, 0.0), UNDERTIDE_HIGH_W, Color("#435c61")],
+		["Undertide walk four", Vector3(40.4, -3.2, 0.0), UNDERTIDE_LOW_W, Color("#394f57")],
+		["Undertide walk five", Vector3(44.6, -1.6, 0.0), UNDERTIDE_HIGH_W, Color("#405961")],
+	]
+	for walk: Array in tide_walks:
+		var band: Vector2 = walk[2]
+		# Walk two is short and low, so walk four is out of reach from it.
+		var walk_size := Vector3(2.4, 0.4, 1.7) if walk[0] == "Undertide walk two" else Vector3(3.2, 0.4, 1.7)
+		var tide_walk := _add_block(walk[0], walk[1], walk_size, band.x, band.y,
+			walk[3], saltstone_texture)
+		tide_walk.make_dynamic(Vector3.ZERO, UNDERTIDE_DRIFT, UNDERTIDE_PERIOD, 0.0)
+		dynamic_blocks.append(tide_walk)
 	_add_block("Undertide ascent one", Vector3(47.0, -0.4, 0.0),
 		Vector3(2.8, 0.4, 2.4), 0.0, 8.0, Color("#4b6468"), saltstone_texture)
 	_add_block("Undertide ascent two", Vector3(49.2, 1.0, 0.0),
@@ -7223,7 +7239,7 @@ func _check_level_hints() -> void:
 			and player.global_position.x > 22.0 \
 			and not seen_saltbreak_underwake_hint:
 			seen_saltbreak_underwake_hint = true
-			_show_notice("UNDERTIDE GALLERY: the low lanterns are older than the bridge. Their sequence may lead somewhere worth searching.")
+			_show_notice("UNDERTIDE GALLERY: the low walks ride the tide through w, and no two neighbours share a slice.")
 		elif player.global_position.x > 7.0 and not seen_saltbreak_span_hint:
 			seen_saltbreak_span_hint = true
 			_show_notice("THE SALTBREAK SPAN: each ghost deck is a real bridge section in another slice. Shift while moving, and aim for the beacon-lit landings.")

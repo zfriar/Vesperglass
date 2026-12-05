@@ -107,6 +107,9 @@ const VIEWPOINTS := [
 	# GAD-6: the Lure bay from behind the phase screen, at the gap's slice.
 	{"name": "index_lure_bay", "scene": "res://level_three.tscn",
 		"eye": Vector3(43.6, 1.62, 1.5), "look": Vector3(51.0, 1.2, -1.5), "w": 3.6},
+	# LD-11: the undertide from walk one at w 1.9: low walks solid, high ghosts.
+	{"name": "saltbreak_undertide", "scene": "res://level_two.tscn",
+		"eye": Vector3(28.6, -0.08, 0.0), "look": Vector3(38.0, -3.4, 0.0), "w": 1.9},
 	# LD-12: the field chart, redrawn as a surveyor's chart (vellum, iron and
 	# ochre ink, brass), from memory and surveyed.
 	{"name": "field_chart_memory", "scene": "res://level_one.tscn",
