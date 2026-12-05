@@ -48,6 +48,10 @@ const VIEWPOINTS := [
 	{"name": "probe_wall_x", "scene": "res://tests/fixtures/material_probe_x.tscn"},
 	{"name": "probe_floor", "scene": "res://tests/fixtures/material_probe_y.tscn"},
 	# The Prologue hub (specs/009-level-design.md), in main.tscn.
+	# A one-sided face once sealed this doorway from the gallery (the loft's
+	# foundation filled the hall), and a rail barred the annex portal.
+	{"name": "hub_gallery_east_door", "scene": "res://main.tscn", "eye": Vector3(11.0, 1.62, 0.6), "look": Vector3(16.0, 1.8, 0.0), "w": 7.56},
+	{"name": "hub_gallery_annex_portal", "scene": "res://main.tscn", "eye": Vector3(3.2, 1.62, 3.0), "look": Vector3(4.7, 1.0, 9.0), "w": 3.0},
 	{"name": "hub_gallery_door", "scene": "res://main.tscn",
 		"eye": Vector3(12.0, 1.7, 0.0), "look": Vector3(26.0, 1.6, 0.0), "w": 4.5},
 	{"name": "hub_hall", "scene": "res://main.tscn",
