@@ -94,6 +94,11 @@ const AUDIO_DIRECTOR_SCRIPT := preload("res://audio_director.gd")
 const ORRERY_SPIN_ASLEEP := 0.25
 const ORRERY_SPIN_AWAKE := 1.6
 const ORRERY_PULSE_TIME := 2.5
+const RECORD_REACH := 2.6
+const LATCH_REACH := 1.8
+const SLUICE_REACH := 1.8
+const PROMPT_COLOR := Color("#f0d9a0")
+const PROMPT_FLASH_TIME := 0.25
 const ORRERY_RECORDS := [
 	{
 		"title": "THE SURVEYOR'S FIRST ENTRY",
@@ -360,6 +365,9 @@ var record_anchor := Vector3.ZERO
 var orrery_awakened := false
 var orrery_spin := 0.0  # accumulated turn, so a change of speed never jumps
 var orrery_pulse := 0.0  # 1 on a new record, fades over ORRERY_PULSE_TIME
+## UX-1: floating key prompts, one per interaction: {"label": Label3D, "text": Callable}.
+## The text is "" when the key would do nothing, so a prompt shows only when it works.
+var world_prompts: Array[Dictionary] = []
 var wing_zones: Array[Dictionary] = []
 var wing_checkpoint_set := false
 var wing_checkpoint_position := Vector3.ZERO
@@ -663,6 +671,7 @@ func _process(delta: float) -> void:
 	_animate_view_model(delta)
 	if campaign_stage == "prologue" and player != null:
 		_update_record_prompts()
+	_update_world_prompts(delta)
 	for ring_node in get_tree().get_nodes_in_group("ward_cross_ring"):
 		var cross_ring := ring_node as Node3D
 		if cross_ring != null:
@@ -1897,6 +1906,8 @@ func _add_map_station(position_3d: Vector3) -> void:
 	station.position = position_3d
 	station.add_to_group("map_download_station")
 	add_child(station)
+	_add_world_prompt(station, Vector3(0.0, 1.9, 0.0), func() -> String:
+		return "N  DOWNLOAD CHART" if map_station_nearby and not map_chart_downloaded else "")
 
 	var dark_brass := _make_weathered_brass_material()
 	var screen_material := _make_material(Color("#397f87"), 1.0, false)
@@ -2141,17 +2152,10 @@ func _add_record_lectern(parent: Node3D, position_3d: Vector3, record_index: int
 	lamp.shadow_enabled = false
 	lamp.visible = false
 	lectern.add_child(lamp)
-	var prompt := Label3D.new()
-	prompt.name = "Record prompt"
-	prompt.text = "F  READ"
-	prompt.position = Vector3(0.0, 1.6, 0.0)
-	prompt.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	prompt.font_size = 20
-	prompt.pixel_size = 0.004
-	prompt.modulate = Color("#f0d9a0")
-	prompt.outline_size = 6
-	prompt.visible = false
-	lectern.add_child(prompt)
+	_add_world_prompt(lectern, Vector3(0.0, 1.6, 0.0), func() -> String:
+		if _nearest_record_lectern() != lectern or (record_panel != null and record_panel.visible):
+			return ""
+		return "F  REREAD" if records_read.has(record_index) else "F  READ")
 
 
 func _add_tesseract_orrery(parent: Node3D, position_3d: Vector3, radius: float) -> void:
@@ -2304,18 +2308,61 @@ func _update_tesseract(orrery: Node3D) -> void:
 func _update_record_prompts() -> void:
 	for lectern_node in get_tree().get_nodes_in_group("record_lectern"):
 		var lectern := lectern_node as Node3D
-		var prompt := lectern.get_node_or_null("Record prompt") as Label3D
-		if prompt == null:
-			continue
-		var index: int = lectern.get_meta("record_index")
-		_set_lectern_lit(lectern, records_read.has(index))
-		var near := player.global_position.distance_to(lectern.global_position) < 3.0
-		prompt.visible = near and not (record_panel != null and record_panel.visible)
-		if near:
-			prompt.text = "F  REREAD" if records_read.has(index) else "F  READ"
+		_set_lectern_lit(lectern, records_read.has(int(lectern.get_meta("record_index"))))
 	if record_panel != null and record_panel.visible \
 		and player.global_position.distance_to(record_anchor) > 4.5:
 		_close_record()
+
+
+func _nearest_record_lectern() -> Node3D:
+	var nearest: Node3D = null
+	var nearest_distance := RECORD_REACH
+	for lectern_node in get_tree().get_nodes_in_group("record_lectern"):
+		var lectern := lectern_node as Node3D
+		var distance := player.global_position.distance_to(lectern.global_position)
+		if distance < nearest_distance:
+			nearest_distance = distance
+			nearest = lectern
+	return nearest
+
+
+## UX-1: a floating key prompt in the style of the record lecterns'. `text`
+## returns what to show, or "" to hide; it must use the action's own reach test.
+func _add_world_prompt(parent: Node3D, offset: Vector3, text: Callable) -> Label3D:
+	var prompt := Label3D.new()
+	prompt.name = "Key prompt"
+	prompt.position = offset
+	prompt.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	prompt.font_size = 20
+	prompt.pixel_size = 0.004
+	prompt.modulate = PROMPT_COLOR
+	prompt.outline_size = 6
+	prompt.visible = false
+	parent.add_child(prompt)
+	world_prompts.append({"label": prompt, "text": text})
+	return prompt
+
+
+## Shows each prompt whose key would work now. A prompt that appears flashes:
+## it pops from white and slightly larger to its gold over PROMPT_FLASH_TIME.
+func _update_world_prompts(delta: float) -> void:
+	for entry in world_prompts:
+		var prompt := entry["label"] as Label3D
+		if not is_instance_valid(prompt):
+			continue
+		var text: String = "" if won or player == null else (entry["text"] as Callable).call()
+		if text == "":
+			prompt.visible = false
+			prompt.set_meta("flash", 0.0)
+			continue
+		prompt.text = text
+		if not prompt.visible:
+			prompt.visible = true
+			prompt.set_meta("flash", 1.0)
+		var flash := maxf(0.0, float(prompt.get_meta("flash", 0.0)) - delta / PROMPT_FLASH_TIME)
+		prompt.set_meta("flash", flash)
+		prompt.modulate = PROMPT_COLOR.lerp(Color.WHITE, flash)
+		prompt.scale = Vector3.ONE * (1.0 + 0.35 * flash)
 
 
 func _set_lectern_lit(lectern: Node3D, lit: bool) -> void:
@@ -2334,14 +2381,7 @@ func _try_read_record() -> void:
 	if record_panel != null and record_panel.visible:
 		_close_record()
 		return
-	var nearest: Node3D = null
-	var nearest_distance := 2.6
-	for lectern_node in get_tree().get_nodes_in_group("record_lectern"):
-		var lectern := lectern_node as Node3D
-		var distance := player.global_position.distance_to(lectern.global_position)
-		if distance < nearest_distance:
-			nearest_distance = distance
-			nearest = lectern
+	var nearest := _nearest_record_lectern()
 	if nearest == null:
 		return
 	record_anchor = nearest.global_position
@@ -2744,6 +2784,8 @@ func _build_sluice_cistern() -> void:
 	wheel.name = "Sluice wheel"
 	wheel.position = SLUICE_WHEEL_POSITION
 	add_child(wheel)
+	_add_world_prompt(wheel, Vector3(0.0, 0.9, 0.0), func() -> String:
+		return "F  TURN THE SLUICE" if _sluice_in_reach() else "")
 	var ring := TorusMesh.new()
 	ring.inner_radius = 0.4
 	ring.outer_radius = 0.5
@@ -2775,8 +2817,12 @@ func _update_sluice_cistern() -> void:
 ## The sluice floods the cistern and lifts Alis to the tide isle. The wick goes
 ## back to the floor and the surge recharges the Anchor's coil: the cost of a
 ## wrong mark is time, never a dead end.
+func _sluice_in_reach() -> bool:
+	return player.global_position.distance_to(SLUICE_WHEEL_POSITION) <= SLUICE_REACH
+
+
 func _try_turn_sluice() -> void:
-	if player.global_position.distance_to(SLUICE_WHEEL_POSITION) > 1.8:
+	if not _sluice_in_reach():
 		return
 	saltbreak_wick = false
 	saltbreak_wick_secured = false
@@ -3365,6 +3411,11 @@ func _add_echo_latch(latch_name: String, position_3d: Vector3, minimum_w: float,
 	holder.add_child(active_mark)
 	ghost_mark.visible = true
 	holder.add_child(ghost_mark)
+	# UX-1: only where F tunes it: in reach, unlit, and in its slice.
+	_add_world_prompt(holder, Vector3(0.0, 0.9, 0.0), func() -> String:
+		var latch := _nearest_unlit_latch()
+		return "F  TUNE" if not latch.is_empty() and latch["name"] == latch_name \
+			and _w_intersects(minimum_w, maximum_w) else "")
 	echo_latches.append({
 		"name": latch_name,
 		"position": position_3d,
@@ -5000,6 +5051,9 @@ func _build_rotor_cradle() -> void:
 	cradle.name = "Rotor cradle"
 	cradle.position = Vector3(ROTOR_PIVOT.x, 0.0, ROTOR_PIVOT.z)
 	add_child(cradle)
+	_add_world_prompt(cradle, Vector3(0.0, 2.2, 0.0), func() -> String:
+		return "Z / K  TURN THE CRADLE" if _rotor_in_reach() and has_tool("rotor") \
+			and not archive_key_taken else "")
 	var brass := _make_material(Color("#927b59"), 1.0, true)
 	brass.metallic = 0.5
 	var iron := _make_material(Color("#28353a"), 1.0, true)
@@ -5057,10 +5111,14 @@ func _sync_rotor_key() -> void:
 
 
 ## Z and K: turn the cradle's offset a quarter in xw or zw.
-func _turn_rotor(plane: String) -> void:
+func _rotor_in_reach() -> bool:
 	var at := player.global_position
-	if campaign_stage != "level_three" or rotor_key_visual == null \
-			or Vector2(at.x - ROTOR_PIVOT.x, at.z - ROTOR_PIVOT.z).length() > ROTOR_REACH:
+	return campaign_stage == "level_three" and rotor_key_visual != null \
+		and Vector2(at.x - ROTOR_PIVOT.x, at.z - ROTOR_PIVOT.z).length() <= ROTOR_REACH
+
+
+func _turn_rotor(plane: String) -> void:
+	if not _rotor_in_reach():
 		_show_notice("ROTOR GAUNTLET: nothing within reach to turn. Stand at a rotor cradle.")
 		return
 	if archive_key_taken:
@@ -7378,11 +7436,9 @@ func _sync_echo_latches() -> void:
 		latch["ghost_mark"].visible = not active
 
 
-func _try_activate_echo_latch() -> void:
-	if campaign_stage != "level_one":
-		return
+func _nearest_unlit_latch() -> Dictionary:
 	var nearest: Dictionary = {}
-	var nearest_distance := 1.8
+	var nearest_distance := LATCH_REACH
 	for latch in echo_latches:
 		if latch["activated"]:
 			continue
@@ -7390,6 +7446,13 @@ func _try_activate_echo_latch() -> void:
 		if distance < nearest_distance:
 			nearest = latch
 			nearest_distance = distance
+	return nearest
+
+
+func _try_activate_echo_latch() -> void:
+	if campaign_stage != "level_one":
+		return
+	var nearest := _nearest_unlit_latch()
 	if nearest.is_empty():
 		_show_notice("No unlit Echo Latch is close enough to tune.")
 		return

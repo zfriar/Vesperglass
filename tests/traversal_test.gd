@@ -67,6 +67,7 @@ func _run() -> void:
 	await _test_index_gaps_wrong()
 	await _test_lure_bay_shadow()
 	await _test_world_slice_is_shut()
+	await _test_key_prompts()
 	# The audio thread frees stopped playbacks on its own real-time mix cycle;
 	# fixed-fps frames run faster than that, so give it wall-clock time to drain.
 	OS.delay_msec(300)
@@ -2683,3 +2684,69 @@ func _test_world_slice_is_shut() -> void:
 				break
 		w += 0.5
 
+
+
+# --- Key prompts (spec: UX-1) --------------------------------------------------
+
+## The floating prompt on `node`, after an update at the player's place.
+func _prompt_text(node: Node) -> String:
+	demo._update_map_station_status()
+	demo._update_world_prompts(0.0)
+	for entry: Dictionary in demo.world_prompts:
+		var label := entry["label"] as Label3D
+		if label.get_parent() == node:
+			return label.text if label.visible else ""
+	return "(no prompt)"
+
+
+func _place(at: Vector3, w: float) -> void:
+	demo.player.global_position = at
+	demo.player.velocity = Vector3.ZERO
+	demo.current_w = w
+	demo._sync_slice_objects()
+
+
+## UX-1: every keyed interaction has a floating prompt, shown only where its
+## key works (the action's own reach test), and hidden where it would not.
+func _test_key_prompts() -> void:
+	await _load_prologue()
+	var lectern := demo.get_tree().get_nodes_in_group("record_lectern")[0] as Node3D
+	_place(lectern.global_position + Vector3(2.0, 0.0, 0.0), 4.0)
+	_check(_prompt_text(lectern) == "F  READ", "UX-1: F READ shows in reach of a lectern")
+	_place(lectern.global_position + Vector3(2.8, 0.0, 0.0), 4.0)
+	_check(_prompt_text(lectern) == "" and demo._nearest_record_lectern() == null,
+		"UX-1: no F READ where F would not read (2.8 m)")
+	var station := demo.get_tree().get_nodes_in_group("map_download_station")[0] as Node3D
+	_place(demo.map_station_position + Vector3(1.5, 0.0, 0.0), demo.current_w)
+	_check(_prompt_text(station) == "N  DOWNLOAD CHART", "UX-1: N DOWNLOAD CHART shows at the station")
+	demo.map_chart_downloaded = true
+	_check(_prompt_text(station) == "", "UX-1: no N prompt once the chart is stored")
+
+	await _load_prologue("res://level_one.tscn")
+	var latch: Dictionary = demo.echo_latches[0]
+	var holder := (latch["active_mark"] as Node).get_parent()
+	var outside: float = latch["w_max"] + 1.5 if latch["w_max"] + 1.5 <= 8.0 else latch["w_min"] - 1.5
+	_place(latch["position"] + Vector3(0.8, -0.5, 0.0), outside)
+	_check(_prompt_text(holder) == "", "UX-1: no F TUNE while the latch is a ghost")
+	_place(latch["position"] + Vector3(0.8, -0.5, 0.0), (latch["w_min"] + latch["w_max"]) * 0.5)
+	_check(_prompt_text(holder) == "F  TUNE", "UX-1: F TUNE shows at a latch in its slice")
+
+	await _load_prologue("res://level_two.tscn")
+	var wheel := demo.get_node("Sluice wheel") as Node3D
+	_place(demo.SLUICE_WHEEL_POSITION + Vector3(1.0, 0.0, 0.0), demo.current_w)
+	_check(_prompt_text(wheel) == "F  TURN THE SLUICE", "UX-1: F TURN THE SLUICE shows at the wheel")
+	_place(demo.SLUICE_WHEEL_POSITION + Vector3(4.0, 0.0, 0.0), demo.current_w)
+	_check(_prompt_text(wheel) == "", "UX-1: no sluice prompt out of reach")
+
+	await _load_index_at_rotor()
+	var cradle: Node3D = null
+	for entry: Dictionary in demo.world_prompts:
+		if String((entry["label"] as Label3D).get_parent().name).contains("cradle") \
+				or String((entry["label"] as Label3D).get_parent().name).contains("Cradle"):
+			cradle = (entry["label"] as Label3D).get_parent()
+	_check(cradle != null and demo.has_tool("rotor"), "UX-1: Level Three has the rotor and its cradle prompt")
+	if cradle != null:
+		_check(_prompt_text(cradle) == "Z / K  TURN THE CRADLE",
+			"UX-1: Z / K shows at the rotor cradle (shows \"%s\")" % _prompt_text(cradle))
+		demo.archive_key_taken = true
+		_check(_prompt_text(cradle) == "", "UX-1: no rotor prompt once the cradle is empty")
