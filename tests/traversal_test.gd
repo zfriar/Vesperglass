@@ -2195,7 +2195,7 @@ func _test_level_one_whole() -> void:
 	# square and west into Scriveners' Row.
 	if not await _shift_to(2.0, "ward: out of the watch's slice"): return
 	if not await _walk_to(Vector3(6.0, 0.0, -10.0), "ward: up the water stair into the square", 0.4): return
-	if not await _walk_to(Vector3(6.0, 0.0, -3.0), "ward: across the square", 0.4): return
+	if not await _walk_to(Vector3(2.0, 0.0, -3.0), "ward: across the square, west of the fountain", 0.4): return
 	if not await _walk_to(Vector3(-3.5, 0.0, -3.0), "ward: into the Row", 0.4): return
 	# The Familiar latch, at the Row's north end, in the world's slice (L1-5):
 	# wait out of sight for the Row watchman's back, step down, tune, step up.
@@ -2213,8 +2213,8 @@ func _test_level_one_whole() -> void:
 	if not await _shift_to(2.0, "ward: back out of the watch's slice"): return
 	# North into the Registry: the index steps cross its well through w.
 	if not await _walk_to(Vector3(-3.5, 0.0, -3.0), "ward: back down the Row", 0.4): return
-	if not await _walk_to(Vector3(6.0, 0.0, -3.0), "ward: back to the square", 0.4): return
-	if not await _walk_to(Vector3(6.0, 0.0, 9.0), "ward: into the Registry", 0.4): return
+	if not await _walk_to(Vector3(2.0, 0.0, -3.0), "ward: back to the square", 0.4): return
+	if not await _walk_to(Vector3(6.0, 0.0, 9.0), "ward: past the fountain into the Registry", 0.4): return
 	if not await _shift_to(1.8, "ward: the low step's slice"): return
 	if not await _walk_to(Vector3(6.2, 0.0, rz), "ward: run-up to the low step", 0.2): return
 	if not await _jump_to(Vector3(8.3, 0.7, rz), "ward: onto the low step"): return

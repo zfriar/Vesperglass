@@ -2577,7 +2577,7 @@ func _build_level_one() -> void:
 	# in every slice below the high water: a plain jump meets it; the high
 	# step's slice (or a shift up in the air) passes.
 	_add_block("Registry rolls screen", Vector3(16.85, 2.4, rz), Vector3(0.3, 4.8, 12.0),
-		WARD_ROLLS_SCREEN_W.x, WARD_ROLLS_SCREEN_W.y, Color("#3f5560"), vault_texture)
+		WARD_ROLLS_SCREEN_W.x, WARD_ROLLS_SCREEN_W.y, Color("#1f4a52"), saltstone_texture)
 	_add_block("Index step low slice", Vector3(8.3, 0.45, rz), Vector3(1.8, 0.5, 2.6),
 		0.2, 2.2, PLATFORM_COLOR, saltstone_texture)
 	_add_block("Index step middle slice", Vector3(12.5, 1.2, rz + 1.0), Vector3(1.8, 0.5, 2.6),
@@ -2626,6 +2626,98 @@ func _build_level_one() -> void:
 	architecture.name = "WardArchitecture"
 	add_child(architecture)
 	_dress_unwritten_ward(architecture)
+	_dress_ward_district(architecture)
+	# After the dressing, so the relief works round it (as in the Prologue).
+	shell.build_relief()
+
+
+## L1-9: the Ward's look. The strip's arches return under the fractured
+## crowns (they floated without them); a dry fountain in the square; house
+## fronts on the Row: upper windows, some lit, shutters, eaves and lanterns;
+## the Chord Tower's belfry stage, so it reads as a tower; the Registry's
+## shelves of rolls.
+const WARD_FOUNTAIN := Vector3(6.0, 0.0, -3.0)
+
+
+func _dress_ward_district(parent: Node3D) -> void:
+	var stone := _make_material(Color("#3a4850"), 1.0, true, saltstone_texture)
+	var dark_stone := _make_material(Color("#263139"), 1.0, true, saltstone_texture)
+	var brass := _make_material(KEEP_BRASS_COLOR, 1.0, true)
+	var wood := _make_material(Color("#2d2018"), 1.0, true)
+	var lit := _make_material(Color("#ffc27a"), 1.0, false)
+	var glass := _make_material(Color("#1b2630"), 1.0, true)
+	for arch_x: float in [6.7, 17.7, 28.7]:
+		_add_pointed_arch(parent, Vector3(arch_x, 0.0, 0.0), 10.4, 8.1, 0.52, stone)
+	# The dry fountain: a solid basin, a column, a brass crown that once poured.
+	var f := WARD_FOUNTAIN
+	_add_block("Square fountain basin", f + Vector3(0.0, 0.3, 0.0), Vector3(3.2, 0.6, 3.2),
+		0.0, 8.0, Color("#3a4850"), saltstone_texture)
+	_add_visual_box(parent, f + Vector3(0.0, 0.62, 0.0), Vector3(2.6, 0.06, 2.6), dark_stone)
+	var column := CylinderMesh.new()
+	column.top_radius = 0.22
+	column.bottom_radius = 0.34
+	column.height = 2.4
+	_add_mesh_instance(parent, column, f + Vector3(0.0, 1.8, 0.0), stone)
+	var crown := CylinderMesh.new()
+	crown.top_radius = 0.7
+	crown.bottom_radius = 0.2
+	crown.height = 0.4
+	_add_mesh_instance(parent, crown, f + Vector3(0.0, 3.1, 0.0), brass)
+	# The Row's house fronts: upper windows on both walls, one in three lit.
+	var count := 0
+	for wall_x: float in [-5.95, -1.05]:
+		var facing := 1.0 if wall_x < -3.5 else -1.0
+		for z: float in [-14.0, -11.0, -8.0, -5.0, 1.0, 4.0, 7.5]:
+			if wall_x > -3.5 and z > -6.0 and z < -0.5:
+				continue  # the doorway to the square
+			count += 1
+			var pane := lit if count % 3 == 0 else glass
+			_add_visual_box(parent, Vector3(wall_x + facing * 0.04, 4.6, z), Vector3(0.06, 1.3, 0.8), pane)
+			_add_visual_box(parent, Vector3(wall_x + facing * 0.08, 3.9, z), Vector3(0.14, 0.1, 1.0), stone)
+			for side: float in [-1.0, 1.0]:
+				_add_visual_box(parent, Vector3(wall_x + facing * 0.06, 4.6, z + side * 0.62),
+					Vector3(0.05, 1.4, 0.42), wood)
+		# Eaves along the top of each front.
+		_add_visual_box(parent, Vector3(wall_x + facing * 0.35, 6.6, -3.0), Vector3(0.7, 0.18, 26.0), wood)
+	for lamp_z: float in [-10.0, 2.5]:
+		_add_visual_box(parent, Vector3(-5.75, 3.0, lamp_z), Vector3(0.5, 0.06, 0.06), brass)
+		_add_visual_box(parent, Vector3(-5.5, 2.75, lamp_z), Vector3(0.22, 0.34, 0.22), lit)
+		var lamp := OmniLight3D.new()
+		lamp.name = "Row lantern"
+		lamp.position = Vector3(-5.4, 2.75, lamp_z)
+		lamp.light_color = Color("#ffb066")
+		lamp.light_energy = 0.9
+		lamp.omni_range = 5.0
+		lamp.shadow_enabled = false
+		parent.add_child(lamp)
+		_register_flicker(lamp, 0.08)
+	# The Chord Tower's belfry stage: corner piers over its walls, a roof, a spire,
+	# and the Ward's bell, silent until the chord.
+	var tc := Vector3(21.5, 0.0, 0.0)
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		_add_visual_box(parent, Vector3(tc.x + corner.x * 5.2, 12.0, tc.z + corner.y * 5.2),
+			Vector3(1.0, 6.0, 1.0), stone)
+	_add_visual_box(parent, Vector3(tc.x, 15.2, tc.z), Vector3(11.8, 0.5, 11.8), dark_stone)
+	var tower_spire := CylinderMesh.new()
+	tower_spire.top_radius = 0.0
+	tower_spire.bottom_radius = 6.0
+	tower_spire.height = 7.0
+	tower_spire.radial_segments = 4
+	_add_mesh_instance(parent, tower_spire, Vector3(tc.x, 18.9, tc.z), dark_stone, Vector3(0.0, PI * 0.25, 0.0))
+	var ward_bell := CylinderMesh.new()
+	ward_bell.top_radius = 0.6
+	ward_bell.bottom_radius = 1.3
+	ward_bell.height = 1.8
+	_add_mesh_instance(parent, ward_bell, Vector3(tc.x, 12.6, tc.z), brass)
+	# The Registry's rolls: shelves on its north wall over both floors.
+	for span: Vector2 in [Vector2(0.6, 7.4), Vector2(20.0, 25.4)]:
+		var middle := (span.x + span.y) * 0.5
+		var length := span.y - span.x
+		for shelf_y: float in [0.9, 1.9, 2.9]:
+			_add_visual_box(parent, Vector3(middle, shelf_y, 18.75), Vector3(length, 0.08, 0.5), wood)
+			_add_visual_box(parent, Vector3(middle, shelf_y + 0.22, 18.8), Vector3(length - 0.2, 0.36, 0.32),
+				_make_material(Color("#c9b98f"), 1.0, true))
+		_add_visual_box(parent, Vector3(middle, 1.9, 18.98), Vector3(length, 3.8, 0.04), wood)
 
 
 ## L1-7: the Keep across the water to the south, where the sea gate's fold
