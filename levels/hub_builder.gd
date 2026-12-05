@@ -1122,7 +1122,14 @@ func _dress_roof(room: Dictionary) -> void:
 	for x: float in mullions:
 		main._add_visual_box(dress, Vector3(x, y + 1.75, screen_z), Vector3(0.28, 3.5, 0.34), stone)
 		_pinnacle(dress, Vector3(x, top, screen_z), 0.34, 1.1, stone)
-	main._add_visual_box(dress, Vector3(r.get_center().x, top - 0.12, screen_z), Vector3(r.size.x, 0.24, 0.4), stone)
+	# The head is a wall, not a beam: a moulded cornice (a proud drip course
+	# over a plain band), then a crenellated parapet between the pinnacles.
+	main._add_visual_box(dress, Vector3(r.get_center().x, top - 0.14, screen_z), Vector3(r.size.x, 0.28, 0.42), stone)
+	main._add_visual_box(dress, Vector3(r.get_center().x, top + 0.06, screen_z), Vector3(r.size.x + 0.2, 0.16, 0.62), stone)
+	main._add_visual_box(dress, Vector3(r.get_center().x, top + 0.39, screen_z), Vector3(r.size.x, 0.5, 0.36), stone)
+	for i in mullions.size() - 1:
+		var bay_middle := (float(mullions[i]) + float(mullions[i + 1])) * 0.5
+		main._add_visual_box(dress, Vector3(bay_middle, top + 0.84, screen_z), Vector3(MERLON_WIDTH, 0.4, 0.36), stone)
 	main._add_visual_box(dress, Vector3(r.get_center().x, y + 0.14, screen_z), Vector3(r.size.x, 0.28, 0.42), stone)
 	for i in mullions.size() - 1:
 		var left: float = mullions[i]
@@ -1130,13 +1137,18 @@ func _dress_roof(room: Dictionary) -> void:
 		var middle := (left + right) * 0.5
 		if absf(middle - HATCH_CENTRE.x) < 0.2:
 			continue  # the tidal hatch
-		main._add_stained_glass_window(dress, Vector3(middle, y + 1.55, screen_z), Vector2(right - left - 0.3, 2.6))
+		# The glass rises into its arch (crown y + 3.35), so no sky shows above it.
+		main._add_stained_glass_window(dress, Vector3(middle, y + 1.82, screen_z), Vector2(right - left - 0.3, 3.1))
 		_arch_across_x(dress, Vector3(middle, y + 2.3, screen_z), right - left, 1.05, 0.3, stone)
+		_spandrels(dress, middle, right - left - 0.28, y + 2.3, 1.05, top - 0.28, screen_z, 0.32, stone)
 	_wall_collider("Clerestory screen west", Vector3((r.position.x + 3.0) * 0.5, y + 1.7, screen_z),
 		Vector3(3.0 - r.position.x, 3.4, 0.3))
 	_wall_collider("Clerestory screen east", Vector3((4.4 + r.end.x) * 0.5, y + 1.7, screen_z),
 		Vector3(r.end.x - 4.4, 3.4, 0.3))
 	_arch_across_x(dress, Vector3(HATCH_CENTRE.x, y + 2.3, screen_z), 1.4, 1.05, 0.32, brass)
+	_spandrels(dress, HATCH_CENTRE.x, 1.4 - 0.28, y + 2.3, 1.05, top - 0.28, screen_z, 0.32, stone)
+	# A carved tympanum fills the hatch's arch above the tide-glass pane.
+	_tympanum(dress, HATCH_CENTRE.x, 1.4 - 0.28, y + 2.3, 1.05, HATCH_CENTRE.y + 1.35, screen_z, 0.3, stone)
 	var hatch: SliceBlock = main._add_block("Clerestory tidal hatch", HATCH_CENTRE, Vector3(1.12, 2.7, 0.1),
 		HATCH_W.x, HATCH_W.y, main.PHASE_COLOR, null)
 	_seam_look(hatch, Color("#317b82", 0.42))
@@ -1370,6 +1382,49 @@ func _arch_across_x(parent: Node3D, base: Vector3, width: float, height: float, 
 	pivot.rotation.y = PI * 0.5
 	parent.add_child(pivot)
 	main._add_pointed_arch(pivot, Vector3.ZERO, width, height, depth, material)
+
+
+## Coursed stone between a pointed arch and the wall head above it, so the
+## glass sits in masonry rather than open sky. Each course (0.16 m) runs from
+## the bay's jambs in to the arch's curve at that height: two arcs of radius
+## R = (a^2 + r^2) / 2a centred on the springing line (half-span a, rise r).
+func _spandrels(parent: Node3D, middle: float, span: float, spring_y: float, rise: float,
+		head_y: float, z: float, depth: float, material: Material) -> void:
+	var a := span * 0.5
+	var radius := (a * a + rise * rise) / (2.0 * a)
+	var course := 0.16
+	var h := 0.0
+	while spring_y + h < head_y - 0.01:
+		var mid_h := h + course * 0.5
+		var opening := 0.0
+		if mid_h < rise:
+			opening = maxf(0.0, a - radius + sqrt(radius * radius - mid_h * mid_h))
+		var height := minf(course, head_y - spring_y - h)
+		if opening <= 0.01:
+			main._add_visual_box(parent, Vector3(middle, spring_y + h + height * 0.5, z), Vector3(span, height, depth), material)
+		else:
+			var width := a - opening
+			if width > 0.02:
+				for side: float in [-1.0, 1.0]:
+					main._add_visual_box(parent, Vector3(middle + side * (opening + width * 0.5), spring_y + h + height * 0.5, z),
+						Vector3(width, height, depth), material)
+		h += course
+
+
+## The stone that fills a pointed arch from from_y to its crown (over a door
+## or a pane), course by course to the arch's curve.
+func _tympanum(parent: Node3D, middle: float, span: float, spring_y: float, rise: float,
+		from_y: float, z: float, depth: float, material: Material) -> void:
+	var a := span * 0.5
+	var radius := (a * a + rise * rise) / (2.0 * a)
+	var course := 0.12
+	var y := from_y
+	while y < spring_y + rise - 0.02:
+		var mid_h := y + course * 0.5 - spring_y
+		var opening := a if mid_h <= 0.0 else maxf(0.0, a - radius + sqrt(maxf(0.0, radius * radius - mid_h * mid_h)))
+		if opening > 0.02:
+			main._add_visual_box(parent, Vector3(middle, y + course * 0.5, z), Vector3(opening * 2.0, course, depth), material)
+		y += course
 
 
 ## A Gothic pinnacle: a square shaft with a four-sided spire.
