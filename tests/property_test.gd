@@ -38,6 +38,9 @@ func _run() -> void:
 	_property("a plane rotation keeps lengths and angles (it is orthonormal)", _rotor_orthonormal)
 	_property("rotations in planes sharing an axis do not commute; in disjoint planes they do", _rotor_commutation)
 	_property("four quarter turns in one plane are the identity", _rotor_four_quarters)
+	_property("the hands stay in frame and settle to breathing at rest", _hands_bounded_and_settle)
+	_property("walking swings the arms against each other", _hands_counter_swing)
+	_property("every tool gesture returns the hands to rest", _hands_gestures_return)
 	if failures == 0:
 		print("Property tests passed (%d cases each, seed %d)." % [CASES, seed_value])
 	quit(1 if failures else 0)
@@ -365,4 +368,78 @@ func _rotor_four_quarters() -> String:
 		turned = Rotor.quarter(turned, plane)
 	if turned != v:
 		return "four quarter turns in %s took %s to %s" % [plane, v, turned]
+	return ""
+
+
+# spec: ATM-14. Random input for a while: every offset within the clamps;
+# then rest: back to breathing alone (a few millimetres).
+func _hands_bounded_and_settle() -> String:
+	var motion := HandMotion.new()
+	for i in 90:
+		if rng.randf() < 0.05:
+			motion.play(HandMotion.GESTURES[rng.randi_range(0, HandMotion.GESTURES.size() - 1)])
+		motion.step(1.0 / 60.0, rng.randf_range(0.0, 9.0), rng.randf() < 0.7, rng.randf_range(-15.0, 10.0),
+			Vector2(rng.randf_range(-12.0, 12.0), rng.randf_range(-8.0, 8.0)), rng.randf_range(-1.0, 1.0))
+		for side: float in [-1.0, 1.0]:
+			var offset := motion.arm_offset(side)
+			if offset.origin.abs().x > HandMotion.MAX_OFFSET + 1e-5 or offset.origin.abs().y > HandMotion.MAX_OFFSET + 1e-5 \
+					or offset.origin.abs().z > HandMotion.MAX_OFFSET + 1e-5:
+				return "offset %s out of the clamp" % offset.origin
+	for i in 180:
+		motion.step(1.0 / 60.0, 0.0, true, 0.0, Vector2.ZERO, 0.0)
+	for side: float in [-1.0, 1.0]:
+		var rest := motion.arm_offset(side).origin
+		if rest.length() > 0.008:
+			return "after 3 s at rest the %s arm is %s from its pose" % ["left" if side < 0.0 else "right", rest]
+	return ""
+
+
+# spec: ATM-14. Walking, the arms' forward swings are opposite: their
+# correlation over a few strides is strongly negative.
+func _hands_counter_swing() -> String:
+	var motion := HandMotion.new()
+	var speed := rng.randf_range(3.0, 8.0)
+	var sum := 0.0
+	var left_sq := 0.0
+	var right_sq := 0.0
+	for i in 240:
+		motion.step(1.0 / 60.0, speed, true, 0.0, Vector2.ZERO, 0.0)
+		if i < 60:
+			continue
+		var left := motion.arm_offset(-1.0).origin.z
+		var right := motion.arm_offset(1.0).origin.z
+		sum += left * right
+		left_sq += left * left
+		right_sq += right * right
+	var correlation := sum / sqrt(maxf(left_sq * right_sq, 1e-12))
+	if correlation > -0.8:
+		return "walking at %.1f m/s the arms swing together (correlation %.2f)" % [speed, correlation]
+	return ""
+
+
+# spec: ATM-14. A gesture moves the hands, then hands them back.
+func _hands_gestures_return() -> String:
+	var name: String = HandMotion.GESTURES[rng.randi_range(0, HandMotion.GESTURES.size() - 1)]
+	var motion := HandMotion.new()
+	var still := HandMotion.new()
+	motion.play(name)
+	var moved := 0.0
+	var previous := [Vector3.ZERO, Vector3.ZERO]
+	for i in 60:
+		motion.step(1.0 / 60.0, 0.0, true, 0.0, Vector2.ZERO, 0.0)
+		still.step(1.0 / 60.0, 0.0, true, 0.0, Vector2.ZERO, 0.0)
+		for j in 2:
+			var side := -1.0 if j == 0 else 1.0
+			var off: Vector3 = motion.arm_offset(side).origin - still.arm_offset(side).origin
+			moved = maxf(moved, off.length())
+			# Smooth all the way: no frame jumps (a gesture that ends away from
+			# rest would pop back when it times out).
+			if (off - previous[j]).length() > 0.05:  # a fast throw moves ~0.035; a pop is ~0.09
+				return "the %s gesture popped %.3f m in one frame (frame %d)" % [name, (off - previous[j]).length(), i]
+			previous[j] = off
+	if moved < 0.02:
+		return "the %s gesture barely moved the hands (%.3f m)" % [name, moved]
+	for side: float in [-1.0, 1.0]:
+		if not motion.arm_offset(side).origin.is_equal_approx(still.arm_offset(side).origin):
+			return "after the %s gesture the hands did not come back to rest" % name
 	return ""

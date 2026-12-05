@@ -107,6 +107,11 @@ const VIEWPOINTS := [
 	# GAD-6: the Lure bay from behind the phase screen, at the gap's slice.
 	{"name": "index_lure_bay", "scene": "res://level_three.tscn",
 		"eye": Vector3(43.6, 1.62, 1.5), "look": Vector3(51.0, 1.2, -1.5), "w": 3.6},
+	# ATM-14: the hands in motion, posed: at rest, mid-stride, mid-throw, lens up.
+	{"name": "hands_rest", "scene": "res://level_one.tscn", "eye": Vector3(20.0, 1.62, 1.5), "look": Vector3(26.0, 1.2, 1.5), "w": 1.6, "hands": {}},
+	{"name": "hands_stride", "scene": "res://level_one.tscn", "eye": Vector3(20.0, 1.62, 1.5), "look": Vector3(26.0, 1.2, 1.5), "w": 1.6, "hands": {"walk": 1.0, "phase": 1.57}},
+	{"name": "hands_lure_throw", "scene": "res://level_one.tscn", "eye": Vector3(20.0, 1.62, 1.5), "look": Vector3(26.0, 1.2, 1.5), "w": 1.6, "hands": {"gesture": "lure", "t": 0.3}},
+	{"name": "hands_lens_up", "scene": "res://level_one.tscn", "eye": Vector3(20.0, 1.62, 1.5), "look": Vector3(26.0, 1.2, 1.5), "w": 1.6, "hands": {"shift": 1.0}},
 	# LD-11: the undertide from walk one at w 1.9: low walks solid, high ghosts.
 	{"name": "saltbreak_undertide", "scene": "res://level_two.tscn",
 		"eye": Vector3(28.6, -0.08, 0.0), "look": Vector3(38.0, -3.4, 0.0), "w": 1.9},
@@ -266,6 +271,18 @@ func _pose(scene: Node, viewpoint: Dictionary) -> void:
 				for cell_z in range(-2, 2):
 					scene.explored_map_cells["%d:%d" % [cell_x, cell_z]] = true
 		scene._toggle_tactical_map()
+	# ATM-14: pose the hands' motion (a stride, a gesture, the lens raised).
+	if viewpoint.has("hands"):
+		var pose: Dictionary = viewpoint["hands"]
+		var motion: HandMotion = scene.hand_motion
+		motion.walk_amount = pose.get("walk", 0.0)
+		motion.walk_phase = pose.get("phase", 0.0)
+		motion.shift_amount = pose.get("shift", 0.0)
+		if pose.has("gesture"):
+			motion.gesture = pose["gesture"]
+			motion.gesture_time = pose.get("t", 0.0)
+		scene.hand_motion_frozen = true
+		scene._animate_view_model(0.0)
 	scene._sync_slice_objects()
 	# Physics is off here, so drifting blocks (the tide stone, the treasury
 	# curtain) take one zero-time step to show their band at this slice.
