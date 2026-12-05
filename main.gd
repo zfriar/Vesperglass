@@ -1410,18 +1410,29 @@ func _add_tide_tower(parent: Node3D, position_3d: Vector3, stone: Material, trim
 		buttress.add_to_group("keep_tower_detail")
 
 
+## LD-12: after the Prologue the full chart is earned. Each station is more
+## than 15 m from the spawn and off the straight way: Level One's on a ledge
+## that exists only in low slices, Level Two's in the sealed cistern (the chart
+## comes after the drop), Level Three's in a dead-end corner of the last bay.
+const MAP_STATIONS := {
+	"level_one": Vector3(18.0, 1.8, 4.6),
+	"level_two": Vector3(20.2, -2.0, -8.4),
+	"level_three": Vector3(41.8, 0.0, 4.8),
+}
+
+
 func _build_level() -> void:
 	if campaign_stage == "level_three":
 		_build_level_three()
-		_add_map_station(Vector3(2.0, 0.0, 3.8))
+		_add_map_station(MAP_STATIONS["level_three"])
 		return
 	if campaign_stage == "level_two":
 		_build_saltbreak()
-		_add_map_station(Vector3(2.0, 0.0, 3.8))
+		_add_map_station(MAP_STATIONS["level_two"])
 		return
 	if campaign_stage == "level_one":
 		_build_level_one()
-		_add_map_station(Vector3(2.0, 0.0, 3.8))
+		_add_map_station(MAP_STATIONS["level_one"])
 		return
 
 	if prologue_layout == "hub":
@@ -2331,6 +2342,9 @@ func _build_level_one() -> void:
 	_add_block("Convergence perch", Vector3(21.3, 1.25, -3.2), Vector3(2.4, 0.5, 2.4),
 		5.2, 6.5, Color("#8d826c"), saltstone_texture)
 	_build_unwritten_approach()
+	# LD-12: the surveyor's ledge, off the archive's north side, in low slices.
+	_add_block("Surveyor's ledge", Vector3(18.0, 1.6, 4.6), Vector3(2.4, 0.4, 1.8),
+		0.8, 2.6, Color("#8d826c"), saltstone_texture)
 	_add_echo_latch("Familiar latch", Vector3(4.8, 0.75, 0.0), 0.35, 1.35)
 	_add_echo_latch("Displacement latch", Vector3(12.5, 2.05, 1.0), 3.4, 4.45)
 	_add_echo_latch("Convergence latch", Vector3(21.3, 2.05, -3.2), 6.15, 7.25)
@@ -5903,27 +5917,30 @@ func _build_hud() -> void:
 	map_panel.offset_bottom = 310.0
 	map_panel.visible = false
 	map_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	map_panel.add_theme_stylebox_override(
-		"panel", _make_panel_style(Color(0.025, 0.045, 0.075, 0.94))
-	)
+	# LD-12: the chart sits in a walnut-and-brass map case, not a screen.
+	var map_case := _make_panel_style(Color("#2a1d12", 0.97))
+	map_case.border_color = Color("#927b59")
+	map_case.set_border_width_all(4)
+	map_case.set_corner_radius_all(3)
+	map_panel.add_theme_stylebox_override("panel", map_case)
 	layer.add_child(map_panel)
 	var map_content := VBoxContainer.new()
 	map_content.add_theme_constant_override("separation", 6)
 	map_panel.add_child(map_content)
 	var map_title := Label.new()
-	map_title.text = "SEAMFINDER / FIELD MAP"
+	map_title.text = "FIELD CHART  /  SURVEYOR'S CASE"
 	map_title.add_theme_font_size_override("font_size", 18)
-	map_title.add_theme_color_override("font_color", Color("#79d5ca"))
+	map_title.add_theme_color_override("font_color", Color("#e0c58a"))
 	map_content.add_child(map_title)
 	var map_instructions := Label.new()
 	map_instructions.text = (
-		"Explore to fill the map, or approach a cartography station and press N "
-		+ "to download the full chart. M / Esc closes the map.\n"
-		+ "Pale teal: current slice  |  Amber: another slice"
+		"Walked ground inks itself in. A cartography station (N) holds the full "
+		+ "survey, if you can find it. M / Esc closes the case.\n"
+		+ "Iron ink: this slice  |  Red-ochre dashes: another slice  |  Hatched: unwalked"
 	)
 	map_instructions.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	map_instructions.add_theme_font_size_override("font_size", 12)
-	map_instructions.add_theme_color_override("font_color", Color("#d5e0e2"))
+	map_instructions.add_theme_color_override("font_color", Color("#cdb88f"))
 	map_content.add_child(map_instructions)
 	tactical_map_view = Control.new()
 	tactical_map_view.name = "TacticalMapCanvas"
@@ -6761,7 +6778,8 @@ func _update_message_history() -> void:
 
 
 func _download_local_map() -> void:
-	if player.global_position.distance_to(map_station_position) > MAP_STATION_USE_RANGE:
+	_update_map_station_status()
+	if not map_station_nearby:
 		_show_notice("No cartography station in reach. Find a marked survey console to download the full chart.")
 		return
 	if map_chart_downloaded:
@@ -6777,8 +6795,11 @@ func _update_map_station_status() -> void:
 	if map_station_label == null:
 		return
 	var was_nearby := map_station_nearby
+	# In reach means beside it at its own level, not standing under its ledge.
+	var to_station := map_station_position - player.global_position
 	map_station_nearby = (
-		player.global_position.distance_to(map_station_position) <= MAP_STATION_USE_RANGE
+		Vector2(to_station.x, to_station.z).length() <= MAP_STATION_USE_RANGE
+		and absf(to_station.y) <= 0.8
 	)
 	if map_station_nearby and not was_nearby and not map_chart_downloaded:
 		_show_notice(

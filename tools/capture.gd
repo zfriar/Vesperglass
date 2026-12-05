@@ -107,6 +107,12 @@ const VIEWPOINTS := [
 	# GAD-6: the Lure bay from behind the phase screen, at the gap's slice.
 	{"name": "index_lure_bay", "scene": "res://level_three.tscn",
 		"eye": Vector3(43.6, 1.62, 1.5), "look": Vector3(51.0, 1.2, -1.5), "w": 3.6},
+	# LD-12: the field chart, redrawn as a surveyor's chart (vellum, iron and
+	# ochre ink, brass), from memory and surveyed.
+	{"name": "field_chart_memory", "scene": "res://level_one.tscn",
+		"eye": Vector3(20.0, 1.62, 0.0), "look": Vector3(26.0, 1.6, 0.0), "w": 1.6, "map": "memory"},
+	{"name": "field_chart_survey", "scene": "res://level_one.tscn",
+		"eye": Vector3(20.0, 1.62, 0.0), "look": Vector3(26.0, 1.6, 0.0), "w": 1.6, "map": "survey"},
 	# GAD-3 (chalk): the beacon stair inside the gallery, at w 2.5: stair A
 	# sliding toward the spot, stair B's ghost on it, the plinth's niche beyond.
 	{"name": "saltbreak_beacon_stair", "scene": "res://level_two.tscn",
@@ -247,6 +253,16 @@ func _pose(scene: Node, viewpoint: Dictionary) -> void:
 	if viewpoint.has("spool"):
 		scene.echo_spool_w = viewpoint["spool"]
 		scene.echo_spool_set = true
+	# LD-12: open the field chart. "survey": the downloaded chart; "memory": as
+	# if Alis had walked from the spawn along the level's main line.
+	if viewpoint.has("map"):
+		if viewpoint["map"] == "survey":
+			scene.map_chart_downloaded = true
+		else:
+			for cell_x in range(0, 14):
+				for cell_z in range(-2, 2):
+					scene.explored_map_cells["%d:%d" % [cell_x, cell_z]] = true
+		scene._toggle_tactical_map()
 	scene._sync_slice_objects()
 	# Physics is off here, so drifting blocks (the tide stone, the treasury
 	# curtain) take one zero-time step to show their band at this slice.

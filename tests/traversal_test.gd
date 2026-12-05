@@ -50,6 +50,7 @@ func _run() -> void:
 	await _test_beacon_chalk()
 	await _test_chalk_guards()
 	await _test_beacon_stair_wrong()
+	await _test_hidden_charts()
 	await _test_lure_bay()
 	await _test_rotor_cradle()
 	# The audio thread frees stopped playbacks on its own real-time mix cycle;
@@ -1215,6 +1216,43 @@ func _test_beacon_stair_wrong() -> void:
 		"GAD-3: V on B in the niche should lift it and return the stick")
 	if not await _climb_beacon_stair(): return
 	_check(demo.won, "GAD-3: after lifting B, stair A should lead to the fold (at %s)" % _position())
+
+
+# --- Hidden charts (spec: LD-12) -----------------------------------------------
+
+## N at a station: the full chart is stored.
+func _download_here(label: String) -> void:
+	await _tap(KEY_N)
+	_check(demo.map_chart_downloaded, "LD-12: %s: N beside the station should download the chart (%s)" % [label, demo.notice_text])
+
+
+## Each later chapter's chart can be reached the way the level means it to be.
+func _test_hidden_charts() -> void:
+	# Level One: the surveyor's ledge, from the archive floor, in a low slice.
+	await _load_prologue("res://level_one.tscn")
+	demo.player.global_position = Vector3(18.0, 0.05, 2.4)
+	demo.current_w = 5.0
+	demo._sync_slice_objects()
+	await _frames(5)
+	await _tap(KEY_N)
+	_check(not demo.map_chart_downloaded, "LD-12: under the ledge the chart should be out of reach")
+	if not await _shift_to(1.6, "chart: the ledge's slice"): return
+	if not await _jump_to(Vector3(18.0, 1.8, 4.4), "chart: up onto the surveyor's ledge"): return
+	await _download_here("Level One")
+	# Level Two: in the sealed cistern, after the drop.
+	await _load_saltbreak_at_isle()
+	if not await _drop_into_cistern_for_wick(): return
+	if not await _walk_to(demo.map_station_position + Vector3(0.6, 0.0, -1.0), "chart: to the cistern's station", 0.4): return
+	await _download_here("Level Two")
+	# Level Three: the dead-end corner of the last maze bay.
+	await _load_prologue("res://level_three.tscn")
+	demo.player.global_position = Vector3(38.0, 0.05, 3.5)
+	demo.current_w = 5.0
+	demo._sync_slice_objects()
+	demo._sync_index_guards()
+	await _frames(5)
+	if not await _walk_to(demo.map_station_position + Vector3(-1.0, 0.0, -0.6), "chart: into the bay's corner", 0.4): return
+	await _download_here("Level Three")
 
 
 # --- Tightening (spec: LD-9) ---------------------------------------------------

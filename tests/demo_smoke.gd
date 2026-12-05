@@ -892,6 +892,7 @@ func _test_level_one() -> void:
 	var level: Node3D = level_scene.instantiate()
 	root.add_child(level)
 	await process_frame
+	_check_hidden_chart(level, "Level One")
 
 	_check(level.campaign_stage == "level_one", "The separate scene should launch Level One.")
 	_check(level.earned_tools == ["prism", "spool"],
@@ -1066,6 +1067,7 @@ func _test_level_two() -> void:
 	var level: Node3D = level_scene.instantiate()
 	root.add_child(level)
 	await process_frame
+	_check_hidden_chart(level, "Level Two")
 	level.set_physics_process(false)
 
 	_check(level.campaign_stage == "level_two",
@@ -1392,6 +1394,7 @@ func _test_level_three() -> void:
 	var level: Node3D = level_scene.instantiate()
 	root.add_child(level)
 	await process_frame
+	_check_hidden_chart(level, "Level Three")
 	level.set_physics_process(false)
 
 	_check(level.campaign_stage == "level_three",
@@ -1744,6 +1747,31 @@ func _find_relic(demo: Node, relic_name: String) -> Dictionary:
 		if relic["name"] == relic_name:
 			return relic
 	return {}
+
+
+## LD-12: after the Prologue the full chart is earned: the station is more than
+## 15 m from the spawn, out of reach from it, works only beside it at its own
+## level, and until download the chart holds only explored cells.
+func _check_hidden_chart(level: Node3D, chapter: String) -> void:
+	var station: Vector3 = level.map_station_position
+	var spawn: Vector3 = level.spawn_position
+	var start: Vector3 = level.player.global_position
+	_check(Vector2(station.x - spawn.x, station.z - spawn.z).length() > 15.0,
+		"LD-12: %s's cartography station should be more than 15 m from the spawn (at %s)." % [chapter, station])
+	level._update_map_station_status()
+	_check(not level.map_station_nearby, "LD-12: %s's station should be out of reach from the spawn." % chapter)
+	var cell := "%d:%d" % [floori(station.x / 2.0), floori(station.z / 2.0)]
+	_check(not level.map_chart_downloaded and not level.explored_map_cells.has(cell),
+		"LD-12: before download %s's chart should hold only explored cells, not the station's." % chapter)
+	level.player.global_position = station + Vector3(0.0, -1.8, 1.2)
+	level._update_map_station_status()
+	_check(not level.map_station_nearby,
+		"LD-12: standing under %s's station should not put it in reach." % chapter)
+	level.player.global_position = station + Vector3(0.0, 0.05, 1.2)
+	level._update_map_station_status()
+	_check(level.map_station_nearby, "LD-12: beside %s's station at its level it should be in reach." % chapter)
+	level.player.global_position = start
+	level._update_map_station_status()
 
 
 func _check(condition: bool, message: String) -> void:
