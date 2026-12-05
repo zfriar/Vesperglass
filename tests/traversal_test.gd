@@ -1682,6 +1682,22 @@ func _test_hub_doorways_clear_of_dressing() -> void:
 				b.y = y
 				probes.append([a, b, "%s at y %.2f, %.1f across" % [key, y - floor_y, offset]])
 			y += 0.2
+	# The oculus is open too: down through it, clear of the Bell's skirt (the
+	# loft's foundation once drew a false floor across it, seen from above).
+	var loft: Dictionary = PrologueHub.ROOMS["loft"]
+	var hole_half: float = float(loft["oculus"]) * 0.5 - 0.2
+	var axis_xz := Vector2(loft["centre"].x, loft["centre"].z)
+	var oculus_probes := 0
+	for i in 13:
+		for j in 13:
+			var at := axis_xz + Vector2(-hole_half + hole_half * i / 6.0, -hole_half + hole_half * j / 6.0)
+			# Outside the Bell's skirt, inside the Throat's curb ring (r 3.1, not quite on this axis).
+			if at.distance_to(axis_xz) < 2.4 or at.distance_to(axis_xz) > 2.8:
+				continue
+			probes.append([Vector3(at.x, loft["centre"].y + 1.5, at.y), Vector3(at.x, loft["centre"].y - 1.0, at.y),
+				"loft|oculus at (%.1f, %.1f)" % [at.x, at.y]])
+			oculus_probes += 1
+	_check(oculus_probes >= 20, "LD-7: the oculus probes ran (%d)" % oculus_probes)
 	var near := func(box: AABB) -> bool:
 		for probe: Array in probes:
 			var seg := AABB(probe[0], Vector3.ZERO).expand(probe[1]).grow(0.05)
@@ -1735,7 +1751,7 @@ func _test_hub_doorways_clear_of_dressing() -> void:
 		if not hit.is_empty():
 			blocked += 1
 			if blocked <= 5:
-				_check(false, "LD-7: %s is drawn across the %s doorway" % [hit["collider"].get_meta("source"), probe[2]])
+				_check(false, "LD-7: %s is drawn across the %s opening" % [hit["collider"].get_meta("source"), probe[2]])
 	_check(blocked == 0, "LD-7: %d doorway probes meet opaque dressing" % blocked)
 	_check(probes.size() > 200, "LD-7: the doorway probes ran (%d)" % probes.size())
 	for body in bodies:
