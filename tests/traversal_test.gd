@@ -56,6 +56,9 @@ func _run() -> void:
 	await _test_undertide_tide_moves()
 	await _test_lure_bay()
 	await _test_rotor_cradle()
+	await _test_level_one_whole()
+	await _test_level_two_whole()
+	await _test_level_three_whole()
 	# The audio thread frees stopped playbacks on its own real-time mix cycle;
 	# fixed-fps frames run faster than that, so give it wall-clock time to drain.
 	OS.delay_msec(300)
@@ -884,19 +887,23 @@ func _ride_ink_span() -> bool:
 ## jump at the amber ghost and shift up in the air, then out.
 func _test_unwritten_approach() -> void:
 	await _load_ward_at_gate()
+	await _unwritten_approach_route()
+
+
+func _unwritten_approach_route() -> bool:
 	var step := _block("Unwritten step")
-	if not await _shift_to(4.6, "ward: the slice where step and exit meet"): return
+	if not await _shift_to(4.6, "ward: the slice where step and exit meet"): return false
 	_check(step.is_active() and _block("Unwritten exit floor").is_active(),
 		"GAD-2: from the gate landing, the step and the exit floor should be solid together at w 4.6")
 	await _tap(KEY_T)
 	_check(demo.echo_spool_set and absf(demo.echo_spool_w - 4.6) < 0.06, "GAD-2: the slice should be spooled")
-	if not await _ride_ink_span(): return
+	if not await _ride_ink_span(): return false
 	_check(step.spool_highlighted and not step.is_active(),
 		"GAD-2: from the span the true step should be an amber ghost")
-	if not await _jump_to(demo.UNWRITTEN_STEP + Vector3(0.0, 0.25, 0.0), "ward: at the amber ghost, shifting up", 4.2): return
-	if not await _shift_to(4.65, "ward: the exit floor's slice, still on the step"): return
-	if not await _jump_to(Vector3(35.4, 3.0, -3.2), "ward: up onto the exit floor"): return
-	if not await _shift_to(7.2, "ward: the exit fold's slice"): return
+	if not await _jump_to(demo.UNWRITTEN_STEP + Vector3(0.0, 0.25, 0.0), "ward: at the amber ghost, shifting up", 4.2): return false
+	if not await _shift_to(4.65, "ward: the exit floor's slice, still on the step"): return false
+	if not await _jump_to(Vector3(35.4, 3.0, -3.2), "ward: up onto the exit floor"): return false
+	if not await _shift_to(7.2, "ward: the exit fold's slice"): return false
 	for i in int(6.0 / STEP):
 		if demo.won:
 			break
@@ -904,7 +911,7 @@ func _test_unwritten_approach() -> void:
 		_key(KEY_W, true)
 		await _frames(1)
 	_release_all()
-	_check(demo.won, "GAD-2: the Unwritten Approach should lead out of the Ward (at %s, w %.2f)" % [_position(), demo.current_w])
+	return _check(demo.won, "GAD-2: the Unwritten Approach should lead out of the Ward (at %s, w %.2f)" % [_position(), demo.current_w])
 
 
 ## The wrong answer that looks right: the slab ahead is solid at the top of the
@@ -1011,14 +1018,20 @@ func _test_beacon_chalk() -> void:
 	_check(not causeway.chalked and demo.chalk_sticks_left == demo.CHALK_STICKS_PER_CHAPTER,
 		"GAD-5: V on a chalked block should lift the mark and return the stick")
 	await _tap(KEY_V)
-	if not await _shift_to(4.0, "beacon: a slice clear of the portcullis"): return
+	await _beacon_gallery_route()
+
+
+## From the deck's edge with the causeway chalked: cross where the portcullis
+## is not, then up the beacon stair (chalk A on the stair spot, climb in the
+## fold's slice) and out.
+func _beacon_gallery_route() -> bool:
+	var causeway := _block("Beacon causeway")
+	if not await _shift_to(4.0, "beacon: a slice clear of the portcullis"): return false
 	_check(causeway.is_active(), "GAD-5: the chalked causeway should be solid at w 4.0")
-	if not await _walk_to(Vector3(61.8, 2.1, 0.0), "beacon: over the chalked causeway to the door", 0.3, 10.0): return
-	if not await _walk_to(BEACON_INSIDE, "beacon: into the gallery", 0.3): return
-	# 3. Up the beacon stair: chalk A where it sits on the stair spot, then climb
-	# in the fold's slice.
-	if not await _climb_beacon_stair(): return
-	_check(demo.won, "GAD-2: the beacon gallery should lead out of the Saltbreak (at %s, w %.2f)" % [_position(), demo.current_w])
+	if not await _walk_to(Vector3(61.8, 2.1, 0.0), "beacon: over the chalked causeway to the door", 0.3, 10.0): return false
+	if not await _walk_to(BEACON_INSIDE, "beacon: into the gallery", 0.3): return false
+	if not await _climb_beacon_stair(): return false
+	return _check(demo.won, "GAD-2: the beacon gallery should lead out of the Saltbreak (at %s, w %.2f)" % [_position(), demo.current_w])
 
 
 ## GAD-5, TRV-6: chalk never makes a block solid inside Alis, and stops when
@@ -1408,20 +1421,28 @@ func _start_decision_log() -> Array:
 
 func _gains() -> Array:
 	return [demo.seals_collected, demo.heart_stolen, demo.relics_collected,
-		demo.records_read.size(), demo.orrery_awakened, demo.won]
+		demo.records_read.size(), demo.orrery_awakened, demo.won,
+		demo.echo_latches_activated, demo.saltbreak_wick, demo.archive_key_taken,
+		demo.earned_tools.size()]
 
 
 ## Prints the longest gaps between decisions and fails LD-9 if any gap passes
 ## LD9_MAX_GAP. A gap is timed from one event to the next, and the route's
 ## start and finish count as events.
-func _report_decision_gaps(events: Array, start: int) -> void:
+func _report_decision_gaps(events: Array, start: int, route := "the hub path") -> void:
 	decision_probe = Callable()
 	var marks: Array = [[start, "spawn", ""]] + events + [[frames, "finish", bot_step]]
 	var gaps: Array = []
 	for i in range(1, marks.size()):
 		gaps.append([float(marks[i][0] - marks[i - 1][0]) * STEP, marks[i - 1], marks[i]])
 	gaps.sort_custom(func(a, b): return a[0] > b[0])
-	route_log.append("LD-9: %d decisions and beats on the hub path; longest gaps:" % events.size())
+	route_log.append("LD-9: %d decisions and beats on %s in %.0f s; longest gaps:" % [events.size(), route,
+		float(frames - start) * STEP])
+	var kinds := {}
+	for event: Array in events:
+		var kind: String = String(event[1]).split(" ")[0]
+		kinds[kind] = kinds.get(kind, 0) + 1
+	route_log.append("  by kind: %s" % kinds)
 	for gap: Array in gaps.slice(0, 6):
 		route_log.append("  %5.1f s  after %s (%s) until %s (%s)" % [gap[0], gap[1][1], gap[1][2],
 			gap[2][1], gap[2][2]])
@@ -1893,3 +1914,180 @@ func _test_warden_sees_only_its_slice() -> void:
 		"PRO-5 in the lantern's band and in its cone, Alis should be caught and folded back (at %s, mode %s)"
 			% [_position(), warden.mode])
 	warden.active = false
+
+
+# --- Whole chapters (spec: LD-9, LD-11) ------------------------------------------
+
+## LD-11: the whole of Level One, spawn to exit, by the bot: the three latches,
+## the gate, the sweep and the Unwritten Approach. Logs the route's decisions,
+## so chapters can be compared, and holds it to LD-9's gap limit.
+func _test_level_one_whole() -> void:
+	await _load_prologue("res://level_one.tscn")
+	var start := frames
+	var decisions := _start_decision_log()
+	# The Familiar latch, in the arrival's low slices.
+	if not await _shift_to(0.85, "ward: the Familiar latch's slice"): return
+	if not await _walk_to(Vector3(4.0, 0.0, 0.0), "ward: to the Familiar latch", 0.3): return
+	await _tap(KEY_F)
+	if not _check(demo.echo_latches_activated == 1, "ward: the Familiar latch should tune"): return
+	# The index steps climb through w: low, middle (its latch), high.
+	if not await _shift_to(1.8, "ward: the low step's slice"): return
+	if not await _walk_to(Vector3(7.6, 0.0, 0.0), "ward: run-up to the low step", 0.2): return
+	if not await _jump_to(Vector3(9.5, 0.7, 0.0), "ward: onto the low step"): return
+	if not await _shift_to(2.1, "ward: top of the low step's band"): return
+	if not await _jump_to(Vector3(12.5, 1.45, 1.0), "ward: to the middle step, shifting up", 3.9): return
+	await _tap(KEY_F)
+	if not _check(demo.echo_latches_activated == 2, "ward: the Displacement latch should tune"): return
+	if not await _shift_to(4.8, "ward: top of the middle step's band"): return
+	if not await _jump_to(Vector3(15.5, 1.75, -0.8), "ward: to the high step, shifting up", 5.8): return
+	# Under the baffle's band, then across to the perch and up to its latch.
+	if not await _shift_to(5.6, "ward: under the baffle's band"): return
+	if not await _jump_to(Vector3(21.3, 1.5, -3.2), "ward: past the baffle to the perch"): return
+	if not await _shift_to(6.4, "ward: the Convergence latch's slice"): return
+	await _tap(KEY_F)
+	if not _check(demo.echo_latches_activated == 3, "ward: the Convergence latch should tune"): return
+	# Down to the gate landing, then the Unwritten Approach.
+	if not await _walk_to(Vector3(25.5, 0.0, 0.0), "ward: down to the gate landing", 0.3, 10.0): return
+	if not await _unwritten_approach_route(): return
+	_report_decision_gaps(decisions, start, "Level One")
+
+
+## LD-11: the whole of Level Two, spawn to exit: the pier and the west span to
+## the tide isle, the sluice cistern for the wick (mark and spool the gangway,
+## recall on the right tide), the Fourfold Helix, the chalk case, the beacon
+## gallery and the beacon stair.
+func _test_level_two_whole() -> void:
+	await _load_prologue("res://level_two.tscn")
+	var start := frames
+	var decisions := _start_decision_log()
+	# Pier, approach step (low), west span (middle), the tide isle.
+	if not await _shift_to(1.2, "saltbreak: the approach step's slice"): return
+	if not await _jump_to(Vector3(7.8, 0.55, 0.0), "saltbreak: onto the approach step"): return
+	if not await _shift_to(1.9, "saltbreak: top of the step's band"): return
+	if not await _walk_to(Vector3(9.8, 0.55, 0.6), "saltbreak: the step's east edge", 0.2): return
+	if not await _jump_to(Vector3(14.0, 0.94, 1.35), "saltbreak: to the west span, shifting up", 3.4): return
+	if not await _walk_to(Vector3(15.6, 0.94, 0.6), "saltbreak: the span's east edge", 0.2): return
+	if not await _jump_to(Vector3(20.0, 1.35, 0.0), "saltbreak: to the tide isle"): return
+	# The sluice cistern: the wick, out by the recall on the right tide.
+	var mark_w := await _mark_and_spool_the_gangway()
+	if mark_w < 0.0: return
+	if not await _drop_into_cistern_for_wick(): return
+	var gangway := _block("Sluice gangway")
+	if not await _wait_for(func(): return absf((gangway.w_min + gangway.w_max) * 0.5 - mark_w) < 0.3, 12.0,
+		"saltbreak: the tide bringing the gangway back"): return
+	await _tap(KEY_X)
+	await _frames(20)
+	if not _check(demo.saltbreak_wick_secured, "saltbreak: out of the cistern with the wick (at %s)" % _position()): return
+	if not await _walk_following(gangway, Vector3(demo.SLUICE_X, 1.35, -3.6), "saltbreak: back onto the isle", 0.3): return
+	# The Fourfold Helix: five spans, each in its own band.
+	if not await _shift_to(5.5, "helix: span one's slice"): return
+	if not await _walk_to(Vector3(24.4, 1.35, 0.0), "helix: the isle's east edge", 0.2): return
+	var helix := [
+		[Vector3(27.8, 1.7, 0.0), 5.5, Vector3(29.0, 1.7, 1.2), 4.85],
+		[Vector3(32.0, 2.5, 2.8), 3.45, Vector3(33.2, 2.5, 2.0), 2.9],
+		[Vector3(36.2, 3.3, 0.0), 1.15, Vector3(37.4, 3.3, -1.2), 1.75],
+		[Vector3(40.4, 2.5, -2.8), 4.9, Vector3(41.6, 2.5, -1.6), 4.25],
+		[Vector3(44.6, 1.9, 0.0), 2.95, Vector3(45.8, 1.9, 0.0), 2.95],
+	]
+	for i in helix.size():
+		var leg: Array = helix[i]
+		if not await _jump_to(leg[0], "helix: onto span %d" % (i + 1), leg[1]): return
+		if not await _shift_to(leg[3], "helix: span %d's take-off slice" % (i + 1)): return
+		if not await _walk_to(leg[2], "helix: span %d's far edge" % (i + 1), 0.2): return
+	if not await _jump_to(Vector3(48.4, 2.1, 0.0), "helix: onto the beacon deck"): return
+	# The chalk case, then the causeway from the deck's edge.
+	if not await _walk_to(Vector3(49.0, 2.1, 1.6), "beacon: the chalk case", 0.3): return
+	if not await _shift_to(1.6, "beacon: the causeway's slice"): return
+	if not await _walk_to(Vector3(52.4, 2.1, 0.0), "beacon: the deck's edge", 0.2): return
+	_look_at(Vector3(55.0, 1.9, 0.0))
+	await _tap(KEY_V)
+	if not _check(_block("Beacon causeway").chalked, "beacon: the causeway should be chalked"): return
+	if not await _beacon_gallery_route(): return
+	_report_decision_gaps(decisions, start, "Level Two")
+
+
+func _index_guard(guard_name: String) -> Dictionary:
+	for guard: Dictionary in demo.index_guards:
+		if guard["name"] == guard_name:
+			return guard
+	_fail("no index guard named %s" % guard_name)
+	return {}
+
+
+func _walk_path(points: Array, label: String, tolerance := 0.3) -> bool:
+	for i in points.size():
+		if not await _walk_to(points[i], "%s (%d)" % [label, i + 1], tolerance, 10.0):
+			return false
+	return true
+
+
+## LD-11: the whole of Level Three, spawn to exit. The Index is a maze of
+## partitions, each open at one end, with a warden per room who sees only its
+## own slice. Alis travels in w 2.2, a slice none of them sees, and dips into a
+## folio's band only where a wall hides her, or, for the North folio, which
+## lies in the West warden's own slice, behind its back. Then the Lure bay, the
+## rotor cradle and the fold.
+func _test_level_three_whole() -> void:
+	await _load_prologue("res://level_three.tscn")
+	var start := frames
+	var decisions := _start_decision_log()
+	if not await _shift_to(2.2, "index: a slice no warden sees"): return
+	# The North folio, in the West warden's slice: wait for its back.
+	var west := _index_guard("West Index Warden")
+	if not await _walk_to(Vector3(3.2, 0.0, -1.6), "index: beside the North folio", 0.2): return
+	if not await _wait_for(func(): return west["root"].position.x > 5.0 and int(west["target_index"]) == 1, 12.0,
+		"index: the West warden's back turned"): return
+	if not await _shift_to(1.1, "index: the North folio's slice"): return
+	if not await _walk_to(Vector3(4.0, 0.0, -0.9), "index: the North folio", 0.3): return
+	await _frames(3)
+	if not await _shift_to(2.2, "index: out of the West warden's slice"): return
+	if not _check(demo.relics_collected == 1, "index: the North folio should be taken (%s)" % demo.notice_text): return
+	# North through partition 1, south through 2 (under the tidal baffle's band).
+	if not await _walk_path([Vector3(7.0, 0.0, 4.2), Vector3(9.0, 0.0, 4.2), Vector3(13.5, 0.0, -4.2),
+		Vector3(16.5, 0.0, -4.2)], "index: partitions one and two"): return
+	# The Tidal folio, hidden from the North warden by partition 2.
+	if not await _walk_to(Vector3(18.6, 0.0, 3.2), "index: toward the Tidal folio", 0.3): return
+	if not await _shift_to(3.8, "index: the Tidal folio's slice"): return
+	if not await _walk_to(Vector3(19.0, 0.0, 3.8), "index: the Tidal folio", 0.3): return
+	await _frames(3)
+	if not await _shift_to(2.2, "index: back to the unseen slice"): return
+	if not _check(demo.relics_collected == 2, "index: the Tidal folio should be taken (%s)" % demo.notice_text): return
+	# North through 3, south through 4 (under the high-water baffle's band),
+	# north through 5, round the oscillating gate to the Lower folio.
+	if not await _walk_path([Vector3(21.0, 0.0, 4.2), Vector3(23.0, 0.0, 4.2), Vector3(28.0, 0.0, -4.2),
+		Vector3(30.0, 0.0, -4.2), Vector3(35.0, 0.0, 4.2), Vector3(37.5, 0.0, 4.2), Vector3(40.5, 0.0, 3.2),
+		Vector3(40.5, 0.0, -3.0)], "index: partitions three to five"): return
+	if not await _shift_to(6.7, "index: the Lower folio's slice"): return
+	if not await _walk_to(Vector3(40.0, 0.0, -3.8), "index: the Lower folio", 0.3): return
+	await _frames(3)
+	# Down to w 5.0, not 2.2: no warden sees it either, and the Lure is thrown
+	# from it. Shifting up through the bay's gap band at the screen would show
+	# her to its warden through the gap.
+	if not await _shift_to(5.0, "index: the Lure's slice, which no warden sees"): return
+	if not _check(demo.relics_collected == 3, "index: the Lower folio should be taken (%s)" % demo.notice_text): return
+	# South through 6 to the Lure bay; the Lure from above the warden's band.
+	if not await _walk_path([Vector3(42.0, 0.0, -4.2), Vector3(44.0, 0.0, -4.2), LURE_BAY_HIDE], "index: to the Lure bay"): return
+	await _throw_lure_from(5.0)
+	if not await _shift_to(3.6, "lure bay: the screen's gap"): return
+	# Through on the south side, away from where the Lure holds the warden's
+	# eye, then out of its slice before turning to the cradle.
+	if not await _walk_to(Vector3(47.6, 0.0, -3.4), "lure bay: through the gap, south", 0.3): return
+	if not await _shift_to(5.5, "rotor: out of the warden's slice"): return
+	if not await _walk_to(Vector3(48.5, 0.0, 3.2), "rotor: to the cradle", 0.3): return
+	# The rotor: Z then K, the key in its slice, the fold.
+	if not _check(await _rotor_turns([KEY_Z, KEY_K]), "rotor: Z then K should free the key"): return
+	var key: Vector4 = demo._rotor_key_4d()
+	if not await _shift_to(key.w, "rotor: the key's slice"): return
+	if not await _walk_to(Vector3(key.x, 0.0, key.z), "rotor: to the key", 0.6): return
+	await _frames(3)
+	if not _check(demo.archive_key_taken, "rotor: the key should be taken"): return
+	for i in int(6.0 / STEP):
+		if demo.won:
+			break
+		_face(demo.exit_position)
+		_key(KEY_W, _flat_distance(demo.exit_position) > 0.4)
+		_key(KEY_E, _flat_distance(demo.exit_position) < 1.2 and demo.current_w < 7.2)
+		await _frames(1)
+	_release_all()
+	if not _check(demo.won, "index: out through the fold (at %s, w %.2f, %s)" % [_position(), demo.current_w, demo.notice_text]): return
+	_report_decision_gaps(decisions, start, "Level Three")
