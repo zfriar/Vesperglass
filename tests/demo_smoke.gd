@@ -1194,6 +1194,7 @@ func _test_level_two() -> void:
 		)
 	_check(upper_route_feasible,
 		"The Beacon Crown's raised platforms should form a reachable, slice-shifting route.")
+	_check_tide_walk(level)
 	var undertide_route_names: Array[String] = [
 		"Saltbreak tide isle",
 		"Undertide entry landing",
@@ -1747,6 +1748,47 @@ func _find_relic(demo: Node, relic_name: String) -> Dictionary:
 		if relic["name"] == relic_name:
 			return relic
 	return {}
+
+
+## LD-11: the undertide is a tide walk. Neighbouring walks never share a
+## slice at any point of the tide (each crossing is a midair shift, with the
+## airtime to make it); walks in the same band are out of jump reach of each
+## other, allowing the capsule's ~0.25 m ledge slack and its width.
+func _check_tide_walk(level: Node3D) -> void:
+	var names := ["Undertide walk two", "Undertide record gallery", "Undertide walk four", "Undertide walk five"]
+	var walks: Array = []
+	for walk_name: String in names:
+		walks.append(_find_block(level, walk_name))
+	var half: float = level.PLAYER_W_HALF_WIDTH
+	for i in range(walks.size() - 1):
+		var a: SliceBlock = walks[i]
+		var b: SliceBlock = walks[i + 1]
+		var t := 0.0
+		while t < level.UNDERTIDE_PERIOD:
+			var ra: Vector2 = a.w_range_at(t)
+			var rb: Vector2 = b.w_range_at(t)
+			_check(ra.y + half < rb.x - half or rb.y + half < ra.x - half,
+				"LD-11: %s and %s should never share a slice (t %.1f)." % [a.name, b.name, t])
+			t += 0.5
+		var rise: float = b.spatial_bounds.end.y - a.spatial_bounds.end.y
+		var airtime: float = (level.JUMP_SPEED + sqrt(maxf(0.0, level.JUMP_SPEED * level.JUMP_SPEED
+			- 2.0 * level.GRAVITY * rise))) / level.GRAVITY
+		# Centre to centre: a fair shift, not the edge-straddling minimum.
+		var ca: Vector2 = a.w_range_at(0.0)
+		var cb: Vector2 = b.w_range_at(0.0)
+		var shift_time: float = absf((cb.x + cb.y) - (ca.x + ca.y)) * 0.5 / level.W_SPEED
+		_check(airtime > shift_time + 0.08,
+			"LD-11: the jump onto %s should leave time to shift (%.2f s air, %.2f s shift)." % [b.name, airtime, shift_time])
+	for i in range(walks.size() - 2):
+		var a: SliceBlock = walks[i]
+		var c: SliceBlock = walks[i + 2]
+		var rise: float = c.spatial_bounds.end.y - a.spatial_bounds.end.y - 0.25
+		var disc: float = level.JUMP_SPEED * level.JUMP_SPEED - 2.0 * level.GRAVITY * rise
+		var reach: float = 0.0 if disc < 0.0 else level.MOVE_SPEED * (level.JUMP_SPEED + sqrt(disc)) / level.GRAVITY + 0.7
+		var gap: float = c.spatial_bounds.position.x - a.spatial_bounds.end.x
+		_check(gap > reach,
+			"LD-11: %s should be out of jump reach of %s, the next walk in its band (gap %.2f, reach %.2f)." % [
+				c.name, a.name, gap, reach])
 
 
 ## LD-12: after the Prologue the full chart is earned: the station is more than
