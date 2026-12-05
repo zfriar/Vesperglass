@@ -1128,18 +1128,23 @@ func _rotor_turns(keys: Array) -> bool:
 
 
 ## Z then K frees the key, which she finds by shifting to its slice; K then Z
-## and either turn alone do not, and a bad second turn springs the cradle back.
+## and either turn alone do not, the cradle never says which (no free hint),
+## and every order can be undone by turning on.
 func _test_rotor_cradle() -> void:
 	await _load_index_at_rotor()
 	_check(not demo._rotor_key_free(), "GAD-7: the key should start out of reach")
-	# The fold stays shut without the key.
 	_check(not await _rotor_turns([KEY_Z]), "GAD-7: one turn in xw should not free the key")
 	_check(not await _rotor_turns([KEY_Z]), "GAD-3: xw twice should not free the key")
-	await _wait_for(func() -> bool: return demo.rotor_turns == 0, 3.0, "rotor: springs back")
-	_check(demo.rotor_offset == demo.ROTOR_START_OFFSET, "GAD-7: a bound cradle should spring back to its start")
+	await _rotor_turns([KEY_Z, KEY_Z])
+	_check(demo.rotor_offset == demo.ROTOR_START_OFFSET, "GAD-7: four quarter turns should bring the key back")
 	_check(not await _rotor_turns([KEY_K, KEY_Z]), "GAD-3: K then Z (the wrong order) should not free the key")
-	await _wait_for(func() -> bool: return demo.rotor_turns == 0, 3.0, "rotor: springs back again")
+	var after_wrong: String = demo.notice_text
+	# Undo K then Z with Z three times, then K three times.
+	await _rotor_turns([KEY_Z, KEY_Z, KEY_Z, KEY_K, KEY_K, KEY_K])
+	_check(demo.rotor_offset == demo.ROTOR_START_OFFSET, "GAD-7: turning on should undo the wrong order")
 	_check(await _rotor_turns([KEY_Z, KEY_K]), "GAD-7: Z then K should set the key down free")
+	_check(demo.notice_text.replace("zw", "xw") == after_wrong.replace("zw", "xw"),
+		"GAD-7: the cradle should not say whether the key is free (%s / %s)" % [after_wrong, demo.notice_text])
 	var key: Vector4 = demo._rotor_key_4d()
 	_check(not demo.rotor_key_visual.visible, "GAD-7: the key should be unseen outside its slice (at w %.2f)" % key.w)
 	if not await _shift_to(key.w, "rotor: the key's slice"): return

@@ -1525,6 +1525,15 @@ func _test_level_three() -> void:
 	level._check_extraction()
 	_check(not level.won and level.notice_text.contains("rotor cradle"),
 		"GAD-7: the lower archive exit should stay locked without the archive key.")
+	# GAD-7: the cradle's plaque must tell the truth about the turns.
+	_check(Rotor.quarter(Vector4(1, 0, 0, 0), "xw") == Vector4(0, 0, 0, 1)
+		and Rotor.quarter(Vector4(0, 0, 0, 1), "xw") == Vector4(-1, 0, 0, 0)
+		and Rotor.quarter(Vector4(0, 0, 1, 0), "zw") == Vector4(0, 0, 0, 1)
+		and Rotor.quarter(Vector4(0, 0, 0, 1), "zw") == Vector4(0, 0, -1, 0),
+		"GAD-7: Z should carry east to far to west, and K north to far to south, as the plaque says.")
+	var plaque_text: String = (level.find_child("Rotor cradle plate", true, false) as Label3D).text
+	_check(plaque_text.contains("4 EAST, 4 SOUTH, 2 NEAR") and level.ROTOR_START_OFFSET == Vector4(4, 0, -4, -2),
+		"GAD-7: the plaque should give the key's true starting offset.")
 	level.archive_key_taken = true  # the cradle is proven in tests/traversal_test.gd
 	level._check_extraction()
 	_check(level.won and level.win_label.text.contains("THE INDEX REMEMBERS"),

@@ -103,7 +103,7 @@ const VIEWPOINTS := [
 		"eye": Vector3(31.0, 1.57, 0.0), "look": Vector3(35.0, 1.5, -1.5), "w": 3.15, "spool": 4.6},
 	# GAD-7: the rotor cradle past the Lure bay, the fold beyond.
 	{"name": "index_rotor_cradle", "scene": "res://level_three.tscn",
-		"eye": Vector3(46.8, 1.62, 4.8), "look": Vector3(49.6, 0.9, 0.0), "w": 5.5},
+		"eye": Vector3(46.3, 1.62, 2.6), "look": Vector3(48.5, 0.9, 1.9), "w": 5.5},
 	# GAD-6: the Lure bay from behind the phase screen, at the gap's slice.
 	{"name": "index_lure_bay", "scene": "res://level_three.tscn",
 		"eye": Vector3(43.6, 1.62, 1.5), "look": Vector3(51.0, 1.2, -1.5), "w": 3.6},

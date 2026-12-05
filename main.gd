@@ -4666,15 +4666,16 @@ func _build_lure_bay() -> void:
 ## The fold's key hangs in a 4D cradle at an offset from its pivot, beyond the
 ## east seal. Z turns the offset a quarter in xw, K in zw. Only Z then K sets
 ## the key down on open floor (two slices under the warden's band); the other
-## orders leave it in stone or past w 8, and after a second turn a key with
-## nowhere to rest springs the cradle back.
+## orders leave it in stone or past w 8. The cradle says nothing about where
+## the key went: a plate gives its starting offset and each ring its cycle, so
+## the order is reasoned out, not guessed (a guess costs a search of every
+## slice). Quarter turns undo themselves, so no order is a dead end.
 const ROTOR_PIVOT := Vector4(48.5, 0.9, 2.0, 5.5)
 const ROTOR_START_OFFSET := Vector4(4.0, 0.0, -4.0, -2.0)
 const ROTOR_REACH := 2.5
 const ROTOR_KEY_REACH := 1.0
 var rotor_offset := ROTOR_START_OFFSET
 var rotor_turns := 0
-var rotor_spring_timer := 0.0
 var archive_key_taken := false
 var rotor_key_visual: Node3D
 
@@ -4700,6 +4701,27 @@ func _build_rotor_cradle() -> void:
 	brass.metallic = 0.5
 	var iron := _make_material(Color("#28353a"), 1.0, true)
 	_add_visual_box(cradle, Vector3(0.0, 0.45, 0.0), Vector3(0.5, 0.9, 0.5), iron)
+	var plate := Label3D.new()
+	plate.name = "Rotor cradle plate"
+	plate.text = ("THE KEY HANGS 4 EAST, 4 SOUTH, 2 NEAR\n"
+		+ "Z TURNS  EAST > FAR > WEST > NEAR\n"
+		+ "K TURNS  NORTH > FAR > SOUTH > NEAR")
+	plate.font_size = 28
+	plate.pixel_size = 0.0025
+	plate.modulate = Color("#e0c58a")
+	plate.outline_modulate = Color("#1b1712")
+	# On a plaque by the cradle, facing west, where Alis comes in from the screen.
+	var plaque := Node3D.new()
+	plaque.name = "Rotor cradle plaque"
+	plaque.position = Vector3(-1.1, 0.0, 0.0)
+	plaque.rotation = Vector3(0.0, -PI * 0.5, 0.0)
+	cradle.add_child(plaque)
+	_add_visual_box(plaque, Vector3(0.0, 0.5, 0.0), Vector3(0.12, 1.0, 0.12), iron)
+	_add_visual_box(plaque, Vector3(0.0, 1.12, -0.02), Vector3(1.7, 0.32, 0.04), iron, Vector3(-0.35, 0.0, 0.0))
+	plate.position = Vector3(0.0, 1.13, 0.01)
+	plate.rotation = Vector3(-0.35, 0.0, 0.0)
+	plate.font_size = 26
+	plaque.add_child(plate)
 	for plane_axis: Vector3 in [Vector3(1.0, 0.0, 0.0), Vector3(0.0, 0.0, 1.0)]:
 		var ring := MeshInstance3D.new()
 		var torus := TorusMesh.new()
@@ -4741,30 +4763,17 @@ func _turn_rotor(plane: String) -> void:
 	if archive_key_taken:
 		_show_notice("ROTOR GAUNTLET: the cradle is empty.")
 		return
-	if rotor_spring_timer > 0.0:
-		return
 	rotor_offset = Rotor.quarter(rotor_offset, plane)
 	rotor_turns += 1
 	_sync_rotor_key()
 	if audio != null:
 		audio.play("prism_ping", -6.0)
-	if _rotor_key_free():
-		_show_notice("ROTOR GAUNTLET: a quarter turn in %s. The key rings free, somewhere in the hall." % plane)
-	elif rotor_turns >= 2:
-		rotor_spring_timer = 1.5
-		_show_notice("ROTOR GAUNTLET: a quarter turn in %s. The key grinds in stone; the cradle binds and springs back." % plane)
-	else:
-		_show_notice("ROTOR GAUNTLET: a quarter turn in %s. The key grinds in stone." % plane)
+	_show_notice("ROTOR GAUNTLET: a quarter turn in %s. The plate on the cradle says which way it carries." % plane)
 
 
 func _update_rotor(delta: float) -> void:
 	if rotor_key_visual == null:
 		return
-	if rotor_spring_timer > 0.0:
-		rotor_spring_timer -= delta
-		if rotor_spring_timer <= 0.0:
-			rotor_offset = ROTOR_START_OFFSET
-			rotor_turns = 0
 	_sync_rotor_key()
 	if archive_key_taken:
 		return
@@ -7419,7 +7428,6 @@ func _reset_demo() -> void:
 	archive_key_taken = false
 	rotor_offset = ROTOR_START_OFFSET
 	rotor_turns = 0
-	rotor_spring_timer = 0.0
 	relics_collected = 0
 	seals_collected = 0
 	heart_stolen = false
