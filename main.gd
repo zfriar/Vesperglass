@@ -1937,6 +1937,12 @@ func _build_parallax_annex() -> void:
 	_disable_decorative_shadows(annex)
 
 
+const SPAN_TWO_W := Vector2(2.0, 7.4)
+const SPAN_TWO_SHEAR := 1.2
+const SPAN_TWO_DRIFT := 1.0
+const SPAN_TWO_PERIOD := 10.0
+
+
 func _build_orrery_wing() -> void:
 	# An optional wing past the Parallax Annex. Its three crossings teach what
 	# a slice really is: a tide that drifts in w, and planks slanted into w
@@ -1965,10 +1971,14 @@ func _build_orrery_wing() -> void:
 	_add_block("Orrery island two", Vector3(x, 1.85, 45.4), Vector3(4.2, 0.5, 3.4),
 		4.6, 8.0, Color("#59666b"), saltstone_texture)
 
-	# Crossing 3: tilted the other way. Descend and it comes to meet you.
+	# Crossing 3 (LD-10, the wing's end): tilted the other way, and on the
+	# tide. Descend and it comes to meet you, but its foot (where it reaches
+	# the chamber) drifts with the tide, and it is never at the bottom of w:
+	# descend all the way, as span one taught, and she drops through it. She
+	# boards at low tide and descends with it. Shear and drift at once.
 	var plank_two := _add_block("Slanted span two", Vector3(x, 1.9, 55.1),
-		Vector3(3.0, 0.4, 3.6), 1.4, 7.4, VAULT_COLOR, vault_texture)
-	plank_two.make_dynamic(Vector3(0.0, 0.0, -1.0))
+		Vector3(3.0, 0.4, 3.6), SPAN_TWO_W.x, SPAN_TWO_W.y, VAULT_COLOR, vault_texture)
+	plank_two.make_dynamic(Vector3(0.0, 0.0, -SPAN_TWO_SHEAR), SPAN_TWO_DRIFT, SPAN_TWO_PERIOD, 0.0)
 	dynamic_blocks.append(plank_two)
 	_add_block("Orrery chamber floor", Vector3(x, 1.85, 64.5), Vector3(13.0, 0.5, 15.0),
 		0.0, 8.0, FLAG_COLOR, flagstone_texture)
@@ -1998,7 +2008,7 @@ func _build_orrery_wing() -> void:
 
 	_add_wing_inscription(wing, "THE TIDE KEEPS NO STILL SLICE.\nSTAND WHERE IT WILL BE.", Vector3(x, 1.2, 19.1))
 	_add_wing_inscription(wing, "A PLANK LAID ACROSS THE SEAM LEANS INTO w.\nSHIFT, AND THE BRIDGE SLIDES.", Vector3(x, 3.2, 28.2))
-	_add_wing_inscription(wing, "TILTED THE OTHER WAY,\nIT MEETS YOU WHEN YOU DESCEND.", Vector3(x, 3.2, 44.0))
+	_add_wing_inscription(wing, "TILTED THE OTHER WAY, AND ON THE TIDE.\nIT MEETS YOU AS YOU DESCEND. IT DOES NOT WAIT.", Vector3(x, 3.2, 44.0))
 
 	# The chamber: a gothic nave of rib arches around the orrery
 	for arch_z in [58.0, 64.5, 71.0]:

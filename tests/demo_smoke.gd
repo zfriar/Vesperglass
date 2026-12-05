@@ -828,6 +828,7 @@ func _test_hub_lens_and_gallery() -> void:
 	_check(hub.warden != null and not hub.warden.active,
 		"PRO-5 the Lamplighter should sleep until the first seal is taken.")
 	_check_bell_corbel(hub)
+	_check_span_two(hub)
 	hub.seals_collected = 1
 	for i in 3:
 		await physics_frame
@@ -1868,3 +1869,56 @@ func _check_bell_corbel(demo: Node3D) -> void:
 		"LD-10: from a section that exists with the corbel, a jump reaches %.2f, the corbel is at %.2f" % [best, corbel_top])
 	_check(throat_top.call(demo.DOME_W_CENTER) + jump > corbel_top + 0.5,
 		"LD-10: from the full section the corbel should be in reach")
+
+
+## LD-10 (the Orrery Wing): span two rides shear and a tide. Over one tide:
+## descending to the bottom of w never holds; there is a low tide when its back
+## end meets island two within the meter; its foot always reaches the chamber;
+## and the tide alone cannot carry her across (she must shift).
+func _check_span_two(demo: Node3D) -> void:
+	var span = _find_block(demo, "Slanted span two")
+	_check(span != null, "LD-10: span two should exist")
+	if span == null:
+		return
+	var island_end: float = _find_block(demo, "Orrery island two").spatial_bounds.end.z
+	var chamber_start: float = _find_block(demo, "Orrery chamber floor").spatial_bounds.position.z
+	var base_z: float = span._base_bounds.position.z
+	var length: float = span._base_bounds.size.z
+	var shear: float = -span.shear.z
+	var half: float = demo.PLAYER_W_HALF_WIDTH
+	var bottom_holds := false
+	var can_board := false
+	var foot_short := false
+	var t := 0.0
+	while t < span.drift_period:
+		var band: Vector2 = span.w_range_at(t)
+		bottom_holds = bottom_holds or demo.W_MIN + half > band.x
+		# Back end against the island, at a w she can reach and stand in.
+		var w_back := minf(band.y - 0.05, demo.W_MAX)
+		var back_near: float = base_z - shear * (w_back - band.x)
+		can_board = can_board or back_near <= island_end
+		# At the foot (w = band.x) the far end meets the chamber.
+		foot_short = foot_short or base_z + length < chamber_start - 0.3
+		t += 0.05
+	_check(not bottom_holds, "LD-10: at the bottom of w span two should never hold Alis")
+	_check(can_board, "LD-10: at some tide span two's back end should meet island two within the meter")
+	_check(not foot_short, "LD-10: at its foot span two should reach the chamber")
+	# The tide keeps no still slice: no one w both holds her on the span and
+	# reaches the chamber at every tide, so she reads the foot each time.
+	var still_slice := -1.0
+	var w: float = demo.W_MIN
+	while w <= demo.W_MAX and still_slice < 0.0:
+		var always := true
+		var tt := 0.0
+		while tt < span.drift_period and always:
+			var b: Vector2 = span.w_range_at(tt)
+			var holds: bool = w + half > b.x and w - half < b.y
+			var far_end: float = base_z + length - shear * (clampf(w, b.x, b.y) - b.x)
+			always = holds and far_end >= chamber_start - 0.3
+			tt += 0.05
+		if always:
+			still_slice = w
+		w += 0.01
+	_check(still_slice < 0.0, "LD-10: w %.2f takes span two to the chamber at every tide; the tide should keep no still slice" % still_slice)
+	_check(shear * 2.0 * span.drift_amplitude < chamber_start - island_end - 0.5,
+		"LD-10: the tide alone should not carry Alis across (it moves the span %.1f m)" % (shear * 2.0 * span.drift_amplitude))

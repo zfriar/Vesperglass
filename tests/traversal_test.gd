@@ -44,6 +44,7 @@ func _run() -> void:
 	await _test_warden_sees_only_its_slice()
 	await _test_treasury_wrong_answers()
 	await _test_bell_corbel_wrong()
+	await _test_span_two_wrong()
 	await _test_sluice_cistern()
 	await _test_sluice_cistern_wrong_tide()
 	await _test_sluice_wheel()
@@ -361,20 +362,23 @@ func _orrery_wing_route(prefix := "") -> bool:
 	frame_probe = Callable()
 	await _frames(5)
 	_check(loudest[0] > -30.0, "AUD-4 grind should be loud while riding span one (peak %.1f dB)" % loudest[0])
-	_check(not demo.audio._grind.playing, "AUD-4 grind should stop when the span stops")
+	# Span two grinds faintly on its own tide (LD-10), so the grind falls away
+	# rather than stopping.
+	_check(not demo.audio._grind.playing or demo.audio._grind.volume_db < loudest[0] - 10.0,
+		"AUD-4 grind should fall away when the span stops (%.1f dB after a %.1f dB peak)" % [demo.audio._grind.volume_db, loudest[0]])
 	demo.audio.enabled = false
 	_check(_position().z > z_before + 6.0 and _stand_check(2.1, "TRV-5 riding span one"),
 		"TRV-5 span one should carry Alis about 6.8 m (moved %.2f)" % (_position().z - z_before))
 	if not await _walk_to(Vector3(4.7, 2.1, 45.4), "onto island two"): return false
 	_stand_check(2.1, "island two")
 
-	# Crossing 3: span two leans the other way; meet it high, ride it down.
-	if not await _shift_to(7.4, "span two rests against island two"): return false
-	if not await _walk_to(Vector3(4.7, 2.1, 48.9), "onto slanted span two"): return false
+	# Crossing 3 (LD-10): span two leans the other way and rides a tide.
+	# Board at low tide, then descend with its foot, not to the bottom of w.
+	if not await _board_span_two(): return false
 	z_before = _position().z
-	if not await _shift_to(1.45, "ride span two down in w"): return false
-	_check(_position().z > z_before + 5.5 and _stand_check(2.1, "TRV-5 riding span two"),
-		"TRV-5 span two should carry Alis about 6 m (moved %.2f)" % (_position().z - z_before))
+	if not await _ride_span_two_down(): return false
+	_check(_position().z > z_before + 4.5 and _stand_check(2.1, "TRV-5 riding span two"),
+		"TRV-5 span two should carry Alis toward the chamber (moved %.2f)" % (_position().z - z_before))
 	if not await _walk_to(Vector3(4.7, 2.1, 59.0), "into the orrery chamber"): return false
 	_log_time(prefix + "Parallax Annex -> Orrery chamber", wing_start)
 
@@ -2262,3 +2266,93 @@ func _test_bell_corbel_wrong() -> void:
 	_check(await _bell_corbel_jump(4.8) and demo.seals_collected == 1,
 		"LD-10: lifted by the Throat and shifting in the air, Alis should reach the corbel and its seal (at %s, seals %d)"
 			% [_position(), demo.seals_collected])
+
+
+# --- The Orrery Wing's end: span two on the tide (spec: LD-10) -----------------
+
+## The w where span two's back end lies against island two: near the top of
+## its drifting band, within reach of the meter.
+func _span_two_boarding_w(span: SliceBlock) -> float:
+	return span.w_min + 5.3
+
+
+## Wait for low tide (the boarding slice within the meter), shift to it while
+## following the tide, and step onto the span's back end.
+func _board_span_two() -> bool:
+	var span := _block("Slanted span two")
+	if not await _wait_for(func(): return _span_two_boarding_w(span) < 7.5 and span.w_min < demo.current_w + 0.6, 12.0,
+		"orrery: span two's low tide"): return false
+	bot_step = "orrery: onto span two at its back end"
+	var settled := false
+	for i in int(4.0 / STEP):
+		var target := minf(_span_two_boarding_w(span), 7.6)
+		_key(KEY_E, target - demo.current_w > 0.04)
+		_key(KEY_Q, target - demo.current_w < -0.04)
+		# Into the slice first; only then step out, following the tide.
+		settled = settled or absf(target - demo.current_w) < 0.06
+		# Well onto it: the tide carries the span (and her) back and forth.
+		var on_span: bool = _position().z > 48.0 and demo.player.is_on_floor()
+		_key(KEY_W, settled and not on_span)
+		_face(Vector3(4.7, 2.1, 52.0))
+		await _frames(1)
+		if on_span and absf(target - demo.current_w) < 0.08:
+			break
+	_release_all()
+	await _frames(2)
+	return _check(demo._player_stands_on(span, demo._player_bounds()) and _position().y > 2.0,
+		"LD-10: Alis should board span two at its back end (at %s, w %.2f, span w %.2f..%.2f)"
+			% [_position(), demo.current_w, span.w_min, span.w_max])
+
+
+## Descend with the span's foot (just above the bottom of its band, which
+## drifts), until its far end meets the chamber floor.
+func _ride_span_two_down() -> bool:
+	var span := _block("Slanted span two")
+	bot_step = "orrery: descending with span two's foot"
+	for i in int(6.0 / STEP):
+		var target := span.w_min + 0.12
+		_key(KEY_E, target - demo.current_w > 0.04)
+		_key(KEY_Q, target - demo.current_w < -0.04)
+		await _frames(1)
+		if span.spatial_bounds.end.z > 56.7 and absf(target - demo.current_w) < 0.1:
+			break
+		if _position().y < 1.5:
+			break
+	_release_all()
+	return _check(span.spatial_bounds.end.z > 56.7 and _position().y > 2.0,
+		"LD-10: descending with its foot, span two should reach the chamber (far end %.2f, at %s, w %.2f)"
+			% [span.spatial_bounds.end.z, _position(), demo.current_w])
+
+
+## The wrong answer that looks right: descend all the way, as span one and the
+## island's inscription taught. The foot is never that low: she drops through
+## into the tide, and the wing returns her to island two (LD-6).
+func _test_span_two_wrong() -> void:
+	await _load_prologue()
+	demo.wing_checkpoint_set = true
+	demo.wing_checkpoint_position = Vector3(4.7, 2.14, 45.4)
+	demo.wing_checkpoint_w = 6.4
+	demo.wing_last_zone = 2
+	demo.current_w = 6.4
+	demo.player.global_position = demo.wing_checkpoint_position
+	demo._sync_slice_objects()
+	await _frames(10)
+	if not await _board_span_two(): return
+	var fell := [false]
+	frame_probe = func(): fell[0] = fell[0] or _position().y < 1.0
+	bot_step = "orrery: descending all the way"
+	_key(KEY_Q, true)
+	await _frames(int(2.5 / STEP))
+	_key(KEY_Q, false)
+	for i in int(5.0 / STEP):
+		await _frames(1)
+		if fell[0] and demo.player.is_on_floor() and _position().y > 2.0:
+			break
+	frame_probe = Callable()
+	await _frames(10)
+	_check(fell[0] and _flat_distance(Vector3(4.7, 0.0, 45.4)) < 0.4 and _position().y > 2.0,
+		"LD-10: descending all the way should drop Alis through span two, and the wing return her to island two (fell %s, at %s)"
+			% [fell[0], _position()])
+	# And the right answer from there.
+	if not await _board_span_two(): return
+	_check(await _ride_span_two_down(), "LD-10: after the fall the right answer still works")
