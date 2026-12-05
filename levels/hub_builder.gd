@@ -150,6 +150,9 @@ func _build_floor(name: String, room: Dictionary) -> void:
 	var r := _rect(room)
 	var y := _floor_y(room) - FLOOR_THICKNESS * 0.5
 	var hole: float = room.get("oculus", 0.0)
+	if room.has("treasury"):
+		_build_treasury(name, room)
+		return
 	if hole <= 0.0:
 		var outdoor: bool = room.get("walls", 5.0) <= 0.0
 		# Flagstones, except a story room's inlaid feature floor (ATM-11).
@@ -176,6 +179,79 @@ func _build_floor(name: String, room: Dictionary) -> void:
 	for side: float in [-1.0, 1.0]:
 		main._add_visual_box(ring, Vector3(c.x, _floor_y(room) + 0.9, c.y + side * h), Vector3(hole, 0.08, 0.08), brass)
 		main._add_visual_box(ring, Vector3(c.x + side * h, _floor_y(room) + 0.9, c.y), Vector3(0.08, 0.08, hole), brass)
+
+
+## LD-10: the treasury. A landing inside the door; beyond it the floor is real
+## only in the Heart's slices, and a crimson curtain, whose band drifts with the
+## tide, spans the room in those slices. Walk in at the Heart's slice and the
+## curtain stops her; walk in below it and there is no floor. The way in is to
+## jump below the curtain's band and shift up in the air once past it. The
+## curtain's band always reaches above the floor's lowest slice, so no single
+## slice lets her walk through.
+const CURTAIN_THICKNESS := 0.3
+const UNDERTIDE_DEPTH := 2.4
+
+
+func _build_treasury(name: String, room: Dictionary) -> void:
+	var r := _rect(room)
+	var c := r.get_center()
+	var spec: Dictionary = room["treasury"]
+	var top := _floor_y(room)
+	var y := top - FLOOR_THICKNESS * 0.5
+	var edge: float = r.position.x + spec["landing"]
+	_solid("%s landing" % name, Vector3((r.position.x + edge) * 0.5, y, c.y),
+		Vector3(edge - r.position.x, FLOOR_THICKNESS, r.size.y), main.FLOOR_COLOR, main.mosaic_texture)
+	var floor_w: Vector2 = spec["floor_w"]
+	main._add_block("%s floor" % name, Vector3((edge + r.end.x) * 0.5, y, c.y),
+		Vector3(r.end.x - edge, FLOOR_THICKNESS, r.size.y), floor_w.x, floor_w.y,
+		main.FLOOR_COLOR, main.mosaic_texture)
+	var curtain_w: Vector2 = spec["curtain_w"]
+	var low := top - UNDERTIDE_DEPTH - 0.6
+	var high: float = top + room["walls"]
+	var curtain: SliceBlock = main._add_block("Treasury curtain",
+		Vector3(edge + CURTAIN_THICKNESS * 0.5, (low + high) * 0.5, c.y),
+		Vector3(CURTAIN_THICKNESS, high - low, r.size.y), curtain_w.x, curtain_w.y,
+		main.VAULT_COLOR, null)
+	curtain.make_dynamic(Vector3.ZERO, spec["drift"], spec["period"], 0.0)
+	main.dynamic_blocks.append(curtain)
+	_seam_look(curtain, Color("#c0405a", 0.1))
+	_string_curtain(curtain, top - (low + high) * 0.5, high - (low + high) * 0.5 - 0.4, r.size.y)
+	main.hub_treasury_pit = Rect2(edge, r.position.y, r.end.x - edge, r.size.y)
+	# The undertide: black water below the floor, seen only when the floor is not.
+	# Rough and unlit by the sky, so it reads as a drop, not as a floor.
+	var water := StandardMaterial3D.new()
+	water.albedo_color = Color("#03090c")
+	water.roughness = 0.6
+	water.metallic_specular = 0.1
+	var node := _room_node("Treasury undertide")
+	var pit := Rect2(edge, r.position.y, r.end.x - edge, r.size.y)
+	main._add_visual_box(node, Vector3(pit.get_center().x, top - UNDERTIDE_DEPTH, c.y),
+		Vector3(pit.size.x, 0.05, pit.size.y), water)
+	# Its stone shaft: four walls from the floor down to the water.
+	var stone: Material = main._make_material(main.KEEP_STONE_COLOR.darkened(0.45), 1.0, true, main.saltstone_texture)
+	var mid := top - UNDERTIDE_DEPTH * 0.5
+	for x: float in [pit.position.x, pit.end.x]:
+		main._add_visual_box(node, Vector3(x, mid, c.y), Vector3(0.1, UNDERTIDE_DEPTH, pit.size.y), stone)
+	for z: float in [pit.position.y, pit.end.y]:
+		main._add_visual_box(node, Vector3(pit.get_center().x, mid, z), Vector3(pit.size.x, UNDERTIDE_DEPTH, 0.1), stone)
+
+
+## The curtain reads as a thing, not a tint: a faint sheet strung with glowing
+## crimson threads between brass rails. Hung on the block's solid body, so it
+## comes and goes with the curtain's slice.
+func _string_curtain(curtain: SliceBlock, floor_y: float, top_y: float, width: float) -> void:
+	var body: Node3D = curtain._body
+	var thread := StandardMaterial3D.new()
+	thread.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	thread.albedo_color = Color("#8e2a40")
+	var brass: Material = main._make_material(main.KEEP_BRASS_COLOR, 1.0, true, main.brass_texture)
+	var tall := top_y - floor_y
+	var z := -width * 0.5 + 0.25
+	while z < width * 0.5:
+		main._add_visual_box(body, Vector3(0.0, floor_y + tall * 0.5, z), Vector3(0.02, tall, 0.018), thread)
+		z += 0.45
+	for y: float in [floor_y + 0.05, top_y]:
+		main._add_visual_box(body, Vector3(0.0, y, 0.0), Vector3(0.12, 0.1, width), brass)
 
 
 func _build_mezzanine(name: String, room: Dictionary) -> void:
@@ -844,6 +920,8 @@ func _build_foundations() -> void:
 			continue
 		var r := _rect(room).grow(0.35)
 		var top := _floor_y(room) - FLOOR_THICKNESS
+		if room.has("treasury"):
+			top = _floor_y(room) - UNDERTIDE_DEPTH - 0.05  # the undertide's shaft stays open
 		var bottom := -9.0
 		if top - bottom < 0.5:
 			continue
@@ -854,7 +932,7 @@ func _build_foundations() -> void:
 			Vector3(r.size.x + 1.6, 4.0, r.size.y + 1.6), rock)
 
 
-## The first thing Sera sees from the roof: the Fourfold Rose in the loft's west
+## The first thing Alis sees from the roof: the Fourfold Rose in the loft's west
 ## face, lit from within, between two crimson seam banners.
 func _dress_loft_west_face(loft: Dictionary) -> void:
 	var r := _rect(loft)
@@ -968,11 +1046,11 @@ func _multimesh(label: String, mesh: Mesh, material: Material, xforms: Array,
 	main.add_child(node)
 
 
-# --- the roof: where Sera arrives ----------------------------------------------
+# --- the roof: where Alis arrives ----------------------------------------------
 
 ## The clerestory roof walk. Its north side is the gallery's clerestory: jewel
 ## lancets lit from below. One pane is tidal glass that exists only in the slice
-## Sera arrives in; shifting out of it is how she gets into the Keep.
+## Alis arrives in; shifting out of it is how she gets into the Keep.
 const HATCH_CENTRE := Vector3(3.7, 10.35, -5.78)
 const HATCH_W := Vector2(0.0, 1.3)
 
@@ -1024,7 +1102,7 @@ func _dress_roof(room: Dictionary) -> void:
 		main._add_visual_box(dress, Vector3(end_x, y + 0.5, r.get_center().y), Vector3(0.5, 1.0, r.size.y), stone)
 		_wall_collider("Roof end parapet", Vector3(end_x, y + 1.5, r.get_center().y), Vector3(0.5, 3.0, r.size.y))
 		_pinnacle(dress, Vector3(end_x, y + 1.0, parapet_z), 0.7, 3.0, stone)
-	# A brass lantern hook where Sera's line came down.
+	# A brass lantern hook where Alis's line came down.
 	main._add_visual_box(dress, Vector3(r.position.x + 0.5, y + 0.05, r.get_center().y), Vector3(0.5, 0.1, 0.5), brass)
 	var lantern := OmniLight3D.new()
 	lantern.name = "Roof lantern"
@@ -1037,7 +1115,7 @@ func _dress_roof(room: Dictionary) -> void:
 	_dress_entrance(dress, r, y, parapet_z, merlons)
 
 
-# --- the entrance (STO-4): how Sera got here, and why not by a door ---------------
+# --- the entrance (STO-4): how Alis got here, and why not by a door ---------------
 
 ## Only the skiff carries this group: its halo is a billboard, which merging into
 ## the roof dressing would break. Everything else merges with the roof.
@@ -1045,11 +1123,11 @@ const ENTRANCE_GROUP := &"entrance_story"
 const MERLON_WIDTH := 0.55
 # The crenel the client's line goes over (a gap between merlons, checked by test).
 const LINE_CRENEL := Vector3(2.0, 10.0, -9.45)
-# Straight out to sea from the start, through the crenel in front of her: Sera's
+# Straight out to sea from the start, through the crenel in front of her: Alis's
 # eye is 0.6 m above the sill, so the parapet hides the sea for the first ~43 m.
 const SKIFF_AT := Vector3(3.5, -13.45, -98.0)
 const SKIFF_LAMP_HEIGHT := 2.6
-# The roof stair's door, at the walk's west end beside where Sera starts (the
+# The roof stair's door, at the walk's west end beside where Alis starts (the
 # east end would hide the Bell and the Rose from the roof).
 const STAIR_DOOR_AT := Vector3(0.2, 9.0, -8.6)
 

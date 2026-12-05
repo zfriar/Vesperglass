@@ -11,7 +11,7 @@ Lessons live in `prototype/cpp-console/tests/lessons/` and run with
 
 | Idea | In one sentence | Lesson | In the game |
 | --- | --- | --- | --- |
-| A fourth coordinate | A point in 4D is `(x, y, z, w)`; Sera lives at one `w` at a time. | 01 vectors | `current_w` and the Seamfinder gauge |
+| A fourth coordinate | A point in 4D is `(x, y, z, w)`; Alis lives at one `w` at a time. | 01 vectors | `current_w` and the Seamfinder gauge |
 | Slices | You see the 3D cross-section of the world at your `w`; a block is solid only if your `w` is inside its band. | 03 slices | `SliceBlock.w_intersects`; the roof's tide-glass hatch |
 | Rotation in planes | 4D has six rotation planes, and rotations in different planes do not commute. | 02 rotation, 07 properties | The Orrery's tesseract |
 | Hyperspheres | A slice of a 4-ball is a 3-ball whose radius is `sqrt(R² - (w - w₀)²)`: shift and the dome grows or shrinks. | 04 hypersphere | The Bell's Throat in the loft |
@@ -21,10 +21,10 @@ Lessons live in `prototype/cpp-console/tests/lessons/` and run with
 
 | Idea | In one sentence | Lesson | In the game |
 | --- | --- | --- | --- |
-| Belief | The warden cannot see `w`, so it keeps a probability distribution over where Sera might be, as weighted particles. | 09 belief | `agents/belief.gd` |
+| Belief | The warden cannot see `w`, so it keeps a probability distribution over where Alis might be, as weighted particles. | 09 belief | `agents/belief.gd` |
 | Bayes' rule | Every observation multiplies each guess's weight by how well it explains what happened, then weights are renormalized. Not seeing and not hearing count too. | 09 belief | Sight, the lit empty cone, the hum, silence |
 | Resampling | When a few guesses carry all the weight, copy them and drop the rest. | 09 belief | `ParticleBelief.resample` |
-| Markov decision process | Rooms are states, moves are actions, and arriving where Sera probably is pays reward. | 08 value iteration | `agents/patrol_planner.gd` |
+| Markov decision process | Rooms are states, moves are actions, and arriving where Alis probably is pays reward. | 08 value iteration | `agents/patrol_planner.gd` |
 | Value iteration | Back up `V(s) = max_a r(a) + γ V(a)` until it stops changing. With `γ < 1` the backup is a contraction, so it always converges. | 08 value iteration | The warden picks its next room every second |
 
 ## Proof, not promises

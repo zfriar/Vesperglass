@@ -4,7 +4,7 @@ class_name PrologueHub
 ##
 ## Rooms: centre and size in metres (x, z footprint; y is the floor height),
 ## the fiction, the 4D idea taught there, and which landmarks are visible from it.
-## Links: how Sera moves between rooms. `gate` names what must be true first;
+## Links: how Alis moves between rooms. `gate` names what must be true first;
 ## `one_way` links only go from -> to (drops). A door opened from the far side is a
 ## two-way link whose gate is what opens it.
 ##
@@ -14,13 +14,14 @@ class_name PrologueHub
 ## "existing" for rooms whose geometry still comes from main.gd builders, and
 ## `content` "existing" for rooms whose floor and fittings come from main.gd but
 ## whose walls the hub builds. `plinth_brass` adds a brass band along the
-## relief's plinth (ATM-13).
+## relief's plinth (ATM-13). `treasury` replaces the floor with the vault's
+## curtain puzzle (LD-10).
 
 const LANDMARKS := ["bell", "orrery_dome", "sea_gate"]
 
 const ROOMS := {
 	"roof": {"centre": Vector3(3.5, 9.0, -7.7), "size": Vector2(7.0, 4.0), "walls": 0.0,
-		"fiction": "the clerestory roof, where Sera lowers in", "idea": "",
+		"fiction": "the clerestory roof, where Alis lowers in", "idea": "",
 		"sees": ["bell", "orrery_dome", "sea_gate"]},
 	"ledge": {"centre": Vector3(2.0, 3.5, -4.6), "size": Vector2(7.0, 1.8), "mezzanine": true,
 		# Down the gallery's west wall, clear of the calibration stairs and partition.
@@ -48,6 +49,10 @@ const ROOMS := {
 		"fiction": "the bell loft and the Bell's Throat", "idea": "hypersphere",
 		"sees": ["bell", "sea_gate"]},
 	"vault": {"centre": Vector3(34.0, 0.0, 0.0), "size": Vector2(8.0, 11.0), "walls": 6.0, "floor": "mosaic",
+		# LD-10: a landing inside the door, then floor only in the Heart's slices
+		# behind a curtain whose band drifts (HubBuilder._build_treasury).
+		"treasury": {"landing": 1.6, "floor_w": Vector2(3.9, 8.0), "curtain_w": Vector2(3.0, 6.0),
+			"drift": 0.8, "period": 9.0},
 		"fiction": "the treasury of the Folded Heart", "idea": "slice + drift",
 		"sees": ["bell"]},
 	"service": {"centre": Vector3(34.0, -1.2, -12.0), "size": Vector2(3.0, 13.0), "walls": 3.2,
@@ -79,7 +84,7 @@ const LINKS := [
 	{"from": "tide_engine", "to": "sea_gate", "kind": "door", "gate": "heart"},
 ]
 
-# What each room grants when Sera reaches it (in order of the critical path).
+# What each room grants when Alis reaches it (in order of the critical path).
 const GRANTS := {
 	"gallery": ["calibrated", "seal_gallery"],
 	"loft": ["seal_bell"],

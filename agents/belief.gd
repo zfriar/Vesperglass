@@ -1,11 +1,11 @@
 class_name ParticleBelief
 extends RefCounted
-## A warden's belief about where Sera is: a particle filter over (x, z, w).
+## A warden's belief about where Alis is: a particle filter over (x, z, w).
 ## Wardens cannot see w; they infer it. (specs/010-sellable-prologue.md, PRO-5;
 ## the same algorithm is taught in prototype/cpp-console lesson 09.)
 ##
 ## Each particle is one guess (x, z, w) with a weight. The filter loops:
-##   predict  - every guess drifts, because Sera may have moved or shifted;
+##   predict  - every guess drifts, because Alis may have moved or shifted;
 ##   observe  - guesses are reweighted by how well they explain what the warden
 ##              saw, did not see, heard, or did not hear;
 ##   resample - when a few guesses hold almost all the weight, they are copied
@@ -41,7 +41,7 @@ func _init(room_rects: Array, names: Array, particles: int, seed_value: int) -> 
 	reset_uniform()
 
 
-## No idea where Sera is: guesses spread over every room (by area) and every w.
+## No idea where Alis is: guesses spread over every room (by area) and every w.
 func reset_uniform() -> void:
 	var total_area := 0.0
 	for rect in rooms:
@@ -80,7 +80,7 @@ func predict(dt: float, move_sigma: float = 2.5, w_sigma: float = 0.9) -> void:
 		pw[i] = clampf(pw[i] + rng.randfn(0.0, w_step), W_MIN, W_MAX)
 
 
-## Sight: the warden saw Sera at (position, w).
+## Sight: the warden saw Alis at (position, w).
 func observe_seen(position: Vector2, w: float, sigma_position: float = 0.6, sigma_w: float = 0.3) -> void:
 	for i in count:
 		var d2 := Vector2(px[i], pz[i]).distance_squared_to(position)
@@ -103,7 +103,7 @@ func observe_unseen_cone(origin: Vector2, facing: Vector2, half_angle: float, re
 
 
 ## Hearing: the Seamfinder's hum carries its pitch (w) and its loudness (distance).
-## Heard: reweight by the noisy distance and w. Not heard: Sera is not within `radius`.
+## Heard: reweight by the noisy distance and w. Not heard: Alis is not within `radius`.
 func observe_hum(origin: Vector2, heard: bool, distance_heard: float, w_heard: float,
 		radius: float, sigma_distance: float = 1.5, sigma_w: float = 0.7) -> void:
 	for i in count:
@@ -118,7 +118,7 @@ func observe_hum(origin: Vector2, heard: bool, distance_heard: float, w_heard: f
 
 
 ## Weights back to a distribution. Returns false (and starts over) if every
-## guess was ruled out: the warden has lost Sera entirely.
+## guess was ruled out: the warden has lost Alis entirely.
 func normalize() -> bool:
 	var total := 0.0
 	for i in count:

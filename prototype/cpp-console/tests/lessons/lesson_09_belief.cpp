@@ -1,10 +1,10 @@
 // LESSON 09: belief, or how a warden that cannot see w still finds you
 //
-// Concept: the warden cannot observe Sera's state (x, z, w) directly. It keeps
+// Concept: the warden cannot observe Alis's state (x, z, w) directly. It keeps
 // a belief: a probability distribution over states, represented by particles
 // (weighted guesses). Bayes' rule, one observation at a time:
 //     posterior(s) is proportional to likelihood(observation | s) * prior(s)
-// predict() spreads the guesses (Sera may have moved or shifted); each
+// predict() spreads the guesses (Alis may have moved or shifted); each
 // observation multiplies weights by its likelihood; normalize() divides by the
 // total, so the weights stay a distribution. Not seeing or not hearing her is
 // an observation too. Resampling copies heavy guesses and drops light ones, so
@@ -48,7 +48,7 @@ TEST_CASE("Knowing nothing: the guesses split by area", "[lesson-09]") {
     CHECK(totalWeight(belief) == Catch::Approx(1.0));
 }
 
-TEST_CASE("A sighting pulls the belief onto Sera", "[lesson-09]") {
+TEST_CASE("A sighting pulls the belief onto Alis", "[lesson-09]") {
     Belief belief(kTwoRooms, 1000, 2);
     for (int i = 0; i < 4; ++i) {
         belief.observeSeen(15, 5, 6.0);

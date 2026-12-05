@@ -2,7 +2,7 @@
 
 **Ask (maintainer, 2026-12-03):** after the relief PR, run story and level-design
 passes "to make sure it is really immersive and fun". Work out the entrance (why
-Sera falls into the Keep), then do lots of tightening, maybe harder puzzles, and
+Alis falls into the Keep), then do lots of tightening, maybe harder puzzles, and
 more interesting levels. The concept is strong, so this is polish, not a
 rethink. Builds on [009](009-level-design.md) (the hub) and [010](010-sellable-prologue.md).
 
@@ -18,14 +18,14 @@ The hub replaced the straight corridor, but the story still follows the corridor
 | `p_seals` | "Two seals. Get to the fold" | The Heart is still in the vault |
 | Heart pickup notice | "Find both resonance seals and wake the extraction fold" | Both seals are already held |
 
-And nothing says why Sera is on a roof at all, how she got there, or why a pane
+And nothing says why Alis is on a roof at all, how she got there, or why a pane
 of glass is the way in rather than a door.
 
 ## The entrance (proposal; maintainer may veto)
 
 Vesperglass Keep was built against thieves who walk in three dimensions: every
 door is barred, every lock is a wall that is continuous in every slice the
-builders could imagine. That is the whole reason the masked client hired Sera,
+builders could imagine. That is the whole reason the masked client hired Alis,
 and the reason she comes in from the top. The client's skiff put her on the sea
 stack; she climbed the Bell tower's outside on the client's line and stands on
 the clerestory roof above the surveyors' gallery. The roof stair's door is
@@ -42,12 +42,44 @@ lines, the barred door and the grapnel line say the rest.
 
 | ID | Requirement | Evidence | Status |
 | --- | --- | --- | --- |
-| STO-1 | The opening says why: starting on the roof, no later than the first shift (a quick player hears it through the fall), the client's radio says that the Keep is barred to anyone in three dimensions, and Sera answers that she is not; no line names a room or obstacle she cannot see from the roof. | `tests/traversal_test.gd` critical path: the opening is the first beat, ahead of the first shift, and says "three dimensions" | verified (fails if the opening waits its 3.5 s: on main, the bot shifted first and heard it after the fall) |
-| STO-2 | Every Prologue radio beat agrees with the hub's gates: beats fire on entering named hub rooms or on gate events, never on corridor coordinates, and none tells the player to do something already done or not yet possible. | traversal critical path: the beats fire in the expected order, each after its precondition (seals before the vault beat, the Heart before the escape beat) | verified on two orders: the bot's (`p_open, p_shift, p_inside, p_wing, p_seals, p_heart, p_way_out, p_tide`; fails if the seals beat fires at one seal) and the Heart before the Orrery (`_test_story_follows_any_order`: Sera says the wing is the key, `p_way_shut`, and only solving the Orrery gives `p_way_out`; fails if the Heart always sends her to the sea gate) |
-| STO-3 | Notices agree with the hub's order: what shows when the Heart is taken (its ward's notice) sends Sera to the sea gate only once the Orrery has woken the tide engine, and says the tide engine is still warded otherwise. | traversal critical path: the notice on screen after the Heart, and no corridor-era notice in the field log; `_test_story_follows_any_order`: what the opened ward shows with the Orrery unsolved | verified (fails if the ward shows its old notice, and if the old "Find both resonance seals" notice returns) |
-| STO-4 | The entrance is shown: from the roof start, Sera can see how she got there (the client's line over the parapet and the skiff's light on the tide) and why not a door (the roof stair's door, visibly barred). | captures `hub_roof_door` and `hub_roof_climb` (both new), `hub_roof_arrival` and `hub_roof_east`: `shots/contact_19_entrance_shown.jpg`. `_test_entrance_shown` reads what the builder publishes (`main.hub_entrance`): the line crosses the parapet above the sill and in a crenel, and reaches the tide; the lantern is more than 20 m offshore; the sightline from Sera's eye at the spawn to the lantern clears the parapet through a crenel; at least four bars span the door; a ray finds the door shut | verified (fails if the line goes through a merlon or the sill, if it stops short of the tide, if the skiff sits where the first build put it (hidden by the parapet from the spawn), and if the bars go. The skiff is about 89 m out, through the crenel in front of the spawn, because the parapet hides the sea for the first ~43 m from Sera's eye. The turret is at the walk's west end, so the east view keeps the Bell and the Rose. The lantern is emissive, not a light, so the sea mesh gets no extra pass. Everything but the skiff merges into the roof's draws) |
-| LD-9 | Tightening: on the bot's critical path, no stretch longer than 12 s passes without a decision (a shift, a jump, a pickup, a choice of exit) or a story beat. | traversal bot log: gaps between decision events | proposed |
-| LD-10 | Harder puzzles: each spoke ends in one puzzle that combines two learned ideas and has a wrong answer that looks right; first attempts fail safely (LD-6). | per-puzzle bot proof plus a mutation that takes the obvious wrong route; playtest note | proposed |
+| STO-1 | The opening says why: starting on the roof, no later than the first shift (a quick player hears it through the fall), the client's radio says that the Keep is barred to anyone in three dimensions, and Alis answers that she is not; no line names a room or obstacle she cannot see from the roof. | `tests/traversal_test.gd` critical path: the opening is the first beat, ahead of the first shift, and says "three dimensions" | verified (fails if the opening waits its 3.5 s: on main, the bot shifted first and heard it after the fall) |
+| STO-2 | Every Prologue radio beat agrees with the hub's gates: beats fire on entering named hub rooms or on gate events, never on corridor coordinates, and none tells the player to do something already done or not yet possible. | traversal critical path: the beats fire in the expected order, each after its precondition (seals before the vault beat, the Heart before the escape beat) | verified on two orders: the bot's (`p_open, p_shift, p_inside, p_wing, p_seals, p_heart, p_way_out, p_tide`; fails if the seals beat fires at one seal) and the Heart before the Orrery (`_test_story_follows_any_order`: Alis says the wing is the key, `p_way_shut`, and only solving the Orrery gives `p_way_out`; fails if the Heart always sends her to the sea gate) |
+| STO-3 | Notices agree with the hub's order: what shows when the Heart is taken (its ward's notice) sends Alis to the sea gate only once the Orrery has woken the tide engine, and says the tide engine is still warded otherwise. | traversal critical path: the notice on screen after the Heart, and no corridor-era notice in the field log; `_test_story_follows_any_order`: what the opened ward shows with the Orrery unsolved | verified (fails if the ward shows its old notice, and if the old "Find both resonance seals" notice returns) |
+| STO-4 | The entrance is shown: from the roof start, Alis can see how she got there (the client's line over the parapet and the skiff's light on the tide) and why not a door (the roof stair's door, visibly barred). | captures `hub_roof_door` and `hub_roof_climb` (both new), `hub_roof_arrival` and `hub_roof_east`: `shots/contact_19_entrance_shown.jpg`. `_test_entrance_shown` reads what the builder publishes (`main.hub_entrance`): the line crosses the parapet above the sill and in a crenel, and reaches the tide; the lantern is more than 20 m offshore; the sightline from Alis's eye at the spawn to the lantern clears the parapet through a crenel; at least four bars span the door; a ray finds the door shut | verified (fails if the line goes through a merlon or the sill, if it stops short of the tide, if the skiff sits where the first build put it (hidden by the parapet from the spawn), and if the bars go. The skiff is about 89 m out, through the crenel in front of the spawn, because the parapet hides the sea for the first ~43 m from Alis's eye. The turret is at the walk's west end, so the east view keeps the Bell and the Rose. The lantern is emissive, not a light, so the sea mesh gets no extra pass. Everything but the skiff merges into the roof's draws) |
+| LD-9 | Tightening: on the bot's critical path, no stretch longer than 12 s passes without a decision (a shift starting, a take-off, a drop that lasts, a pickup or record read) or a story beat. | `_test_hub_critical_path` logs every decision by frame (`decision_probe`) and fails on any gap over `LD9_MAX_GAP`; the route log prints the six longest (`LD9_TRACE=1` prints them all) | verified (fails at a 4 s limit: the longest gap is 4.3 s, on the Orrery dais waiting for the tide stone. 49 decisions and beats in 55 s. "A choice of exit" is not logged: the bot never chooses) |
+| LD-10 | Harder puzzles: each spoke ends in one puzzle that combines two learned ideas and has a wrong answer that looks right; first attempts fail safely (LD-6). | per-puzzle bot proof plus a mutation that takes the obvious wrong route; playtest note | partial: **the vault** is done (the treasury curtain, drift + mid-air shift). The bot crosses it on the critical path (`_cross_treasury_curtain`); `_test_treasury_wrong_answers` proves the Heart's slice walked meets the curtain, under its band on foot drops to the undertide and back with the seals kept, and the right answer still works after. Fails if the curtain's band leaves the Heart's slice. Captures `hub_vault`, `hub_treasury_low`: `shots/contact_20_treasury_curtain.jpg`. Still to do: the Orrery Wing, the Bell. No playtest yet |
+| LD-11 | The challenge rises: every chapter after the Prologue is harder than the one before, by more ideas combined per puzzle, more wrong answers that look right, and fewer hints. The game is not easy to beat (maintainer, 2026-12-04). | per-chapter table in this spec: ideas per puzzle, decoys, hints; bot route counts per chapter; playtest times rise chapter to chapter | proposed |
+| LD-12 | Maps are earned: the full chart is not near any spawn. In the Prologue the station may stay easy to find; in later chapters it is hidden (another slice, a side route, behind a puzzle), and until then the map shows only explored space. | a test that each chapter's station is more than 15 m and at least one decision from the spawn (Prologue exempt), and that the map before download holds only explored cells | proposed (today every level puts it at (2, 0, 3.8), by the spawn). The maintainer finds the field chart itself out of place (2026-12-04): a flat navy screen panel, not a surveyor's chart. Redraw it in the world's materials (ink on vellum, brass, jewel glass) when this lands |
+
+## What LD-9 found (2026-12-04)
+
+The bot finishes the hub in **55 s** and never goes more than **4.3 s**
+without a decision: there are no dead stretches to cut. The 8-15 minute
+target (M6) is a human's time, so it can only come from thinking, not
+walking. Every puzzle on the path is solved by its first idea, and the bot
+never backtracks. So the next lever is LD-10, not more tightening: harder
+puzzles that make a player stop, try the wrong answer and see why. The LD-9
+gate stays on so harder puzzles do not bring in long walks.
+
+## The treasury curtain (LD-10, the vault)
+
+A landing inside the door; beyond it the floor is real only in the Heart's
+slices (w 3.9 to 8). A crimson curtain spans the room; its band, 3.0 to 6.0,
+drifts 0.8 either way over 9 s, so it always reaches above the floor's lowest
+slice and no single slice lets Alis walk through.
+
+- *The answer that looks right:* the Heart is plainly behind the curtain, so
+  shift to its slice and walk in. The curtain is solid there at every tide.
+- *The second guess:* shift under the curtain and walk. There is no floor:
+  she drops into the undertide and is put back on the landing, holding
+  everything.
+- *The answer:* jump from below the curtain's band and shift up in the air
+  once past it, so the floor is there when she lands. At the curtain's high
+  tide the shift is a tap; at its low tide it is most of the jump. Reading
+  the drift (the Prism shows the band) makes it easier.
+
+Ideas combined: drift (the Orrery's tide stone) and the mid-air shift
+(calibration's stair B).
 
 ## Order of work
 
@@ -56,8 +88,7 @@ lines, the barred door and the grapnel line say the rest.
    prove the order on the bot's critical path.
 2. **STO-4: the entrance is shown.** The grapnel line, the skiff light and the
    barred roof door, judged by captures.
-3. **LD-9: measure, then tighten.** Log decision events on the bot's route,
-   find the dead stretches, and cut or fill them.
+3. **LD-9: measure, then tighten** (done). No gap over 4.3 s; see above.
 4. **LD-10: harder puzzles,** one spoke at a time, starting with the vault.
 
 ## Grill (self-review before building)

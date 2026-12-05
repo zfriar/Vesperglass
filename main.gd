@@ -103,71 +103,71 @@ const STORY_LINES := {
 	# The Prologue, in the hub's order (spec 012): the roof, the fall into the
 	# gallery, the Orrery Wing (either side of the seals), both seals, the Heart.
 	"p_open": [
-		["CLIENT", "Sera. Every door in the Keep is barred to anyone who walks in three dimensions."],
-		["SERA", "Which is why you hired someone who doesn't."]
+		["CLIENT", "Alis. Every door in the Keep is barred to anyone who walks in three dimensions."],
+		["ALIS", "Which is why you hired someone who doesn't."]
 	],
 	"p_shift": [
-		["SERA", "The pane didn't open. I did the moving. I'm still not used to how that sounds."]
+		["ALIS", "The pane didn't open. I did the moving. I'm still not used to how that sounds."]
 	],
 	"p_inside": [
 		["CLIENT", "The surveyors' gallery. Two resonance seals open the vault; the surveyors kept one."],
-		["SERA", "And not one door opened to let me in."]
+		["ALIS", "And not one door opened to let me in."]
 	],
 	"p_wing": [
 		["CLIENT", "That wing isn't on my plans."],
-		["SERA", "Then your plans are wrong. Somebody built a whole wing and left it off the map."]
+		["ALIS", "Then your plans are wrong. Somebody built a whole wing and left it off the map."]
 	],
 	"p_seals": [
 		["CLIENT", "Both seals. The vault will know them now. Go and take the Heart."],
-		["SERA", "Know them. You talk about this place as if it's listening."]
+		["ALIS", "Know them. You talk about this place as if it's listening."]
 	],
 	"p_heart": [
 		["CLIENT", "You have it. Now get out, before the Keep wakes."],
-		["SERA", "It's humming. A fourth note. Jewels don't hum."],
+		["ALIS", "It's humming. A fourth note. Jewels don't hum."],
 		["CLIENT", "Don't ask it questions."]
 	],
 	# The way out: the sea gate lies past the tide engine, which the Orrery opens.
-	# Taking the Heart before the Orrery must not send Sera to a shut door.
+	# Taking the Heart before the Orrery must not send Alis to a shut door.
 	"p_way_out": [
 		["CLIENT", "The sea gate, past the tide engine. Go."]
 	],
 	"p_way_shut": [
-		["SERA", "The tide engine is warded in every slice I can reach. Whatever wakes it is under that dome."]
+		["ALIS", "The tide engine is warded in every slice I can reach. Whatever wakes it is under that dome."]
 	],
 	"p_tide": [
-		["SERA", "An engine that moves the slices. No wonder the Keep never sits still."]
+		["ALIS", "An engine that moves the slices. No wonder the Keep never sits still."]
 	],
 	"l1_open": [
-		["SERA", "A whole district, missing from every map. And the walls here are tuned to a bell."],
+		["ALIS", "A whole district, missing from every map. And the walls here are tuned to a bell."],
 		["CLIENT", "Tune the latches. Each one answers with a note. Do not try to hear the fourth."]
 	],
 	"l1_latch1": [
-		["SERA", "One note. Low, patient. Like something clearing its throat."]
+		["ALIS", "One note. Low, patient. Like something clearing its throat."]
 	],
 	"l1_gate": [
-		["SERA", "Three notes, and the gate opens. It was written to recognise the person who can finish the chord."],
+		["ALIS", "Three notes, and the gate opens. It was written to recognise the person who can finish the chord."],
 		["CLIENT", "Keep moving."]
 	],
 	"l2_open": [
 		["CLIENT", "The beacons mark the road. The stones that stay still are the lies."],
-		["SERA", "Everything out here is leaning. The whole causeway is tilted into w."]
+		["ALIS", "Everything out here is leaning. The whole causeway is tilted into w."]
 	],
 	"l2_isle": [
-		["SERA", "Solid ground that holds in every slice. Someone wanted travellers to rest here."]
+		["ALIS", "Solid ground that holds in every slice. Someone wanted travellers to rest here."]
 	],
 	"l2_under": [
-		["SERA", "A road under the road. Lanterns lit for people who haven't come back yet."]
+		["ALIS", "A road under the road. Lanterns lit for people who haven't come back yet."]
 	],
 	"l3_open": [
 		["CLIENT", "The Index lists everything that was removed. Take the three folios. Do not read them."],
-		["SERA", "Of course you'd say that."]
+		["ALIS", "Of course you'd say that."]
 	],
 	"l3_folio": [
-		["SERA", "It lists me by name. Witness. Not thief. Witness."]
+		["ALIS", "It lists me by name. Witness. Not thief. Witness."]
 	],
 	"l3_all": [
-		["CLIENT", "You have what I need. Come out of the Index, Sera."],
-		["SERA", "No. First I want to know what I'm a witness to."]
+		["CLIENT", "You have what I need. Come out of the Index, Alis."],
+		["ALIS", "No. First I want to know what I'm a witness to."]
 	]
 }
 const RETICLE_RANGE := 28.0
@@ -218,12 +218,11 @@ const ROSE_WINDOW_PATH := "res://assets/sprites/fourfold_rose.svg"
 const KEEP_BANNER_PATH := "res://assets/sprites/seam_banner.svg"
 const BELL_LEDGER_PATH := "res://assets/sprites/bell_ledger.svg"
 const OPENING_BRIEFING := (
-	"SERA VEY / JOB: lift the Folded Heart from Vesperglass Keep. "
+	"ALIS COXWELL / JOB: lift the Folded Heart from Vesperglass Keep. "
 	+ "Your Seamfinder maps only the slice you occupy. The first gallery is quiet: "
 	+ "read the ghosted partition, then shift until the passage opens. G pulses the "
-	+ "Parallax Prism to tag nearby structures with their w-bands. T stores a slice; "
-	+ "C marks safe ground. M recalls explored space; find a survey console and press "
-	+ "N to download a full chart."
+	+ "Parallax Prism to tag nearby structures with their w-bands. M recalls explored "
+	+ "space; find a survey console and press N to download a full chart."
 )
 # Arrival (M2): two lines at most; the full brief waits in the field log.
 const HUB_ARRIVAL := "VESPERGLASS KEEP  /  THE CLERESTORY ROOF\nThe Folded Heart is somewhere below you."
@@ -232,12 +231,16 @@ const LEVEL_ONE_BRIEFING := (
 	"LEVEL ONE: THE UNWRITTEN WARD. The Heart has opened a passage to the district "
 	+ "the Curator folded out of ordinary space. Three Echo Latches keep its exit sealed. "
 	+ "The Ward's routes do not agree with its maps; read the architecture and decide "
-	+ "which slice to trust. It remembers more than the plans admit."
+	+ "which slice to trust. It remembers more than the plans admit. "
+	+ "NEW: the Echo Spool. T remembers the slice you stand in; shift away and it "
+	+ "shows in amber. Backspace forgets it."
 )
 const SALTBREAK_BRIEFING := (
 	"LEVEL TWO: THE SALTBREAK CAUSEWAY. The Ward opens onto a broken causeway above "
 	+ "the black tide. Reach the Outer Beacon, but do not assume the visible bridge is "
-	+ "the only road. The tide isle ahead is a safe place to gather your bearings."
+	+ "the only road. The tide isle ahead is a safe place to gather your bearings. "
+	+ "NEW: the Phase Anchor. C marks the safe ground you stand on, and the lens "
+	+ "points back to it."
 )
 const LEVEL_THREE_BRIEFING := (
 	"LEVEL THREE: THE DROWNED INDEX. The route below the Ward is a maze of catalogue walls "
@@ -248,6 +251,16 @@ const LEVEL_THREE_BRIEFING := (
 )
 
 @export_enum("prologue", "level_one", "level_two", "level_three") var campaign_stage := "prologue"
+## GAD-1 (specs/013-gadgets.md): the tools Alis has earned by each chapter.
+## The Seamfinder's shift is always hers; the rest are earned one at a time.
+const TOOLS_BY_STAGE := {
+	"prologue": ["prism"],
+	"level_one": ["prism", "spool"],
+	"level_two": ["prism", "spool", "anchor"],
+	"level_three": ["prism", "spool", "anchor"],
+}
+const TOOL_KEYS := {"prism": "PRISM G", "spool": "SPOOL T", "anchor": "ANCHOR C"}
+var earned_tools: Array = []
 ## Prologue only: "corridor" is the proven original; "hub" is the rebuild in progress
 ## (specs/009-level-design.md), shown by prologue_hub.tscn until its routes are proven.
 @export_enum("corridor", "hub") var prologue_layout := "hub"
@@ -419,6 +432,10 @@ var exit_position := Vector3(30.5, 1.5, 0.0)
 var dome_center := DOME_CENTER
 # Hub layout: doorway wards dissolved by gates, and the Orrery's return fold.
 var hub_wards: Array = []
+## LD-10: the treasury's floor beyond its landing (x, z), set by HubBuilder.
+var hub_treasury_pit := Rect2()
+const TREASURY_RETURN := Vector3(30.8, 0.05, 0.0)
+const TREASURY_RETURN_W := 1.5
 var hub_return_fold := Vector3.INF
 var hub_return_visual: Node3D
 var hub_hatch_hinted := false
@@ -444,6 +461,7 @@ var exit_ghost_visual: Node3D
 
 
 func _ready() -> void:
+	earned_tools = (TOOLS_BY_STAGE.get(campaign_stage, ["prism"]) as Array).duplicate()
 	var saved_messages: Variant = get_tree().root.get_meta(FIELD_LOG_ROOT_META, [])
 	if saved_messages is Array:
 		for message in saved_messages:
@@ -526,7 +544,7 @@ func _physics_process(delta: float) -> void:
 	_update_ward_sweep(delta)
 	player.move_and_slide()
 	_update_player_audio(delta)
-	if _handle_fall_death():
+	if _handle_fall_death() or _handle_treasury_pit():
 		return
 	_update_saltbreak_checkpoint()
 	_update_wing_checkpoint()
@@ -683,7 +701,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_adjust_brightness(-1)
 	elif event.keycode == KEY_BRACKETRIGHT:
 		_adjust_brightness(1)
-	elif event.keycode == KEY_G and not won:
+	elif event.keycode == KEY_G and not won and has_tool("prism"):
 		tool_panel_timer = TOOL_PANEL_HOLD
 		_pulse_parallax_prism()
 	elif event.keycode == KEY_M and not won:
@@ -692,12 +710,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_toggle_message_history()
 	elif event.keycode == KEY_N and not won:
 		_download_local_map()
-	elif event.keycode == KEY_T and not won:
+	elif event.keycode == KEY_T and not won and has_tool("spool"):
 		tool_panel_timer = TOOL_PANEL_HOLD
 		_record_echo_spool()
 	elif event.keycode == KEY_BACKSPACE and echo_spool_set:
 		_clear_echo_spool()
-	elif event.keycode == KEY_C and not won:
+	elif event.keycode == KEY_C and not won and has_tool("anchor"):
 		tool_panel_timer = TOOL_PANEL_HOLD
 		_place_phase_anchor()
 	elif event.keycode == KEY_R:
@@ -1389,7 +1407,7 @@ func _build_prologue_hub() -> void:
 	hub.build_relief()
 	_merge_static_dressing(HUB_STATIC_ROOTS)
 	_build_warden()
-	# Sera arrives on the clerestory roof, facing east along the walk.
+	# Alis arrives on the clerestory roof, facing east along the walk.
 	spawn_position = Vector3(0.9, 9.02, -8.6)
 	checkpoint_position = spawn_position
 	_build_parallax_annex()
@@ -1627,7 +1645,7 @@ const HUB_WARD_NOTICES := {
 }
 
 
-## What opening a ward tells Sera. With the Heart taken before the Orrery is
+## What opening a ward tells Alis. With the Heart taken before the Orrery is
 ## solved, the sea gate unlatches but the tide engine is still warded (STO-3).
 func hub_ward_notice(gate: String) -> String:
 	if gate == "heart" and not orrery_awakened:
@@ -1668,7 +1686,7 @@ func _update_hub() -> void:
 			_show_notice("The Orrery folds the wing back onto the Keep. You stand above the Chart Hall.")
 
 
-# Shared by both Prologue layouts: the gallery where Sera learns to read a slice.
+# Shared by both Prologue layouts: the gallery where Alis learns to read a slice.
 func _build_calibration_gallery() -> void:
 	_add_block("Entry gallery floor", Vector3(6.5, -0.4, 0), Vector3(16.0, 0.8, 11),
 		0.0, 8.0, FLAG_COLOR, flagstone_texture)
@@ -3780,7 +3798,7 @@ func _add_character_mesh(
 ) -> MeshInstance3D:
 	var instance := _add_mesh_instance(parent, mesh, position_3d, material, rotation)
 	instance.name = instance_name
-	instance.add_to_group("sera_character_detail")
+	instance.add_to_group("alis_character_detail")
 	return instance
 
 
@@ -4397,7 +4415,7 @@ func _handle_index_guard_spotted(guard_name: String) -> void:
 	if audio != null:
 		audio.play("warden_alert", -2.0)
 	_reset_demo()
-	_show_notice("%s spotted Sera. The Index resets; the job starts again at the drowned threshold." % guard_name)
+	_show_notice("%s spotted Alis. The Index resets; the job starts again at the drowned threshold." % guard_name)
 
 
 func _sync_index_guards() -> void:
@@ -4745,7 +4763,7 @@ func _add_dome() -> void:
 	dome_story_inscriptions.append(inscription_text)
 	var remembered_inscription := Label3D.new()
 	remembered_inscription.name = "Hypersphere remembered inscription"
-	remembered_inscription.text = "SERA VEY\nYOU HAVE WALKED HERE BEFORE"
+	remembered_inscription.text = "ALIS COXWELL\nYOU HAVE WALKED HERE BEFORE"
 	remembered_inscription.position = inscription_text.position
 	remembered_inscription.font_size = inscription_text.font_size
 	remembered_inscription.pixel_size = inscription_text.pixel_size
@@ -4834,8 +4852,8 @@ func _build_player() -> void:
 	character_motion_clock = 0.0
 	character_gait_weight = 0.0
 	var costume := Node3D.new()
-	costume.name = "Sera Vey"
-	costume.add_to_group("sera_character_model")
+	costume.name = "Alis Coxwell"
+	costume.add_to_group("alis_character_model")
 	costume.visible = false
 	player.add_child(costume)
 
@@ -5012,7 +5030,7 @@ func _build_player() -> void:
 	visor.position = Vector3(0.0, 1.53, -0.32)
 	visor.material_override = brass_material
 	visor.name = "Seamfinder brass visor"
-	visor.add_to_group("sera_character_detail")
+	visor.add_to_group("alis_character_detail")
 	costume.add_child(visor)
 	var lens := BoxMesh.new()
 	lens.size = Vector3(0.23, 0.045, 0.035)
@@ -5280,9 +5298,12 @@ func _build_hud() -> void:
 
 	_build_reticle(overlay)
 
+	var tool_keys: Array[String] = []
+	for tool: String in earned_tools:
+		tool_keys.append(TOOL_KEYS[tool])
 	controls_text = (
 		"LOOK MOUSE  /  MOVE WASD  /  JUMP SPACE/J  /  SHIFT Q/E\n"
-		+ "PRISM G  /  SPOOL T  /  ANCHOR C  /  MAP M  /  LOG H\n"
+		+ "  /  ".join(tool_keys + ["MAP M", "LOG H"]) + "\n"
 		+ "N DOWNLOADS A FULL CHART AT A CARTOGRAPHY STATION"
 	)
 	if campaign_stage == "level_one":
@@ -5885,7 +5906,7 @@ func _make_portal_aperture_mesh() -> ArrayMesh:
 
 func _exit_story_inscription() -> String:
 	if campaign_stage == "level_one":
-		return "SERA VEY / THE WARD REMEMBERS"
+		return "ALIS COXWELL / THE WARD REMEMBERS"
 	if campaign_stage == "level_two":
 		return "THE BEACON IS A MAP"
 	if campaign_stage == "level_three":
@@ -6020,7 +6041,7 @@ func _story_advance(delta: float) -> void:
 	var line: Array = story_queue.pop_front()
 	var speaker: String = line[0]
 	var text: String = line[1]
-	story_speaker.text = "CLIENT  /  RADIO" if speaker == "CLIENT" else "SERA VEY"
+	story_speaker.text = "CLIENT  /  RADIO" if speaker == "CLIENT" else "ALIS COXWELL"
 	story_speaker.add_theme_color_override(
 		"font_color", Color("#e6a98a") if speaker == "CLIENT" else Color("#7fe0d4")
 	)
@@ -6042,9 +6063,9 @@ func _try_shift_w(delta: float) -> void:
 	var candidate := clampf(current_w + float(direction) * W_SPEED * delta, W_MIN, W_MAX)
 	if is_equal_approx(candidate, current_w):
 		return
-	var player_bounds := _player_bounds()
+	var player_bounds := _player_swept_bounds(_player_bounds(), delta)
 	for block in slice_blocks:
-		# Only a block that would newly become solid can trap Sera. Blocks already
+		# Only a block that would newly become solid can trap Alis. Blocks already
 		# solid here are walls she is touching; they must not freeze the shift.
 		if block.is_active():
 			continue
@@ -6062,6 +6083,15 @@ func _player_bounds() -> AABB:
 	return AABB(origin, Vector3(0.7, 1.68, 0.7))
 
 
+## TRV-6: a block switched solid this frame only collides from the next frame
+## (its collision is set deferred), and move_and_slide runs in between. So the
+## guards test where Alis is and where her velocity takes her this frame.
+func _player_swept_bounds(bounds: AABB, delta: float) -> AABB:
+	var ahead := bounds
+	ahead.position += player.velocity * delta
+	return bounds.merge(ahead)
+
+
 func _step_dynamic_blocks(delta: float) -> void:
 	if dynamic_blocks.is_empty():
 		return
@@ -6071,7 +6101,7 @@ func _step_dynamic_blocks(delta: float) -> void:
 	for block in dynamic_blocks:
 		var rider := block.is_active() and _player_stands_on(block, bounds)
 		var moved: Vector3 = block.step_motion(
-			dynamic_clock, current_w, PLAYER_W_HALF_WIDTH, bounds
+			dynamic_clock, current_w, PLAYER_W_HALF_WIDTH, _player_swept_bounds(bounds, delta)
 		)
 		if rider and moved != Vector3.ZERO:
 			# Standing on a slanted plank while shifting carries you with it.
@@ -6111,6 +6141,11 @@ func _sync_slice_objects() -> void:
 	_sync_echo_latches()
 	_sync_index_guards()
 	_update_exit_visual()
+
+
+## GAD-1: whether Alis has earned a tool by this point in the heist.
+func has_tool(tool: String) -> bool:
+	return tool in earned_tools
 
 
 func _pulse_parallax_prism() -> void:
@@ -6558,7 +6593,7 @@ func _update_relics() -> void:
 		if relic["optional"]:
 			specimens_collected += 1
 			if campaign_stage == "level_one":
-				_show_notice("Ledger playback: \"Sera Vey. If you have the Heart again, the Ward is still waiting.\" You have never held it before.")
+				_show_notice("Ledger playback: \"Alis Coxwell. If you have the Heart again, the Ward is still waiting.\" You have never held it before.")
 			elif campaign_stage == "level_two":
 				if relic["name"] == "Undertide tally":
 					_show_notice("Undertide tally recovered: the piers record a road beneath the causeway, kept above the tide for the returning cartographers.")
@@ -6671,7 +6706,7 @@ func _check_level_hints() -> void:
 		seen_dome_revelation = true
 		var revelation := (
 			"The far rim withdraws. A saltstone shelf resolves, and the Curator's "
-			+ "second line names Sera: \"You have walked here before.\""
+			+ "second line names Alis: \"You have walked here before.\""
 		)
 		_show_notice(revelation)
 		return
@@ -6768,7 +6803,7 @@ func _check_extraction() -> void:
 	elif campaign_stage == "level_one":
 		win_label.text = (
 			"LEVEL ONE COMPLETE / THE WARD ANSWERS\n\n"
-			+ "The final note writes SERA VEY across the Seamfinder—then a second route appears beneath the Ward. "
+			+ "The final note writes ALIS COXWELL across the Seamfinder—then a second route appears beneath the Ward. "
 			+ "The client did not send you to an unknown place. They knew it was waiting.\n\n"
 			+ "The bell answers from below. Whatever was divided across the slices is not dormant, and the Heart was never merely a jewel.\n\n"
 			+ "Optional memories: %d / 1\n\nPress Enter to cross into Chapter Two: The Saltbreak Causeway."
@@ -6786,7 +6821,7 @@ func _check_extraction() -> void:
 		win_label.text = (
 			"LEVEL THREE COMPLETE / THE INDEX REMEMBERS\n\n"
 			+ "The three folios describe a district that was not destroyed, but deliberately "
-			+ "removed from every ordinary map. Their margins name Sera as the witness who "
+			+ "removed from every ordinary map. Their margins name Alis as the witness who "
 			+ "will one day choose whether the hidden routes are restored.\n\n"
 			+ "The client did not merely know the Index was here. They knew what it had recorded."
 		)
@@ -6831,6 +6866,24 @@ func _handle_fall_death() -> bool:
 		return true
 	_reset_demo()
 	_show_notice("You fell out of the museum. The heist restarts from the entrance.")
+	return true
+
+
+## LD-10: a fall from the treasury floor lands in the undertide below the vault
+## and returns Alis to the landing inside its door, with everything she holds.
+func _handle_treasury_pit() -> bool:
+	if hub_treasury_pit.size == Vector2.ZERO:
+		return false
+	var at := player.global_position
+	if at.y > -2.8 or not hub_treasury_pit.has_point(Vector2(at.x, at.z)):
+		return false
+	if audio != null:
+		audio.play("fall_splash", -3.0)
+	current_w = TREASURY_RETURN_W
+	player.global_position = TREASURY_RETURN
+	player.velocity = Vector3.ZERO
+	_sync_slice_objects()
+	_show_notice("The undertide throws you back onto the threshold.")
 	return true
 
 

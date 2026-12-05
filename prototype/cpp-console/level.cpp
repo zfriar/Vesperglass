@@ -296,7 +296,7 @@ World buildLevel() {
     // VISUAL ARCHITECTURE
     // The front end should render these by ArchitectureKind and Material.
     // Each element has a W interval, so decorative elements can also phase in
-    // and out as Sera moves sideways.
+    // and out as Alis moves sideways.
     // -------------------------------------------------------------------------
     buildGalleryArchitecture(world);
     buildVaultArchitecture(world);

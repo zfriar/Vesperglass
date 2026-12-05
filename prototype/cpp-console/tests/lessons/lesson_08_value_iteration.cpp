@@ -2,7 +2,7 @@
 //
 // Concept: a Markov decision process has states, actions and rewards. Here the
 // states are rooms, an action is "stay" or "go to a neighbour", and arriving in
-// a room earns the probability that Sera is there. V(s) is the best total
+// a room earns the probability that Alis is there. V(s) is the best total
 // discounted reward from s. The Bellman backup
 //     V'(s) = max over a of  r(a) + gamma V(a)
 // is a contraction when gamma < 1: it pulls any two guesses at V closer by a
@@ -30,7 +30,7 @@
 using agents::Graph;
 
 TEST_CASE("A room worth staying in is worth 1 / (1 - gamma)", "[lesson-08]") {
-    // Two rooms; Sera is certainly in room 1. Staying there forever earns
+    // Two rooms; Alis is certainly in room 1. Staying there forever earns
     // 1 + gamma + gamma^2 + ... = 1 / (1 - gamma).
     const Graph graph{{1}, {0}};
     const std::vector<double> reward{0.0, 1.0};
@@ -42,7 +42,7 @@ TEST_CASE("A room worth staying in is worth 1 / (1 - gamma)", "[lesson-08]") {
     CHECK(values[0] == Catch::Approx(reward[1] + gamma * values[1]).margin(1e-6));
 }
 
-TEST_CASE("The warden walks toward where Sera probably is", "[lesson-08]") {
+TEST_CASE("The warden walks toward where Alis probably is", "[lesson-08]") {
     // A corridor 0 - 1 - 2 - 3 with the reward at the far end.
     const Graph graph{{1}, {0, 2}, {1, 3}, {2}};
     const std::vector<double> reward{0.0, 0.1, 0.0, 0.9};

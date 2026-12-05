@@ -1,6 +1,6 @@
 class_name Hands
 extends RefCounted
-## Sera's first-person hands (spec 011 ATM-12): worn leather gloves in a
+## Alis's first-person hands (spec 011 ATM-12): worn leather gloves in a
 ## relaxed half-curl, the backs turned up and out, at the ends of a dark
 ## oilcloth coat sleeve with a turned-back cuff and brass buttons. The left
 ## wrist carries the Seamfinder: a brass-bezelled teal lens with screws and a
@@ -39,7 +39,7 @@ static func _gauntlet_radius(back: float) -> float:
 	return GAUNTLET[-1].x
 
 
-## Sera's arm on `side` (-1 left, with the Seamfinder; 1 right) in camera
+## Alis's arm on `side` (-1 left, with the Seamfinder; 1 right) in camera
 ## space, as the first-person view shows it: forearms in from the lower
 ## corners, the backs of the hands turned up toward the eye, fingers in a
 ## relaxed curl.

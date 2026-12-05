@@ -46,7 +46,7 @@ feel) in [000](000-vision.md). Run the `grill-me` skill on the plan before build
 ## Draft: the Prologue as a hub (for review)
 
 Vesperglass Keep sits on a sea stack. The Bell tower is its spine: every room
-sees it. Sera crosses the Keep's working rooms around one central **Chart Hall**
+sees it. Alis crosses the Keep's working rooms around one central **Chart Hall**
 under the Bell, instead of walking a corridor.
 
 ```
@@ -97,7 +97,7 @@ hall balcony), the sea-gate glow (tide-engine arches, vault grilles).
 
 ### Decisions (maintainer, 2026-12-01)
 
-1. **Arrival through the roof.** Sera lowers in through the clerestory window at
+1. **Arrival through the roof.** Alis lowers in through the clerestory window at
    night, sees the Bell tower and the Chart Hall below, and lands on the gallery
    ledge (+3.5). Wordless; it shows the hub's layout before play starts (LD-8, M2).
 2. **Compact interior hub,** about 60 x 60 m: every spoke visible from the Chart
@@ -118,7 +118,7 @@ hall balcony), the sea-gate glow (tide-engine arches, vault grilles).
    Waters, the tongueless Bell through the oculus), and the heist plays end to end:
    seal-, Heart- and Orrery-gated wards, the slice spiral around the Bell into the
    loft, the Bell's Throat, the oculus drop, the service run and the sea-gate fold.
-   The Orrery's return fold carries Sera back to the balcony ([ADR 0007](../docs/adr/0007-orrery-return-fold.md)).
+   The Orrery's return fold carries Alis back to the balcony ([ADR 0007](../docs/adr/0007-orrery-return-fold.md)).
 3. Arrival through the roof and a cut opening text wall (M2).
 4. Bell loft and the oculus drop.
 5. Tide-engine gallery, service run (Orrery-gated) and the sea gate; retire the old east corridor.

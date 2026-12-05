@@ -58,12 +58,31 @@ matches the mood board and its feel, detail first, desktop only. After the
 relief PR, though, the story and level-design pass comes first (spec 012).
 
 0. **Story and level pass** (spec 012, in progress). Done: the radio follows
-   the hub (STO-1..3). The opening says why it is Sera, the beats fire by room
+   the hub (STO-1..3). The opening says why it is Alis, the beats fire by room
    in the hub's order, and the way out follows the Orrery. The entrance is
    shown (STO-4): the client's line, the skiff offshore, the barred stair door.
+   Tightening is measured (LD-9): the bot plays the hub in 55 s with no gap
+   over 4.3 s between decisions, and a gate keeps it that way. The walk has no
+   dead stretches; the Prologue is short because every puzzle falls to its
+   first idea. The vault is now a real puzzle (LD-10): the treasury curtain,
+   crossed by jumping under its drifting band and shifting up in the air.
+   The protagonist is Alis Coxwell ([ADR 0017](docs/adr/0017-protagonist-alis-coxwell.md)).
    Next:
-    - LD-9: log decision events on the bot's route and cut the dead stretches;
-    - LD-10: one harder, two-idea puzzle per spoke, starting with the vault.
+    - LD-10 for the Orrery Wing and the Bell;
+    - LD-11 (each chapter harder) and LD-12 (the full map is earned, and the
+      field chart redrawn to belong to the world);
+    - the gadgets ([spec 013](specs/013-gadgets.md), approved): one tool
+      earned per chapter. GAD-1 is done: the Prologue gives only the Prism,
+      Level One adds the Echo Spool, Level Two the Phase Anchor. Next: the
+      Anchor's recall (GAD-4), then Fold Chalk, the Lure and the Rotor.
+   Risks from LD-10:
+    - shift and drift guards now test where Alis will be this frame as well
+      as where she is (TRV-6). In every level, a shift made while running at
+      a block is refused about 0.12 m sooner. Play a shift-while-running
+      stretch (the Saltbreak Span) to check the feel;
+    - the warden moves without physics and can walk through the curtain;
+    - the Heart's plinth and the far candelabrum float over the undertide in
+      the low slices; the curtain's crimson is a first pass.
 
 1. **Roofs and vaults** (M, next). Wall relief has landed (ATM-13): every
    built hub wall has plinths, a cornice, door frames, pilasters at most
@@ -124,7 +143,7 @@ relief PR, though, the story and level-design pass comes first (spec 012).
 ## Decisions needed
 
 0. **The entrance** (spec 012, built as STO-4): the Keep is barred to anyone
-   who walks in three dimensions, so the client's skiff and line put Sera on
+   who walks in three dimensions, so the client's skiff and line put Alis on
    the clerestory roof, and the tide-glass pane is her way in. She shifts and
    falls into the gallery. The line, the skiff and the barred stair door are
    in `_dress_entrance` (`levels/hub_builder.gd`): veto or change it there.
@@ -167,7 +186,7 @@ jump; the Lamplighter wakes at the first seal; the Prologue is a compact hub.
     - the tide engine has no south merlons where nothing stands beyond it.
     Nothing tests the exterior MultiMeshes; fix with the roofs pass.
 - **Fall restart in the hub** (found reviewing PR #18): `_reset_demo` puts
-  Sera on the gallery floor, not the roof, and keeps `story_seen` and the
+  Alis on the gallery floor, not the roof, and keeps `story_seen` and the
   opened wards while the seals and the Heart reset. A fall from the roof before
   the first shift skips the entrance, and the seals' and Heart's beats do not
   replay; a retaken Heart gives no direction, as its ward is already open.

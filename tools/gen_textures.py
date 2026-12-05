@@ -516,7 +516,7 @@ def make_brass(n: int = 512, seed: int = 53) -> None:
 # --------------------------------------------------------------------------
 # Leather
 # --------------------------------------------------------------------------
-# Sera's gloves (ATM-12): one tile covers 17 cm of glove (uv scale 6). A
+# Alis's gloves (ATM-12): one tile covers 17 cm of glove (uv scale 6). A
 # fine pebbled grain about 1 mm across, flex creases across the grain, and scuffs
 # where the dye has worn to the paler hide beneath. Oiled and dark: a
 # dielectric with a satin sheen on the grain tops, matt in the creases.

@@ -20,6 +20,8 @@ var overlap_violations := 0
 var frames := 0
 var frame_probe := Callable()  # optional per-frame observer
 var route_log: Array[String] = []
+var decision_probe := Callable()  # LD-9: logs decision events, apart from frame_probe
+var bot_step := ""  # the bot's current step, so a gap can say where it was
 
 
 func _initialize() -> void:
@@ -40,6 +42,7 @@ func _run() -> void:
 	await _test_story_follows_any_order()
 	await _test_entrance_shown()
 	await _test_warden_sees_only_its_slice()
+	await _test_treasury_wrong_answers()
 	# The audio thread frees stopped playbacks on its own real-time mix cycle;
 	# fixed-fps frames run faster than that, so give it wall-clock time to drain.
 	OS.delay_msec(300)
@@ -57,6 +60,7 @@ func _run() -> void:
 # --- Scenes and invariants ---------------------------------------------------
 
 func _load_prologue(scene_path := "res://main.tscn") -> void:
+	decision_probe = Callable()  # a failed route must not leave its probe on the next scene
 	if demo != null:
 		_release_all()
 		demo.queue_free()
@@ -77,6 +81,8 @@ func _frames(count: int) -> void:
 		_check_no_solid_inside_player()
 		if frame_probe.is_valid():
 			frame_probe.call()
+		if decision_probe.is_valid():
+			decision_probe.call()
 
 
 # spec: TRV-6. No active slice block may ever overlap the player's body. Tested
@@ -158,6 +164,7 @@ func _flat_distance(target: Vector3) -> float:
 
 ## Walk on the ground until within `tolerance` of target (x/z only).
 func _walk_to(target: Vector3, label: String, tolerance := 0.15, timeout := 8.0) -> bool:
+	bot_step = label
 	var limit := int(timeout / STEP)
 	for i in limit:
 		if _flat_distance(target) <= tolerance:
@@ -174,6 +181,7 @@ func _walk_to(target: Vector3, label: String, tolerance := 0.15, timeout := 8.0)
 
 ## Shift w with Q/E until within tolerance of the target slice.
 func _shift_to(target_w: float, label: String, tolerance := 0.05, timeout := 4.0) -> bool:
+	bot_step = label
 	var stalled := 0
 	var last := float(demo.current_w)
 	for i in int(timeout / STEP):
@@ -198,6 +206,7 @@ func _shift_to(target_w: float, label: String, tolerance := 0.05, timeout := 4.0
 
 ## Jump toward target, optionally shifting w mid-air, and land on the floor.
 func _jump_to(target: Vector3, label: String, midair_w := -1.0, tolerance := 0.4) -> bool:
+	bot_step = label
 	_face(target)
 	_key(KEY_W, true)
 	_key(KEY_SPACE, true)
@@ -324,7 +333,7 @@ func _orrery_wing_route(prefix := "") -> bool:
 	if not await _walk_to(Vector3(4.7, 2.1, 34.6), "onto slanted span one"): return false
 	var span_one: SliceBlock = _block("Slanted span one")
 	var z_before := _position().z
-	# AUD-4: the span grinds while it slides under Sera, and falls silent when it stops.
+	# AUD-4: the span grinds while it slides under Alis, and falls silent when it stops.
 	demo.audio.enabled = true
 	var loudest := [-80.0]
 	frame_probe = func():
@@ -337,7 +346,7 @@ func _orrery_wing_route(prefix := "") -> bool:
 	_check(not demo.audio._grind.playing, "AUD-4 grind should stop when the span stops")
 	demo.audio.enabled = false
 	_check(_position().z > z_before + 6.0 and _stand_check(2.1, "TRV-5 riding span one"),
-		"TRV-5 span one should carry Sera about 6.8 m (moved %.2f)" % (_position().z - z_before))
+		"TRV-5 span one should carry Alis about 6.8 m (moved %.2f)" % (_position().z - z_before))
 	if not await _walk_to(Vector3(4.7, 2.1, 45.4), "onto island two"): return false
 	_stand_check(2.1, "island two")
 
@@ -347,7 +356,7 @@ func _orrery_wing_route(prefix := "") -> bool:
 	z_before = _position().z
 	if not await _shift_to(1.45, "ride span two down in w"): return false
 	_check(_position().z > z_before + 5.5 and _stand_check(2.1, "TRV-5 riding span two"),
-		"TRV-5 span two should carry Sera about 6 m (moved %.2f)" % (_position().z - z_before))
+		"TRV-5 span two should carry Alis about 6 m (moved %.2f)" % (_position().z - z_before))
 	if not await _walk_to(Vector3(4.7, 2.1, 59.0), "into the orrery chamber"): return false
 	_log_time(prefix + "Parallax Annex -> Orrery chamber", wing_start)
 
@@ -367,6 +376,7 @@ func _orrery_wing_route(prefix := "") -> bool:
 
 
 func _wait_for(condition: Callable, timeout: float, label: String) -> bool:
+	bot_step = label
 	for i in int(timeout / STEP):
 		if condition.call():
 			return true
@@ -405,7 +415,7 @@ func _test_wing_fall_returns_to_checkpoint() -> void:
 	await _frames(20)
 	_check(demo.player.is_on_floor() and _flat_distance(Vector3(4.7, 0, 30.3)) < 0.3
 		and is_equal_approx(demo.current_w, 2.0),
-		"TRV-7 a fall in the wing should return Sera onto island one at w 2.0 (at %s, w %.2f)"
+		"TRV-7 a fall in the wing should return Alis onto island one at w 2.0 (at %s, w %.2f)"
 			% [_position(), demo.current_w])
 	# And she can carry on: island one -> span one still works from the checkpoint.
 	await _shift_to(0.5, "after respawn")
@@ -433,7 +443,7 @@ func _test_shift_sweeps_never_trap() -> void:
 		[Vector3(0.5, 0.0, 2.9), 0.5, "at the foot of the ledge stair"],
 		[Vector3(4.7, 0.0, 7.5), 0.5, "annex vestibule"],
 		[Vector3(22.5, 0.0, -3.0), 4.5, "in the Chart Hall beside the Chart"],
-		[Vector3(32.4, 0.0, 0.0), 4.5, "against the vault ward"],
+		[Vector3(30.9, 0.0, 0.0), 4.5, "on the treasury landing, against its curtain"],
 		[Vector3(22.0, 3.5, 6.6), 4.5, "on the balcony"],
 		[Vector3(27.6, 8.0, -4.0), 4.5, "in the loft"],
 		[Vector3(22.5, -2.5, -14.0), 4.5, "against the tide engine ward"],
@@ -459,7 +469,7 @@ func _test_shift_sweeps_never_trap() -> void:
 			if await _try_walk(origin + direction * 0.8):
 				moved = true
 				break
-		_check(moved, "TRV-8 Sera should still be able to walk after a sweep %s" % label)
+		_check(moved, "TRV-8 Alis should still be able to walk after a sweep %s" % label)
 	_check(overlap_violations == 0, "TRV-6 violations in sweeps: %d" % overlap_violations)
 
 
@@ -541,6 +551,7 @@ func _test_player_audio() -> void:
 func _test_hub_critical_path() -> void:
 	await _load_prologue()
 	var start := frames
+	var decisions := _start_decision_log()
 	if not await _hub_arrival():
 		return
 	# Calibration and the gallery seal, as in the corridor.
@@ -562,7 +573,7 @@ func _test_hub_critical_path() -> void:
 	if not await _shift_to(0.5, "hub: the gallery's low slice"): return
 	if not await _orrery_wing_route("hub: "): return
 	# The awakened Orrery folds the wing back onto the Keep.
-	# Walk into the fold until it carries Sera to the balcony.
+	# Walk into the fold until it carries Alis to the balcony.
 	for i in int(8.0 / STEP):
 		if _position().distance_to(demo.HUB_RETURN_LANDING) < 1.5:
 			break
@@ -572,7 +583,7 @@ func _test_hub_critical_path() -> void:
 	_release_all()
 	await _frames(5)
 	_check(_position().distance_to(demo.HUB_RETURN_LANDING) < 1.0,
-		"LD-2 hub: the return fold should set Sera on the balcony (at %s)" % _position())
+		"LD-2 hub: the return fold should set Alis on the balcony (at %s)" % _position())
 	_log_time("hub: Orrery Wing and return fold", wing_start)
 
 	# Up the slice spiral around the Bell into the loft, then the Bell's Throat.
@@ -602,7 +613,8 @@ func _test_hub_critical_path() -> void:
 	if not await _walk_to(Vector3(24.6, 8.0, -2.4), "hub: off the Bell's Throat to the oculus rim", 0.3, 8.0): return
 	if not await _wait_for(func(): return demo.player.is_on_floor() and _position().y < 0.5, 4.0,
 		"hub: landing in the Chart Hall"): return
-	if not await _walk_to(Vector3(33.0, 0.0, 0.0), "hub: through the dissolved vault ward"): return
+	if not await _walk_to(Vector3(31.0, 0.0, 0.0), "hub: through the dissolved ward onto the treasury landing", 0.2): return
+	if not await _cross_treasury_curtain(): return
 	if not await _shift_to(4.5, "hub: the Heart's slice"): return
 	if not await _walk_to(Vector3(34.0, 0.0, 0.0), "hub: at the Heart", 0.25): return
 	await _frames(10)
@@ -612,7 +624,7 @@ func _test_hub_critical_path() -> void:
 	var shown: String = demo.notice_label.text
 	_check(demo.notice_label.visible and shown.contains("sea gate unlatches")
 		and not shown.contains("still hold"),
-		"STO-3: with the Orrery solved, the Heart sends Sera to the sea gate (shows \"%s\")" % shown)
+		"STO-3: with the Orrery solved, the Heart sends Alis to the sea gate (shows \"%s\")" % shown)
 	# The pickup notices that the ward replaces still reach the field log.
 	for notice: String in demo.notice_history:
 		_check(not notice.contains("Find both") and not notice.contains("All three relics"),
@@ -638,11 +650,12 @@ func _test_hub_critical_path() -> void:
 		% [demo.relics_collected, demo.heart_stolen, demo.seals_collected, demo.current_w, _position()])
 	_log_time("hub: service run + extraction", exit_start)
 	_log_time("hub: critical path total (bot)", start)
-	# STO-1, STO-2: the radio follows the hub. The opening says why it is Sera,
+	_report_decision_gaps(decisions, start)
+	# STO-1, STO-2: the radio follows the hub. The opening says why it is Alis,
 	# before she shifts; every beat fires after what it speaks of.
 	_check(String(demo.STORY_LINES["p_open"][0][1]).contains("three dimensions"),
-		"STO-1: the opening says why the Keep needs Sera")
-	# Nothing Sera cannot see from the roof.
+		"STO-1: the opening says why the Keep needs Alis")
+	# Nothing Alis cannot see from the roof.
 	for line: Array in demo.STORY_LINES["p_open"]:
 		for unseen: String in ["gallery", "vault", "partition", "hall", "seal"]:
 			_check(not String(line[1]).to_lower().contains(unseen),
@@ -654,9 +667,137 @@ func _test_hub_critical_path() -> void:
 	_check(overlap_violations == 0, "TRV-6 violations on the hub path: %d" % overlap_violations)
 
 
+# --- The treasury (spec: LD-10) -------------------------------------------------
+
+## The way in: at the curtain's high tide, stand just below its band, jump
+## east and shift up once past it, so the treasury floor is there to land on.
+func _cross_treasury_curtain() -> bool:
+	var curtain := _block("Treasury curtain")
+	if not await _wait_for(func(): return curtain.w_min > 3.55, 12.0, "hub: the curtain's high tide"):
+		return false
+	if not await _shift_to(curtain.w_min - 0.45, "hub: just below the curtain's band", 0.08): return false
+	return await _jump_to(Vector3(33.4, 0.0, -1.6), "hub: over the threshold, shifting up in the air", 4.4)
+
+
+## LD-10: the answers that look right fail, and fail safely. Setup puts Alis on
+## the landing with both seals (the ward test proves the door); everything
+## after is inputs and the game's own logic.
+func _test_treasury_wrong_answers() -> void:
+	await _load_prologue()
+	demo.seals_collected = 2
+	demo.player.global_position = Vector3(30.8, 0.05, 0.0)
+	demo.current_w = 4.5
+	demo._sync_slice_objects()
+	await _frames(5)
+	# 1. The Heart's slice, walked: the curtain stands in it at every tide.
+	for i in int(3.0 / STEP):
+		_face(Vector3(34.0, 0.0, 0.0))
+		_key(KEY_W, true)
+		await _frames(1)
+	_release_all()
+	await _frames(3)
+	_check(_position().x < 31.6 and not demo.heart_stolen,
+		"LD-10: walking in at the Heart's slice should meet the curtain (at %s)" % _position())
+	# 2. Under the curtain on foot, no shift: no floor, the undertide, back to the landing.
+	await _shift_to(1.4, "treasury: under the curtain's band")
+	var returned := [false]
+	frame_probe = func():
+		if _position().distance_to(demo.TREASURY_RETURN) < 0.2 and is_equal_approx(demo.current_w, demo.TREASURY_RETURN_W):
+			returned[0] = true
+	var fell := false
+	for i in int(4.0 / STEP):
+		_face(Vector3(35.0, 0.0, 0.0))
+		_key(KEY_W, true)
+		await _frames(1)
+		fell = fell or _position().y < -1.0
+		if returned[0]:
+			break
+	_release_all()
+	frame_probe = Callable()
+	await _frames(5)
+	_check(fell and returned[0] and demo.seals_collected == 2 and not demo.heart_stolen,
+		"LD-10: walking under the curtain should drop Alis into the undertide and return her, seals kept (fell %s, returned %s, at %s)"
+		% [fell, returned[0], _position()])
+	# 3. The right answer still works from where the undertide put her.
+	_check(await _cross_treasury_curtain() and _position().x > 32.0,
+		"LD-10: after the undertide, the curtain can still be crossed (at %s)" % _position())
+
+
+# --- Tightening (spec: LD-9) ---------------------------------------------------
+
+## The longest the bot may go on the critical path without a decision or a beat.
+const LD9_MAX_GAP := 12.0
+
+
+## Logs every decision the bot makes and every beat it hears, by frame: a shift
+## starting, a take-off, a drop that lasts (stepping off an edge), a pickup or
+## a record read, and a radio beat. Walking and waiting are not decisions.
+func _start_decision_log() -> Array:
+	var events: Array = []
+	var state := {"w": float(demo.current_w), "still": 999, "floor": true, "air": 0,
+		"dropped": false, "gains": _gains(), "beats": demo.story_seen.size()}
+	decision_probe = func():
+		var note := func(kind: String): events.append([frames, kind, bot_step])
+		# One shift is one decision: corrections within 0.25 s of the last
+		# movement (following the tide stone) belong to the same shift.
+		var shifting: bool = absf(demo.current_w - state["w"]) > 0.0001
+		if shifting and state["still"] * STEP >= 0.25:
+			note.call("shift")
+		state["still"] = 0 if shifting else state["still"] + 1
+		state["w"] = float(demo.current_w)
+		var on_floor: bool = demo.player.is_on_floor()
+		if state["floor"] and not on_floor and demo.player.velocity.y > 0.5:
+			note.call("jump")
+			state["dropped"] = true
+		if on_floor:
+			state["air"] = 0
+			state["dropped"] = false
+		else:
+			state["air"] += 1
+			if state["air"] * STEP > 0.4 and not state["dropped"]:
+				note.call("drop")
+				state["dropped"] = true
+		state["floor"] = on_floor
+		var gains := _gains()
+		if gains != state["gains"]:
+			note.call("pickup")
+			state["gains"] = gains
+		if demo.story_seen.size() > state["beats"]:
+			note.call("beat " + String(demo.story_seen.keys().back()))
+			state["beats"] = demo.story_seen.size()
+	return events
+
+
+func _gains() -> Array:
+	return [demo.seals_collected, demo.heart_stolen, demo.relics_collected,
+		demo.records_read.size(), demo.orrery_awakened, demo.won]
+
+
+## Prints the longest gaps between decisions and fails LD-9 if any gap passes
+## LD9_MAX_GAP. A gap is timed from one event to the next, and the route's
+## start and finish count as events.
+func _report_decision_gaps(events: Array, start: int) -> void:
+	decision_probe = Callable()
+	var marks: Array = [[start, "spawn", ""]] + events + [[frames, "finish", bot_step]]
+	var gaps: Array = []
+	for i in range(1, marks.size()):
+		gaps.append([float(marks[i][0] - marks[i - 1][0]) * STEP, marks[i - 1], marks[i]])
+	gaps.sort_custom(func(a, b): return a[0] > b[0])
+	route_log.append("LD-9: %d decisions and beats on the hub path; longest gaps:" % events.size())
+	for gap: Array in gaps.slice(0, 6):
+		route_log.append("  %5.1f s  after %s (%s) until %s (%s)" % [gap[0], gap[1][1], gap[1][2],
+			gap[2][1], gap[2][2]])
+	if OS.has_environment("LD9_TRACE"):
+		for mark: Array in marks:
+			print("  %6.1f s  %-14s %s" % [float(mark[0] - start) * STEP, mark[1], mark[2]])
+	for gap: Array in gaps:
+		_check(gap[0] <= LD9_MAX_GAP, "LD-9: %.1f s without a decision or beat, after %s (%s) until %s (%s)"
+			% [gap[0], gap[1][1], gap[1][2], gap[2][1], gap[2][2]])
+
+
 ## STO-4: the entrance is built and seen from the start: the client's line goes
 ## over a crenel (not through a merlon or the sill) and down to the tide, the
-## skiff's lantern is offshore and in sight over the parapet from Sera's eye at
+## skiff's lantern is offshore and in sight over the parapet from Alis's eye at
 ## the spawn, and the roof stair's door is barred and shut (contact_19 judges
 ## the look).
 func _test_entrance_shown() -> void:
@@ -705,7 +846,7 @@ func _test_entrance_shown() -> void:
 	ray.exclude = [demo.player.get_rid()]
 	var hit := space.intersect_ray(ray)
 	_check(not hit.is_empty() and absf(hit["position"].x - HubBuilder.STAIR_DOOR_AT.x) < 0.05,
-		"STO-4: the barred door is shut: Sera cannot walk into the stair turret")
+		"STO-4: the barred door is shut: Alis cannot walk into the stair turret")
 
 
 func _in_crenel(x: float, parapet: Dictionary) -> bool:
@@ -716,7 +857,7 @@ func _in_crenel(x: float, parapet: Dictionary) -> bool:
 
 
 ## STO-2, STO-3 off the bot's route: the Heart taken before the Orrery is solved
-## (gallery seal, hall, loft seal, vault) must not send Sera to the shut tide
+## (gallery seal, hall, loft seal, vault) must not send Alis to the shut tide
 ## engine; solving the Orrery afterwards gives the way out.
 func _test_story_follows_any_order() -> void:
 	await _load_prologue()
@@ -728,7 +869,7 @@ func _test_story_follows_any_order() -> void:
 	demo.story_seen["p_seals"] = true
 	# A queued "Go and take the Heart" is dropped once she has it. A line ahead
 	# of it is what the tick puts on screen, so it stays queued unless dropped.
-	demo.story_queue.append(["SERA", "(a line already waiting)"])
+	demo.story_queue.append(["ALIS", "(a line already waiting)"])
 	demo.story_queue.append(demo.STORY_LINES["p_seals"][0])
 	demo.heart_stolen = true
 	demo.orrery_awakened = false
@@ -739,7 +880,7 @@ func _test_story_follows_any_order() -> void:
 		"STO-2: Heart before the Orrery points at the wing, not the sea gate (%s)" % [demo.story_seen.keys()])
 	for line: Array in demo.story_queue:
 		_check(not String(line[1]).contains("sea gate"),
-			"STO-2: no line sends Sera to the sea gate before the Orrery: \"%s\"" % line[1])
+			"STO-2: no line sends Alis to the sea gate before the Orrery: \"%s\"" % line[1])
 	# What the opened ward actually shows, not just the helper.
 	demo.notice_history.clear()
 	demo._update_hub()
@@ -755,7 +896,7 @@ func _test_story_follows_any_order() -> void:
 	_check(not demo.story_queue.has(demo.STORY_LINES["p_way_shut"][0]),
 		"STO-2: the stale \"warded\" line is dropped once the Orrery opens the way")
 	_check(not demo.hub_ward_notice("heart").contains("still hold"),
-		"STO-3: with the Orrery solved, the Heart's ward notice sends Sera on")
+		"STO-3: with the Orrery solved, the Heart's ward notice sends Alis on")
 
 
 ## Every doorway in the room graph stays open across its whole opening: rays
@@ -1021,7 +1162,7 @@ func _test_hub_wall_relief() -> void:
 	_check(pilasters >= 15, "ATM-13: pilasters are built (got %d)" % pilasters)
 
 
-## LD-2: the wards really gate. Sera is placed in the Chart Hall (setup only);
+## LD-2: the wards really gate. Alis is placed in the Chart Hall (setup only);
 ## walking into each warded doorway fails until its gate opens, then succeeds.
 func _test_hub_wards_hold_until_their_gates() -> void:
 	await _load_prologue()
@@ -1029,7 +1170,7 @@ func _test_hub_wards_hold_until_their_gates() -> void:
 	await _shift_to(4.5, "hub wards: a neutral slice")
 	await _frames(10)
 	var cases := [
-		["seals_2", Vector3(33.0, 0.0, 0.0), func(): demo.seals_collected = 2],
+		["seals_2", Vector3(31.2, 0.0, 0.0), func(): demo.seals_collected = 2],
 		["orrery_solved", Vector3(22.5, -2.5, -12.5), func(): demo.orrery_awakened = true],
 	]
 	for case in cases:
@@ -1054,7 +1195,7 @@ func _test_hub_wards_hold_until_their_gates() -> void:
 ## onto the glaziers' ledge and down its stair to the gallery floor.
 func _hub_arrival() -> bool:
 	var start := frames
-	_check(_position().y > 8.5, "PRO-2 Sera should start on the roof (at %s)" % _position())
+	_check(_position().y > 8.5, "PRO-2 Alis should start on the roof (at %s)" % _position())
 	if not await _walk_to(Vector3(3.7, 9.0, -6.6), "hub: across the roof to the tidal hatch", 0.3): return false
 	_check(demo.hub_hatch_hinted, "PRO-2 the hatch hint should appear beside the tidal hatch")
 	# Everything shown before the first shift must be short: two lines of ~80 characters.
@@ -1082,7 +1223,7 @@ func _hub_arrival() -> bool:
 	return true
 
 
-## PRO-5: the Lamplighter sees only its lantern's slice. Out of band, Sera can
+## PRO-5: the Lamplighter sees only its lantern's slice. Out of band, Alis can
 ## stand in its cone and not be seen; shifting into the band gets her caught.
 ## Placement is setup; everything after it is inputs and the warden's own logic.
 func _test_warden_sees_only_its_slice() -> void:
@@ -1102,7 +1243,7 @@ func _test_warden_sees_only_its_slice() -> void:
 	warden.caught.connect(func(): caught[0] = true)
 	await _frames(int(3.0 / STEP))
 	_check(not caught[0] and not warden.in_band(demo.current_w) and warden.suspicion < 0.35,
-		"PRO-5 out of the lantern's band Sera should go unseen in its cone (suspicion %.2f, lantern w %.2f)"
+		"PRO-5 out of the lantern's band Alis should go unseen in its cone (suspicion %.2f, lantern w %.2f)"
 			% [warden.suspicion, warden.lantern_w])
 	# Into its band, in full view: the warden should find her and close in.
 	await _shift_to(warden.lantern_w, "into the Lamplighter's band")
@@ -1111,6 +1252,6 @@ func _test_warden_sees_only_its_slice() -> void:
 			break
 		await _frames(1)
 	_check(caught[0] and _flat_distance(demo.WARDEN_CATCH_RETURN) < 0.5,
-		"PRO-5 in the lantern's band and in its cone, Sera should be caught and folded back (at %s, mode %s)"
+		"PRO-5 in the lantern's band and in its cone, Alis should be caught and folded back (at %s, mode %s)"
 			% [_position(), warden.mode])
 	warden.active = false

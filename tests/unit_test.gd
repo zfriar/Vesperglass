@@ -107,7 +107,7 @@ func _test_never_activates_inside_player() -> void:
 # --- the warden's maths (spec: PRO-5) --------------------------------------------
 
 func _test_value_iteration_chases_reward() -> void:
-	# a - b - c, with Sera certainly in c: from a, go to b; from b, go to c; in c, stay.
+	# a - b - c, with Alis certainly in c: from a, go to b; from b, go to c; in c, stay.
 	var edges := {"a": ["b"], "b": ["a", "c"], "c": ["b"]}
 	var reward := {"a": 0.0, "b": 0.0, "c": 1.0}
 	var values := PatrolPlanner.value_iteration(edges, reward, 0.9)
@@ -268,7 +268,7 @@ func _check_mesh(kind: String, mesh: ArrayMesh, budget: int) -> int:
 	return triangles
 
 
-## ATM-12: Sera's arms are sound meshes with every part: sleeve, brass,
+## ATM-12: Alis's arms are sound meshes with every part: sleeve, brass,
 ## leather, and on the left the Seamfinder's lens.
 func _test_hands() -> void:
 	var materials := [StandardMaterial3D.new(), StandardMaterial3D.new(),

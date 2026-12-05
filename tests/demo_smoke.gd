@@ -31,8 +31,8 @@ func _run_tests() -> void:
 		and controls != null
 		and controls.text.contains("Q / E")
 		and controls.text.contains("PARALLAX PRISM")
-		and controls.text.contains("SPOOL  T")
-		and controls.text.contains("ANCHOR  C")
+		and not controls.text.contains("SPOOL")  # GAD-1: not earned before the Prologue
+		and not controls.text.contains("ANCHOR")
 		and controls.text.contains("MAP  M")
 		and controls.text.contains("DOWNLOAD CHART")
 		and controls.text.contains("FIELD LOG  H")
@@ -72,7 +72,7 @@ func _run_tests() -> void:
 		and latest_log_entry != null
 		and latest_log_entry.text.contains("FIELD LOG TEST")
 		and previous_log_entry != null
-		and previous_log_entry.text.contains("SERA VEY"),
+		and previous_log_entry.text.contains("ALIS COXWELL"),
 		"The H field log should pause play and keep both current and earlier notices readable.")
 	_press_key(demo, KEY_H)
 	_check(not demo.message_history_panel.visible
@@ -85,7 +85,7 @@ func _run_tests() -> void:
 	_check(station_glyph != null and is_equal_approx(station_glyph.rotation.y, PI),
 		"The cartography station's writing should face the approaching player, not read backward.")
 	var goggle_view_model := demo.follow_camera.get_node_or_null("Goggle View Model") as Node3D
-	var third_person_model := demo.player.get_node("Sera Vey") as Node3D
+	var third_person_model := demo.player.get_node("Alis Coxwell") as Node3D
 	_check(demo.follow_camera.fov >= 75.0
 		and not third_person_model.visible
 		and goggle_view_model != null
@@ -329,13 +329,13 @@ func _run_tests() -> void:
 		"Every story record should have its own lectern.")
 	_check(demo.STORY_LINES.has("p_open") and demo.STORY_LINES.has("l3_all")
 		and demo.story_panel != null,
-		"The client radio and Sera's voice should have story beats in every chapter.")
+		"The client radio and Alis's voice should have story beats in every chapter.")
 	demo.story_queue.clear()
 	demo.story_active = false
 	demo.story_seen.erase("p_shift")
 	demo._fire_story("p_shift")
 	demo._story_advance(0.1)
-	_check(demo.story_panel.visible and demo.story_speaker.text == "SERA VEY"
+	_check(demo.story_panel.visible and demo.story_speaker.text == "ALIS COXWELL"
 		and demo.story_text.text.contains("I did the moving"),
 		"A fired story beat should appear as a subtitle with its speaker.")
 	demo._story_advance(30.0)
@@ -508,8 +508,16 @@ func _run_tests() -> void:
 		and lingering_highlights == 0,
 		"The prism pulse should expire cleanly and restore ordinary ghost visibility.")
 
+	# GAD-1: the Prologue earns only the Prism; T and C do nothing until their chapters.
 	demo.current_w = 0.5
 	demo._sync_slice_objects()
+	_press_key(demo, KEY_T)
+	_press_key(demo, KEY_C)
+	_check(not demo.echo_spool_set and not demo.phase_anchor_set
+		and not demo.controls_text.contains("SPOOL") and not demo.controls_text.contains("ANCHOR")
+		and demo.controls_text.contains("PRISM G"),
+		"GAD-1: the Prologue should not offer the Echo Spool or the Phase Anchor.")
+	demo.earned_tools.append_array(["spool", "anchor"])  # as Level Two would have them
 	_press_key(demo, KEY_T)
 	_check(demo.echo_spool_set
 		and is_equal_approx(demo.echo_spool_w, 0.5)
@@ -812,7 +820,7 @@ func _test_hub_lens_and_gallery() -> void:
 	for label in hub.message_history_panel.find_children("*", "Label", true, false):
 		log_text += (label as Label).text + "\n"
 	_check(hub.message_history_panel.visible and log_text.contains("PRISM G")
-		and log_text.contains("SERA VEY"),
+		and log_text.contains("ALIS COXWELL"),
 		"PRO-3 the field log should hold the controls and the full brief.")
 	_press_key(hub, KEY_H)
 	var tree := hub.get_tree()
@@ -850,6 +858,8 @@ func _test_level_one() -> void:
 	await process_frame
 
 	_check(level.campaign_stage == "level_one", "The separate scene should launch Level One.")
+	_check(level.earned_tools == ["prism", "spool"],
+		"GAD-1: level_one should give exactly the tools earned by then (has %s)." % [level.earned_tools])
 	_check(level.get_tree().get_nodes_in_group("map_download_station").size() == 1
 		and level.get_tree().get_nodes_in_group("tactical_map_panel").size() == 1,
 		"Level One should offer explored-area mapping and a discoverable full-chart station.")
@@ -857,10 +867,10 @@ func _test_level_one() -> void:
 	for portal_inscription in level.get_tree().get_nodes_in_group("exit_portal_inscription"):
 		if portal_inscription is Label3D:
 			var inscription := portal_inscription as Label3D
-			if inscription.text.contains("SERA VEY / THE WARD REMEMBERS"):
+			if inscription.text.contains("ALIS COXWELL / THE WARD REMEMBERS"):
 				ward_portal_inscription_found = true
 	_check(ward_portal_inscription_found,
-		"The Ward's exit should carry its own inscription about Sera and the district.")
+		"The Ward's exit should carry its own inscription about Alis and the district.")
 	_check(level.echo_latches.size() == 3, "Level One should contain three Echo Latches.")
 	_check(level.latch_gate_collision != null and not level.latch_gate_collision.disabled,
 		"The Chord Gate should block the route before the latches are tuned.")
@@ -945,7 +955,7 @@ func _test_level_one() -> void:
 	var first_checkpoint: Vector3 = level.checkpoint_position
 	level.player.global_position.y = -20.0
 	_check(level._handle_fall_death(),
-		"Falling in Level One should return Sera to the last tuned latch.")
+		"Falling in Level One should return Alis to the last tuned latch.")
 	_check(level.echo_latches_activated == 1
 		and level.player.global_position.is_equal_approx(first_checkpoint),
 		"Level One checkpoints should preserve tuned latches and restore the saved position.")
@@ -993,7 +1003,7 @@ func _test_level_one() -> void:
 	level.player.global_position = level.exit_position + Vector3(0, -0.85, 0)
 	level._check_extraction()
 	_check(not level.won,
-		"The Ward exit should refuse extraction until Sera is in its w-slice.")
+		"The Ward exit should refuse extraction until Alis is in its w-slice.")
 	await physics_frame
 	_check(level.latch_gate_collision.disabled and not level.latch_gate_visual.visible,
 		"Tuning all three latches should open the Chord Gate.")
@@ -1023,6 +1033,8 @@ func _test_level_two() -> void:
 
 	_check(level.campaign_stage == "level_two",
 		"The second chapter scene should launch the Saltbreak Causeway.")
+	_check(level.earned_tools == ["prism", "spool", "anchor"],
+		"GAD-1: level_two should give exactly the tools earned by then (has %s)." % [level.earned_tools])
 	_check(level.get_tree().get_nodes_in_group("map_download_station").size() == 1
 		and level.get_tree().get_nodes_in_group("tactical_map_panel").size() == 1,
 		"Saltbreak should offer explored-area mapping and a discoverable full-chart station.")
@@ -1045,13 +1057,13 @@ func _test_level_two() -> void:
 	var black_tide := level.get_node_or_null("Tidal Keep Exterior/Black tide") as MeshInstance3D
 	_check(black_tide != null and is_equal_approx(black_tide.position.y, -7.2),
 		"The Saltbreak route should stand above a visible, rough open sea.")
-	var sera := level.player.get_node_or_null("Sera Vey") as Node3D
-	_check(sera != null
-		and level.get_tree().get_nodes_in_group("sera_character_detail").size() >= 20
+	var alis := level.player.get_node_or_null("Alis Coxwell") as Node3D
+	_check(alis != null
+		and level.get_tree().get_nodes_in_group("alis_character_detail").size() >= 20
 		and level.character_arm_pivots.size() == 2
 		and level.character_leg_pivots.size() == 2
-		and sera.find_children("*", "CollisionObject3D", true, false).is_empty(),
-		"Sera should have a layered, articulated costume with no decorative collision.")
+		and alis.find_children("*", "CollisionObject3D", true, false).is_empty(),
+		"Alis should have a layered, articulated costume with no decorative collision.")
 	var saltbreak_architecture := level.get_node_or_null("SaltbreakArchitecture") as Node3D
 	_check(saltbreak_architecture != null
 		and level.get_tree().get_nodes_in_group("saltbreak_arch").size() >= 8
@@ -1338,6 +1350,8 @@ func _test_level_three() -> void:
 
 	_check(level.campaign_stage == "level_three",
 		"The third chapter scene should launch the Drowned Index.")
+	_check(level.earned_tools == ["prism", "spool", "anchor"],
+		"GAD-1: level_three should give exactly the tools earned by then (has %s)." % [level.earned_tools])
 	_check(level.get_tree().get_nodes_in_group("map_download_station").size() == 1
 		and level.get_tree().get_nodes_in_group("tactical_map_panel").size() == 1,
 		"The Drowned Index should offer explored-area mapping and a discoverable full-chart station.")
@@ -1420,14 +1434,14 @@ func _test_level_three() -> void:
 	level.player.global_position = Vector3(7.5, 0.02, 0.0)
 	await physics_frame
 	_check(level._guard_can_see_player(west_guard),
-		"A Warden should detect Sera in the same slice when she is in its clear view cone.")
+		"A Warden should detect Alis in the same slice when she is in its clear view cone.")
 	level.player.global_position = Vector3(9.0, 0.02, 0.0)
 	await physics_frame
 	_check(not level._guard_can_see_player(west_guard),
 		"A solid maze partition should block a Warden's line of sight.")
 	level.current_w = 4.0
 	_check(not level._guard_can_see_player(west_guard),
-		"A Warden should not see Sera outside its fixed w-slice.")
+		"A Warden should not see Alis outside its fixed w-slice.")
 
 	level.current_w = 0.8
 	level.player.global_position = Vector3(7.5, 0.02, 0.0)
@@ -1496,9 +1510,9 @@ func _test_dome_escape() -> void:
 		demo.player.move_and_slide()
 		await physics_frame
 	_check(demo.player.global_position.x > 28.0,
-		"A jump from the sphere should carry Sera onto the eastern landing.")
+		"A jump from the sphere should carry Alis onto the eastern landing.")
 	_check(demo.player.global_position.y > 0.0,
-		"The escape jump should not drop Sera below the level.")
+		"The escape jump should not drop Alis below the level.")
 	demo.queue_free()
 	await process_frame
 
@@ -1521,7 +1535,7 @@ func _test_bell_throat_sequence() -> void:
 	_check(shelf != null and not shelf.w_intersects(4.0, demo.PLAYER_W_HALF_WIDTH),
 		"The eastern Bell shelf should wait beyond the sphere's broad mid-slice.")
 	_check(exit_floor != null and not exit_floor.w_intersects(4.0, demo.PLAYER_W_HALF_WIDTH),
-		"The extraction landing should remain a ghost while Sera is inside the Bell's broad slice.")
+		"The extraction landing should remain a ghost while Alis is inside the Bell's broad slice.")
 	var story_inscriptions := demo.get_tree().get_nodes_in_group("hypersphere_story_inscription")
 	var mid_slice_inscription_found := false
 	for story_inscription in story_inscriptions:
@@ -1554,7 +1568,7 @@ func _test_bell_throat_sequence() -> void:
 		and exit_floor_ghost != null and not exit_floor_ghost.visible,
 		"Shifting high should shrink the sphere while resolving the eastern shelf and exit landing.")
 	_check(high_slice_inscription_found,
-		"The high slice should reveal the Bell's personal message to Sera.")
+		"The high slice should reveal the Bell's personal message to Alis.")
 	demo.seen_prologue_shift_hint = true
 	demo.seen_prologue_gate_hint = true
 	demo.seen_prologue_calibration_complete = true
@@ -1577,7 +1591,7 @@ func _test_bell_throat_sequence() -> void:
 	_check(demo.player.is_on_floor()
 		and demo.player.global_position.x >= 27.2
 		and demo.player.global_position.x <= 28.1,
-		"Jumping as the slice changes should carry Sera onto the newly resolved Bell shelf.")
+		"Jumping as the slice changes should carry Alis onto the newly resolved Bell shelf.")
 
 	demo.queue_free()
 	await process_frame
@@ -1599,7 +1613,7 @@ func _test_subtitle_layout(demo: Node) -> void:
 	demo.story_queue.clear()
 	demo.story_active = false
 	demo.story_queue.append(["CLIENT", longest_line])
-	demo.story_queue.append(["SERA", "Second line waits its turn."])
+	demo.story_queue.append(["ALIS", "Second line waits its turn."])
 	demo._story_advance(0.0)
 	demo._show_notice(longest_notice)
 	await process_frame

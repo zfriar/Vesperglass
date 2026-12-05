@@ -4,7 +4,7 @@ extends RefCounted
 ## (specs/010-sellable-prologue.md, PRO-5; taught in lesson 08).
 ##
 ## States are rooms; from a room the warden may stay or move to a neighbour.
-## Arriving in room a earns reward(a): the belief's probability that Sera is
+## Arriving in room a earns reward(a): the belief's probability that Alis is
 ## there. With discount gamma < 1 the Bellman backup
 ##     V(s) = max over a in {s} + neighbours(s) of  reward(a) + gamma * V(a)
 ## is a contraction, so repeating it converges to the one fixed point V*,

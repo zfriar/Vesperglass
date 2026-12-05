@@ -28,7 +28,7 @@ doorways, stairs and lights. The same graph drives the traversal bots and
 
 Every piece of 4D architecture is a `SliceBlock` (`slice_block.gd`): an ordinary
 3D shape with a range in `w`, `[w_min, w_max]`. Together that is a 4D
-hyperrectangle. Sera has a position in `w` too, with a small thickness. A
+hyperrectangle. Alis has a position in `w` too, with a small thickness. A
 block is **solid** where the two ranges overlap, and a **ghost** everywhere else.
 
 ```mermaid
@@ -42,7 +42,7 @@ flowchart TD
 ```
 
 Blocks can also move: a tide stone drifts through `w` over time, and a slanted
-span changes its position as `w` changes, carrying Sera with it
+span changes its position as `w` changes, carrying Alis with it
 (`SliceBlock.step_motion`). The C++ track teaches the same model from scratch
 in [lessons 01 to 05](../prototype/cpp-console/LEARNING.md).
 
@@ -55,17 +55,17 @@ sequenceDiagram
     participant Blocks as SliceBlocks
     participant Ward as Warden
     In->>Main: move, jump, Q/E
-    Main->>Main: move Sera, step current_w
+    Main->>Main: move Alis, step current_w
     Main->>Blocks: update_slice(current_w)
     Main->>Main: hub gates, checkpoints, story beats
-    Main->>Ward: tick(delta, Sera's position, w, shifting?)
+    Main->>Ward: tick(delta, Alis's position, w, shifting?)
     Ward-->>Main: caught?
     Main->>Main: fold back to the checkpoint if caught
 ```
 
 ## How the Lamplighter thinks
 
-The warden never reads Sera's position. It keeps a belief and acts on it
+The warden never reads Alis's position. It keeps a belief and acts on it
 ([ADR 0008](../adr/0008-belief-warden.md)).
 
 ```mermaid

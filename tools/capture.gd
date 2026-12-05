@@ -61,7 +61,7 @@ const VIEWPOINTS := [
 	{"name": "hub_roof_arrival", "scene": "res://main.tscn",
 		"eye": Vector3(0.9, 10.58, -8.6), "look": Vector3(12.0, 9.6, -4.0), "w": 0.5},
 	# STO-4: from the spawn, out to sea through the crenel in front of her: the
-	# client's skiff and its lantern, the way Sera came.
+	# client's skiff and its lantern, the way Alis came.
 	{"name": "hub_roof_climb", "scene": "res://main.tscn",
 		"eye": Vector3(0.9, 10.58, -8.6), "look": Vector3(1.6, -8.0, -98.0), "w": 0.5},
 	# STO-4: the roof stair's barred door, the way she did not come in.
@@ -79,6 +79,9 @@ const VIEWPOINTS := [
 		"eye": Vector3(28.5, 1.57, -6.5), "look": Vector3(22.5, 1.3, -4.8), "w": 6.6},
 	{"name": "hub_vault", "scene": "res://main.tscn",
 		"eye": Vector3(30.6, 1.57, -3.5), "look": Vector3(37.0, 2.0, 2.5), "w": 4.5},
+	# LD-10: under the curtain's band the treasury floor is not there: the undertide.
+	{"name": "hub_treasury_low", "scene": "res://main.tscn",
+		"eye": Vector3(30.6, 1.57, -3.5), "look": Vector3(35.0, -1.0, 1.0), "w": 1.5},
 	{"name": "hub_loft", "scene": "res://main.tscn",
 		"eye": Vector3(16.2, 9.6, -6.8), "look": Vector3(27.0, 10.0, 3.0), "w": 2.5},
 	{"name": "hub_balcony", "scene": "res://main.tscn",
@@ -222,6 +225,9 @@ func _pose(scene: Node, viewpoint: Dictionary) -> void:
 		scene.camera_pitch = atan2(direction.y, Vector2(direction.x, direction.z).length())
 		scene.player.global_position = eye - Vector3(0.0, EYE_HEIGHT, 0.0)
 	scene._sync_slice_objects()
+	# Physics is off here, so drifting blocks (the tide stone, the treasury
+	# curtain) take one zero-time step to show their band at this slice.
+	scene._step_dynamic_blocks(0.0)
 	scene._update_camera(0.0)
 	scene._update_reticle()
 	scene._update_objective_hud()

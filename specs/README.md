@@ -51,4 +51,5 @@ Requirements that need a design decision (not a bug fix) are marked
 | [010-sellable-prologue.md](010-sellable-prologue.md) | The overnight goal: a Prologue good enough to sell |
 | [011-atmosphere.md](011-atmosphere.md) | Atmosphere: the look measured against the mood board |
 | [012-story-and-level-pass.md](012-story-and-level-pass.md) | Story and level pass: the entrance, the script in the hub's order, tightening, harder puzzles |
+| [013-gadgets.md](013-gadgets.md) | Gadgets: the 4D tools Alis earns, one chapter at a time |
 | [100-cpp-learning-track.md](100-cpp-learning-track.md) | C++ prototype as a tested learning track |
