@@ -1464,7 +1464,7 @@ func _add_tide_tower(parent: Node3D, position_3d: Vector3, stone: Material, trim
 ## that exists only in low slices, Level Two's in the sealed cistern (the chart
 ## comes after the drop), Level Three's in a dead-end corner of the last bay.
 const MAP_STATIONS := {
-	"level_one": Vector3(20.5, 1.8, 17.6),
+	"level_one": Vector3(22.5, 1.8, 17.6),
 	"level_two": Vector3(20.2, -2.0, -8.4),
 	"level_three": Vector3(41.8, 0.0, 4.8),
 }
@@ -2502,6 +2502,13 @@ const WARD_SPAWN := Vector3(6.0, -1.18, -16.5)
 const WARD_REGISTRY_Z := 13.0  # the index steps' row, moved north from z 0
 const WARD_BELFRY_Z := -13.0  # the baffle's row, moved south from z 0
 const WARD_BELFRY_DX := 4.3  # and east, so the step sits clear of the doorway
+## L1-6: the Registry's lip over the well, x 17 to 19.5, in high slices only.
+const WARD_ROLLS_LIP_W := Vector2(5.0, 8.0)
+const WARD_ROLLS_SCREEN_W := Vector2(0.0, 4.95)
+## L1-6: the racks across the Familiar latch's alcove. Solid above w 1.3, so
+## a body passes only at w 0.95 or below, inside the watch's slice.
+const WARD_ROW_RACKS_Z := 5.0
+const WARD_ROW_RACKS_W := Vector2(WORLD_BARRIER_W_TOP, 8.0)
 ## L1-4: the Night Watch sees the world's slice only (spec 014: w 0 to 1.3).
 ## Alis at ALIS_W_FLOOR or above is out of its sight.
 const WATCH_W := Vector2(0.0, WORLD_BARRIER_W_TOP)
@@ -2540,8 +2547,19 @@ func _build_level_one() -> void:
 	_add_block("Registry west floor", Vector3(4.0, -0.4, rz), Vector3(8.0, 0.8, 12.0),
 		0.0, 8.0, FLAG_COLOR, flagstone_texture)
 	# The archive keeps its inlay: the Ward's one feature floor (ATM-11).
-	_add_block("Registry rolls floor", Vector3(20.5, -0.4, rz), Vector3(7.0, 0.8, 12.0),
+	# L1-6 (the Registry): its lip over the well holds only in high slices, so
+	# the far floor is past a jump from the middle step: the high step is the
+	# way across, not a detour.
+	_add_block("Registry rolls lip", Vector3(18.25, -0.4, rz), Vector3(2.5, 0.8, 12.0),
+		WARD_ROLLS_LIP_W.x, WARD_ROLLS_LIP_W.y, FLOOR_COLOR, mosaic_texture)
+	_add_block("Registry rolls floor", Vector3(22.75, -0.4, rz), Vector3(6.5, 0.8, 12.0),
 		0.0, 8.0, FLOOR_COLOR, mosaic_texture)
+	# A running jump carries about 7.3 m off the middle step, so a gap alone
+	# cannot make the high step needed. The rolls screen stands over the lip
+	# in every slice below the high water: a plain jump meets it; the high
+	# step's slice (or a shift up in the air) passes.
+	_add_block("Registry rolls screen", Vector3(16.85, 2.4, rz), Vector3(0.3, 4.8, 12.0),
+		WARD_ROLLS_SCREEN_W.x, WARD_ROLLS_SCREEN_W.y, Color("#3f5560"), vault_texture)
 	_add_block("Index step low slice", Vector3(8.3, 0.45, rz), Vector3(1.8, 0.5, 2.6),
 		0.2, 2.2, PLATFORM_COLOR, saltstone_texture)
 	_add_block("Index step middle slice", Vector3(12.5, 1.2, rz + 1.0), Vector3(1.8, 0.5, 2.6),
@@ -2549,7 +2567,7 @@ func _build_level_one() -> void:
 	_add_block("Index step high slice", Vector3(15.5, 1.5, rz - 0.8), Vector3(1.8, 0.5, 2.6),
 		5.5, 7.5, Color("#7389a0"), saltstone_texture)
 	# LD-12: the surveyor's ledge, on the rolls floor's north side, in low slices.
-	_add_block("Surveyor's ledge", Vector3(20.5, 1.6, rz + 4.6), Vector3(2.4, 0.4, 1.8),
+	_add_block("Surveyor's ledge", Vector3(22.5, 1.6, rz + 4.6), Vector3(2.4, 0.4, 1.8),
 		0.8, 2.6, Color("#8d826c"), saltstone_texture)
 
 	# The belfry: a landing inside its door, then a drop. A step in high slices,
@@ -2568,6 +2586,12 @@ func _build_level_one() -> void:
 	# L1-5: its band is in the world's slice, so to tune it she stands where
 	# the watch can see her (to reach it from w 1.65 the band would need 1.3+).
 	_add_echo_latch("Familiar latch", Vector3(-3.5, 0.75, 7.0), 0.35, 1.0)
+	# L1-6 (the Row): the latch's alcove is shut by fallen chart racks, solid in
+	# every slice but the world's. She walks in and out where the watch sees,
+	# between his turns. Waiting at the racks in her own slice looks right and
+	# is stopped.
+	_add_block("Row fallen racks", Vector3(-3.5, 1.6, WARD_ROW_RACKS_Z), Vector3(5.0, 3.2, 0.5),
+		WARD_ROW_RACKS_W.x, WARD_ROW_RACKS_W.y, Color("#4a3a2c"), vault_texture)
 	_add_echo_latch("Displacement latch", Vector3(12.5, 2.05, rz + 1.0), 3.4, 4.45)
 	_add_echo_latch("Convergence latch", Vector3(21.3 + bx, 2.05, bz - 3.2), 6.15, 7.25)
 	_add_latch_gate()

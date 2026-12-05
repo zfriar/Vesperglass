@@ -73,6 +73,7 @@ func _run() -> void:
 		_test_world_slice_is_shut,
 		_test_key_prompts,
 		_test_night_watch,
+		_test_registry_no_shortcut,
 	]
 	for test in tests:
 		if only == "" or test.get_method().contains(only):
@@ -2197,13 +2198,17 @@ func _test_level_one_whole() -> void:
 	if not await _walk_to(Vector3(-3.5, 0.0, -3.0), "ward: into the Row", 0.4): return
 	# The Familiar latch, at the Row's north end, in the world's slice (L1-5):
 	# wait out of sight for the Row watchman's back, step down, tune, step up.
-	if not await _walk_to(Vector3(-3.5, 0.0, 5.8), "ward: to the Familiar latch, out of the watch's slice", 0.3): return
-	if not await _wait_for(func(): return _watch_walking_away("Row watchman", 2.5), 40.0,
+	# Beside the racks, out of the watchman's path, in her own slice.
+	var racks_z: float = demo.WARD_ROW_RACKS_Z
+	if not await _walk_to(Vector3(-5.3, 0.0, racks_z - 0.9), "ward: beside the racks, out of the watch's slice", 0.3): return
+	if not await _wait_for(func(): return _watch_walking_away("Row watchman", 1.5), 40.0,
 		"ward: the Row watchman's back turned"): return
-	if not await _shift_to(0.85, "ward: the Familiar latch's slice"): return
+	if not await _shift_to(0.85, "ward: the racks' open slice"): return
+	if not await _walk_to(Vector3(-3.5, 0.0, 5.9), "ward: through the racks to the Familiar latch", 0.3): return
 	await _tap(KEY_F)
 	if not _check(demo.echo_latches_activated == 1, "ward: the Familiar latch should tune behind the watch (at %s)"
 		% _position()): return
+	if not await _walk_to(Vector3(-5.3, 0.0, racks_z - 0.9), "ward: back out through the racks", 0.3): return
 	if not await _shift_to(2.0, "ward: back out of the watch's slice"): return
 	# North into the Registry: the index steps cross its well through w.
 	if not await _walk_to(Vector3(-3.5, 0.0, -3.0), "ward: back down the Row", 0.4): return
@@ -2695,7 +2700,10 @@ const WORLD_SLICE_CHECKS := [
 		["the gallery floor", Vector3(2.0, 0.0, 0.0), "x", 8.2, "the calibration partition"],
 		["the window walk", Vector3(3.5, 3.5, -4.6), "x", 8.2, "the calibration partition"]]],
 	["res://level_one.tscn", AABB(Vector3(-10, -6, -20), Vector3(60, 20, 40)), [
-		["the Ward's arrival", Vector3.INF, "x", 24.2, "the Chord Gate"]]],
+		# A district, not a strip: the Registry runs further east than the gate,
+		# so the rule is a region: nothing past the gate, inside the tower's width.
+		["the Ward's arrival", Vector3.INF, "in", AABB(Vector3(24.0, -2.0, -5.5), Vector3(30.0, 12.0, 11.0)),
+			"the Chord Gate"]]],
 	["res://level_two.tscn", AABB(Vector3(-10, -8, -20), Vector3(90, 20, 40)), [
 		["the causeway's approach", Vector3.INF, "x", 12.0, "the broken causeway"]]],
 	["res://level_three.tscn", AABB(Vector3(-10, -6, -20), Vector3(75, 16, 40)), [
@@ -2722,7 +2730,11 @@ func _test_world_slice_is_shut() -> void:
 			_check(got.size() > 20, "WS-2 %s: the flood from %s found no floor (%d nodes)" % [check[0], start[0], got.size()])
 			for node: Vector3i in got:
 				var p := reach.point(node)
-				var past: bool = p.y < start[3] if start[2] == "y" else p.x > start[3]
+				var past: bool
+				match start[2]:
+					"y": past = p.y < start[3]
+					"in": past = (start[3] as AABB).has_point(p)
+					_: past = p.x > start[3]
 				if past:
 					_fail("WS-2 %s: in the world's slice, a thief from %s gets past %s to %s by %s" % [
 						check[0], start[0], start[4], p, reach.path_to(node).slice(-4)])
@@ -2879,3 +2891,32 @@ func _test_night_watch() -> void:
 	await _tune_from_above(at_latch)
 	_check(familiar["activated"] and _position().distance_to(at_latch) < 1.0,
 		"L1-5: behind the watchman's back she tunes it (tuned %s, at %s)" % [familiar["activated"], _position()])
+	# L1-6 (the Row): in her own slice the racks stop her short of the alcove.
+	familiar["activated"] = false
+	_post_watchman("Row watchman", Vector3(-3.5, 0.0, -5.0), Vector3(-3.5, 0.0, -6.0))
+	_place(Vector3(-3.5, 0.0, demo.WARD_ROW_RACKS_Z - 1.2), 2.0)
+	for i in int(2.0 / STEP):  # push north into the racks for two seconds
+		_face(Vector3(-3.5, 0.0, 6.2))
+		_key(KEY_W, true)
+		await _frames(1)
+	_key(KEY_W, false)
+	_check(_position().z < demo.WARD_ROW_RACKS_Z, "L1-6: at w 2 the racks stop her (at %s)" % _position())
+
+
+## L1-6 (the Registry): from the middle step, running east and jumping at the
+## latch's slice, Alis never stands on the far floor: the high step is needed.
+func _test_registry_no_shortcut() -> void:
+	await _load_prologue("res://level_one.tscn")
+	var rz: float = demo.WARD_REGISTRY_Z
+	_place(Vector3(11.75, 1.47, rz + 1.0), 4.3)
+	await _frames(6)
+	var landed_far := false
+	for i in int(2.5 / STEP):
+		_face(Vector3(24.0, 0.0, rz + 1.0))
+		_key(KEY_W, true)
+		_key(KEY_SPACE, _position().x > 13.1 and demo.player.is_on_floor())
+		await _frames(1)
+		if demo.player.is_on_floor() and _position().x > 16.9 and _position().y > -0.2:
+			landed_far = true
+	_release_all()
+	_check(not landed_far, "L1-6: a running jump from the middle step should not reach the far floor (at %s)" % _position())

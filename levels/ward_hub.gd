@@ -25,7 +25,7 @@ const ROOMS := {
 	"row": {"centre": Vector3(-3.5, 0.0, -3.0), "size": Vector2(5.0, 26.0), "walls": 7.5,
 		"fiction": "Scriveners' Row: house fronts with painted-out names", "idea": "slice + timing",
 		"sees": ["bell"]},
-	"registry": {"centre": Vector3(12.0, 0.0, 13.0), "size": Vector2(24.0, 12.0), "walls": 8.5,
+	"registry": {"centre": Vector3(13.0, 0.0, 13.0), "size": Vector2(26.0, 12.0), "walls": 8.5,
 		"content": "existing", "well": true,
 		"fiction": "the Registry, where the Ward kept its rolls, over its well", "idea": "slice + height",
 		"sees": ["chord_tower"]},
