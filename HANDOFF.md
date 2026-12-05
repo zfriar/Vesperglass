@@ -39,7 +39,8 @@ world's slice; the Familiar latch can be tuned only there. The bot takes
 40 s (was 12 s). Step 3 in part (L1-6): the Row's racks (walk in where the
 watch sees) and the Registry's rolls screen (the high step is now needed).
 Still to do in L1-6: the belfry's puzzle and the Echo Spool in a spoke.
-Next: the arrival and story (L1-7, L1-8), the look (L1-9).
+Step 4 (L1-7, L1-8): the Keep across the water from the water stair, room
+beats, and her name on a door behind the racks. Next: the look (L1-9).
 - **Playtest question:** is being returned to the last latch (latches kept)
   the right cost for being seen, or too soft for a chapter after the
   Lamplighter? Level Three restarts the chapter.

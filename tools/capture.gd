@@ -125,6 +125,12 @@ const VIEWPOINTS := [
 		"eye": Vector3(23.0, 1.7, 9.0), "look": Vector3(13.0, 0.8, 14.0), "w": 0.5},
 	{"name": "ward_belfry", "scene": "res://level_one.tscn",
 		"eye": Vector3(17.2, 1.7, -10.6), "look": Vector3(25.6, 1.2, -15.4), "w": 6.0},
+	# L1-7: looking back from the water stair: the Keep, the Bell, the Rose.
+	{"name": "ward_keep", "scene": "res://level_one.tscn",
+		"eye": Vector3(6.0, 0.44, -16.5), "look": Vector3(4.0, 22.0, -70.0), "w": 2.0},
+	# L1-8: the alcove behind the racks, her name on the door.
+	{"name": "ward_name_door", "scene": "res://level_one.tscn",
+		"eye": Vector3(-2.2, 1.62, 6.6), "look": Vector3(-5.95, 2.4, 8.6), "w": 0.85},
 	{"name": "ward_belfry_plan", "scene": "res://level_one.tscn",
 		"eye": Vector3(21.5, 16.0, -12.9), "look": Vector3(21.5, 0.0, -13.0), "w": 6.0},
 	{"name": "ward_plan", "scene": "res://level_one.tscn",

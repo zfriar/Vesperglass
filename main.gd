@@ -163,9 +163,27 @@ const STORY_LINES := {
 	"p_tide": [
 		["ALIS", "An engine that moves the slices. No wonder the Keep never sits still."]
 	],
+	# Spec 016 L1-7, L1-8: the Ward's beats follow its rooms.
 	"l1_open": [
-		["ALIS", "A whole district, missing from every map. And the walls here are tuned to a bell."],
-		["CLIENT", "Tune the latches. Each one answers with a note. Do not try to hear the fourth."]
+		["ALIS", "Look back. The Keep, from the outside, and the Bell over it. I came out under that."],
+		["CLIENT", "And into a district no map has. Tune its three latches. Each answers with a note. Do not try to hear the fourth."]
+	],
+	"l1_watch": [
+		["ALIS", "A watchman. Lantern lit, rounds kept, for a district nobody remembers."],
+		["CLIENT", "They walk the world's slice. Stay out of it and they walk past you."]
+	],
+	"l1_row": [
+		["ALIS", "Scriveners' Row. Every name on every door, painted out."]
+	],
+	"l1_name": [
+		["ALIS", "Not this one. COXWELL. The paint is still wet."],
+		["CLIENT", "Then the Ward expected you. Keep moving."]
+	],
+	"l1_registry": [
+		["ALIS", "The Registry. The rolls of everyone who lived here, and a well straight down to the sea."]
+	],
+	"l1_belfry": [
+		["ALIS", "Where they cast the Ward's bells. Three notes for one gate. Nobody cast a fourth."]
 	],
 	"l1_latch1": [
 		["ALIS", "One note. Low, patient. Like something clearing its throat."]
@@ -2597,6 +2615,8 @@ func _build_level_one() -> void:
 	_add_latch_gate()
 	_add_ward_sweep()
 	_build_night_watch()
+	_build_ward_skyline()
+	_build_row_doors()
 	_add_relic("The Ward's first voice", Vector3(38.0, 4.25, 2.7),
 		7.0, 7.8, true, "voice")
 	_add_extraction_portal()
@@ -2606,6 +2626,79 @@ func _build_level_one() -> void:
 	architecture.name = "WardArchitecture"
 	add_child(architecture)
 	_dress_unwritten_ward(architecture)
+
+
+## L1-7: the Keep across the water to the south, where the sea gate's fold
+## came from: its body, the Bell tower with the Bell in its open belfry, a
+## spire, and the Fourfold Rose lit on the face toward the Ward. Visual only;
+## seen from the water stair and over the square's south wall.
+const WARD_KEEP_BELL := Vector3(4.0, 54.0, -70.0)
+
+
+func _build_ward_skyline() -> void:
+	var keep := Node3D.new()
+	keep.name = "The Keep on the Ward's skyline"
+	add_child(keep)
+	var stone := _make_material(Color("#1e2b35"), 1.0, true, saltstone_texture)
+	var brass := _make_material(KEEP_BRASS_COLOR, 1.0, true)
+	var lit := _make_material(Color("#ffc27a"), 1.0, false)
+	var rose := _make_material(Color("#e0708a"), 1.0, false)
+	var bell := WARD_KEEP_BELL
+	_add_visual_box(keep, Vector3(bell.x, 8.0, bell.z - 8.0), Vector3(34.0, 44.0, 20.0), stone)
+	_add_visual_box(keep, Vector3(bell.x, 40.0, bell.z), Vector3(9.0, 20.0, 9.0), stone)
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		_add_visual_box(keep, Vector3(bell.x + corner.x * 4.0, 54.0, bell.z + corner.y * 4.0),
+			Vector3(1.0, 8.0, 1.0), stone)
+	var bell_mesh := CylinderMesh.new()
+	bell_mesh.top_radius = 1.1
+	bell_mesh.bottom_radius = 2.4
+	bell_mesh.height = 3.6
+	_add_mesh_instance(keep, bell_mesh, bell, brass)
+	_add_visual_box(keep, Vector3(bell.x, 58.4, bell.z), Vector3(10.0, 0.8, 10.0), stone)
+	var spire := CylinderMesh.new()
+	spire.top_radius = 0.0
+	spire.bottom_radius = 5.0
+	spire.height = 16.0
+	spire.radial_segments = 8
+	_add_mesh_instance(keep, spire, Vector3(bell.x, 66.8, bell.z), stone)
+	var rose_disc := CylinderMesh.new()
+	rose_disc.top_radius = 3.2
+	rose_disc.bottom_radius = 3.2
+	rose_disc.height = 0.2
+	_add_mesh_instance(keep, rose_disc, Vector3(bell.x, 40.0, bell.z + 4.6), rose,
+		Vector3(PI * 0.5, 0.0, 0.0))
+	# A few lit windows on the face toward the Ward: the Keep is awake.
+	for window: Vector2 in [Vector2(-11, 6), Vector2(-5, 14), Vector2(7, 10), Vector2(12, 20), Vector2(-9, 22)]:
+		_add_visual_box(keep, Vector3(bell.x + window.x, window.y, bell.z + 2.05), Vector3(1.2, 2.4, 0.2), lit)
+
+
+## L1-8: Scriveners' Row. Every door's name is painted out, but for one: in
+## the alcove the watch guards, behind the racks, A. COXWELL in fresh paint.
+const WARD_NAME_DOOR := Vector3(-5.95, 0.0, 8.6)
+
+
+func _build_row_doors() -> void:
+	var doors := Node3D.new()
+	doors.name = "Scriveners' Row doors"
+	add_child(doors)
+	var wood := _make_material(Color("#2d2018"), 1.0, true)
+	var brass := _make_material(KEEP_BRASS_COLOR, 1.0, true)
+	var paint := _make_material(Color("#0c0f12"), 1.0, true)
+	for z: float in [-13.0, -9.0, -1.0, 3.0, WARD_NAME_DOOR.z]:
+		_add_visual_box(doors, Vector3(-5.95, 1.2, z), Vector3(0.1, 2.4, 1.2), wood)
+		_add_visual_box(doors, Vector3(-5.9, 2.75, z), Vector3(0.06, 0.32, 1.0), brass)
+		if z != WARD_NAME_DOOR.z:
+			_add_visual_box(doors, Vector3(-5.86, 2.75, z), Vector3(0.03, 0.28, 0.92), paint)
+	var name_plate := Label3D.new()
+	name_plate.name = "Her name on the door"
+	name_plate.text = "A. COXWELL"
+	name_plate.position = Vector3(-5.85, 2.75, WARD_NAME_DOOR.z)
+	name_plate.rotation.y = PI * 0.5
+	name_plate.font_size = 22
+	name_plate.pixel_size = 0.004
+	name_plate.modulate = Color("#1a120c")
+	name_plate.outline_size = 0
+	doors.add_child(name_plate)
 
 
 ## L1-4: the Night Watch, folded away with the Ward, still walks its last
@@ -6870,7 +6963,9 @@ func _story_tick(delta: float) -> void:
 		"level_three":
 			key = "l3"
 	# A quick first shift must not outrun the opening (STO-1): it queues first.
-	if story_clock > 3.5 or (campaign_stage == "prologue" and absf(current_w - W_WORLD) > 1.0):
+	# Level One too (spec 016 L1-8): her first move out of the world's slice
+	# must not outrun the opening, or the square's beat waits past the Row.
+	if story_clock > 3.5 or (campaign_stage in ["prologue", "level_one"] and absf(current_w - W_WORLD) > 1.0):
 		_fire_story(key + "_open")
 	var at := player.global_position
 	match campaign_stage:
@@ -6897,6 +6992,15 @@ func _story_tick(delta: float) -> void:
 				if prologue_layout == "hub":
 					_fire_story("p_way_out" if orrery_awakened else "p_way_shut")
 		"level_one":
+			# Room beats wait for the opening, so it is always first (STO-1).
+			if story_seen.has("l1_open"):
+				var ward_room := ward_room_at(at)
+				if ward_room == "square":
+					_fire_story("l1_watch")
+				elif ward_room in ["row", "registry", "belfry"]:
+					_fire_story("l1_" + ward_room)
+				if at.distance_to(WARD_NAME_DOOR) < 4.0:  # inside the alcove only
+					_fire_story("l1_name")
 			if echo_latches_activated >= 1:
 				_fire_story("l1_latch1")
 			if echo_latches_activated >= 3:

@@ -74,6 +74,7 @@ func _run() -> void:
 		_test_key_prompts,
 		_test_night_watch,
 		_test_registry_no_shortcut,
+		_test_ward_sees_the_keep,
 	]
 	for test in tests:
 		if only == "" or test.get_method().contains(only):
@@ -2252,6 +2253,14 @@ func _test_level_one_whole() -> void:
 	if not await _walk_to(Vector3(25.5, 0.0, 0.0), "ward: through the Chord Gate to the landing", 0.3, 10.0): return
 	if not await _unwritten_approach_route(): return
 	_report_decision_gaps(decisions, start, "Level One")
+	# L1-8: the beats follow the rooms on the bot's route.
+	var fired: Array = demo.story_seen.keys()
+	print("Level One beats: %s" % [fired])
+	for beat: String in ["l1_open", "l1_watch", "l1_row", "l1_name", "l1_latch1", "l1_registry", "l1_belfry", "l1_gate"]:
+		_check(fired.has(beat), "L1-8: the beat %s should fire on the bot's route (got %s)" % [beat, fired])
+	_check(fired.size() > 0 and fired[0] == "l1_open", "L1-8: the opening is the first beat (got %s)" % [fired])
+	var expected := ["l1_open", "l1_watch", "l1_row", "l1_name", "l1_latch1", "l1_registry", "l1_belfry", "l1_gate"]
+	_check(fired == expected, "L1-8: the Ward's beats fire in room order (got %s)" % [fired])
 
 
 ## The named watchman, heading back to his first post (his back to the route's
@@ -2920,3 +2929,19 @@ func _test_registry_no_shortcut() -> void:
 			landed_far = true
 	_release_all()
 	_check(not landed_far, "L1-6: a running jump from the middle step should not reach the far floor (at %s)" % _position())
+
+
+## L1-7: the Keep stands where she came from. Nothing solid lies between her eye
+## at the spawn and the Bell, nor between the square and the Bell's spire.
+func _test_ward_sees_the_keep() -> void:
+	await _load_prologue("res://level_one.tscn")
+	var bell: Vector3 = demo.WARD_KEEP_BELL
+	var space := demo.get_world_3d().direct_space_state
+	# From the spawn, the Bell itself, with nothing in front of it.
+	var at_spawn := PhysicsRayQueryParameters3D.create(demo.WARD_SPAWN + Vector3(0.0, 1.62, 0.0), bell)
+	at_spawn.exclude = [demo.player.get_rid()]
+	_check(space.intersect_ray(at_spawn).is_empty(), "L1-7: from the spawn the Bell is in plain sight")
+	# From the square, the spire over its south wall.
+	var from_square := PhysicsRayQueryParameters3D.create(Vector3(6.0, 1.62, -3.0), bell + Vector3(0.0, 14.0, 0.0))
+	from_square.exclude = [demo.player.get_rid()]
+	_check(space.intersect_ray(from_square).is_empty(), "L1-7: from the square the spire clears the south wall")
