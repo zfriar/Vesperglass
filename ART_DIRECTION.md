@@ -306,7 +306,8 @@ Each gap in the maze's screens opens only in its warden's slice, so every
 warden must be faced in its own band: the North warden by timing its back,
 the posted Lower warden with the Seam Echo. In the last bay a phase screen
 opens only in the band the sluice warden watches; the Hypersphere Lure, thrown
-from above that band, turns it away. Past it, the archive key hangs in a 4D rotor cradle: two quarter
+from above that band, turns it away, and a stone sluice pier by the way in
+gives a corner to shift up in unseen. Past it, the archive key hangs in a 4D rotor cradle: two quarter
 turns with the Rotor Gauntlet, in the right order, set it down within reach.
 Being seen restarts the chapter.
 

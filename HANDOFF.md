@@ -108,6 +108,8 @@ relief PR, though, the story and level-design pass comes first (spec 012).
       the mid-air shift there is too tight;
     - whether span two's tide is readable (its tag changes with the tide; the
       faint grind) or just feels unfair;
+    - whether the Lure bay's sluice pier reads as the place to shift unseen
+      (shifting up in the open there still restarts the chapter);
     - and anywhere "hard" became "unfair".
    Risks from LD-10:
     - shift and drift guards now test where Alis will be this frame as well

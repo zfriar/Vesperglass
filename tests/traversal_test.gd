@@ -63,6 +63,7 @@ func _run() -> void:
 	await _test_level_two_whole()
 	await _test_level_three_whole()
 	await _test_index_gaps_wrong()
+	await _test_lure_bay_shadow()
 	# The audio thread frees stopped playbacks on its own real-time mix cycle;
 	# fixed-fps frames run faster than that, so give it wall-clock time to drain.
 	OS.delay_msec(300)
@@ -2407,3 +2408,26 @@ func _test_span_two_wrong() -> void:
 	# And the right answer from there.
 	if not await _board_span_two(): return
 	_check(await _ride_span_two_down(), "LD-10: after the fall the right answer still works")
+
+
+## The Lure bay's way in: Alis arrives below the sluice warden's band and
+## throws from above it. Shifting up in the open she passes through its band
+## where the screen is open, and it sees her; in the sluice pier's shadow it
+## cannot.
+func _test_lure_bay_shadow() -> void:
+	for spot: Array in [["open", true, "in the open"], ["shadow", false, "in the pier's shadow"]]:
+		await _load_prologue("res://level_three.tscn")
+		demo.player.global_position = LURE_BAY_HIDE if spot[0] == "open" else demo.LURE_BAY_SHADOW
+		demo.player.velocity = Vector3.ZERO
+		demo.current_w = 2.2
+		demo._sync_slice_objects()
+		demo._sync_index_guards()
+		await _frames(5)
+		var first_seen := _watch_first_sighting()
+		await _shift_to(5.0, "lure bay: shifting up %s" % spot[2])
+		await _frames(5)
+		frame_probe = Callable()
+		var seen: bool = first_seen[0].contains("Sluice Index Warden spotted")
+		_check(seen == spot[1], "LD-11: shifting up through the warden's band %s should %s (first: '%s')"
+			% [spot[2], "be seen" if spot[1] else "stay unseen", first_seen[0]])
+

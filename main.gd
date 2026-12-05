@@ -4801,6 +4801,10 @@ func _guard_distraction(guard: Dictionary) -> Vector3:
 ## screen the Seam Echo cannot reach the warden's band; the Lure's 4D radius
 ## can, if it is thrown from above the band, so that it sinks through it.
 const LURE_BAY_GAP_W := Vector2(3.0, 4.2)
+const LURE_BAY_PIER_CENTRE := Vector3(45.5, 1.8, -4.5)
+const LURE_BAY_PIER_SIZE := Vector3(0.6, 3.6, 2.6)
+## Behind the pier, out of the sluice warden's sight in every slice.
+const LURE_BAY_SHADOW := Vector3(44.6, 0.05, -4.8)
 
 
 func _build_lure_bay() -> void:
@@ -4809,6 +4813,11 @@ func _build_lure_bay() -> void:
 		0.0, LURE_BAY_GAP_W.x, screen, saltstone_texture)
 	_add_block("Lure bay phase screen (high)", Vector3(46.0, 1.8, 0.0), Vector3(0.4, 3.6, 11.65),
 		LURE_BAY_GAP_W.y, 8.0, screen, saltstone_texture)
+	# The sluice pier, against the screen by the way in: in its shadow Alis
+	# can shift through the warden's band unseen (she arrives below it and
+	# throws from above it). Shifting in the open, the gap shows her.
+	_add_block("Lure bay sluice pier", LURE_BAY_PIER_CENTRE, LURE_BAY_PIER_SIZE,
+		0.0, 8.0, Color("#4a5a60"), saltstone_texture)
 	# It stands its post, facing the screen, and turns only for a lure.
 	_add_index_guard("Sluice Index Warden",
 		[Vector3(51.4, 0.0, -1.5), Vector3(44.0, 0.0, -1.5)],

@@ -115,6 +115,8 @@ const VIEWPOINTS := [
 	# in the corbel's slice.
 	{"name": "hub_bell_throat_full", "scene": "res://main.tscn", "eye": Vector3(28.6, 9.62, -0.4), "look": Vector3(26.8, 11.6, 6.4), "w": 4.0},
 	{"name": "hub_bell_corbel_slice", "scene": "res://main.tscn", "eye": Vector3(28.6, 9.62, -0.4), "look": Vector3(26.8, 11.6, 6.4), "w": 6.9},
+	# The Lure bay's sluice pier, seen as she comes through the last partition.
+	{"name": "index_lure_bay_pier", "scene": "res://level_three.tscn", "eye": Vector3(43.4, 1.62, -4.4), "look": Vector3(47.0, 1.2, -2.6), "w": 2.2},
 	# The satchel on the wrist lens (Level Three: chalk sticks and Lures left).
 	{"name": "index_satchel_lens", "scene": "res://level_three.tscn", "eye": Vector3(44.5, 1.62, -1.5), "look": Vector3(51.0, 1.0, -1.5), "w": 5.0, "satchel": {"lures": 1, "chalk": 2}},
 	# LD-11: the Index's gap screens: gap one in the North warden's slice,
