@@ -43,6 +43,8 @@ func _run() -> void:
 	await _test_entrance_shown()
 	await _test_warden_sees_only_its_slice()
 	await _test_treasury_wrong_answers()
+	await _test_sluice_cistern()
+	await _test_sluice_cistern_wrong_mark()
 	# The audio thread frees stopped playbacks on its own real-time mix cycle;
 	# fixed-fps frames run faster than that, so give it wall-clock time to drain.
 	OS.delay_msec(300)
@@ -721,6 +723,102 @@ func _test_treasury_wrong_answers() -> void:
 	# 3. The right answer still works from where the undertide put her.
 	_check(await _cross_treasury_curtain() and _position().x > 32.0,
 		"LD-10: after the undertide, the curtain can still be crossed (at %s)" % _position())
+
+
+# --- Level Two: the Sluice Cistern (spec: GAD-3, GAD-4) --------------------------
+
+## Starts Level Two at the tide isle, as its checkpoint restore would.
+func _load_saltbreak_at_isle() -> void:
+	await _load_prologue("res://level_two.tscn")
+	demo.saltbreak_checkpoint_activated = true
+	demo.checkpoint_position = Vector3(21.8, 1.37, 0.0)
+	demo.checkpoint_w = 0.5
+	demo.current_w = 0.5
+	demo.player.global_position = demo.checkpoint_position
+	demo._sync_slice_objects()
+	await _frames(5)
+
+
+## Walk while following a drifting block's band with Q/E, as a player keeps
+## a drifting stone under her feet.
+func _walk_following(block: SliceBlock, target: Vector3, label: String, tolerance := 0.3, timeout := 6.0) -> bool:
+	bot_step = label
+	for i in int(timeout / STEP):
+		var centre := clampf((block.w_min + block.w_max) * 0.5, 0.4, 7.6)
+		_key(KEY_E, centre - demo.current_w > 0.05)
+		_key(KEY_Q, centre - demo.current_w < -0.05)
+		var arrived := _flat_distance(target) <= tolerance
+		_key(KEY_W, not arrived)
+		if not arrived:
+			_face(target)
+		elif absf(centre - demo.current_w) <= 0.1 and demo.player.is_on_floor():
+			_release_all()
+			await _frames(2)
+			return true
+		await _frames(1)
+	_release_all()
+	return _check(false, "%s: could not reach %s following %s (at %s, w %.2f)" % [
+		label, target, block.name, _position(), demo.current_w])
+
+
+## Onto the lip in its band, then off its far edge into the cistern, to the wick.
+func _drop_into_cistern_for_wick(on_lip := false) -> bool:
+	var lip := _block("Sluice lip")
+	if not on_lip:
+		if not await _shift_to(clampf((lip.w_min + lip.w_max) * 0.5, 0.4, 7.6), "sluice: into the lip's band", 0.1): return false
+		if not await _walk_following(lip, Vector3(demo.SLUICE_X, 1.35, -8.0), "sluice: onto the lip"): return false
+	if not await _walk_to(Vector3(demo.SLUICE_X, -2.0, -11.5), "sluice: off the lip into the cistern", 0.4, 4.0): return false
+	if not await _wait_for(func(): return demo.player.is_on_floor() and _position().y < -1.5, 3.0,
+		"sluice: landing on the cistern floor"): return false
+	if not await _walk_to(demo.WICK_POSITION, "sluice: to the wick", 0.5): return false
+	await _frames(3)
+	return _check(demo.saltbreak_wick, "GAD-3: the wick should be taken")
+
+
+## The right answer: mark the gangway (every slice), drop for the wick, recall.
+func _test_sluice_cistern() -> void:
+	await _load_saltbreak_at_isle()
+	if not await _walk_to(Vector3(demo.SLUICE_X, 1.35, -5.5), "sluice: out along the gangway", 0.2): return
+	await _tap(KEY_C)
+	var mark: Vector3 = demo.phase_anchor_position
+	_check(demo.phase_anchor_set and mark.z < -4.0, "GAD-4: the mark should be set on the gangway")
+	if not await _drop_into_cistern_for_wick(): return
+	await _tap(KEY_X)
+	await _frames(20)
+	_check(demo.saltbreak_wick and _position().distance_to(mark) < 0.3 and demo.player.is_on_floor(),
+		"GAD-3: recall from the cistern should land Alis on the gangway with the wick (at %s)" % _position())
+	# The beacon now answers (its route is the level's own, proven by the smoke test).
+	_check(demo.has_tool("anchor") and demo.anchor_recalls_left == demo.ANCHOR_RECALLS_PER_CHAPTER - 1,
+		"GAD-4: one recall spent")
+
+
+## The wrong answer that looks right: mark the lip. By the recall it has drifted,
+## Alis falls back in, the charge is gone; the sluice gets her out, costing the wick.
+func _test_sluice_cistern_wrong_mark() -> void:
+	await _load_saltbreak_at_isle()
+	var lip := _block("Sluice lip")
+	if not await _shift_to(clampf((lip.w_min + lip.w_max) * 0.5, 0.4, 7.6), "sluice: into the lip's band", 0.1): return
+	if not await _walk_following(lip, Vector3(demo.SLUICE_X, 1.35, -8.0), "sluice: onto the lip"): return
+	await _tap(KEY_C)
+	var mark_w: float = demo.phase_anchor_w
+	_check(demo.phase_anchor_set and absf(demo.phase_anchor_position.z + 8.0) < 0.5,
+		"GAD-3: the mark should be set on the lip (set %s at %s)" % [demo.phase_anchor_set, demo.phase_anchor_position])
+	if not await _drop_into_cistern_for_wick(true): return
+	# Recall once the lip has drifted out of the mark's slice.
+	if not await _wait_for(func(): return not lip.w_intersects(mark_w, 0.35), 12.0,
+		"sluice: the lip drifting out of the mark's slice"): return
+	await _tap(KEY_X)
+	await _frames(90)
+	_check(_position().y < -1.0 and demo.anchor_recalls_left == demo.ANCHOR_RECALLS_PER_CHAPTER - 1,
+		"GAD-3: a mark on the drifting lip should drop Alis back into the cistern, charge spent (at %s, left %d)"
+			% [_position(), demo.anchor_recalls_left])
+	# The sluice: out to the isle, the wick back on the floor, the coil recharged.
+	if not await _walk_to(demo.SLUICE_WHEEL_POSITION + Vector3(-1.0, 0.0, 0.0), "sluice: to the wheel", 0.4): return
+	await _tap(KEY_F)
+	await _frames(5)
+	_check(_position().distance_to(Vector3(21.8, 1.37, 0.0)) < 0.5 and not demo.saltbreak_wick
+		and demo.anchor_recalls_left == demo.ANCHOR_RECALLS_PER_CHAPTER,
+		"LD-6: the sluice should lift Alis to the isle, return the wick and recharge the coil (at %s)" % _position())
 
 
 # --- Tightening (spec: LD-9) ---------------------------------------------------

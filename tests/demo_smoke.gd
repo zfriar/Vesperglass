@@ -1357,7 +1357,16 @@ func _test_level_two() -> void:
 	level._sync_slice_objects()
 	_check(not level.exit_active_visual.visible,
 		"The Outer Beacon should remain a ghost until the player reaches its high slice.")
+	# GAD-3: the beacon stays dark until the wick comes out of the sluice cistern.
 	level.current_w = 7.2
+	level._sync_slice_objects()
+	level.player.global_position = level.exit_position
+	level.notice_timer = 0.0  # as if the last notice had faded
+	level._check_extraction()
+	_check(not level.exit_active_visual.visible and not level.won
+		and level.notice_text.contains("wick"),
+		"GAD-3: the Outer Beacon should stay dark, and say why, until the wick is recovered.")
+	level.saltbreak_wick = true  # fetched the real way in tests/traversal_test.gd
 	level._sync_slice_objects()
 	_check(level.exit_active_visual.visible,
 		"The Outer Beacon fold should resolve when the player shifts into its high slice.")

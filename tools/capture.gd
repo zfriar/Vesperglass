@@ -97,6 +97,9 @@ const VIEWPOINTS := [
 	{"name": "ward_archive", "scene": "res://level_one.tscn",
 		"eye": Vector3(14.5, 1.7, 3.5), "look": Vector3(22.0, 0.4, -1.0), "w": 0.5},
 	{"name": "saltbreak_causeway", "scene": "res://level_two.tscn"},
+	# GAD-3: from the tide isle's gangway, the drifting lip and the cistern below.
+	{"name": "saltbreak_cistern", "scene": "res://level_two.tscn",
+		"eye": Vector3(23.3, 2.92, -3.6), "look": Vector3(22.5, -1.0, -11.5), "w": 3.5},
 	{"name": "drowned_index", "scene": "res://level_three.tscn",
 		"eye": Vector3(2.5, 1.7, 4.2), "look": Vector3(14.0, 1.3, 4.0), "w": 0.5},
 	{"name": "drowned_tide", "scene": "res://level_three.tscn",
