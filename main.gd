@@ -425,6 +425,7 @@ var latch_gate_visual: Node3D
 var seen_latch_hint := false
 var spawn_position := Vector3(1.0, 0.02, 0.0)
 var controls_text := ""
+var exit_floor_y := -INF
 var history_instructions: Label
 var tool_panel: Control
 var tool_panel_timer := 0.0
@@ -2342,7 +2343,7 @@ func _build_level_one() -> void:
 
 
 func _build_saltbreak() -> void:
-	exit_position = Vector3(64.0, 2.1, 0.0)  # in the beacon gallery (GAD-5)
+	exit_position = Vector3(65.15, 5.0, 0.0)  # on the beacon plinth (GAD-3, GAD-5)
 	_add_block("Saltbreak departure pier", Vector3(4.0, -0.4, 0.0),
 		Vector3(8.0, 0.8, 10.0), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
 	_add_block("Saltbreak approach step", Vector3(9.0, 0.28, 0.0),
@@ -2485,6 +2486,38 @@ func _build_beacon_gallery() -> void:
 		wall, saltstone_texture)
 	_add_block("Beacon portcullis", Vector3(61.1, 3.35, 0.0), Vector3(0.3, 2.5, 2.4),
 		BEACON_PORTCULLIS_W.x, BEACON_PORTCULLIS_W.y, VAULT_COLOR, vault_texture)
+	_build_beacon_stair(wall)
+
+
+## GAD-3 (Fold Chalk's wrong use): the beacon stands on a plinth, too high to
+## jump, that exists only in the fold's slices, in a niche under a lintel. Two
+## ghost stairs slide through w by shear. Chalk holds a block in every slice,
+## and past its own slices a sheared block holds where they end: stair A ends
+## on the stair spot, stair B (which starts there, and looks right) ends in the
+## niche, where chalked it plugs the fold. Lifting the mark undoes it.
+const BEACON_STAIR_SPOT := Vector3(63.55, 2.8, 0.0)
+const BEACON_STAIR_SIZE := Vector3(1.4, 1.4, 1.4)
+const BEACON_PLINTH_W := Vector2(6.4, 8.0)
+
+
+func _build_beacon_stair(wall: Color) -> void:
+	_add_block("Beacon plinth", Vector3(65.15, 3.5, 0.0), Vector3(1.5, 2.8, 1.6),
+		BEACON_PLINTH_W.x, BEACON_PLINTH_W.y, FLAG_COLOR, flagstone_texture)
+	for z: float in [-1.9, 1.9]:
+		_add_block("Beacon niche pillar", Vector3(65.15, 4.65, z), Vector3(1.5, 5.1, 2.2), 0.0, 8.0,
+			wall, saltstone_texture)
+	_add_block("Beacon niche lintel", Vector3(65.15, 7.4, 0.0), Vector3(1.5, 0.4, 1.6), 0.0, 8.0,
+		wall, saltstone_texture)
+	# A starts tucked in the north corner and slides onto the stair spot.
+	var stair_a := _add_block("Beacon stair A", BEACON_STAIR_SPOT + Vector3(0.0, 0.0, 2.2),
+		BEACON_STAIR_SIZE, 1.0, 3.0, PHASE_COLOR, saltstone_texture)
+	stair_a.make_dynamic(Vector3(0.0, 0.0, -1.1))
+	dynamic_blocks.append(stair_a)
+	# B starts on the stair spot and slides up into the niche, onto the plinth.
+	var stair_b := _add_block("Beacon stair B", BEACON_STAIR_SPOT, BEACON_STAIR_SIZE, 4.0, 6.0,
+		PHASE_COLOR, saltstone_texture)
+	stair_b.make_dynamic(Vector3(0.8, 1.4, 0.0))
+	dynamic_blocks.append(stair_b)
 
 
 ## The Sluice Cistern, south of the tide isle. A gangway (every slice) runs out
@@ -6193,6 +6226,7 @@ func _show_notice(message: String, duration: float = 6.0) -> void:
 func _add_extraction_portal() -> void:
 	var portal_position := exit_position
 	portal_position.y = _exit_floor_height()
+	exit_floor_y = portal_position.y
 	exit_active_visual = _make_portal_visual(Color("#4e9b91"), 1.0)
 	exit_ghost_visual = _make_portal_visual(Color("#4e9b91"), 0.18)
 	exit_active_visual.position = portal_position
@@ -6612,8 +6646,9 @@ func _use_fold_chalk() -> void:
 	_sync_slice_objects()
 	if audio != null:
 		audio.play("prism_ping", -8.0)
-	_show_notice("FOLD CHALK: marked. It is solid in every slice now. %d stick%s left; V on it lifts the mark." % [
-		chalk_sticks_left, "" if chalk_sticks_left == 1 else "s"])
+	var slides := " It slides with w inside its own slices and holds where they end." if block.shear != Vector3.ZERO else ""
+	_show_notice("FOLD CHALK: marked. It is solid in every slice now.%s %d stick%s left; V on it lifts the mark." % [
+		slides, chalk_sticks_left, "" if chalk_sticks_left == 1 else "s"])
 
 
 ## The controls line names only the tools earned so far (GAD-1); a tool
@@ -7288,6 +7323,9 @@ func _update_exit_visual() -> void:
 func _check_extraction() -> void:
 	var player_center := player.global_position + Vector3(0, 0.85, 0)
 	if player_center.distance_to(exit_position + Vector3(0, 0.5, 0)) > 1.6:
+		return
+	# Standing at the fold, not jumping past it (GAD-3: the beacon plinth).
+	if player.global_position.y < exit_floor_y - 0.15:
 		return
 	if campaign_stage == "level_one" and echo_latches_activated < 3:
 		if notice_timer <= 0.0:

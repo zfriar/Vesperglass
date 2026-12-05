@@ -95,8 +95,12 @@ relief PR, though, the story and level-design pass comes first (spec 012).
       use or a skip; decide when Level Three is reworked (LD-11). Level Three also earns the
       Rotor Gauntlet (GAD-7: Z turns xw, K turns zw, at a cradle): the
       fold's key hangs in a 4D cradle past the Lure bay, and only Z then K
-      sets it down where Alis can reach it. Next: a puzzle on chalk's wrong
-      use, then LD-12 (hide the maps, redraw the field chart). Level Two's undertide walks still reach the
+      sets it down where Alis can reach it. The beacon gallery now ends
+      in the beacon stair (chalk's wrong use, GAD-3): the fold is on a
+      plinth only its slices have, and of two sliding stairs the one that
+      starts on the stair spot ends in the fold's niche. Every tool in the
+      set now has a room and a wrong use. Next: LD-12 (hide the maps,
+      redraw the field chart), then LD-11 (each chapter measurably harder). Level Two's undertide walks still reach the
       beacon in every slice: the chapter needs more of this (LD-11).
    Risks from LD-10:
     - shift and drift guards now test where Alis will be this frame as well
