@@ -240,9 +240,7 @@ const SALTBREAK_BRIEFING := (
 	+ "the black tide. Reach the Outer Beacon, but do not assume the visible bridge is "
 	+ "the only road. The tide isle ahead is a safe place to gather your bearings. "
 	+ "NEW: the Phase Anchor. C marks the safe ground you stand on, the lens points "
-	+ "back to it, and X recalls you there, three times a chapter. "
-	+ "NEW: Fold Chalk. V marks the block you look at, solid or ghost, solid in "
-	+ "every slice; V on it again lifts the mark. Two sticks."
+	+ "back to it, and X recalls you there, three times a chapter."
 )
 const LEVEL_THREE_BRIEFING := (
 	"LEVEL THREE: THE DROWNED INDEX. The route below the Ward is a maze of catalogue walls "
@@ -260,7 +258,7 @@ const LEVEL_THREE_BRIEFING := (
 const TOOLS_BY_STAGE := {
 	"prologue": ["prism"],
 	"level_one": ["prism", "spool"],
-	"level_two": ["prism", "spool", "anchor", "chalk"],
+	"level_two": ["prism", "spool", "anchor"],  # + chalk, from its case on the beacon deck
 	"level_three": ["prism", "spool", "anchor", "chalk", "lure"],
 }
 const TOOL_KEYS := {"prism": "PRISM G", "spool": "SPOOL T", "anchor": "ANCHOR C  /  RECALL X",
@@ -425,6 +423,7 @@ var latch_gate_visual: Node3D
 var seen_latch_hint := false
 var spawn_position := Vector3(1.0, 0.02, 0.0)
 var controls_text := ""
+var history_instructions: Label
 var tool_panel: Control
 var tool_panel_timer := 0.0
 const TOOL_PANEL_HOLD := 4.0
@@ -584,6 +583,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_update_saltbreak_checkpoint()
 	_update_sluice_cistern()
+	_update_chalk_case()
 	_update_wing_checkpoint()
 	if prologue_layout == "hub":
 		_update_hub()
@@ -2422,6 +2422,28 @@ func _build_unwritten_approach() -> void:
 			PHASE_COLOR, saltstone_texture)
 
 
+## GAD-5: Fold Chalk is found on the beacon deck, after every other Level Two
+## puzzle, so it cannot flatten the helix or the cistern's drifting lip.
+const CHALK_CASE_POSITION := Vector3(49.0, 2.55, 1.6)
+var chalk_case_visual: Node3D
+
+
+func _update_chalk_case() -> void:
+	if campaign_stage != "level_two" or chalk_case_visual == null or has_tool("chalk"):
+		return
+	if player.global_position.distance_to(CHALK_CASE_POSITION) > 1.4:
+		return
+	earned_tools.append("chalk")
+	chalk_case_visual.visible = false
+	chalk_sticks_left = CHALK_STICKS_PER_CHAPTER
+	_rebuild_controls_text()
+	if history_instructions != null:
+		history_instructions.text = controls_text + "\n\nField messages, newest first. H / Esc closes."
+	if audio != null:
+		audio.play("chime_checkpoint", -4.0)
+	_show_notice("FOUND: Fold Chalk, two sticks. V marks the block you look at, solid or ghost, solid in every slice; V on it again lifts the mark.")
+
+
 ## GAD-2/GAD-5 (Level Two): the Fold Chalk's room. The beacon's lamp stands in
 ## a walled gallery across a chasm too wide to jump. The only causeway exists
 ## in w 1.0 to 2.2, and in those slices a portcullis fills the gallery door.
@@ -2432,6 +2454,16 @@ const BEACON_PORTCULLIS_W := Vector2(0.6, 3.0)
 
 func _build_beacon_gallery() -> void:
 	var wall := Color("#2f3d44")
+	chalk_case_visual = Node3D.new()
+	chalk_case_visual.name = "Fold chalk case"
+	chalk_case_visual.position = CHALK_CASE_POSITION
+	add_child(chalk_case_visual)
+	var brass := _make_material(Color("#927b59"), 1.0, true)
+	brass.metallic = 0.5
+	_add_visual_box(chalk_case_visual, Vector3.ZERO, Vector3(0.42, 0.12, 0.26), brass)
+	var chalk := _make_material(Color("#f2efe4"), 1.0, false)
+	for i in 2:
+		_add_visual_box(chalk_case_visual, Vector3(-0.08 + 0.16 * i, 0.08, 0.0), Vector3(0.05, 0.05, 0.22), chalk)
 	_add_block("Beacon causeway", Vector3(57.05, 1.75, 0.0), Vector3(8.1, 0.7, 2.0),
 		BEACON_CAUSEWAY_W.x, BEACON_CAUSEWAY_W.y, PHASE_COLOR, saltstone_texture)
 	_add_block("Beacon gallery floor", Vector3(63.5, 1.75, 0.0), Vector3(4.8, 0.7, 6.0), 0.0, 8.0,
@@ -5564,24 +5596,7 @@ func _build_hud() -> void:
 
 	_build_reticle(overlay)
 
-	var tool_keys: Array[String] = []
-	for tool: String in earned_tools:
-		tool_keys.append(TOOL_KEYS[tool])
-	controls_text = (
-		"LOOK MOUSE  /  MOVE WASD  /  JUMP SPACE/J  /  SHIFT Q/E\n"
-		+ "  /  ".join(tool_keys + ["MAP M", "LOG H"]) + "\n"
-		+ "N DOWNLOADS A FULL CHART AT A CARTOGRAPHY STATION"
-	)
-	if campaign_stage == "level_one":
-		controls_text += "\nTUNE LATCH F"
-	elif campaign_stage == "level_two":
-		controls_text += "\nTURN SLUICE F"
-	elif campaign_stage == "level_three":
-		controls_text += "\nCAST SEAM ECHO F"
-	elif campaign_stage == "prologue":
-		controls_text += "\nREAD A RECORD F"
-	controls_text += "\nM MAP MEMORY (EXPLORED SPACE ONLY)  /  RESTART R  /  ESC RELEASE / CLOSE"
-	controls_text += "\nBRIGHTNESS [ ]"
+	_rebuild_controls_text()
 	# The lens shows one line about controls; the list lives in the field log (H).
 	var controls := Label.new()
 	controls.name = "LensControlsHint"
@@ -6466,6 +6481,29 @@ func _use_fold_chalk() -> void:
 		audio.play("prism_ping", -8.0)
 	_show_notice("FOLD CHALK: marked. It is solid in every slice now. %d stick%s left; V on it lifts the mark." % [
 		chalk_sticks_left, "" if chalk_sticks_left == 1 else "s"])
+
+
+## The controls line names only the tools earned so far (GAD-1); a tool
+## picked up mid-chapter rebuilds it.
+func _rebuild_controls_text() -> void:
+	var tool_keys: Array[String] = []
+	for tool: String in earned_tools:
+		tool_keys.append(TOOL_KEYS[tool])
+	controls_text = (
+		"LOOK MOUSE  /  MOVE WASD  /  JUMP SPACE/J  /  SHIFT Q/E\n"
+		+ "  /  ".join(tool_keys + ["MAP M", "LOG H"]) + "\n"
+		+ "N DOWNLOADS A FULL CHART AT A CARTOGRAPHY STATION"
+	)
+	if campaign_stage == "level_one":
+		controls_text += "\nTUNE LATCH F"
+	elif campaign_stage == "level_two":
+		controls_text += "\nTURN SLUICE F"
+	elif campaign_stage == "level_three":
+		controls_text += "\nCAST SEAM ECHO F"
+	elif campaign_stage == "prologue":
+		controls_text += "\nREAD A RECORD F"
+	controls_text += "\nM MAP MEMORY (EXPLORED SPACE ONLY)  /  RESTART R  /  ESC RELEASE / CLOSE"
+	controls_text += "\nBRIGHTNESS [ ]"
 
 
 ## GAD-1: whether Alis has earned a tool by this point in the heist.
