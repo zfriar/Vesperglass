@@ -2512,8 +2512,6 @@ func _update_chalk_case() -> void:
 	chalk_case_visual.visible = false
 	chalk_sticks_left = CHALK_STICKS_PER_CHAPTER
 	_rebuild_controls_text()
-	if history_instructions != null:
-		history_instructions.text = controls_text + "\n\nField messages, newest first. H / Esc closes."
 	if audio != null:
 		audio.play("chime_checkpoint", -4.0)
 	_show_notice("FOUND: Fold Chalk, two sticks. V marks the block you look at, solid or ghost, solid in every slice; V on it again lifts the mark.")
@@ -6115,7 +6113,8 @@ func _build_hud() -> void:
 	history_title.add_theme_font_size_override("font_size", 18)
 	history_title.add_theme_color_override("font_color", Color("#79d5ca"))
 	history_content.add_child(history_title)
-	var history_instructions := Label.new()
+	# The member, not a local: the chalk case rebuilds the controls into it.
+	history_instructions = Label.new()
 	history_instructions.text = controls_text + "\n\nField messages, newest first. H / Esc closes."
 	history_instructions.add_theme_font_size_override("font_size", 12)
 	history_instructions.add_theme_color_override("font_color", Color("#d5e0e2"))
@@ -6831,6 +6830,8 @@ func _rebuild_controls_text() -> void:
 		controls_text += "\nREAD A RECORD F"
 	controls_text += "\nM MAP MEMORY (EXPLORED SPACE ONLY)  /  RESTART R  /  ESC RELEASE / CLOSE"
 	controls_text += "\nBRIGHTNESS [ ]"
+	if history_instructions != null:
+		history_instructions.text = controls_text + "\n\nField messages, newest first. H / Esc closes."
 
 
 ## GAD-1: whether Alis has earned a tool by this point in the heist.

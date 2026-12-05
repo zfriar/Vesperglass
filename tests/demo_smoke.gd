@@ -827,6 +827,16 @@ func _test_hub_lens_and_gallery() -> void:
 		"PRO-1 the title's Prologue should be the hub, starting on the roof.")
 	_check(hub.warden != null and not hub.warden.active,
 		"PRO-5 the Lamplighter should sleep until the first seal is taken.")
+	# LD-8: the control list is on demand. On arrival no visible label lists
+	# the controls; H opens the field log, which does.
+	var showing_controls := false
+	for label: Label in hub.find_children("*", "Label", true, false):
+		showing_controls = showing_controls or (label.is_visible_in_tree() and label.text.contains("PRISM G"))
+	_check(not showing_controls, "LD-8: no permanent control list should show on arrival")
+	hub._toggle_message_history()
+	_check(hub.history_instructions.is_visible_in_tree() and hub.history_instructions.text.contains("PRISM G"),
+		"LD-8: H should open the field log with the controls")
+	hub._toggle_message_history()
 	_check_bell_corbel(hub)
 	_check_span_two(hub)
 	hub.seals_collected = 1
@@ -1076,6 +1086,14 @@ func _test_level_two() -> void:
 		"The second chapter scene should launch the Saltbreak Causeway.")
 	_check(level.earned_tools == ["prism", "spool", "anchor"],
 		"GAD-1: level_two should give exactly the tools earned by then (has %s)." % [level.earned_tools])
+	# The field log's control list follows the chalk case (it once shadowed
+	# the label and never updated).
+	level.earned_tools.append("chalk")
+	level._rebuild_controls_text()
+	_check(level.history_instructions != null and level.history_instructions.text.contains("CHALK V"),
+		"GAD-5: with chalk earned the field log's controls should list it")
+	level.earned_tools.erase("chalk")
+	level._rebuild_controls_text()
 	level._update_goggle_tool_readouts()
 	_check(level.satchel_text() == "",
 		"GAD-1: before the chalk case the lens should name no chalk (%s)" % level.satchel_text())

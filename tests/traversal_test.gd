@@ -33,6 +33,7 @@ func _run() -> void:
 	await _test_orrery_wing()
 	await _test_wing_fall_returns_to_checkpoint()
 	await _test_shift_sweeps_never_trap()
+	await _test_chapter_sweeps_never_trap()
 	await _test_player_audio()
 	await _test_hub_critical_path()
 	await _test_hub_wards_hold_until_their_gates()
@@ -84,6 +85,10 @@ func _load_prologue(scene_path := "res://main.tscn") -> void:
 		_release_all()
 		demo.queue_free()
 		await process_frame
+	# A fresh game each time: the field log carries across chapter scenes
+	# (root meta), so a chapter loaded first would leak into the hub's arrival.
+	if root.has_meta("vesperglass_field_log"):
+		root.remove_meta("vesperglass_field_log")
 	demo = (load(scene_path) as PackedScene).instantiate()
 	root.add_child(demo)
 	# Route proofs test geometry; the warden is proven separately below.
@@ -469,7 +474,53 @@ func _test_shift_sweeps_never_trap() -> void:
 		[Vector3(22.0, 3.5, 6.6), 4.5, "on the balcony"],
 		[Vector3(27.6, 8.0, -4.0), 4.5, "in the loft"],
 		[Vector3(22.5, -2.5, -14.0), 4.5, "against the tide engine ward"],
+		# LD-10's rooms: under the Bell's corbel, and island two by span two.
+		[Vector3(26.8, 8.0, 6.9), 2.5, "in the loft under the ringer's corbel"],
+		[Vector3(4.7, 2.1, 46.6), 6.4, "on island two's edge by span two"],
 	]
+	await _sweep_points(points)
+
+
+## LD-7: the sweep in the chapters' puzzle rooms, where sheared and drifting
+## blocks pass by: no shift anywhere there traps Alis.
+func _test_chapter_sweeps_never_trap() -> void:
+	var chapters := {
+		"res://level_one.tscn": [
+			[Vector3(25.5, 0.0, 0.0), 0.5, "on the Ward's gate landing"],
+			[Vector3(28.4, 0.0, 0.0), 0.5, "on the ink span"],
+			# Footing must hold in every slice (a band-limited perch drops her).
+			[Vector3(20.05, 0.0, 0.0), 6.4, "beside the Ward's phase baffle"],
+		],
+		"res://level_two.tscn": [
+			[Vector3(21.8, 1.37, 0.0), 0.5, "on the tide isle"],
+			[Vector3(demo_sluice_x(), 1.37, -3.6), 3.5, "at the head of the sluice gangway"],
+			[Vector3(52.4, 2.1, 0.0), 1.6, "at the deck's edge by the causeway"],
+			[BEACON_INSIDE, 4.0, "in the beacon gallery, by the sliding stairs"],
+			# Beside the stairs' line (at w 5 stair B rides over z 0 at head height).
+			[Vector3(64.2, 2.1, -1.4), 2.0, "pressed against the beacon plinth"],
+		],
+		"res://level_three.tscn": [
+			[Vector3(7.5, 0.0, 4.0), 7.6, "against gap screen one"],
+			[Vector3(21.5, 0.0, 4.0), 7.6, "against gap screen three"],
+			[LURE_BAY_HIDE, 7.6, "at the Lure bay's screen"],
+			[Vector3(39.0, 0.0, 3.0), 7.6, "beside the oscillating gate"],
+		],
+	}
+	for scene: String in chapters:
+		await _load_prologue(scene)
+		# Sweeps prove shifting, not stealth: wardens are out of it.
+		for guard: Dictionary in demo.index_guards:
+			guard["w_min"] = 99.0
+			guard["w_max"] = 99.0
+		await _sweep_points(chapters[scene])
+
+
+func demo_sluice_x() -> float:
+	return 23.3
+
+
+func _sweep_points(points: Array) -> void:
+	var violations_before := overlap_violations
 	for entry in points:
 		var point: Vector3 = entry[0]
 		demo.current_w = entry[1]
@@ -492,7 +543,7 @@ func _test_shift_sweeps_never_trap() -> void:
 				moved = true
 				break
 		_check(moved, "TRV-8 Alis should still be able to walk after a sweep %s" % label)
-	_check(overlap_violations == 0, "TRV-6 violations in sweeps: %d" % overlap_violations)
+	_check(overlap_violations == violations_before, "TRV-6 violations in sweeps: %d" % (overlap_violations - violations_before))
 
 
 func _try_walk(target: Vector3) -> bool:
