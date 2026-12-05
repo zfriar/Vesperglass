@@ -102,7 +102,11 @@ relief PR, though, the story and level-design pass comes first (spec 012).
       set now has a room and a wrong use. LD-12: after the Prologue the
       full chart is earned (a ledge in low slices, the cistern, a dead-end
       bay corner), and the field chart is redrawn as a surveyor's chart in
-      a brass case. Next: LD-11 (each chapter measurably harder). Level Two's undertide walks still reach the
+      a brass case. A reset (spotted, fallen,
+      R) now refills every tool's charges and lifts all chalk, as it already
+      restarted the job's pickups: a side review found two wasted Lures
+      could leave Level Three unwinnable. Next: LD-11 (each chapter
+      measurably harder). Level Two's undertide walks still reach the
       beacon in every slice: the chapter needs more of this (LD-11).
    Risks from LD-10:
     - shift and drift guards now test where Alis will be this frame as well
