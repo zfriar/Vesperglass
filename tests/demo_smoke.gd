@@ -343,6 +343,7 @@ func _run_tests() -> void:
 		"Subtitles should clear themselves once the line has been read.")
 	await _test_subtitle_layout(demo)
 	var saved_notices: Array[String] = demo.notice_history.duplicate()
+	_check_orrery_answers_records(demo)
 	for record_index in demo.ORRERY_RECORDS.size():
 		demo._show_record(record_index)
 	_check(demo.records_read.size() == demo.ORRERY_RECORDS.size() and demo.orrery_awakened,
@@ -2000,3 +2001,36 @@ func _check_span_two(demo: Node3D) -> void:
 	_check(still_slice < 0.0, "LD-10: w %.2f takes span two to the chamber at every tide; the tide should keep no still slice" % still_slice)
 	_check(shear * 2.0 * span.drift_amplitude < chamber_start - island_end - 0.5,
 		"LD-10: the tide alone should not carry Alis across (it moves the span %.1f m)" % (shear * 2.0 * span.drift_amplitude))
+
+
+## STO-6: the first record visibly does something. The Orrery turns faster and
+## brighter, pulses, and the read lectern keeps a lamp lit while the rest stay dark.
+func _check_orrery_answers_records(demo: Node) -> void:
+	demo.records_read.clear()
+	demo.orrery_awakened = false
+	demo.orrery_pulse = 0.0
+	var spin_before: float = demo.orrery_spin
+	demo._animate_atmosphere(1.0)
+	var asleep_turn: float = demo.orrery_spin - spin_before
+	var glow := (demo.get_tree().get_nodes_in_group("tesseract_orrery")[0] as Node3D) \
+		.get_node("Orrery glow") as OmniLight3D
+	var asleep_glow: float = glow.get_meta("base_energy")
+	demo._show_record(0)
+	demo._close_record()
+	_check(demo.orrery_pulse == 1.0, "STO-6: a new record should pulse the Orrery")
+	demo.orrery_pulse = 0.0  # the stage alone, without the pulse
+	spin_before = demo.orrery_spin
+	demo._animate_atmosphere(1.0)
+	var one_turn: float = demo.orrery_spin - spin_before
+	_check(one_turn > asleep_turn * 1.5 and float(glow.get_meta("base_energy")) > asleep_glow,
+		"STO-6: one record should turn and light the Orrery visibly more (turn %.2f -> %.2f)"
+		% [asleep_turn, one_turn])
+	_check(demo.STORY_LINES.has("p_record"), "STO-6: Alis should notice the Orrery move")
+	demo._update_record_prompts()
+	for lectern_node in demo.get_tree().get_nodes_in_group("record_lectern"):
+		var lectern := lectern_node as Node3D
+		var lit := (lectern.get_node("Record lamp") as OmniLight3D).visible
+		_check(lit == (int(lectern.get_meta("record_index")) == 0),
+			"STO-6: only the read lectern should be lit (%s lit: %s)" % [lectern.name, lit])
+	demo.records_read.clear()
+	demo._update_record_prompts()

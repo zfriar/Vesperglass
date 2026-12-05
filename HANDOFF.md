@@ -265,8 +265,12 @@ jump; the Lamplighter wakes at the first seal; the Prologue is a compact hub.
   the first shift skips the entrance, and the seals' and Heart's beats do not
   replay; a retaken Heart gives no direction, as its ward is already open.
   Decide the hub's restart point and what a fall resets.
-- **HUD "EXIT OPEN"** shows once the Heart is taken, even when the Orrery is
-  unsolved and the tide engine is still warded.
+- **The Orrery Wing looks optional but is required** (maintainer, 2026-12-05).
+  The gallery route gives both seals and the Heart without the wing, and only
+  after the Heart does Alis say the dome is the key. STO-5 (the HUD says
+  `EXIT  WARDED`) and STO-6 (the Orrery wakes by stages, lit lecterns) help
+  once she is in the wing. Still open: a pull toward the wing before the
+  Heart, without giving the answer away.
 - **HUD:** the directive panel covers about 15-20% of every hub frame.
 - **HUD shots at 1920x1080:** the reference laptop's screen cannot fit the
   window, so `make shots` takes them at 1850x1040 (`capture.gd` now says so).

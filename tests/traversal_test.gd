@@ -742,7 +742,7 @@ func _test_hub_critical_path() -> void:
 			_check(not String(line[1]).to_lower().contains(unseen),
 				"STO-1: the opening names no %s, which the roof cannot show" % unseen)
 	var fired: Array = demo.story_seen.keys()
-	var expected := ["p_open", "p_shift", "p_inside", "p_wing", "p_seals", "p_heart", "p_way_out",
+	var expected := ["p_open", "p_shift", "p_inside", "p_wing", "p_record", "p_seals", "p_heart", "p_way_out",
 		"p_tide"]
 	_check(fired == expected, "STO-2: the Prologue's beats fire in the hub's order (got %s)" % [fired])
 	_check(overlap_violations == 0, "TRV-6 violations on the hub path: %d" % overlap_violations)
@@ -1611,12 +1611,20 @@ func _test_story_follows_any_order() -> void:
 	var shown := "\n".join(demo.notice_history)
 	_check(shown.contains("still hold") and not shown.contains("Past the tide engine"),
 		"STO-3: the Heart's ward says the tide engine is still warded (shows %s)" % shown)
+	# STO-5: the HUD does not call the exit open while the tide engine is warded.
+	demo.relics_collected = 3
+	demo._update_objective_hud()
+	_check(demo.objective_label.text.contains("EXIT  WARDED"),
+		"STO-5: Heart before the Orrery shows the exit warded (shows \"%s\")" % demo.objective_label.text)
 	# A queued "warded" line is dropped once the Orrery opens the way.
 	demo.story_queue.clear()
 	demo.story_queue.append(demo.STORY_LINES["p_way_shut"][0])
 	demo.orrery_awakened = true
 	demo._story_tick(0.0)
 	_check(demo.story_seen.has("p_way_out"), "STO-2: solving the Orrery then gives the way out")
+	demo._update_objective_hud()
+	_check(demo.objective_label.text.contains("EXIT  OPEN"),
+		"STO-5: with the Orrery awake the exit shows open (shows \"%s\")" % demo.objective_label.text)
 	_check(not demo.story_queue.has(demo.STORY_LINES["p_way_shut"][0]),
 		"STO-2: the stale \"warded\" line is dropped once the Orrery opens the way")
 	_check(not demo.hub_ward_notice("heart").contains("still hold"),

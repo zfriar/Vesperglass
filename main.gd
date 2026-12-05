@@ -88,6 +88,12 @@ const BANNER_TEXTURE_PATH := "res://assets/sprites/seam_banner.png"
 const MOON_AZIMUTH_DEG := 130.0
 const MOON_ELEVATION_DEG := 34.0
 const AUDIO_DIRECTOR_SCRIPT := preload("res://audio_director.gd")
+## STO-6: the Orrery wakes by stages, one per record read, so the first record
+## visibly does something. Spin and light ramp from asleep to awake; a pulse
+## marks each new record.
+const ORRERY_SPIN_ASLEEP := 0.25
+const ORRERY_SPIN_AWAKE := 1.6
+const ORRERY_PULSE_TIME := 2.5
 const ORRERY_RECORDS := [
 	{
 		"title": "THE SURVEYOR'S FIRST ENTRY",
@@ -127,6 +133,10 @@ const STORY_LINES := {
 	"p_wing": [
 		["CLIENT", "That wing isn't on my plans."],
 		["ALIS", "Then your plans are wrong. Somebody built a whole wing and left it off the map."]
+	],
+	# STO-6: the first record read turns the Orrery; Alis notices, nothing more.
+	"p_record": [
+		["ALIS", "It moved. The orrery turned when I read that."]
 	],
 	"p_seals": [
 		["CLIENT", "Both seals. The vault will know them now. Go and take the Heart."],
@@ -348,6 +358,8 @@ var record_body: Label
 var record_footer: Label
 var record_anchor := Vector3.ZERO
 var orrery_awakened := false
+var orrery_spin := 0.0  # accumulated turn, so a change of speed never jumps
+var orrery_pulse := 0.0  # 1 on a new record, fades over ORRERY_PULSE_TIME
 var wing_zones: Array[Dictionary] = []
 var wing_checkpoint_set := false
 var wing_checkpoint_position := Vector3.ZERO
@@ -713,8 +725,10 @@ func _animate_atmosphere(delta: float) -> void:
 			+ sin(clock * 3.1 + phase * 0.7) * 0.2
 		)
 		light.light_energy = base_energy * (1.0 + wobble * amount)
+	orrery_pulse = maxf(0.0, orrery_pulse - delta / ORRERY_PULSE_TIME)
+	orrery_spin += delta * (lerpf(ORRERY_SPIN_ASLEEP, ORRERY_SPIN_AWAKE, orrery_wake()) + 2.5 * orrery_pulse)
 	for orrery_node in get_tree().get_nodes_in_group("tesseract_orrery"):
-		_update_tesseract(orrery_node as Node3D, clock)
+		_update_tesseract(orrery_node as Node3D)
 	# The armillary's rings drift slowly about different axes
 	for ring_node in get_tree().get_nodes_in_group("armillary_ring"):
 		var ring := ring_node as Node3D
@@ -1756,6 +1770,16 @@ const HUB_WARD_NOTICES := {
 
 ## What opening a ward tells Alis. With the Heart taken before the Orrery is
 ## solved, the sea gate unlatches but the tide engine is still warded (STO-3).
+## STO-5: what the HUD says of the Prologue's exit. In the hub the sea gate
+## lies past the tide engine, so the exit is not open until the Orrery wakes it.
+func prologue_exit_status() -> String:
+	if relics_collected < 3 or not heart_stolen or seals_collected < 2:
+		return "SEALED"
+	if prologue_layout == "hub" and not orrery_awakened:
+		return "WARDED"
+	return "OPEN"
+
+
 func hub_ward_notice(gate: String) -> String:
 	if gate == "heart" and not orrery_awakened:
 		return "The Heart beats once in your hand. The sea gate unlatches, but the tide engine's wards still hold."
@@ -2106,6 +2130,17 @@ func _add_record_lectern(parent: Node3D, position_3d: Vector3, record_index: int
 	_add_visual_box(lectern, Vector3(0.0, 0.45, 0.0), Vector3(0.55, 0.9, 0.5), stone)
 	_add_visual_box(lectern, Vector3(0.0, 0.98, 0.0), Vector3(0.74, 0.07, 0.56), brass, Vector3(-0.45, 0.0, 0.0))
 	_add_visual_box(lectern, Vector3(0.0, 1.01, 0.02), Vector3(0.5, 0.02, 0.4), page, Vector3(-0.45, 0.0, 0.0))
+	# STO-6: a read record keeps its lamp lit, so the dark lecterns are the unread ones.
+	lectern.set_meta("page", page)
+	var lamp := OmniLight3D.new()
+	lamp.name = "Record lamp"
+	lamp.position = Vector3(0.0, 1.4, 0.0)
+	lamp.light_color = Color("#f0d9a0")
+	lamp.light_energy = 0.8
+	lamp.omni_range = 2.6
+	lamp.shadow_enabled = false
+	lamp.visible = false
+	lectern.add_child(lamp)
 	var prompt := Label3D.new()
 	prompt.name = "Record prompt"
 	prompt.text = "F  READ"
@@ -2209,16 +2244,26 @@ func _add_tesseract_orrery(parent: Node3D, position_3d: Vector3, radius: float) 
 	_register_flicker(glow, 0.04)
 
 
-func _update_tesseract(orrery: Node3D, clock: float) -> void:
+## STO-6: how awake the Orrery is, 0 (no record read) to 1 (awakened).
+func orrery_wake() -> float:
+	if orrery_awakened:
+		return 1.0
+	return float(records_read.size()) / float(ORRERY_RECORDS.size())
+
+
+func _update_tesseract(orrery: Node3D) -> void:
 	var corners: Array = orrery.get_meta("corners")
 	var edges: Array = orrery.get_meta("edges")
 	var rods: Array = orrery.get_meta("rods")
 	var nodes: Array = orrery.get_meta("nodes")
 	var radius: float = orrery.get_meta("radius", 1.0)
-	var boost := 1.6 if orrery_awakened else 1.0
+	var wake := orrery_wake()
 	var xw_angle := (current_w - 4.0) * 0.5
-	var yz_angle := clock * 0.23 * boost
-	var zw_angle := clock * 0.17 * boost
+	var yz_angle := orrery_spin * 0.23
+	var zw_angle := orrery_spin * 0.17
+	var glow := orrery.get_node_or_null("Orrery glow") as OmniLight3D
+	if glow != null:
+		glow.set_meta("base_energy", lerpf(0.7, 1.8, wake) + 2.5 * orrery_pulse)
 	var projected: Array[Vector3] = []
 	var depths: Array[float] = []
 	for corner in corners:
@@ -2253,7 +2298,7 @@ func _update_tesseract(orrery: Node3D, clock: float) -> void:
 		# Colour encodes the 4th coordinate: teal near, rose far
 		var depth_mix := clampf(((depths[edge.x] + depths[edge.y]) * 0.5 + 2.0) / 4.0, 0.0, 1.0)
 		var tint := Color("#4fd6cf").lerp(Color("#f07a92"), depth_mix)
-		(rod.material_override as StandardMaterial3D).albedo_color = tint * (1.5 if orrery_awakened else 1.15)
+		(rod.material_override as StandardMaterial3D).albedo_color = tint * (lerpf(0.85, 1.5, wake) + 0.8 * orrery_pulse)
 
 
 func _update_record_prompts() -> void:
@@ -2262,14 +2307,27 @@ func _update_record_prompts() -> void:
 		var prompt := lectern.get_node_or_null("Record prompt") as Label3D
 		if prompt == null:
 			continue
+		var index: int = lectern.get_meta("record_index")
+		_set_lectern_lit(lectern, records_read.has(index))
 		var near := player.global_position.distance_to(lectern.global_position) < 3.0
 		prompt.visible = near and not (record_panel != null and record_panel.visible)
 		if near:
-			var index: int = lectern.get_meta("record_index")
 			prompt.text = "F  REREAD" if records_read.has(index) else "F  READ"
 	if record_panel != null and record_panel.visible \
 		and player.global_position.distance_to(record_anchor) > 4.5:
 		_close_record()
+
+
+func _set_lectern_lit(lectern: Node3D, lit: bool) -> void:
+	if lectern.get_meta("lit", false) == lit:
+		return
+	lectern.set_meta("lit", lit)
+	var lamp := lectern.get_node_or_null("Record lamp") as OmniLight3D
+	if lamp != null:
+		lamp.visible = lit
+	var page := lectern.get_meta("page", null) as StandardMaterial3D
+	if page != null:
+		page.emission_energy_multiplier = 2.4 if lit else 0.9
 
 
 func _try_read_record() -> void:
@@ -2352,6 +2410,10 @@ func _show_record(index: int) -> void:
 		audio.play("record_open", -4.0)
 	if first_time:
 		_show_notice("RECORD FILED: %s  (%d / %d)" % [record["title"], records_read.size(), ORRERY_RECORDS.size()])
+		# STO-6: the Orrery answers each record, so the first read shows it is listening.
+		orrery_pulse = 1.0
+		if audio != null and records_read.size() < ORRERY_RECORDS.size():
+			audio.note((records_read.size() - 1) % 3, -8.0)
 		if records_read.size() == ORRERY_RECORDS.size():
 			_awaken_orrery()
 
@@ -6420,7 +6482,7 @@ func _update_objective_hud() -> void:
 		) % [relics_collected, key_status, exit_status, echo_status]
 	else:
 		var heart_status := "SECURED" if heart_stolen else "MISSING"
-		var exit_status := "OPEN" if relics_collected == 3 and seals_collected == 2 else "SEALED"
+		var exit_status := prologue_exit_status()
 		var prologue_objective := "PRIMARY  Steal the Heart; recover both resonance seals"
 		if not seen_prologue_calibration_complete:
 			prologue_objective = "CALIBRATION  Find the slice that opens the gallery partition"
@@ -6659,6 +6721,8 @@ func _story_tick(delta: float) -> void:
 					_fire_story("p_tide")
 			elif at.z > 20.0:
 				_fire_story("p_wing")
+			if records_read.size() >= 1:
+				_fire_story("p_record")
 			if seals_collected >= 2:
 				_fire_story("p_seals")
 			if heart_stolen:
