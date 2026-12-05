@@ -52,4 +52,6 @@ Requirements that need a design decision (not a bug fix) are marked
 | [011-atmosphere.md](011-atmosphere.md) | Atmosphere: the look measured against the mood board |
 | [012-story-and-level-pass.md](012-story-and-level-pass.md) | Story and level pass: the entrance, the script in the hub's order, tightening, harder puzzles |
 | [013-gadgets.md](013-gadgets.md) | Gadgets: the 4D tools Alis earns, one chapter at a time |
+| [014-review-pass.md](014-review-pass.md) | Review pass: the world's slice, the job dossier, the look, ranked |
+| [015-the-arc.md](015-the-arc.md) | The arc (proposed): chapters, the Four Waters, the final lock, the blitz, the bosses |
 | [100-cpp-learning-track.md](100-cpp-learning-track.md) | C++ prototype as a tested learning track |

@@ -123,6 +123,8 @@ nav:
       - Atmosphere: specs/011-atmosphere.md
       - Story and level pass: specs/012-story-and-level-pass.md
       - Gadgets: specs/013-gadgets.md
+      - Review pass: specs/014-review-pass.md
+      - The arc (proposed): specs/015-the-arc.md
       - C++ learning track: specs/100-cpp-learning-track.md
   - Reference:
       - reference/index.md

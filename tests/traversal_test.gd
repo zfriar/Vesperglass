@@ -66,6 +66,7 @@ func _run() -> void:
 	await _test_level_three_whole()
 	await _test_index_gaps_wrong()
 	await _test_lure_bay_shadow()
+	await _test_world_slice_is_shut()
 	# The audio thread frees stopped playbacks on its own real-time mix cycle;
 	# fixed-fps frames run faster than that, so give it wall-clock time to drain.
 	OS.delay_msec(300)
@@ -232,7 +233,9 @@ func _shift_to(target_w: float, label: String, tolerance := 0.05, timeout := 4.0
 
 
 ## Jump toward target, optionally shifting w mid-air, and land on the floor.
-func _jump_to(target: Vector3, label: String, midair_w := -1.0, tolerance := 0.4) -> bool:
+## midair_w: the slice to shift to once airborne; past_x, if set, waits until
+## Alis has crossed that x (heading west) first, as over the gallery partition.
+func _jump_to(target: Vector3, label: String, midair_w := -1.0, tolerance := 0.4, past_x := INF) -> bool:
 	bot_step = label
 	_face(target)
 	_key(KEY_W, true)
@@ -242,7 +245,7 @@ func _jump_to(target: Vector3, label: String, midair_w := -1.0, tolerance := 0.4
 	var airborne := false
 	for i in int(3.0 / STEP):
 		_face(target)
-		if midair_w >= 0.0 and airborne:
+		if midair_w >= 0.0 and airborne and _position().x < past_x:
 			var delta: float = midair_w - demo.current_w
 			_key(KEY_E, delta > 0.04)
 			_key(KEY_Q, delta < -0.04)
@@ -634,18 +637,20 @@ func _test_hub_critical_path() -> void:
 	if not await _jump_to(Vector3(5.8, 0.95, 0.0), "hub: onto slice stair A"): return
 	if not await _shift_to(2.5, "hub: stair A take-off slice"): return
 	if not await _walk_to(Vector3(5.4, 0.95, 0.0), "hub: stair A run-up", 0.1): return
-	if not await _jump_to(Vector3(9.4, 2.1, 0.0), "hub: calibration jump onto stair B", 4.5): return
+	if not await _jump_to(Vector3(9.4, 2.6, 0.0), "hub: calibration jump onto stair B", 4.5): return
 	if not await _shift_to(4.5, "hub: seal slice"): return
-	if not await _walk_to(Vector3(10.2, 2.1, 0.0), "hub: gallery seal", 0.3): return
+	if not await _walk_to(Vector3(10.2, 2.6, 0.0), "hub: gallery seal", 0.3): return
 	await _frames(5)
 	_check(demo.seals_collected == 1, "LD-7 hub: gallery seal should be collected")
 	_log_time("hub: calibration + gallery seal", start)
 
 	# The Orrery is required: back west of the partition, down to the low slices.
 	var wing_start := frames
-	if not await _walk_to(Vector3(9.4, 2.1, 2.6), "hub: stair B north edge", 0.3): return
-	if not await _walk_to(Vector3(9.4, 0.0, 4.2), "hub: down to the gallery floor"): return
-	if not await _walk_to(Vector3(4.7, 0.0, 4.2), "hub: west past the ghosted partition"): return
+	# Back over the partition the way she came: a shift in the air, down.
+	if not await _shift_to(3.15, "hub: stair B's lowest slice, the partition open"): return
+	if not await _walk_to(Vector3(9.0, 2.6, 0.0), "hub: stair B's west end", 0.2): return
+	if not await _jump_to(Vector3(5.8, 0.95, 0.0), "hub: back across the partition to stair A", 2.4, 0.4, 7.3): return
+	if not await _walk_to(Vector3(4.7, 0.0, 4.2), "hub: down off stair A"): return
 	if not await _shift_to(0.5, "hub: the gallery's low slice"): return
 	if not await _orrery_wing_route("hub: "): return
 	# The awakened Orrery folds the wing back onto the Keep.
@@ -2172,8 +2177,8 @@ func _test_level_one_whole() -> void:
 	if not _check(demo.echo_latches_activated == 1, "ward: the Familiar latch should tune"): return
 	# The index steps climb through w: low, middle (its latch), high.
 	if not await _shift_to(1.8, "ward: the low step's slice"): return
-	if not await _walk_to(Vector3(7.6, 0.0, 0.0), "ward: run-up to the low step", 0.2): return
-	if not await _jump_to(Vector3(9.5, 0.7, 0.0), "ward: onto the low step"): return
+	if not await _walk_to(Vector3(6.2, 0.0, 0.0), "ward: run-up to the low step", 0.2): return
+	if not await _jump_to(Vector3(8.3, 0.7, 0.0), "ward: onto the low step"): return
 	if not await _shift_to(2.1, "ward: top of the low step's band"): return
 	if not await _jump_to(Vector3(12.5, 1.45, 1.0), "ward: to the middle step, shifting up", 3.9): return
 	await _tap(KEY_F)
@@ -2612,4 +2617,61 @@ func _test_lure_bay_shadow() -> void:
 		var seen: bool = first_seen[0].contains("Sluice Index Warden spotted")
 		_check(seen == spot[1], "LD-11: shifting up through the warden's band %s should %s (first: '%s')"
 			% [spot[2], "be seen" if spot[1] else "stay unseen", first_seen[0]])
+
+
+## Spec 014 WS-2/WS-3: the world's slice is the path no other thief gets
+## through. A flood over every floor a non-shifting thief can walk or jump to
+## (WorldReach) must stop at each chapter's first barrier; in the hub, also at
+## the gallery partition from inside. And calibration can't be skipped: holding
+## any one slice where the partition is open, nothing past it is in reach.
+const WORLD_SLICE_CHECKS := [
+	["res://main.tscn", AABB(Vector3(-8, -6, -34), Vector3(52, 22, 104)), [
+		["the roof", Vector3.INF, "y", 8.5, "the clerestory hatch"],
+		["the gallery floor", Vector3(2.0, 0.0, 0.0), "x", 8.2, "the calibration partition"],
+		["the window walk", Vector3(3.5, 3.5, -4.6), "x", 8.2, "the calibration partition"]]],
+	["res://level_one.tscn", AABB(Vector3(-10, -6, -20), Vector3(60, 20, 40)), [
+		["the Ward's arrival", Vector3.INF, "x", 11.0, "the index steps"]]],
+	["res://level_two.tscn", AABB(Vector3(-10, -8, -20), Vector3(90, 20, 40)), [
+		["the causeway's approach", Vector3.INF, "x", 12.0, "the broken causeway"]]],
+	["res://level_three.tscn", AABB(Vector3(-10, -6, -20), Vector3(75, 16, 40)), [
+		["the drowned threshold", Vector3.INF, "x", 8.5, "the first gap screen"]]],
+]
+
+
+func _world_reach(bounds: AABB, w: float) -> WorldReach:
+	demo.current_w = w
+	demo._sync_slice_objects()
+	await _frames(3)
+	return WorldReach.new(demo.player.get_world_3d().direct_space_state, demo.player.collision_mask,
+		bounds, demo.JUMP_SPEED, demo.GRAVITY, demo.MOVE_SPEED, [demo.player.get_rid()])
+
+
+func _test_world_slice_is_shut() -> void:
+	for check: Array in WORLD_SLICE_CHECKS:
+		await _load_prologue(check[0])
+		var spawn := _position()
+		var reach: WorldReach = await _world_reach(check[1], demo.W_WORLD)
+		for start: Array in check[2]:
+			var from: Vector3 = spawn if start[1] == Vector3.INF else start[1]
+			var got := reach.flood(from)
+			_check(got.size() > 20, "WS-2 %s: the flood from %s found no floor (%d nodes)" % [check[0], start[0], got.size()])
+			for node: Vector3i in got:
+				var p := reach.point(node)
+				var past: bool = p.y < start[3] if start[2] == "y" else p.x > start[3]
+				if past:
+					_fail("WS-2 %s: in the world's slice, a thief from %s gets past %s to %s by %s" % [
+						check[0], start[0], start[4], p, reach.path_to(node).slice(-4)])
+					break
+	# Calibration: no one slice carries her from the gallery floor past the partition.
+	await _load_prologue()
+	var w := 3.1
+	while w <= 7.6:
+		var reach: WorldReach = await _world_reach(WORLD_SLICE_CHECKS[0][1], w)
+		for node: Vector3i in reach.flood(Vector3(2.0, 0.0, 0.0)):
+			var p := reach.point(node)
+			if p.x > 8.2 and p.y > -1.0:
+				_fail("WS-3 hub: holding w %.1f, a thief walks and jumps past the partition to %s by %s" % [
+					w, p, reach.path_to(node).slice(-4)])
+				break
+		w += 0.5
 

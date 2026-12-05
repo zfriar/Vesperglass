@@ -11,6 +11,13 @@ const W_SPEED := 4.2
 const PLAYER_W_HALF_WIDTH := 0.35
 const W_MIN := 0.35
 const W_MAX := 7.65
+## The world's slice (spec 014): where every chapter starts and resets, where
+## ordinary thieves, staff and default enemies live. A thief barrier is solid
+## over at least w 0 to WORLD_BARRIER_W_TOP; what only Alis uses lies at
+## ALIS_W_FLOOR or above.
+const W_WORLD := 0.5
+const WORLD_BARRIER_W_TOP := 1.3
+const ALIS_W_FLOOR := 1.65
 const FALL_DEATH_Y := -12.0
 const CAMERA_PITCH_MIN := -1.25
 const CAMERA_PITCH_MAX := 1.25
@@ -355,7 +362,7 @@ var was_shifting := false
 var tide_materials: Array[StandardMaterial3D] = []
 var tide_scroll := Vector2.ZERO
 var light_shaft_shader: Shader
-var current_w := 0.5
+var current_w := W_WORLD
 var relics_collected := 0
 var seals_collected := 0
 var heart_stolen := false
@@ -483,6 +490,10 @@ var dome_center := DOME_CENTER
 var hub_wards: Array = []
 ## LD-10: the treasury's floor beyond its landing (x, z), set by HubBuilder.
 var hub_treasury_pit := Rect2()
+## Undertide pits (spec 014 WS-3): a fall into one returns Alis to its edge.
+var hub_pits: Array[Dictionary] = []
+const GALLERY_PIT := Rect2(4.0, -5.5, 10.5, 11.0)
+const GALLERY_PIT_RETURN := Vector3(2.6, 0.05, -2.6)
 const TREASURY_RETURN := Vector3(30.8, 0.05, 0.0)
 const TREASURY_RETURN_W := 1.5
 var hub_return_fold := Vector3.INF
@@ -595,7 +606,7 @@ func _physics_process(delta: float) -> void:
 	_update_ward_sweep(delta)
 	player.move_and_slide()
 	_update_player_audio(delta)
-	if _handle_fall_death() or _handle_treasury_pit():
+	if _handle_fall_death() or _handle_treasury_pit() or _handle_hub_pits():
 		return
 	_update_saltbreak_checkpoint()
 	_update_sluice_cistern()
@@ -1730,6 +1741,8 @@ func _hub_gate_open(gate: String) -> bool:
 			return heart_stolen
 		"orrery_solved":
 			return orrery_awakened
+		"calibrated":
+			return seen_prologue_calibration_complete
 	return true
 
 
@@ -1737,6 +1750,7 @@ const HUB_WARD_NOTICES := {
 	"seals_2": "Both seals answer. The vault's ward thins to nothing.",
 	"heart": "The Heart beats once in your hand. Past the tide engine, the sea gate unlatches.",
 	"orrery_solved": "The tide engine wakes. Its wards draw back like a held breath.",
+	"calibrated": "",  # opens with SEAMFINDER CALIBRATED, which says enough
 }
 
 
@@ -1767,7 +1781,8 @@ func _update_hub() -> void:
 		block.visible = false
 		if audio != null:
 			audio.play("chime_checkpoint", -6.0)
-		_show_notice(hub_ward_notice(ward["gate"]))
+		if hub_ward_notice(ward["gate"]) != "":
+			_show_notice(hub_ward_notice(ward["gate"]))
 	if hub_return_visual != null:
 		hub_return_visual.visible = orrery_awakened
 	if orrery_awakened and hub_return_fold != Vector3.INF:
@@ -1783,44 +1798,68 @@ func _update_hub() -> void:
 
 # Shared by both Prologue layouts: the gallery where Alis learns to read a slice.
 func _build_calibration_gallery() -> void:
-	_add_block("Entry gallery floor", Vector3(6.5, -0.4, 0), Vector3(16.0, 0.8, 11),
+	# WS-3 (spec 014): in the hub, the slices where the partition is open have no
+	# floor past x 4: the glaziers' pit, over the undertide. Stair B is out of
+	# a jump's reach from any floor, so the only way up is stair A and a shift
+	# in the air across the partition. The floor runs on in the low slices.
+	var pit := prologue_layout == "hub"
+	var split := GALLERY_PIT.position.x if pit else 14.5
+	var floor_end := 14.5
+	_add_block("Entry gallery floor", Vector3((-1.5 + split) * 0.5, -0.4, 0), Vector3(split + 1.5, 0.8, 11),
 		0.0, 8.0, FLAG_COLOR, flagstone_texture)
+	if pit:
+		_add_block("Gallery floor, low slices", Vector3((split + floor_end) * 0.5, -0.4, 0),
+			Vector3(floor_end - split, 0.8, 11), 0.0, 2.7, FLAG_COLOR, flagstone_texture)
+		hub_pits.append({"rect": GALLERY_PIT, "return": GALLERY_PIT_RETURN, "w": W_WORLD,
+			"notice": "The undertide throws you back onto the gallery floor."})
+		_dress_gallery_pit()
 
-	_add_block("Gallery rail left", Vector3(6.5, 0.35, -5.25), Vector3(16.0, 0.7, 0.35),
-		0.0, 8.0, Color("#334457"), saltstone_texture)
-	_add_block("Gallery rail right west", Vector3(0.65, 0.35, 5.25),
-		Vector3(4.3, 0.7, 0.35), 0.0, 8.0, Color("#334457"), saltstone_texture)
-	_add_block("Gallery rail right east", Vector3(10.55, 0.35, 5.25),
-		Vector3(7.9, 0.7, 0.35), 0.0, 8.0, Color("#334457"), saltstone_texture)
+	for rail: Array in [["Gallery rail left", -5.25, -1.5, floor_end], ["Gallery rail right west", 5.25, -1.5, 2.8],
+			["Gallery rail right east", 5.25, 6.6, floor_end]]:
+		var from: float = rail[2]
+		var to: float = rail[3]
+		var west_end := minf(to, split)
+		if west_end > from:
+			_add_block(rail[0], Vector3((from + west_end) * 0.5, 0.35, rail[1]), Vector3(west_end - from, 0.7, 0.35),
+				0.0, 8.0, Color("#334457"), saltstone_texture)
+		if to > split:
+			_add_block("%s, low slices" % rail[0], Vector3((maxf(from, split) + to) * 0.5, 0.35, rail[1]),
+				Vector3(to - maxf(from, split), 0.7, 0.35), 0.0, 2.7, Color("#334457"), saltstone_texture)
 
 	_add_block("Slice stair A", Vector3(5.5, 0.65, 0), Vector3(3.0, 0.6, 4.0),
 		0.0, 2.7, PLATFORM_COLOR, saltstone_texture)
-	_add_block("Slice stair B", Vector3(9.5, 1.8, 0), Vector3(3.0, 0.6, 4.0),
+	var stair_b_top := 2.6 if pit else 2.1
+	_add_block("Slice stair B", Vector3(9.5, stair_b_top - 0.3, 0), Vector3(3.0, 0.6, 4.0),
 		3.3, 5.7, PHASE_COLOR, saltstone_texture)
 	_add_block("Calibration gallery landing", Vector3(13.0, 1.15, 0),
 		Vector3(3.0, 0.5, 4.0), 3.3, 5.7, Color("#66878a"), saltstone_texture)
-	_add_block("Calibration phase partition", Vector3(7.8, 1.8, 0),
-		Vector3(0.65, 3.6, 10.8), 0.0, 2.7, Color("#6a5360"), vault_texture)
+	# Full height (the gallery's walls are 8.5 m): a thief on the window walk
+	# can't step onto its top and drop past it (spec 014 WS-3).
+	_add_block("Calibration phase partition", Vector3(7.8, 4.25, 0),
+		Vector3(0.65, 8.5, 10.8), 0.0, 2.7, Color("#6a5360"), vault_texture)
 	for support_x in [4.4, 6.6]:
 		for side in [-1.0, 1.0]:
 			_add_block("Slice stair A support", Vector3(support_x, 0.175, side * 1.5),
 				Vector3(0.42, 0.35, 0.42), 0.0, 2.7, PLATFORM_COLOR, saltstone_texture)
+	# Over the pit, the supports stand in the undertide.
+	var foot := -HubBuilder.UNDERTIDE_DEPTH if pit else 0.0
 	for support_x in [8.4, 10.6]:
 		for side in [-1.0, 1.0]:
-			_add_block("Slice stair B support", Vector3(support_x, 0.75, side * 1.5),
-				Vector3(0.45, 1.5, 0.45), 3.3, 5.7, PHASE_COLOR, saltstone_texture)
+			var top := stair_b_top - 0.6
+			_add_block("Slice stair B support", Vector3(support_x, (top + foot) * 0.5, side * 1.5),
+				Vector3(0.45, top - foot, 0.45), 3.3, 5.7, PHASE_COLOR, saltstone_texture)
 	for support_x in [12.0, 14.0]:
 		for side in [-1.0, 1.0]:
 			_add_block("Calibration landing support",
-				Vector3(support_x, 0.45, side * 1.5),
-				Vector3(0.45, 0.9, 0.45), 3.3, 5.7, Color("#66878a"), saltstone_texture)
+				Vector3(support_x, (0.9 + foot) * 0.5, side * 1.5),
+				Vector3(0.45, 0.9 - foot, 0.45), 3.3, 5.7, Color("#66878a"), saltstone_texture)
 	for support_x in [5.2, 6.8]:
 		for side in [-1.0, 1.0]:
 			_add_block("Specimen shelf support",
-				Vector3(support_x, 0.475, 3.7 + side * 0.7),
-				Vector3(0.42, 0.95, 0.42), 6.2, 8.0,
+				Vector3(support_x, (0.95 + foot) * 0.5, 3.7 + side * 0.7),
+				Vector3(0.42, 0.95 - foot, 0.42), 6.2, 8.0,
 				Color("#6a7cbb"), saltstone_texture)
-	_add_relic("Gallery resonance seal", Vector3(10.2, 2.95, 0), 3.8, 5.2, false, "seal")
+	_add_relic("Gallery resonance seal", Vector3(10.2, stair_b_top + 0.85, 0), 3.8, 5.2, false, "seal")
 
 	_add_block("Specimen shelf", Vector3(6.0, 1.2, 3.7), Vector3(2.4, 0.5, 2.4),
 		6.2, 8.0, Color("#6a7cbb"), saltstone_texture)
@@ -2372,7 +2411,9 @@ func _build_level_one() -> void:
 			Vector3(37.4, 3.35, float(side) * 5.25),
 			Vector3(6.0, 0.7, 0.35), 4.5, 8.0, Color("#334457"), saltstone_texture)
 
-	_add_block("Index step low slice", Vector3(9.5, 0.45, 0.0), Vector3(1.8, 0.5, 2.6),
+	# The low step sits on the arrival's edge, 7.8 m short of the archive: past a
+	# running jump (spec 014 WS-4), so the world's slice ends here.
+	_add_block("Index step low slice", Vector3(8.3, 0.45, 0.0), Vector3(1.8, 0.5, 2.6),
 		0.2, 2.2, PLATFORM_COLOR, saltstone_texture)
 	_add_block("Index step middle slice", Vector3(12.5, 1.2, 1.0), Vector3(1.8, 0.5, 2.6),
 		3.0, 4.9, PHASE_COLOR, saltstone_texture)
@@ -6600,12 +6641,12 @@ func _story_tick(delta: float) -> void:
 		"level_three":
 			key = "l3"
 	# A quick first shift must not outrun the opening (STO-1): it queues first.
-	if story_clock > 3.5 or (campaign_stage == "prologue" and absf(current_w - 0.5) > 1.0):
+	if story_clock > 3.5 or (campaign_stage == "prologue" and absf(current_w - W_WORLD) > 1.0):
 		_fire_story(key + "_open")
 	var at := player.global_position
 	match campaign_stage:
 		"prologue":
-			if absf(current_w - 0.5) > 1.0:
+			if absf(current_w - W_WORLD) > 1.0:
 				_fire_story("p_shift")
 			if prologue_layout == "hub":
 				# Rooms from the hub's table, so the story follows the level (STO-2).
@@ -7471,18 +7512,21 @@ func _check_level_hints() -> void:
 			else:
 				_show_notice("CALIBRATION: the partition seals this slice. Follow its ghosted outline; hold E to shift until the passage opens.")
 			return
-		elif player.global_position.x > 7.0 \
+		elif player.global_position.x > (GALLERY_PIT.position.x - 0.6 if prologue_layout == "hub" else 7.0) \
 			and not _w_intersects(0.0, 2.7) \
 			and not seen_prologue_gate_hint:
 			seen_prologue_gate_hint = true
-			_show_notice("CALIBRATION: the partition has dissolved. Walk through, then watch the raised steps resolve in their own slices.")
+			if prologue_layout == "hub":
+				_show_notice("CALIBRATION: past the partition the floor falls away in this slice. Its stairs keep to slices of their own.")
+			else:
+				_show_notice("CALIBRATION: the partition has dissolved. Walk through, then watch the raised steps resolve in their own slices.")
 			return
 		elif player.global_position.x > 10.8 \
 			and not _w_intersects(0.0, 2.7) \
 			and not seen_prologue_calibration_complete:
 			seen_prologue_calibration_complete = true
 			_update_objective_hud()
-			_show_notice("SEAMFINDER CALIBRATED: the floor continues beneath the gallery, but its stairs and relics belong to different slices. Explore what changes.")
+			_show_notice("SEAMFINDER CALIBRATED: one step in one slice, the next in another. The Keep is built that way.")
 			return
 	if (
 		campaign_stage == "prologue"
@@ -7694,8 +7738,44 @@ func _handle_treasury_pit() -> bool:
 	return true
 
 
+func _handle_hub_pits() -> bool:
+	var at := player.global_position
+	for pit: Dictionary in hub_pits:
+		if at.y > -2.8 or not (pit["rect"] as Rect2).has_point(Vector2(at.x, at.z)):
+			continue
+		if audio != null:
+			audio.play("fall_splash", -3.0)
+		current_w = pit["w"]
+		player.global_position = pit["return"]
+		player.velocity = Vector3.ZERO
+		_sync_slice_objects()
+		_show_notice(pit["notice"])
+		return true
+	return false
+
+
+## The glaziers' pit under the gallery: black water and a stone shaft, seen
+## only in the slices where the floor is not.
+func _dress_gallery_pit() -> void:
+	var node := Node3D.new()
+	node.name = "Gallery undertide"
+	add_child(node)
+	var water := StandardMaterial3D.new()
+	water.albedo_color = Color("#03090c")
+	water.roughness = 0.6
+	water.metallic_specular = 0.1
+	var depth := HubBuilder.UNDERTIDE_DEPTH
+	var r := GALLERY_PIT
+	_add_visual_box(node, Vector3(r.get_center().x, -depth, r.get_center().y), Vector3(r.size.x, 0.05, r.size.y), water)
+	var stone: Material = _make_material(KEEP_STONE_COLOR.darkened(0.45), 1.0, true, saltstone_texture)
+	for x: float in [r.position.x, r.end.x]:
+		_add_visual_box(node, Vector3(x, -depth * 0.5, r.get_center().y), Vector3(0.1, depth, r.size.y), stone)
+	for z: float in [r.position.y, r.end.y]:
+		_add_visual_box(node, Vector3(r.get_center().x, -depth * 0.5, z), Vector3(r.size.x, depth, 0.1), stone)
+
+
 func _reset_demo() -> void:
-	current_w = 0.5
+	current_w = W_WORLD
 	wing_checkpoint_set = false
 	wing_last_zone = -1
 	prism_pulse_timer = 0.0

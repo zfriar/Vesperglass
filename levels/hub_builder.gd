@@ -26,7 +26,7 @@ var doors := {}
 ## Every flight built: [foot, head, width], so dressing can keep clear.
 var stair_runs: Array = []
 var door_sites: Array = []
-const WARDED_GATES := ["seals_2", "heart", "orrery_solved"]
+const WARDED_GATES := ["calibrated", "seals_2", "heart", "orrery_solved"]
 
 
 func _init(owner: Node3D) -> void:
@@ -262,8 +262,15 @@ func _string_curtain(curtain: SliceBlock, floor_y: float, top_y: float, width: f
 func _build_mezzanine(name: String, room: Dictionary) -> void:
 	var r := _rect(room)
 	var y := _floor_y(room)
-	_solid("%s floor" % name, Vector3(r.get_center().x, y - MEZZANINE_THICKNESS * 0.5, r.get_center().y),
-		Vector3(r.size.x, MEZZANINE_THICKNESS, r.size.y), main.PLATFORM_COLOR, main.saltstone_texture)
+	var split: float = room.get("slice_east_of", r.end.x)
+	var mid_y := y - MEZZANINE_THICKNESS * 0.5
+	_solid("%s floor" % name, Vector3((r.position.x + split) * 0.5, mid_y, r.get_center().y),
+		Vector3(split - r.position.x, MEZZANINE_THICKNESS, r.size.y), main.PLATFORM_COLOR, main.saltstone_texture)
+	if split < r.end.x:
+		var band: Vector2 = room["slice_w"]
+		main._add_block("%s floor, low slices" % name, Vector3((split + r.end.x) * 0.5, mid_y, r.get_center().y),
+			Vector3(r.end.x - split, MEZZANINE_THICKNESS, r.size.y), band.x, band.y,
+			main.PLATFORM_COLOR, main.saltstone_texture)
 
 
 func _build_walls(name: String, room: Dictionary) -> void:
@@ -962,7 +969,7 @@ func _build_foundations() -> void:
 		if _stacked_over_another(name):
 			continue
 		var top := _floor_y(room) - FLOOR_THICKNESS
-		if room.has("treasury"):
+		if room.has("treasury") or room.get("pit", false):
 			top = _floor_y(room) - UNDERTIDE_DEPTH - 0.05  # the undertide's shaft stays open
 		var bottom := -9.0
 		if top - bottom < 0.5:
