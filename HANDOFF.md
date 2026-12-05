@@ -78,8 +78,12 @@ relief PR, though, the story and level-design pass comes first (spec 012).
       wick from the Sluice Cistern, which only the recall climbs out of
       (GAD-3). Level One's last crossing is the Unwritten Approach, the Echo
       Spool's puzzle: spool the slice where step and exit meet, then jump at
-      its amber ghost, not at the solid decoy. Next: Fold Chalk, the Lure,
-      the Rotor (new tools: GAD-5..7). Level Two's undertide walks still reach the
+      its amber ghost, not at the solid decoy. Level Two also earns Fold
+      Chalk (GAD-5: V, two sticks): its beacon now stands in a walled
+      gallery across a chasm, whose only causeway exists where a portcullis
+      bars the door. The gallery is a blockout for the art round. Next: the
+      Hypersphere Lure and the Rotor Gauntlet (GAD-6, GAD-7), and a puzzle
+      on chalk's wrong use. Level Two's undertide walks still reach the
       beacon in every slice: the chapter needs more of this (LD-11).
    Risks from LD-10:
     - shift and drift guards now test where Alis will be this frame as well

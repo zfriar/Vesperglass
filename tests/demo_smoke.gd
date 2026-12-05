@@ -1070,7 +1070,7 @@ func _test_level_two() -> void:
 
 	_check(level.campaign_stage == "level_two",
 		"The second chapter scene should launch the Saltbreak Causeway.")
-	_check(level.earned_tools == ["prism", "spool", "anchor"],
+	_check(level.earned_tools == ["prism", "spool", "anchor", "chalk"],
 		"GAD-1: level_two should give exactly the tools earned by then (has %s)." % [level.earned_tools])
 	_check(level.get_tree().get_nodes_in_group("map_download_station").size() == 1
 		and level.get_tree().get_nodes_in_group("tactical_map_panel").size() == 1,
@@ -1396,7 +1396,7 @@ func _test_level_three() -> void:
 
 	_check(level.campaign_stage == "level_three",
 		"The third chapter scene should launch the Drowned Index.")
-	_check(level.earned_tools == ["prism", "spool", "anchor"],
+	_check(level.earned_tools == ["prism", "spool", "anchor", "chalk"],
 		"GAD-1: level_three should give exactly the tools earned by then (has %s)." % [level.earned_tools])
 	_check(level.get_tree().get_nodes_in_group("map_download_station").size() == 1
 		and level.get_tree().get_nodes_in_group("tactical_map_panel").size() == 1,

@@ -43,6 +43,9 @@ var _ghost_base_color := Color.WHITE
 var _active := false
 var prism_highlighted := false
 var spool_highlighted := false
+## GAD-5: Fold Chalk holds a block solid in every slice until it is lifted.
+var chalked := false
+var _chalk_mark: MeshInstance3D
 
 # --- Four-dimensional motion -------------------------------------------------
 # drift: the block's whole w-band slides back and forth over time (a "tide").
@@ -171,7 +174,31 @@ func update_slice(w_center: float, w_half_width: float, blocked: bool = false) -
 
 
 func w_intersects(w_center: float, w_half_width: float) -> bool:
+	if chalked:
+		return true
 	return w_center + w_half_width > w_min and w_center - w_half_width < w_max
+
+
+## GAD-5: chalk the block (solid in every slice) or lift the chalk. A white
+## mark across its top says which blocks are held.
+func set_chalked(enabled: bool) -> void:
+	chalked = enabled
+	if enabled and _chalk_mark == null:
+		var mark := BoxMesh.new()
+		var size := _base_bounds.size if _base_bounds.size != Vector3.ZERO else spatial_bounds.size
+		mark.size = Vector3(size.x * 0.8, 0.02, minf(0.14, size.z * 0.5))
+		var chalk := StandardMaterial3D.new()
+		chalk.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		chalk.albedo_color = Color("#f2efe4")
+		_chalk_mark = MeshInstance3D.new()
+		_chalk_mark.name = "Fold chalk mark"
+		_chalk_mark.mesh = mark
+		_chalk_mark.material_override = chalk
+		_chalk_mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_chalk_mark.position = _body.position + Vector3(0.0, size.y * 0.5 + 0.012, 0.0)
+		add_child(_chalk_mark)
+	if _chalk_mark != null:
+		_chalk_mark.visible = enabled
 
 
 func set_prism_highlight(enabled: bool) -> void:
