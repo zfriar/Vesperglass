@@ -127,11 +127,19 @@ relief PR, though, the story and level-design pass comes first (spec 012).
       The list is done; what is left is the playtest (questions below).
 
     Playtest questions, batched for the maintainer's playthrough at the end:
-    the Lure bay's sink timing; whether the rotor plaque can be reasoned out;
-    whether hidden chart stations feel found or chored; the Saltbreak Span
-    and tide walk shift feel; whether the tide sluice's spool cue is
-    readable; whether the hands' motion feels alive or busy; whether a sighting in the Index restarting the whole chapter is too harsh now the gaps force Alis into each warden's slice; whether the Bell's corbel reads as the way to the seal, and whether the mid-air shift there is too tight; whether span two's tide is readable (its tag changes with the tide; the faint grind) or just feels unfair; and anywhere "hard" became "unfair". Level Two's undertide walks still reach the
-      beacon in every slice: the chapter needs more of this (LD-11).
+    - the Lure bay's sink timing;
+    - whether the rotor plaque can be reasoned out;
+    - whether hidden chart stations feel found or chored;
+    - the Saltbreak Span and tide walk shift feel;
+    - whether the tide sluice's spool cue is readable;
+    - whether the hands' motion feels alive or busy;
+    - whether a sighting in the Index restarting the whole chapter is too
+      harsh, now the gaps force Alis into each warden's slice;
+    - whether the Bell's corbel reads as the way to the seal, and whether
+      the mid-air shift there is too tight;
+    - whether span two's tide is readable (its tag changes with the tide; the
+      faint grind) or just feels unfair;
+    - and anywhere "hard" became "unfair".
    Risks from LD-10:
     - shift and drift guards now test where Alis will be this frame as well
       as where she is (TRV-6). In every level, a shift made while running at
