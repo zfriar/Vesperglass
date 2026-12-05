@@ -76,8 +76,10 @@ relief PR, though, the story and level-design pass comes first (spec 012).
       Level One adds the Echo Spool, Level Two the Phase Anchor, now with a
       recall (GAD-4: X, three a chapter). Level Two's beacon now needs the
       wick from the Sluice Cistern, which only the recall climbs out of
-      (GAD-3). Next: a Level One puzzle for the Echo Spool, then Fold Chalk,
-      the Lure, the Rotor. Level Two's undertide walks still reach the
+      (GAD-3). Level One's last crossing is the Unwritten Approach, the Echo
+      Spool's puzzle: spool the slice where step and exit meet, then jump at
+      its amber ghost, not at the solid decoy. Next: Fold Chalk, the Lure,
+      the Rotor (new tools: GAD-5..7). Level Two's undertide walks still reach the
       beacon in every slice: the chapter needs more of this (LD-11).
    Risks from LD-10:
     - shift and drift guards now test where Alis will be this frame as well

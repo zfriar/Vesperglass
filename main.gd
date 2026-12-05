@@ -2295,11 +2295,7 @@ func _build_level_one() -> void:
 		6.0, 7.8, Color("#a44d62"), vault_texture)
 	_add_block("Convergence perch", Vector3(21.3, 1.25, -3.2), Vector3(2.4, 0.5, 2.4),
 		5.2, 6.5, Color("#8d826c"), saltstone_texture)
-	_add_block("Echo bridge low slice", Vector3(27.8, 0.45, 0.0), Vector3(2.5, 0.5, 4.0),
-		0.2, 2.8, Color("#698a91"), saltstone_texture)
-	_add_block("Echo bridge high slice", Vector3(32.4, 1.75, 0.0), Vector3(2.0, 0.5, 4.0),
-		4.5, 7.5, PHASE_COLOR, saltstone_texture)
-
+	_build_unwritten_approach()
 	_add_echo_latch("Familiar latch", Vector3(4.8, 0.75, 0.0), 0.35, 1.35)
 	_add_echo_latch("Displacement latch", Vector3(12.5, 2.05, 1.0), 3.4, 4.45)
 	_add_echo_latch("Convergence latch", Vector3(21.3, 2.05, -3.2), 6.15, 7.25)
@@ -2366,6 +2362,34 @@ func _build_saltbreak() -> void:
 	_build_sluice_cistern()
 	_dress_saltbreak()
 	_add_extraction_portal()
+
+
+## GAD-2/GAD-3 (Level One): the Unwritten Approach, the Echo Spool's room.
+## An ink span slides east as Alis shifts up through its band (shear). Beyond
+## it wait three slabs, each in its own slice. At the top of the ride the one
+## straight ahead is solid and inviting: a decoy, whose slice never meets the
+## exit floor's. The true step is only a ghost from the span; its slice is the
+## one that reaches the exit. From the gate landing (every slice) Alis can see
+## step and exit solid together and spool that slice; on the span it shows in
+## amber. Jump toward the amber ghost and shift up in the air.
+const UNWRITTEN_STEP := Vector3(33.3, 1.6, -3.2)
+const UNWRITTEN_DECOYS := [
+	[Vector3(33.3, 1.6, 0.0), 2.2, 3.4],
+	[Vector3(33.3, 1.6, 3.2), 1.0, 2.0],
+]
+
+
+func _build_unwritten_approach() -> void:
+	var span := _add_block("Unwritten ink span", Vector3(28.2, -0.25, 0.0), Vector3(2.4, 0.5, 3.0),
+		0.4, 3.2, Color("#698a91"), saltstone_texture)
+	span.make_dynamic(Vector3(1.1, 0.0, 0.0))
+	dynamic_blocks.append(span)
+	_add_block("Unwritten step", UNWRITTEN_STEP, Vector3(1.8, 0.5, 2.4), 3.6, 4.8,
+		PHASE_COLOR, saltstone_texture)
+	for i in UNWRITTEN_DECOYS.size():
+		var decoy: Array = UNWRITTEN_DECOYS[i]
+		_add_block("Unwritten decoy %d" % (i + 1), decoy[0], Vector3(1.8, 0.5, 2.4), decoy[1], decoy[2],
+			PHASE_COLOR, saltstone_texture)
 
 
 ## The Sluice Cistern, south of the tide isle. A gangway (every slice) runs out
