@@ -29,45 +29,53 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	await _check_route_geometry()
-	await _test_orrery_wing()
-	await _test_wing_fall_returns_to_checkpoint()
-	await _test_shift_sweeps_never_trap()
-	await _test_chapter_sweeps_never_trap()
-	await _test_player_audio()
-	await _test_hub_critical_path()
-	await _test_hub_wards_hold_until_their_gates()
-	await _test_hub_wall_relief()
-	await _test_hub_doorways_open()
-	await _test_hub_doorways_clear_of_dressing()
-	await _test_hub_candelabra_clear()
-	await _test_hub_walls_stay_out_of_rooms()
-	await _test_story_follows_any_order()
-	await _test_entrance_shown()
-	await _test_warden_sees_only_its_slice()
-	await _test_treasury_wrong_answers()
-	await _test_bell_corbel_wrong()
-	await _test_span_two_wrong()
-	await _test_sluice_cistern()
-	await _test_sluice_cistern_wrong_tide()
-	await _test_sluice_wheel()
-	await _test_unwritten_approach()
-	await _test_unwritten_approach_decoy()
-	await _test_beacon_chalk()
-	await _test_chalk_guards()
-	await _test_beacon_stair_wrong()
-	await _test_hidden_charts()
-	await _test_undertide_tide_walk()
-	await _test_undertide_tide_moves()
-	await _test_lure_bay()
-	await _test_rotor_cradle()
-	await _test_level_one_whole()
-	await _test_level_two_whole()
-	await _test_level_three_whole()
-	await _test_index_gaps_wrong()
-	await _test_lure_bay_shadow()
-	await _test_world_slice_is_shut()
-	await _test_key_prompts()
+	# TRAVERSAL_ONLY=<part of a name> runs only the matching tests (a local aid;
+	# CI runs them all).
+	var only := OS.get_environment("TRAVERSAL_ONLY")
+	var tests: Array[Callable] = [
+		_check_route_geometry,
+		_test_orrery_wing,
+		_test_wing_fall_returns_to_checkpoint,
+		_test_shift_sweeps_never_trap,
+		_test_chapter_sweeps_never_trap,
+		_test_player_audio,
+		_test_hub_critical_path,
+		_test_hub_wards_hold_until_their_gates,
+		_test_hub_wall_relief,
+		_test_hub_doorways_open,
+		_test_hub_doorways_clear_of_dressing,
+		_test_hub_candelabra_clear,
+		_test_hub_walls_stay_out_of_rooms,
+		_test_story_follows_any_order,
+		_test_entrance_shown,
+		_test_warden_sees_only_its_slice,
+		_test_treasury_wrong_answers,
+		_test_bell_corbel_wrong,
+		_test_span_two_wrong,
+		_test_sluice_cistern,
+		_test_sluice_cistern_wrong_tide,
+		_test_sluice_wheel,
+		_test_unwritten_approach,
+		_test_unwritten_approach_decoy,
+		_test_beacon_chalk,
+		_test_chalk_guards,
+		_test_beacon_stair_wrong,
+		_test_hidden_charts,
+		_test_undertide_tide_walk,
+		_test_undertide_tide_moves,
+		_test_lure_bay,
+		_test_rotor_cradle,
+		_test_level_one_whole,
+		_test_level_two_whole,
+		_test_level_three_whole,
+		_test_index_gaps_wrong,
+		_test_lure_bay_shadow,
+		_test_world_slice_is_shut,
+		_test_key_prompts,
+	]
+	for test in tests:
+		if only == "" or test.get_method().contains(only):
+			await test.call()
 	# The audio thread frees stopped playbacks on its own real-time mix cycle;
 	# fixed-fps frames run faster than that, so give it wall-clock time to drain.
 	OS.delay_msec(300)
@@ -496,7 +504,7 @@ func _test_chapter_sweeps_never_trap() -> void:
 			[Vector3(25.5, 0.0, 0.0), 0.5, "on the Ward's gate landing"],
 			[Vector3(28.4, 0.0, 0.0), 0.5, "on the ink span"],
 			# Footing must hold in every slice (a band-limited perch drops her).
-			[Vector3(20.05, 0.0, 0.0), 6.4, "beside the Ward's phase baffle"],
+			[Vector3(17.6, 0.0, 12.2), 6.4, "on the Registry's rolls floor by the high step"],
 		],
 		"res://level_two.tscn": [
 			[Vector3(21.8, 1.37, 0.0), 0.5, "on the tide isle"],
@@ -1415,14 +1423,14 @@ func _download_here(label: String) -> void:
 func _test_hidden_charts() -> void:
 	# Level One: the surveyor's ledge, from the archive floor, in a low slice.
 	await _load_prologue("res://level_one.tscn")
-	demo.player.global_position = Vector3(18.0, 0.05, 2.4)
+	demo.player.global_position = demo.map_station_position + Vector3(0.0, -1.75, -2.2)
 	demo.current_w = 5.0
 	demo._sync_slice_objects()
 	await _frames(5)
 	await _tap(KEY_N)
 	_check(not demo.map_chart_downloaded, "LD-12: under the ledge the chart should be out of reach")
 	if not await _shift_to(1.6, "chart: the ledge's slice"): return
-	if not await _jump_to(Vector3(18.0, 1.8, 4.4), "chart: up onto the surveyor's ledge"): return
+	if not await _jump_to(demo.map_station_position + Vector3(0.0, 0.0, -0.2), "chart: up onto the surveyor's ledge"): return
 	await _download_here("Level One")
 	# Level Two: in the sealed cistern, after the drop.
 	await _load_saltbreak_at_isle()
@@ -2179,29 +2187,56 @@ func _test_level_one_whole() -> void:
 	await _load_prologue("res://level_one.tscn")
 	var start := frames
 	var decisions := _start_decision_log()
-	# The Familiar latch, in the arrival's low slices.
+	var rz: float = demo.WARD_REGISTRY_Z
+	# Up the water stair into the square, then west into Scriveners' Row.
+	if not await _walk_to(Vector3(6.0, 0.0, -10.0), "ward: up the water stair into the square", 0.4): return
+	if not await _walk_to(Vector3(6.0, 0.0, -3.0), "ward: across the square", 0.4): return
+	if not await _walk_to(Vector3(-3.5, 0.0, -3.0), "ward: into the Row", 0.4): return
+	# The Familiar latch, at the Row's north end, in the world's slice.
 	if not await _shift_to(0.85, "ward: the Familiar latch's slice"): return
-	if not await _walk_to(Vector3(4.0, 0.0, 0.0), "ward: to the Familiar latch", 0.3): return
+	if not await _walk_to(Vector3(-3.5, 0.0, 5.8), "ward: to the Familiar latch", 0.3): return
 	await _tap(KEY_F)
 	if not _check(demo.echo_latches_activated == 1, "ward: the Familiar latch should tune"): return
-	# The index steps climb through w: low, middle (its latch), high.
+	# North into the Registry: the index steps cross its well through w.
+	if not await _walk_to(Vector3(-3.5, 0.0, -3.0), "ward: back down the Row", 0.4): return
+	if not await _walk_to(Vector3(6.0, 0.0, -3.0), "ward: back to the square", 0.4): return
+	if not await _walk_to(Vector3(6.0, 0.0, 9.0), "ward: into the Registry", 0.4): return
 	if not await _shift_to(1.8, "ward: the low step's slice"): return
-	if not await _walk_to(Vector3(6.2, 0.0, 0.0), "ward: run-up to the low step", 0.2): return
-	if not await _jump_to(Vector3(8.3, 0.7, 0.0), "ward: onto the low step"): return
+	if not await _walk_to(Vector3(6.2, 0.0, rz), "ward: run-up to the low step", 0.2): return
+	if not await _jump_to(Vector3(8.3, 0.7, rz), "ward: onto the low step"): return
 	if not await _shift_to(2.1, "ward: top of the low step's band"): return
-	if not await _jump_to(Vector3(12.5, 1.45, 1.0), "ward: to the middle step, shifting up", 3.9): return
+	if not await _jump_to(Vector3(12.5, 1.45, rz + 1.0), "ward: to the middle step, shifting up", 3.9): return
 	await _tap(KEY_F)
 	if not _check(demo.echo_latches_activated == 2, "ward: the Displacement latch should tune"): return
 	if not await _shift_to(4.8, "ward: top of the middle step's band"): return
-	if not await _jump_to(Vector3(15.5, 1.75, -0.8), "ward: to the high step, shifting up", 5.8): return
-	# Under the baffle's band, then across to the perch and up to its latch.
+	if not await _jump_to(Vector3(15.5, 1.75, rz - 0.8), "ward: to the high step, shifting up", 5.8): return
+	if not await _walk_to(Vector3(18.5, 0.0, rz - 0.8), "ward: down onto the rolls floor", 0.4): return
+	# Out through the Chord Tower and back across the square to the belfry.
+	if not await _walk_to(Vector3(20.0, 0.0, 8.5), "ward: to the Registry's tower door", 0.4): return
+	if not await _walk_to(Vector3(20.0, 0.0, 2.0), "ward: into the Chord Tower", 0.4): return
+	if not await _walk_to(Vector3(17.0, 0.0, 0.0), "ward: the tower's west side", 0.4): return
+	if not await _walk_to(Vector3(10.0, 0.0, 0.0), "ward: back into the square", 0.4): return
+	if not await _walk_to(Vector3(10.0, 0.0, -10.0), "ward: the square's south-east", 0.4): return
+	if not await _walk_to(Vector3(17.2, 0.0, -10.0), "ward: into the belfry", 0.4): return
+	if not await _walk_to(Vector3(17.2, 0.0, -13.8), "ward: the belfry landing's edge", 0.3): return
+	# The step, under the baffle's band, the perch beyond, up to its latch.
+	var bx: float = demo.WARD_BELFRY_DX
+	var bz: float = demo.WARD_BELFRY_Z
+	if not await _shift_to(6.0, "ward: the belfry step's slice"): return
+	if not await _jump_to(Vector3(15.5 + bx, 1.75, bz - 0.8), "ward: onto the belfry step"): return
 	if not await _shift_to(5.6, "ward: under the baffle's band"): return
-	if not await _jump_to(Vector3(21.3, 1.5, -3.2), "ward: past the baffle to the perch"): return
+	if not await _jump_to(Vector3(21.3 + bx, 1.5, bz - 3.2), "ward: past the baffle to the perch"): return
 	if not await _shift_to(6.4, "ward: the Convergence latch's slice"): return
 	await _tap(KEY_F)
 	if not _check(demo.echo_latches_activated == 3, "ward: the Convergence latch should tune"): return
-	# Down to the gate landing, then the Unwritten Approach.
-	if not await _walk_to(Vector3(25.5, 0.0, 0.0), "ward: down to the gate landing", 0.3, 10.0): return
+	# Back over the baffle, out of the belfry and through the open Chord Gate.
+	if not await _shift_to(5.6, "ward: under the baffle's band again"): return
+	if not await _jump_to(Vector3(15.5 + bx, 1.75, bz - 0.8), "ward: back to the belfry step"): return
+	if not await _jump_to(Vector3(17.2, 0.0, bz), "ward: back to the belfry landing"): return
+	if not await _walk_to(Vector3(17.2, 0.0, -10.0), "ward: to the belfry door", 0.4): return
+	if not await _walk_to(Vector3(10.0, 0.0, -10.0), "ward: back into the square", 0.4): return
+	if not await _walk_to(Vector3(10.0, 0.0, 0.0), "ward: the square's east door", 0.4): return
+	if not await _walk_to(Vector3(25.5, 0.0, 0.0), "ward: through the Chord Gate to the landing", 0.3, 10.0): return
 	if not await _unwritten_approach_route(): return
 	_report_decision_gaps(decisions, start, "Level One")
 
@@ -2639,7 +2674,7 @@ const WORLD_SLICE_CHECKS := [
 		["the gallery floor", Vector3(2.0, 0.0, 0.0), "x", 8.2, "the calibration partition"],
 		["the window walk", Vector3(3.5, 3.5, -4.6), "x", 8.2, "the calibration partition"]]],
 	["res://level_one.tscn", AABB(Vector3(-10, -6, -20), Vector3(60, 20, 40)), [
-		["the Ward's arrival", Vector3.INF, "x", 11.0, "the index steps"]]],
+		["the Ward's arrival", Vector3.INF, "x", 24.2, "the Chord Gate"]]],
 	["res://level_two.tscn", AABB(Vector3(-10, -8, -20), Vector3(90, 20, 40)), [
 		["the causeway's approach", Vector3.INF, "x", 12.0, "the broken causeway"]]],
 	["res://level_three.tscn", AABB(Vector3(-10, -6, -20), Vector3(75, 16, 40)), [

@@ -20,6 +20,7 @@ const ALWAYS := Vector2(0.0, 8.0)  # w band of permanent architecture
 
 var main: Node3D
 var rooms: Dictionary
+var links: Array
 # Door openings per room and side: room -> side -> Array[Vector3(along_min, along_max, top_y)]
 var doors := {}
 # One entry per doorway: its link, orientation and position, for wards.
@@ -29,32 +30,17 @@ var door_sites: Array = []
 const WARDED_GATES := ["calibrated", "seals_2", "heart", "orrery_solved"]
 
 
-func _init(owner: Node3D) -> void:
+## A room table and its links (levels/prologue_hub.gd by default; Level One
+## passes levels/ward_hub.gd, spec 016 L1-1).
+func _init(owner: Node3D, room_table: Dictionary = {}, link_table: Array = []) -> void:
 	main = owner
-	rooms = PrologueHub.ROOMS
+	rooms = PrologueHub.ROOMS if room_table.is_empty() else room_table
+	links = PrologueHub.LINKS if link_table.is_empty() else link_table
 
 
+## The Prologue: the shell, then its own exterior, roof and rooms' dressing.
 func build() -> void:
-	for link in PrologueHub.LINKS:
-		_plan_door(link)
-	for name in rooms:
-		var room: Dictionary = rooms[name]
-		if room.get("built_by", "") == "existing":
-			continue
-		if room.get("mezzanine", false):
-			_build_mezzanine(name, room)
-		else:
-			if room.get("content", "") != "existing":
-				_build_floor(name, room)
-			_build_walls(name, room)
-	for link in PrologueHub.LINKS:
-		_build_stair_for(link["from"], link["to"])
-	# After the stairs and doorways exist, so each candelabrum can keep clear.
-	for name in rooms:
-		if rooms[name].get("built_by", "") != "existing":
-			_build_light(name, rooms[name])
-	_build_wards()
-	_publish_doors()
+	build_shell()
 	_build_exterior()
 	_dress_roof(rooms["roof"])
 	_build_loft_climb(rooms["hall"], rooms["loft"])
@@ -66,6 +52,31 @@ func build() -> void:
 	_dress_balcony(rooms["balcony"])
 	_dress_loft(rooms["loft"])
 	_dress_service(rooms["service"])
+
+
+## Any room table: floors, mezzanines, walls with doorways, stairs, lights and
+## wards. Rooms `built_by` "existing" are left to the level's own code.
+func build_shell() -> void:
+	for link in links:
+		_plan_door(link)
+	for name in rooms:
+		var room: Dictionary = rooms[name]
+		if room.get("built_by", "") == "existing":
+			continue
+		if room.get("mezzanine", false):
+			_build_mezzanine(name, room)
+		else:
+			if room.get("content", "") != "existing":
+				_build_floor(name, room)
+			_build_walls(name, room)
+	for link in links:
+		_build_stair_for(link["from"], link["to"])
+	# After the stairs and doorways exist, so each candelabrum can keep clear.
+	for name in rooms:
+		if rooms[name].get("built_by", "") != "existing":
+			_build_light(name, rooms[name])
+	_build_wards()
+	_publish_doors()
 
 
 # --- geometry helpers ---------------------------------------------------------
@@ -722,6 +733,11 @@ func _build_light(name: String, room: Dictionary) -> void:
 	# hatch) has no room for one; its own windows light it.
 	if minf(r.size.x, r.size.y) < 2.0:
 		return
+	# A room whose floor is not its whole footprint (the belfry's landing over
+	# its drop) names where its light stands.
+	if room.has("light_at"):
+		main._add_candelabrum(dressing, room["light_at"])
+		return
 	for corner: Vector2 in [Vector2(r.position.x + 1.2, r.end.y - 1.2), Vector2(r.end.x - 1.2, r.end.y - 1.2),
 			Vector2(r.position.x + 1.2, r.position.y + 1.2), Vector2(r.end.x - 1.2, r.position.y + 1.2)]:
 		if _corner_clear(Vector3(corner.x, y, corner.y)):
@@ -953,6 +969,12 @@ func _build_exterior() -> void:
 
 ## The Keep stands on its own rock: a saltstone plinth under every room, down
 ## into the tide, so nothing reads as built on stilts.
+## Rock under every room; public so a level without the Prologue's exterior
+## (Level One) stands on it too.
+func build_foundations() -> void:
+	_build_foundations()
+
+
 func _build_foundations() -> void:
 	var rock: Material = main._make_material(Color("#1b2833"), 1.0, true, main.saltstone_texture)
 	var parent := Node3D.new()
@@ -968,6 +990,9 @@ func _build_foundations() -> void:
 		# inside (culled faces), a brick wall in the gallery's doorway.
 		if _stacked_over_another(name):
 			continue
+		if room.get("well", false):
+			_line_well(parent, r, _floor_y(room) - FLOOR_THICKNESS, rock)
+			continue
 		var top := _floor_y(room) - FLOOR_THICKNESS
 		if room.has("treasury") or room.get("pit", false):
 			top = _floor_y(room) - UNDERTIDE_DEPTH - 0.05  # the undertide's shaft stays open
@@ -979,6 +1004,21 @@ func _build_foundations() -> void:
 		# A battered (sloped) skirt at the waterline.
 		main._add_visual_box(parent, Vector3(r.get_center().x, bottom + 2.0, r.get_center().y),
 			Vector3(r.size.x + 1.6, 4.0, r.size.y + 1.6), rock)
+
+
+## Spec 016: a room over a well (the Registry, the belfry) has no rock under
+## it. Its walls go on down to the sea as a shaft, so a look down the drop sees
+## the shaft and the water, not the open sea under the walls.
+func _line_well(parent: Node3D, r: Rect2, top: float, rock: Material) -> void:
+	var bottom: float = main.HUB_TIDE_LEVEL - 0.5
+	var tall := top - bottom
+	var y := (top + bottom) * 0.5
+	var c := r.get_center()
+	for side: float in [-1.0, 1.0]:
+		main._add_visual_box(parent, Vector3(c.x, y, c.y + side * (r.size.y * 0.5 + WALL_THICKNESS * 0.5)),
+			Vector3(r.size.x + WALL_THICKNESS * 2.0, tall, WALL_THICKNESS), rock)
+		main._add_visual_box(parent, Vector3(c.x + side * (r.size.x * 0.5 + WALL_THICKNESS * 0.5), y, c.y),
+			Vector3(WALL_THICKNESS, tall, r.size.y), rock)
 
 
 ## The first thing Alis sees from the roof: the Fourfold Rose in the loft's west

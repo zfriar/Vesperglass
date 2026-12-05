@@ -29,7 +29,20 @@ new puzzles yet.
 Each step goes through the spec loop (spec row, change, evidence, record) on
 its own branch and squash-merged PR.
 
-**Now: spec 014, the review pass (2026-12-05).** Four reviewers (art
+**Now: spec 016, the Level One pass (2026-12-05).** The maintainer found
+Level One a letdown after the Prologue: a straight hall, no enemy, little
+story. [Spec 016](specs/016-level-one-pass.md) re-lays it as a district.
+Done: step 1, the shell (L1-1, L1-2). `levels/ward_hub.gd` is built by
+`HubBuilder.build_shell()`, which the Prologue now shares. The bot takes 34 s
+(was 12 s). Next, in order: the Night Watch (L1-4, L1-5; this is also
+014's WS-6 for Level One), harder spoke puzzles (L1-6), the arrival and
+story (L1-7, L1-8), the look (L1-9).
+- **Known: the look went back.** The rooms are bare brick; the strip's glass,
+  vaults and brass did not fit rooms (`shots/contact_39_ward_district.jpg`).
+  The arch crowns float over the square without their arches. L1-9 fixes it.
+- `TRAVERSAL_ONLY=<name>` runs one traversal test, for fast level work.
+
+**Then: spec 014, the review pass (2026-12-05).** Four reviewers (art
 director, level designer, first-time player, narrative designer) played the
 game; their findings, ranked, are the rows of
 [spec 014](specs/014-review-pass.md), and the long-run arc they drafted is

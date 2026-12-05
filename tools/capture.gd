@@ -111,10 +111,24 @@ const VIEWPOINTS := [
 		"eye": Vector3(22.5, -0.8, -20.0), "look": Vector3(22.5, -2.5, -40.0), "w": 4.5},
 	{"name": "hub_plan", "scene": "res://main.tscn",
 		"eye": Vector3(20.0, 60.0, -2.0), "look": Vector3(20.0, 0.0, -1.0), "w": 4.5},
+	# Spec 016: the Ward as a district. The arrival is the spawn on the water
+	# stair, looking north into the square.
 	{"name": "ward_arrival", "scene": "res://level_one.tscn",
-		"eye": Vector3(1.5, 1.7, 3.0), "look": Vector3(7.0, 0.2, -2.5), "w": 0.5},
+		"eye": Vector3(6.0, 0.44, -16.5), "look": Vector3(6.0, 1.2, -4.0), "w": 0.5},
+	{"name": "ward_square", "scene": "res://level_one.tscn",
+		"eye": Vector3(1.5, 1.7, -10.5), "look": Vector3(10.0, 1.2, 3.0), "w": 0.5},
+	{"name": "ward_row", "scene": "res://level_one.tscn",
+		"eye": Vector3(-3.5, 1.7, -14.5), "look": Vector3(-3.5, 1.2, 8.0), "w": 0.5},
+	{"name": "ward_registry", "scene": "res://level_one.tscn",
+		"eye": Vector3(3.0, 1.7, 9.0), "look": Vector3(16.0, 0.8, 14.0), "w": 4.0},
 	{"name": "ward_archive", "scene": "res://level_one.tscn",
-		"eye": Vector3(14.5, 1.7, 3.5), "look": Vector3(22.0, 0.4, -1.0), "w": 0.5},
+		"eye": Vector3(23.0, 1.7, 9.0), "look": Vector3(13.0, 0.8, 14.0), "w": 0.5},
+	{"name": "ward_belfry", "scene": "res://level_one.tscn",
+		"eye": Vector3(17.2, 1.7, -10.6), "look": Vector3(25.6, 1.2, -15.4), "w": 6.0},
+	{"name": "ward_belfry_plan", "scene": "res://level_one.tscn",
+		"eye": Vector3(21.5, 16.0, -12.9), "look": Vector3(21.5, 0.0, -13.0), "w": 6.0},
+	{"name": "ward_plan", "scene": "res://level_one.tscn",
+		"eye": Vector3(11.0, 60.0, -1.0), "look": Vector3(11.0, 0.0, 0.0), "w": 0.5},
 	{"name": "saltbreak_causeway", "scene": "res://level_two.tscn"},
 	# GAD-2: Level One's Unwritten Approach from the top of the ink span, with the
 	# true step's slice spooled (amber) and the decoy ahead solid.

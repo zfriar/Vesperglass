@@ -77,6 +77,8 @@ func _initialize() -> void:
 		first = false
 	_check(bounds.size.x <= 60.0 and bounds.size.y <= 60.0, "decision 2: hub footprint %s exceeds 60 x 60 m" % bounds.size)
 
+	_check_ward()
+
 	print("Level graph: %d rooms, %d loops, widest junction %d exits, %d floor heights, footprint %.0f x %.0f m"
 		% [rooms.size(), loops, widest, heights.size(), bounds.size.x, bounds.size.y])
 	if failures == 0:
@@ -107,12 +109,45 @@ func _components(nodes: Array, adjacency: Dictionary) -> int:
 	return count
 
 
-func _reachable(start: String, have: Dictionary) -> Dictionary:
+## Spec 016 L1-1, L1-2: the Unwritten Ward's graph.
+func _check_ward() -> void:
+	var rooms: Dictionary = WardHub.ROOMS
+	var links: Array = WardHub.LINKS
+	for link in links:
+		_check(rooms.has(link["from"]) and rooms.has(link["to"]), "Ward: link names an unknown room: %s" % link)
+	# L1-1: every room but the one past the Chord Gate is open from the landing.
+	var open_rooms := _reachable("landing", {}, links)
+	for room in rooms:
+		if room != "approach":
+			_check(open_rooms.has(room), "L1-1 the Ward's %s is not reachable from the landing" % room)
+	_check(not open_rooms.has("approach"), "L1-1 the Approach should need the Chord Gate")
+	# L1-2: three latches in three rooms, each reached with no latch tuned.
+	var latch_rooms := {}
+	for room in WardHub.GRANTS:
+		for grant: String in WardHub.GRANTS[room]:
+			if grant in WardHub.LATCH_GRANTS:
+				latch_rooms[grant] = room
+				_check(open_rooms.has(room), "L1-2 %s's room %s needs another latch first" % [grant, room])
+	_check(latch_rooms.size() == 3 and latch_rooms.values().filter(
+		func(r): return latch_rooms.values().count(r) == 1).size() == 3,
+		"L1-2 the three latches should be in three different rooms (%s)" % latch_rooms)
+	# The exit: all three latches open the Chord Gate.
+	_check(_reachable("landing", {"latches_3": true}, links).has("approach"),
+		"L1-1 the Chord Gate should open onto the Approach")
+	# A hub, not a strip: one room with four or more exits.
+	var exits := {}
+	for link in links:
+		exits[link["from"]] = exits.get(link["from"], 0) + 1
+		exits[link["to"]] = exits.get(link["to"], 0) + 1
+	_check(exits.values().max() >= 4, "L1-1 the Ward needs a square with four or more exits")
+
+
+func _reachable(start: String, have: Dictionary, links: Array = PrologueHub.LINKS) -> Dictionary:
 	var seen := {start: true}
 	var queue := [start]
 	while not queue.is_empty():
 		var room: String = queue.pop_front()
-		for link in PrologueHub.LINKS:
+		for link in links:
 			if link.has("gate") and not have.has(link["gate"]):
 				continue
 			var next := ""

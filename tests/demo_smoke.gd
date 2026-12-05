@@ -980,8 +980,11 @@ func _test_level_one() -> void:
 		and not phase_baffle.w_intersects(0.5, 0.35),
 		"Level One should introduce a wall that only blocks a particular w-slice.")
 	if phase_baffle != null:
-		var center_path := AABB(Vector3(18.85, 0.04, -0.35), Vector3(0.7, 1.68, 0.7))
-		var side_path := AABB(Vector3(18.85, 0.04, 4.35), Vector3(0.7, 1.68, 0.7))
+		# Measured from the baffle, wherever its room puts it (spec 016).
+		var middle: Vector3 = phase_baffle.spatial_bounds.get_center()
+		var foot: float = phase_baffle.spatial_bounds.position.y
+		var center_path := AABB(Vector3(middle.x - 0.35, foot + 0.04, middle.z - 0.35), Vector3(0.7, 1.68, 0.7))
+		var side_path := AABB(Vector3(middle.x - 0.35, foot + 0.04, middle.z + 4.35), Vector3(0.7, 1.68, 0.7))
 		_check(phase_baffle.overlaps_player_at(center_path, 6.7, 0.35)
 			and not phase_baffle.overlaps_player_at(center_path, 0.5, 0.35)
 			and not phase_baffle.overlaps_player_at(side_path, 6.7, 0.35),

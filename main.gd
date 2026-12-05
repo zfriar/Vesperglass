@@ -1464,7 +1464,7 @@ func _add_tide_tower(parent: Node3D, position_3d: Vector3, stone: Material, trim
 ## that exists only in low slices, Level Two's in the sealed cistern (the chart
 ## comes after the drop), Level Three's in a dead-end corner of the last bay.
 const MAP_STATIONS := {
-	"level_one": Vector3(18.0, 1.8, 4.6),
+	"level_one": Vector3(20.5, 1.8, 17.6),
 	"level_two": Vector3(20.2, -2.0, -8.4),
 	"level_three": Vector3(41.8, 0.0, 4.8),
 }
@@ -2494,50 +2494,87 @@ func _update_wing_checkpoint() -> void:
 		return
 
 
+## Level One, the Unwritten Ward (spec 016): a district built from
+## levels/ward_hub.gd. The latch puzzles keep their proven spacing; each group
+## moved whole into its spoke. From the tower east (the Chord Gate, the sweep,
+## the Approach, the exit) nothing moved.
+const WARD_SPAWN := Vector3(6.0, -1.18, -16.5)
+const WARD_REGISTRY_Z := 13.0  # the index steps' row, moved north from z 0
+const WARD_BELFRY_Z := -13.0  # the baffle's row, moved south from z 0
+const WARD_BELFRY_DX := 4.3  # and east, so the step sits clear of the doorway
+
+
 func _build_level_one() -> void:
 	exit_position = Vector3(37.4, 3.8, 0.0)
-	_add_block("Ward arrival floor", Vector3(4.0, -0.4, 0.0), Vector3(8.0, 0.8, 11.0),
+	spawn_position = WARD_SPAWN
+	checkpoint_position = spawn_position
+	camera_yaw = PI  # north, up the water stair into the square
+	var shell := HubBuilder.new(self, WardHub.ROOMS, WardHub.LINKS)
+	shell.build_shell()
+	shell.build_foundations()
+	# The tower's floor runs under the Chord Gate to the gate landing.
+	_add_block("Chord Tower floor", Vector3(20.0, -0.4, 0.0), Vector3(8.0, 0.8, 11.0),
 		0.0, 8.0, FLAG_COLOR, flagstone_texture)
-	# The archive keeps its inlay: the Ward's one feature floor (ATM-11).
-	_add_block("Ward archive floor", Vector3(20.5, -0.4, 0.0), Vector3(7.0, 0.8, 11.0),
-		0.0, 8.0, FLOOR_COLOR, mosaic_texture)
 	_add_block("Gate landing floor", Vector3(25.5, -0.4, 0.0), Vector3(3.0, 0.8, 11.0),
 		0.0, 8.0, FLAG_COLOR, flagstone_texture)
 	_add_block("Unwritten exit floor", Vector3(37.4, 2.6, 0.0), Vector3(6.0, 0.8, 11.0),
 		4.5, 8.0, FLAG_COLOR, flagstone_texture)
-	_add_side_rails("Ward arrival", Vector3(4.0, 0.35, 0.0), 8.0)
-	_add_side_rails("Ward archive", Vector3(20.5, 0.35, 0.0), 7.0)
-	_add_side_rails("Gate landing", Vector3(25.5, 0.35, 0.0), 3.0)
 	for side in [-1, 1]:
 		_add_block("Unwritten exit rail %d" % side,
 			Vector3(37.4, 3.35, float(side) * 5.25),
 			Vector3(6.0, 0.7, 0.35), 4.5, 8.0, Color("#334457"), saltstone_texture)
 
-	# The low step sits on the arrival's edge, 7.8 m short of the archive: past a
-	# running jump (spec 014 WS-4), so the world's slice ends here.
-	_add_block("Index step low slice", Vector3(8.3, 0.45, 0.0), Vector3(1.8, 0.5, 2.6),
+	# The Registry: a floor each side of its well; the index steps climb across
+	# it through w, low, middle (its latch), high. The low step meets the west
+	# floor's edge, the high step is a short jump from the east floor.
+	var rz := WARD_REGISTRY_Z
+	_add_block("Registry west floor", Vector3(4.0, -0.4, rz), Vector3(8.0, 0.8, 12.0),
+		0.0, 8.0, FLAG_COLOR, flagstone_texture)
+	# The archive keeps its inlay: the Ward's one feature floor (ATM-11).
+	_add_block("Registry rolls floor", Vector3(20.5, -0.4, rz), Vector3(7.0, 0.8, 12.0),
+		0.0, 8.0, FLOOR_COLOR, mosaic_texture)
+	_add_block("Index step low slice", Vector3(8.3, 0.45, rz), Vector3(1.8, 0.5, 2.6),
 		0.2, 2.2, PLATFORM_COLOR, saltstone_texture)
-	_add_block("Index step middle slice", Vector3(12.5, 1.2, 1.0), Vector3(1.8, 0.5, 2.6),
+	_add_block("Index step middle slice", Vector3(12.5, 1.2, rz + 1.0), Vector3(1.8, 0.5, 2.6),
 		3.0, 4.9, PHASE_COLOR, saltstone_texture)
-	_add_block("Index step high slice", Vector3(15.5, 1.5, -0.8), Vector3(1.8, 0.5, 2.6),
+	_add_block("Index step high slice", Vector3(15.5, 1.5, rz - 0.8), Vector3(1.8, 0.5, 2.6),
 		5.5, 7.5, Color("#7389a0"), saltstone_texture)
-	_add_block("Ward phase baffle", Vector3(19.2, 2.1, 0.0), Vector3(0.7, 4.2, 8.5),
+	# LD-12: the surveyor's ledge, on the rolls floor's north side, in low slices.
+	_add_block("Surveyor's ledge", Vector3(20.5, 1.6, rz + 4.6), Vector3(2.4, 0.4, 1.8),
+		0.8, 2.6, Color("#8d826c"), saltstone_texture)
+
+	# The belfry: a landing inside its door, then a drop. A step in high slices,
+	# the red baffle, and the perch beyond it, as on the old archive.
+	var bz := WARD_BELFRY_Z
+	var bx := WARD_BELFRY_DX
+	_add_block("Belfry landing", Vector3(17.2, -0.4, bz), Vector3(2.4, 0.8, 10.0),
+		0.0, 8.0, FLAG_COLOR, flagstone_texture)
+	_add_block("Belfry step high slice", Vector3(15.5 + bx, 1.5, bz - 0.8), Vector3(1.8, 0.5, 2.6),
+		5.5, 7.5, Color("#7389a0"), saltstone_texture)
+	_add_block("Ward phase baffle", Vector3(19.2 + bx, 2.1, bz), Vector3(0.7, 4.2, 8.5),
 		6.0, 7.8, Color("#a44d62"), vault_texture)
-	_add_block("Convergence perch", Vector3(21.3, 1.25, -3.2), Vector3(2.4, 0.5, 2.4),
+	_add_block("Convergence perch", Vector3(21.3 + bx, 1.25, bz - 3.2), Vector3(2.4, 0.5, 2.4),
 		5.2, 6.5, Color("#8d826c"), saltstone_texture)
 	_build_unwritten_approach()
-	# LD-12: the surveyor's ledge, off the archive's north side, in low slices.
-	_add_block("Surveyor's ledge", Vector3(18.0, 1.6, 4.6), Vector3(2.4, 0.4, 1.8),
-		0.8, 2.6, Color("#8d826c"), saltstone_texture)
-	_add_echo_latch("Familiar latch", Vector3(4.8, 0.75, 0.0), 0.35, 1.35)
-	_add_echo_latch("Displacement latch", Vector3(12.5, 2.05, 1.0), 3.4, 4.45)
-	_add_echo_latch("Convergence latch", Vector3(21.3, 2.05, -3.2), 6.15, 7.25)
+	_add_echo_latch("Familiar latch", Vector3(-3.5, 0.75, 7.0), 0.35, 1.35)
+	_add_echo_latch("Displacement latch", Vector3(12.5, 2.05, rz + 1.0), 3.4, 4.45)
+	_add_echo_latch("Convergence latch", Vector3(21.3 + bx, 2.05, bz - 3.2), 6.15, 7.25)
 	_add_latch_gate()
 	_add_ward_sweep()
 	_add_relic("The Ward's first voice", Vector3(38.0, 4.25, 2.7),
 		7.0, 7.8, true, "voice")
 	_add_extraction_portal()
-	_dress_keep()
+	# The Ward's misregistered crowns and cross rings: over the square, in the
+	# tower and above the Approach, where the strip's arches stood.
+	var architecture := Node3D.new()
+	architecture.name = "WardArchitecture"
+	add_child(architecture)
+	_dress_unwritten_ward(architecture)
+
+
+## Which of the Ward's rooms holds `at` ("" outside them all).
+func ward_room_at(at: Vector3) -> String:
+	return _room_at(WardHub.ROOMS, at)
 
 
 const UNDERTIDE_LOW_W := Vector2(1.2, 2.6)
@@ -6808,10 +6845,15 @@ func _story_tick(delta: float) -> void:
 ## The hub room the point stands in, from PrologueHub.ROOMS ("" outside all of
 ## them). Where rooms overlap (a mezzanine over its room), the smaller wins.
 func hub_room_at(at: Vector3) -> String:
+	return _room_at(PrologueHub.ROOMS, at)
+
+
+## The smallest room of `table` that holds `at`.
+func _room_at(table: Dictionary, at: Vector3) -> String:
 	var best := ""
 	var best_area := INF
-	for name: String in PrologueHub.ROOMS:
-		var data: Dictionary = PrologueHub.ROOMS[name]
+	for name: String in table:
+		var data: Dictionary = table[name]
 		var centre: Vector3 = data["centre"]
 		var size: Vector2 = data["size"]
 		var rect := Rect2(centre.x - size.x * 0.5, centre.z - size.y * 0.5, size.x, size.y)
@@ -7615,16 +7657,18 @@ func _check_level_hints() -> void:
 			_show_notice("THE FOURFOLD HELIX: the bridge folds through several slices. Study the next ghost landing; you may need to change slices in midair.")
 		return
 	if campaign_stage == "level_one":
-		if player.global_position.x > 7.0 and not seen_vault_hint:
+		# The hints follow the Ward's rooms (spec 016), not a corridor's x.
+		var ward_room := ward_room_at(player.global_position)
+		if ward_room == "row" and not seen_vault_hint:
 			seen_vault_hint = true
 			_show_notice("LATCH I / RECOGNITION: the Familiar mark is only an echo. Bring it into your slice, then tune it nearby with F.")
-		elif player.global_position.x > 16.5 and not seen_baffle_hint:
+		elif ward_room == "registry" and not seen_baffle_hint:
 			seen_baffle_hint = true
-			_show_notice("LATCH II / DISPLACEMENT: the stair and the red baffle disagree across slices. Read their ghosts and find a route that fits both.")
-		elif player.global_position.x > 19.8 and not seen_convergence_hint:
+			_show_notice("LATCH II / DISPLACEMENT: the index steps cross the well in three slices. Read their ghosts; the latch waits on the middle one.")
+		elif ward_room == "belfry" and not seen_convergence_hint:
 			seen_convergence_hint = true
-			_show_notice("LATCH III / CONVERGENCE: the perch and mark share only a narrow slice. Search for their overlap; small shifts may matter.")
-		elif player.global_position.x > 22.2 and not seen_latch_hint:
+			_show_notice("LATCH III / CONVERGENCE: the step, the red baffle and the perch disagree across slices. Find a route that fits all three.")
+		elif ward_room == "tower" and not seen_latch_hint:
 			seen_latch_hint = true
 			_show_notice("THE CHORD GATE: three tuned notes answer the lock. The marks are scattered through different slices.")
 		elif player.global_position.x > 27.0 and not seen_bridge_hint:
