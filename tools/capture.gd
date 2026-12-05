@@ -61,6 +61,10 @@ const VIEWPOINTS := [
 	# cornice and parapet, not standing in open sky.
 	{"name": "hub_clerestory_head", "scene": "res://main.tscn", "eye": Vector3(2.4, 10.6, -8.6), "look": Vector3(3.2, 12.2, -5.7), "w": 0.5},
 	{"name": "hub_clerestory_screen", "scene": "res://main.tscn", "eye": Vector3(6.4, 10.6, -9.0), "look": Vector3(1.6, 11.0, -5.7), "w": 0.5},
+	# WS-3: the glaziers' pit in a slice where the partition is open, and the
+	# full-height partition from the window walk in the world's slice.
+	{"name": "hub_gallery_pit", "scene": "res://main.tscn", "eye": Vector3(1.0, 1.6, -3.0), "look": Vector3(11.0, 0.6, 1.0), "w": 4.5},
+	{"name": "hub_partition_from_walk", "scene": "res://main.tscn", "eye": Vector3(4.6, 5.1, -4.6), "look": Vector3(10.0, 3.6, 0.0), "w": 0.5},
 	{"name": "hub_gallery_east_door", "scene": "res://main.tscn", "eye": Vector3(11.0, 1.62, 0.6), "look": Vector3(16.0, 1.8, 0.0), "w": 7.56},
 	{"name": "hub_gallery_annex_portal", "scene": "res://main.tscn", "eye": Vector3(3.2, 1.62, 3.0), "look": Vector3(4.7, 1.0, 9.0), "w": 3.0},
 	{"name": "hub_gallery_door", "scene": "res://main.tscn",

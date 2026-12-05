@@ -29,6 +29,23 @@ new puzzles yet.
 Each step goes through the spec loop (spec row, change, evidence, record) on
 its own branch and squash-merged PR.
 
+**Now: spec 014, the review pass (2026-12-05).** Four reviewers (art
+director, level designer, first-time player, narrative designer) played the
+game; their findings, ranked, are the rows of
+[spec 014](specs/014-review-pass.md), and the long-run arc they drafted is
+[spec 015](specs/015-the-arc.md) (proposed). The maintainer asked to address
+all of them, in order:
+1. **The world's slice** (WS-1 to WS-6): `W_WORLD = 0.5` is where the world
+   lives; a flood test (`tests/world_reach.gd`) proves no non-shifting thief
+   passes a barrier. Done: WS-1 to WS-4 (the hub's calibration is now
+   mandatory: a full-height partition and the glaziers' pit). Next: WS-5
+   (Fold Chalk the only way past the portcullis), WS-6 (the Lamplighter in
+   the world's slice; a guard each in Levels One and Two).
+2. **The job dossier and an honest HUD** (JOB-1 to JOB-4).
+3. **The look** (ART-1 to ART-5): stained glass, pointed arches, roofs, hero
+   props, grit.
+4. **Flow and story** (FLOW-1 to FLOW-3).
+
 **M6 progress:** spec 011 measures the look against the mood board.
 Merged so far:
 - slate stone with proud blocks and a light grade (#7);
@@ -196,6 +213,14 @@ relief PR, though, the story and level-design pass comes first (spec 012).
     - Enforce CPP-1's "no warnings" with `-Werror` in CI.
 
 ## Decisions needed
+
+- **The Ward's phase baffle** (spec 014 WS-4): the level-design review found
+  you can walk round its end in its own slice. The smoke test keeps that side
+  channel on purpose ("reward shifting slices or using its narrow side
+  channel"), so it stays; say if it should span rail to rail instead.
+- **The arc** ([spec 015](specs/015-the-arc.md), proposed): who the client is,
+  Alis's past (memory or loop), one ending choice or more, and the scope (three
+  more chapters and a finale). Mark it up; nothing is built from it yet.
 
 0. **The entrance** (spec 012, built as STO-4): the Keep is barred to anyone
    who walks in three dimensions, so the client's skiff and line put Alis on

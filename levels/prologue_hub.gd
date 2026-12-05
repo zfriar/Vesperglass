@@ -24,11 +24,14 @@ const ROOMS := {
 		"fiction": "the clerestory roof, where Alis lowers in", "idea": "",
 		"sees": ["bell", "orrery_dome", "sea_gate"]},
 	"ledge": {"centre": Vector3(2.0, 3.5, -4.6), "size": Vector2(7.0, 1.8), "mezzanine": true,
+		# East of its stair head the walk is a low-slice structure (the hatch's
+		# side of the partition), so no slice drops from it past calibration.
+		"slice_east_of": 0.4, "slice_w": Vector2(0.0, 2.7),
 		# Down the gallery's west wall, clear of the calibration stairs and partition.
 		"stair": [Vector3(-0.7, 0.0, 2.6), Vector3(-0.7, 3.5, -3.7)],
 		"fiction": "the glaziers' window walk", "idea": "slice + height",
 		"sees": ["bell", "orrery_dome"]},
-	"gallery": {"centre": Vector3(6.5, 0.0, 0.0), "size": Vector2(16.0, 11.0), "walls": 8.5, "content": "existing",
+	"gallery": {"centre": Vector3(6.5, 0.0, 0.0), "size": Vector2(16.0, 11.0), "walls": 8.5, "content": "existing", "pit": true,
 		"fiction": "the surveyors' gallery of glass charts", "idea": "slice",
 		"sees": ["bell", "orrery_dome"]},
 	"annex": {"centre": Vector3(4.7, 0.6, 13.0), "size": Vector2(6.0, 10.0), "built_by": "existing",

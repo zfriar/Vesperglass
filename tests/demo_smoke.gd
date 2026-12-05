@@ -369,9 +369,20 @@ func _run_tests() -> void:
 		and calibration_landing != null and phase_partition != null:
 		var entry_bounds: AABB = floor_block.spatial_bounds
 		var partition_bounds: AABB = phase_partition.spatial_bounds
+		# WS-3: in the hub the floor ends at the glaziers' pit in the slices
+		# where the partition is open; it runs on in the low slices.
+		var low_floor = _find_block(demo, "Gallery floor, low slices")
+		var stair_b_bounds: AABB = stair_b.spatial_bounds
+		var hub_pit_ok: bool = demo.prologue_layout != "hub" or (
+			entry_bounds.end.x <= demo.GALLERY_PIT.position.x + 0.01
+			and low_floor != null and low_floor.spatial_bounds.end.x >= 14.5
+			and low_floor.w_intersects(0.5, 0.35) and not low_floor.w_intersects(4.5, 0.35)
+			and stair_b_bounds.end.y > demo.JUMP_SPEED * demo.JUMP_SPEED / (2.0 * demo.GRAVITY))
 		calibration_setup_is_valid = (
 			entry_bounds.position.x <= -1.5
-			and entry_bounds.end.x >= 14.5
+			and (demo.prologue_layout == "hub" or entry_bounds.end.x >= 14.5)
+			and hub_pit_ok
+			and partition_bounds.end.y >= 8.5
 			and phase_partition.w_intersects(0.5, 0.35)
 			and not phase_partition.w_intersects(4.5, 0.35)
 			and partition_bounds.position.z <= -5.2
@@ -381,7 +392,7 @@ func _run_tests() -> void:
 			and calibration_landing.w_intersects(4.5, 0.35)
 		)
 	_check(calibration_setup_is_valid,
-		"The entry floor should stay continuous while the full-width phase partition requires a slice change.")
+		"Calibration: a full-height partition, the glaziers' pit in its open slices, and stair B past a jump from any floor.")
 	var annex_floor = _find_block(demo, "Parallax annex vestibule")
 	var annex_step_a = _find_block(demo, "Parallax tide step A")
 	var annex_step_b = _find_block(demo, "Parallax tide step B")
@@ -761,7 +772,7 @@ func _run_tests() -> void:
 	demo.player.global_position = Vector3(11.0, 2.0, 0.0)
 	demo._check_level_hints()
 	_check(demo.seen_prologue_calibration_complete
-		and demo.notice_text.contains("stairs and relics belong to different slices")
+		and demo.notice_text.contains("one step in one slice, the next in another")
 		and demo.objective_label.text.contains("PRIMARY"),
 		"Completing calibration should invite exploration without revealing the specimen's location.")
 
