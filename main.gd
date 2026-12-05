@@ -239,8 +239,8 @@ const SALTBREAK_BRIEFING := (
 	"LEVEL TWO: THE SALTBREAK CAUSEWAY. The Ward opens onto a broken causeway above "
 	+ "the black tide. Reach the Outer Beacon, but do not assume the visible bridge is "
 	+ "the only road. The tide isle ahead is a safe place to gather your bearings. "
-	+ "NEW: the Phase Anchor. C marks the safe ground you stand on, and the lens "
-	+ "points back to it."
+	+ "NEW: the Phase Anchor. C marks the safe ground you stand on, the lens points "
+	+ "back to it, and X recalls you there, three times a chapter."
 )
 const LEVEL_THREE_BRIEFING := (
 	"LEVEL THREE: THE DROWNED INDEX. The route below the Ward is a maze of catalogue walls "
@@ -259,7 +259,7 @@ const TOOLS_BY_STAGE := {
 	"level_two": ["prism", "spool", "anchor"],
 	"level_three": ["prism", "spool", "anchor"],
 }
-const TOOL_KEYS := {"prism": "PRISM G", "spool": "SPOOL T", "anchor": "ANCHOR C"}
+const TOOL_KEYS := {"prism": "PRISM G", "spool": "SPOOL T", "anchor": "ANCHOR C  /  RECALL X"}
 var earned_tools: Array = []
 ## Prologue only: "corridor" is the proven original; "hub" is the rebuild in progress
 ## (specs/009-level-design.md), shown by prologue_hub.tscn until its routes are proven.
@@ -362,6 +362,9 @@ var echo_spool_w := 0.0
 var phase_anchor_set := false
 var phase_anchor_position := Vector3.ZERO
 var phase_anchor_w := 0.0
+## GAD-4: the Anchor's recall coil returns Alis to the mark a few times a chapter.
+const ANCHOR_RECALLS_PER_CHAPTER := 3
+var anchor_recalls_left := ANCHOR_RECALLS_PER_CHAPTER
 var phase_anchor_visual: Node3D
 var map_station_position := Vector3.ZERO
 var map_station_nearby := false
@@ -718,6 +721,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif event.keycode == KEY_C and not won and has_tool("anchor"):
 		tool_panel_timer = TOOL_PANEL_HOLD
 		_place_phase_anchor()
+	elif event.keycode == KEY_X and not won and has_tool("anchor"):
+		tool_panel_timer = TOOL_PANEL_HOLD
+		_recall_phase_anchor()
 	elif event.keycode == KEY_R:
 		_reset_demo()
 	elif event.keycode == KEY_F and campaign_stage == "level_one" and not won:
@@ -6323,9 +6329,36 @@ func _place_phase_anchor() -> void:
 	anchor_label.text = "PHASE ANCHOR  /  W %.1f" % phase_anchor_w
 	_update_goggle_tool_readouts()
 	_show_notice(
-		"PHASE ANCHOR: safe footing marked at W %.1f. It guides you here; it does not teleport."
-		% phase_anchor_w
+		"PHASE ANCHOR: safe footing marked at W %.1f. It guides you here; X recalls you (%d left)."
+		% [phase_anchor_w, anchor_recalls_left]
 	)
+
+
+## GAD-4: back to the mark, at the mark's w. It checks only that nothing solid
+## stands at the mark in that slice (TRV-6), not that the ground is still there:
+## a mark set on ground that drifts away returns her to empty air.
+func _recall_phase_anchor() -> void:
+	if not phase_anchor_set:
+		_show_notice("PHASE ANCHOR: no mark to return to. C marks the ground you stand on.")
+		return
+	if anchor_recalls_left <= 0:
+		_show_notice("PHASE ANCHOR: the recall coil is spent for this chapter. The mark still guides you.")
+		return
+	var at_mark := AABB(phase_anchor_position + Vector3(-0.35, 0.04, -0.35), Vector3(0.7, 1.68, 0.7))
+	for block in slice_blocks:
+		if block.overlaps_player_column_at(at_mark, phase_anchor_w, PLAYER_W_HALF_WIDTH):
+			_show_notice("PHASE ANCHOR: something solid stands at the mark in its slice. Recall refused.")
+			return
+	anchor_recalls_left -= 1
+	current_w = phase_anchor_w
+	player.global_position = phase_anchor_position
+	player.velocity = Vector3.ZERO
+	_sync_slice_objects()
+	if audio != null:
+		audio.play("chime_checkpoint", -6.0)
+	_update_goggle_tool_readouts()
+	_show_notice("PHASE ANCHOR: recalled to the mark at W %.1f. %d recall%s left this chapter." % [
+		phase_anchor_w, anchor_recalls_left, "" if anchor_recalls_left == 1 else "s"])
 
 
 func _build_phase_anchor_visual() -> void:
@@ -6393,12 +6426,12 @@ func _update_goggle_tool_readouts() -> void:
 			var bearing := "AT MARK" if distance < 1.0 else _bearing_to(phase_anchor_position)
 			anchor_status_label.text = "PHASE ANCHOR / %.0fm %s" % [distance, bearing]
 			var w_offset := phase_anchor_w - current_w
-			anchor_readout_label.text = "MARK W %.1f  |  ΔW %+.1f  |  C REPLANT" % [
-				phase_anchor_w, w_offset
+			anchor_readout_label.text = "MARK W %.1f  |  ΔW %+.1f  |  C REPLANT  |  X RECALL %d" % [
+				phase_anchor_w, w_offset, anchor_recalls_left
 			]
 		else:
 			anchor_status_label.text = "PHASE ANCHOR / UNSET  [C]"
-			anchor_readout_label.text = "Mark stable ground; bearing guides, never teleports."
+			anchor_readout_label.text = "Mark stable ground; X recalls you to it (%d left)." % anchor_recalls_left
 
 
 func _bearing_to(target: Vector3) -> String:

@@ -73,8 +73,9 @@ relief PR, though, the story and level-design pass comes first (spec 012).
       field chart redrawn to belong to the world);
     - the gadgets ([spec 013](specs/013-gadgets.md), approved): one tool
       earned per chapter. GAD-1 is done: the Prologue gives only the Prism,
-      Level One adds the Echo Spool, Level Two the Phase Anchor. Next: the
-      Anchor's recall (GAD-4), then Fold Chalk, the Lure and the Rotor.
+      Level One adds the Echo Spool, Level Two the Phase Anchor, now with a
+      recall (GAD-4: X, three a chapter). Next: Level Two's first puzzle
+      built on the recall's wrong use, then Fold Chalk, the Lure, the Rotor.
    Risks from LD-10:
     - shift and drift guards now test where Alis will be this frame as well
       as where she is (TRV-6). In every level, a shift made while running at
