@@ -50,6 +50,7 @@ func _run() -> void:
 	await _test_beacon_chalk()
 	await _test_chalk_guards()
 	await _test_lure_bay()
+	await _test_rotor_cradle()
 	# The audio thread frees stopped playbacks on its own real-time mix cycle;
 	# fixed-fps frames run faster than that, so give it wall-clock time to drain.
 	OS.delay_msec(300)
@@ -1053,6 +1054,7 @@ const LURE_BAY_THROW_AT := Vector3(51.0, 0.0, 4.5)
 func _load_index_at_lure_bay(w: float) -> void:
 	await _load_prologue("res://level_three.tscn")
 	demo.relics_collected = 3
+	demo.archive_key_taken = true  # the cradle is proven in _test_rotor_cradle
 	demo.player.global_position = LURE_BAY_HIDE
 	demo.player.velocity = Vector3.ZERO
 	demo.current_w = w
@@ -1101,6 +1103,60 @@ func _test_lure_bay() -> void:
 	await _throw_lure_from(5.0)
 	_check(await _run_the_lure_bay(),
 		"GAD-6: a Lure sinking through the warden's band should let Alis out (at %s, %s)" % [_position(), demo.notice_text])
+
+
+# --- Level Three: the rotor cradle (spec: GAD-2, GAD-3, GAD-7) -------------------
+
+## Past the Lure bay with the folios, out of the warden's band, at the cradle.
+func _load_index_at_rotor() -> void:
+	await _load_prologue("res://level_three.tscn")
+	demo.relics_collected = 3
+	demo.player.global_position = Vector3(48.5, 0.05, 3.2)
+	demo.player.velocity = Vector3.ZERO
+	demo.current_w = 5.5
+	demo._sync_slice_objects()
+	demo._sync_index_guards()
+	await _frames(5)
+
+
+## Turns in order; returns whether the key rests free after the last.
+func _rotor_turns(keys: Array) -> bool:
+	for key: int in keys:
+		await _tap(key)
+		await _frames(2)
+	return demo._rotor_key_free()
+
+
+## Z then K frees the key, which she finds by shifting to its slice; K then Z
+## and either turn alone do not, and a bad second turn springs the cradle back.
+func _test_rotor_cradle() -> void:
+	await _load_index_at_rotor()
+	_check(not demo._rotor_key_free(), "GAD-7: the key should start out of reach")
+	# The fold stays shut without the key.
+	_check(not await _rotor_turns([KEY_Z]), "GAD-7: one turn in xw should not free the key")
+	_check(not await _rotor_turns([KEY_Z]), "GAD-3: xw twice should not free the key")
+	await _wait_for(func() -> bool: return demo.rotor_turns == 0, 3.0, "rotor: springs back")
+	_check(demo.rotor_offset == demo.ROTOR_START_OFFSET, "GAD-7: a bound cradle should spring back to its start")
+	_check(not await _rotor_turns([KEY_K, KEY_Z]), "GAD-3: K then Z (the wrong order) should not free the key")
+	await _wait_for(func() -> bool: return demo.rotor_turns == 0, 3.0, "rotor: springs back again")
+	_check(await _rotor_turns([KEY_Z, KEY_K]), "GAD-7: Z then K should set the key down free")
+	var key: Vector4 = demo._rotor_key_4d()
+	_check(not demo.rotor_key_visual.visible, "GAD-7: the key should be unseen outside its slice (at w %.2f)" % key.w)
+	if not await _shift_to(key.w, "rotor: the key's slice"): return
+	_check(demo.rotor_key_visual.visible, "GAD-7: the key should show in its own slice")
+	if not await _walk_to(Vector3(key.x, 0.0, key.z), "rotor: to the key", 0.6): return
+	await _frames(3)
+	_check(demo.archive_key_taken, "GAD-7: walking to the key in its slice should take it")
+	# Out through the fold.
+	for i in int(6.0 / STEP):
+		if demo.won:
+			break
+		_face(demo.exit_position)
+		_key(KEY_W, _flat_distance(demo.exit_position) > 0.4)
+		_key(KEY_E, _flat_distance(demo.exit_position) < 1.2 and demo.current_w < 7.2)
+		await _frames(1)
+	_release_all()
+	_check(demo.won, "GAD-7: with the key the fold should open (at %s, w %.2f, %s)" % [_position(), demo.current_w, demo.notice_text])
 
 
 # --- Tightening (spec: LD-9) ---------------------------------------------------

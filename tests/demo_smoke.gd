@@ -1396,7 +1396,7 @@ func _test_level_three() -> void:
 
 	_check(level.campaign_stage == "level_three",
 		"The third chapter scene should launch the Drowned Index.")
-	_check(level.earned_tools == ["prism", "spool", "anchor", "chalk", "lure"],
+	_check(level.earned_tools == ["prism", "spool", "anchor", "chalk", "lure", "rotor"],
 		"GAD-1: level_three should give exactly the tools earned by then (has %s)." % [level.earned_tools])
 	_check(level.get_tree().get_nodes_in_group("map_download_station").size() == 1
 		and level.get_tree().get_nodes_in_group("tactical_map_panel").size() == 1,
@@ -1521,6 +1521,11 @@ func _test_level_three() -> void:
 		"The lower archive exit should require the correct high w-slice.")
 	level.current_w = 7.2
 	level._sync_slice_objects()
+	level.notice_timer = 0.0
+	level._check_extraction()
+	_check(not level.won and level.notice_text.contains("rotor cradle"),
+		"GAD-7: the lower archive exit should stay locked without the archive key.")
+	level.archive_key_taken = true  # the cradle is proven in tests/traversal_test.gd
 	level._check_extraction()
 	_check(level.won and level.win_label.text.contains("THE INDEX REMEMBERS"),
 		"Reaching the resolved exit with every folio should complete Level Three.")

@@ -35,6 +35,9 @@ func _run() -> void:
 	_property("a cluster light reaches everywhere its candles did", _cluster_light_covers)
 	_property("a hypersphere's section is exact: r^2 + (w - w0)^2 = R^2 inside, 0 outside", _hypersphere_section_exact)
 	_property("a hypersphere reaches a band exactly when some slice in it has a section", _hypersphere_reaches_band)
+	_property("a plane rotation keeps lengths and angles (it is orthonormal)", _rotor_orthonormal)
+	_property("rotations in planes sharing an axis do not commute; in disjoint planes they do", _rotor_commutation)
+	_property("four quarter turns in one plane are the identity", _rotor_four_quarters)
 	if failures == 0:
 		print("Property tests passed (%d cases each, seed %d)." % [CASES, seed_value])
 	quit(1 if failures else 0)
@@ -307,4 +310,59 @@ func _hypersphere_reaches_band() -> String:
 	if Hypersphere.reaches_band(radius, w0, a, b) != expected:
 		return "band (%f, %f), w0 %f, R %f: reaches %s, want %s" % [a, b, w0, radius,
 			Hypersphere.reaches_band(radius, w0, a, b), expected]
+	return ""
+
+
+const ROTOR_PLANES := ["xy", "xz", "xw", "yz", "yw", "zw"]
+
+
+func _random_vector4() -> Vector4:
+	return Vector4(rng.randf_range(-5.0, 5.0), rng.randf_range(-5.0, 5.0),
+		rng.randf_range(-5.0, 5.0), rng.randf_range(-5.0, 5.0))
+
+
+# spec: GAD-7. Rotation preserves the dot product of any two vectors.
+func _rotor_orthonormal() -> String:
+	var plane: String = ROTOR_PLANES[rng.randi_range(0, 5)]
+	var angle := rng.randf_range(-TAU, TAU)
+	var a := _random_vector4()
+	var b := _random_vector4()
+	var ra := Rotor.rotate(a, plane, angle)
+	var rb := Rotor.rotate(b, plane, angle)
+	if absf(ra.dot(rb) - a.dot(b)) > 1e-3:
+		return "%s by %f: dot %f became %f" % [plane, angle, a.dot(b), ra.dot(rb)]
+	if absf(ra.length() - a.length()) > 1e-3:
+		return "%s by %f: length %f became %f" % [plane, angle, a.length(), ra.length()]
+	return ""
+
+
+# spec: GAD-7. xw then zw differs from zw then xw for a vector with x, z and w;
+# xw and yz share no axis and commute.
+func _rotor_commutation() -> String:
+	var v := _random_vector4()
+	if absf(v.x) < 0.2 or absf(v.z) < 0.2 or absf(v.w) < 0.2:
+		return ""
+	var first := Rotor.quarter(Rotor.quarter(v, "xw"), "zw")
+	var second := Rotor.quarter(Rotor.quarter(v, "zw"), "xw")
+	if first.is_equal_approx(second):
+		return "xw and zw commuted on %s" % v
+	var angle_a := rng.randf_range(-PI, PI)
+	var angle_b := rng.randf_range(-PI, PI)
+	var p := Rotor.rotate(Rotor.rotate(v, "xw", angle_a), "yz", angle_b)
+	var q := Rotor.rotate(Rotor.rotate(v, "yz", angle_b), "xw", angle_a)
+	if (p - q).length() > 1e-3:
+		return "xw and yz should commute on %s" % v
+	return ""
+
+
+# spec: GAD-7. The cradle's quarter turns cycle back exactly.
+func _rotor_four_quarters() -> String:
+	var plane: String = ROTOR_PLANES[rng.randi_range(0, 5)]
+	var v := Vector4(float(rng.randi_range(-4, 4)), float(rng.randi_range(-4, 4)),
+		float(rng.randi_range(-4, 4)), float(rng.randi_range(-4, 4)))
+	var turned := v
+	for i in 4:
+		turned = Rotor.quarter(turned, plane)
+	if turned != v:
+		return "four quarter turns in %s took %s to %s" % [plane, v, turned]
 	return ""

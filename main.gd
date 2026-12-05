@@ -249,7 +249,9 @@ const LEVEL_THREE_BRIEFING := (
 	+ "their rhythms and the maze before committing. No weapons—only the Seamfinder, "
 	+ "Parallax Prism, patience, and a Seam Echo that may help if you can find it. "
 	+ "NEW: the Hypersphere Lure. B throws a 4D bead: Wardens in every slice it "
-	+ "reaches turn to it, and it sinks through w as it rings. Two."
+	+ "reaches turn to it, and it sinks through w as it rings. Two. "
+	+ "NEW: the Rotor Gauntlet. At a rotor cradle, Z turns what it holds a quarter "
+	+ "turn in the xw plane and K in the zw plane. Order matters."
 )
 
 @export_enum("prologue", "level_one", "level_two", "level_three") var campaign_stage := "prologue"
@@ -259,10 +261,10 @@ const TOOLS_BY_STAGE := {
 	"prologue": ["prism"],
 	"level_one": ["prism", "spool"],
 	"level_two": ["prism", "spool", "anchor"],  # + chalk, from its case on the beacon deck
-	"level_three": ["prism", "spool", "anchor", "chalk", "lure"],
+	"level_three": ["prism", "spool", "anchor", "chalk", "lure", "rotor"],
 }
 const TOOL_KEYS := {"prism": "PRISM G", "spool": "SPOOL T", "anchor": "ANCHOR C  /  RECALL X",
-	"chalk": "CHALK V", "lure": "LURE B"}
+	"chalk": "CHALK V", "lure": "LURE B", "rotor": "ROTOR Z / K"}
 ## GAD-6: the Hypersphere Lure. A thrown 4D bead of radius LURE_RADIUS_W in w;
 ## each slice sees a ball of radius sqrt(R^2 - (w - w0)^2), so it reaches
 ## guards across a band of slices. Once thrown it sinks through w.
@@ -599,6 +601,7 @@ func _physics_process(delta: float) -> void:
 	_update_seam_echo(delta)
 	_update_seam_echo_pickup()
 	_update_lure(delta)
+	_update_rotor(delta)
 	if _update_index_guards(delta):
 		return
 
@@ -756,6 +759,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif event.keycode == KEY_C and not won and has_tool("anchor"):
 		tool_panel_timer = TOOL_PANEL_HOLD
 		_place_phase_anchor()
+	elif (event.keycode == KEY_Z or event.keycode == KEY_K) and not won and has_tool("rotor"):
+		_turn_rotor("xw" if event.keycode == KEY_Z else "zw")
 	elif event.keycode == KEY_B and not won and has_tool("lure"):
 		_throw_lure()
 	elif event.keycode == KEY_V and not won and has_tool("chalk"):
@@ -2961,6 +2966,7 @@ func _build_level_three() -> void:
 	_add_index_guard("Lower Index Warden",
 		[Vector3(24.0, 0.0, -3.8), Vector3(27.0, 0.0, -3.8)], 5.8, 7.3, 8.5, 58.0)
 	_build_lure_bay()
+	_build_rotor_cradle()
 	_add_extraction_portal()
 	_dress_drowned_index()
 
@@ -4654,6 +4660,124 @@ func _build_lure_bay() -> void:
 	_add_index_guard("Sluice Index Warden",
 		[Vector3(51.4, 0.0, -1.5), Vector3(44.0, 0.0, -1.5)],
 		LURE_BAY_GAP_W.x, LURE_BAY_GAP_W.y, 10.0, 100.0, 0.0)
+
+
+## GAD-2/GAD-7 (Level Three): the Rotor Gauntlet's room, past the Lure bay.
+## The fold's key hangs in a 4D cradle at an offset from its pivot, beyond the
+## east seal. Z turns the offset a quarter in xw, K in zw. Only Z then K sets
+## the key down on open floor (two slices under the warden's band); the other
+## orders leave it in stone or past w 8, and after a second turn a key with
+## nowhere to rest springs the cradle back.
+const ROTOR_PIVOT := Vector4(48.5, 0.9, 2.0, 5.5)
+const ROTOR_START_OFFSET := Vector4(4.0, 0.0, -4.0, -2.0)
+const ROTOR_REACH := 2.5
+const ROTOR_KEY_REACH := 1.0
+var rotor_offset := ROTOR_START_OFFSET
+var rotor_turns := 0
+var rotor_spring_timer := 0.0
+var archive_key_taken := false
+var rotor_key_visual: Node3D
+
+
+func _rotor_key_4d() -> Vector4:
+	return ROTOR_PIVOT + rotor_offset
+
+
+## Whether the key rests somewhere Alis could stand by it: inside the hall's
+## seals and parapets, off the fold, within the w she can reach.
+func _rotor_key_free() -> bool:
+	var key := _rotor_key_4d()
+	return key.x > 46.4 and key.x < 51.8 and absf(key.z) < 5.6 \
+		and key.w > W_MIN - PLAYER_W_HALF_WIDTH and key.w < W_MAX + PLAYER_W_HALF_WIDTH
+
+
+func _build_rotor_cradle() -> void:
+	var cradle := Node3D.new()
+	cradle.name = "Rotor cradle"
+	cradle.position = Vector3(ROTOR_PIVOT.x, 0.0, ROTOR_PIVOT.z)
+	add_child(cradle)
+	var brass := _make_material(Color("#927b59"), 1.0, true)
+	brass.metallic = 0.5
+	var iron := _make_material(Color("#28353a"), 1.0, true)
+	_add_visual_box(cradle, Vector3(0.0, 0.45, 0.0), Vector3(0.5, 0.9, 0.5), iron)
+	for plane_axis: Vector3 in [Vector3(1.0, 0.0, 0.0), Vector3(0.0, 0.0, 1.0)]:
+		var ring := MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.5
+		torus.outer_radius = 0.58
+		ring.mesh = torus
+		ring.material_override = brass
+		ring.position = Vector3(0.0, 1.35, 0.0)
+		ring.rotation = Vector3(0.0, 0.0, PI * 0.5) if plane_axis.x > 0.0 else Vector3(PI * 0.5, 0.0, 0.0)
+		cradle.add_child(ring)
+	rotor_key_visual = Node3D.new()
+	rotor_key_visual.name = "Archive key"
+	add_child(rotor_key_visual)
+	var key_brass := _make_material(Color("#d8b15a"), 1.0, true)
+	key_brass.emission_enabled = true
+	key_brass.emission = Color("#8a6a24")
+	_add_visual_box(rotor_key_visual, Vector3.ZERO, Vector3(0.5, 0.08, 0.08), key_brass)
+	_add_visual_box(rotor_key_visual, Vector3(-0.28, 0.0, 0.0), Vector3(0.14, 0.22, 0.22), key_brass)
+	_add_visual_box(rotor_key_visual, Vector3(0.2, -0.08, 0.0), Vector3(0.06, 0.12, 0.06), key_brass)
+	_sync_rotor_key()
+
+
+## The key is seen only in its own slice.
+func _sync_rotor_key() -> void:
+	if rotor_key_visual == null:
+		return
+	var key := _rotor_key_4d()
+	rotor_key_visual.position = Vector3(key.x, key.y, key.z)
+	rotor_key_visual.visible = not archive_key_taken and absf(key.w - current_w) < PLAYER_W_HALF_WIDTH * 2.0
+
+
+## Z and K: turn the cradle's offset a quarter in xw or zw.
+func _turn_rotor(plane: String) -> void:
+	var at := player.global_position
+	if campaign_stage != "level_three" or rotor_key_visual == null \
+			or Vector2(at.x - ROTOR_PIVOT.x, at.z - ROTOR_PIVOT.z).length() > ROTOR_REACH:
+		_show_notice("ROTOR GAUNTLET: nothing within reach to turn. Stand at a rotor cradle.")
+		return
+	if archive_key_taken:
+		_show_notice("ROTOR GAUNTLET: the cradle is empty.")
+		return
+	if rotor_spring_timer > 0.0:
+		return
+	rotor_offset = Rotor.quarter(rotor_offset, plane)
+	rotor_turns += 1
+	_sync_rotor_key()
+	if audio != null:
+		audio.play("prism_ping", -6.0)
+	if _rotor_key_free():
+		_show_notice("ROTOR GAUNTLET: a quarter turn in %s. The key rings free, somewhere in the hall." % plane)
+	elif rotor_turns >= 2:
+		rotor_spring_timer = 1.5
+		_show_notice("ROTOR GAUNTLET: a quarter turn in %s. The key grinds in stone; the cradle binds and springs back." % plane)
+	else:
+		_show_notice("ROTOR GAUNTLET: a quarter turn in %s. The key grinds in stone." % plane)
+
+
+func _update_rotor(delta: float) -> void:
+	if rotor_key_visual == null:
+		return
+	if rotor_spring_timer > 0.0:
+		rotor_spring_timer -= delta
+		if rotor_spring_timer <= 0.0:
+			rotor_offset = ROTOR_START_OFFSET
+			rotor_turns = 0
+	_sync_rotor_key()
+	if archive_key_taken:
+		return
+	var key := _rotor_key_4d()
+	var centre := player.global_position + Vector3(0.0, 0.9, 0.0)
+	if absf(key.w - current_w) < PLAYER_W_HALF_WIDTH * 2.0 \
+			and centre.distance_to(Vector3(key.x, key.y, key.z)) < ROTOR_KEY_REACH + 0.4:
+		archive_key_taken = true
+		rotor_key_visual.visible = false
+		if audio != null:
+			audio.play("chime_checkpoint", -4.0)
+		_show_notice("Archive key taken. The fold will open for it.")
+		_update_exit_visual()
 
 
 ## GAD-6: B throws the lure ahead; it lands where it falls and starts sinking in w.
@@ -7144,7 +7268,7 @@ func _update_exit_visual() -> void:
 	elif campaign_stage == "level_two":
 		ready = saltbreak_wick
 	elif campaign_stage == "level_three":
-		ready = relics_collected == 3
+		ready = relics_collected == 3 and archive_key_taken
 	else:
 		ready = relics_collected == 3 and heart_stolen and seals_collected == 2
 	var in_exit_slice := _w_intersects(EXIT_W_MIN, EXIT_W_MAX)
@@ -7173,6 +7297,10 @@ func _check_extraction() -> void:
 	if campaign_stage == "level_three" and relics_collected < 3:
 		if notice_timer <= 0.0:
 			_show_notice("The lower archive remains sealed. Recover all three Index folios.")
+		return
+	if campaign_stage == "level_three" and not archive_key_taken:
+		if notice_timer <= 0.0:
+			_show_notice("The fold is locked. Its key is held in the rotor cradle, somewhere in four dimensions.")
 		return
 	if not _w_intersects(EXIT_W_MIN, EXIT_W_MAX):
 		if notice_timer <= 0.0:
@@ -7288,6 +7416,10 @@ func _reset_demo() -> void:
 	prism_pulse_timer = 0.0
 	for block in slice_blocks:
 		block.set_prism_highlight(false)
+	archive_key_taken = false
+	rotor_offset = ROTOR_START_OFFSET
+	rotor_turns = 0
+	rotor_spring_timer = 0.0
 	relics_collected = 0
 	seals_collected = 0
 	heart_stolen = false
