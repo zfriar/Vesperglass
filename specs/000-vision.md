@@ -37,8 +37,8 @@ playable. Exit criteria are measurable where possible.
 | M2 Arrival | The first three minutes bring the player into the Keep and into `w`. | No on-screen text block over 2 lines before the first player-made shift; the full control list is shown on demand (H / first use), not permanently; first shift happens within 60 s in a scripted run; playtest: new player shifts unprompted. |
 | M3 4D-native feel | `w` is perceptible without the gauge. | Hum pitch, ghost glow, wrist lens tint and fog tint all vary with `w` (tested); each chapter introduces one named 4D idea and reuses an earlier one; playtest: player predicts what a shift changes before doing it. |
 | M4 Whole game | One continuous heist. | Title -> Prologue -> L1 -> L2 -> L3 -> ending, with continue/save, options (volume, brightness, sensitivity), and a written ending beat. |
-| M5 Adversaries and deep puzzles | People to avoid who reason in 4D, and puzzles with real depth. | Wardens are partially-observing agents: they cannot see `w` directly and keep a belief over Alis's slice (particle filter over (x, z, w), updated from sight lines and the seam hum's audible pitch); patrols are planned (value iteration or MCTS over the slice graph) and can be tuned with RL against the traversal bot. Puzzles use non-commuting plane rotations (the Orrery as an SO(4) alignment puzzle), hypersphere and tesseract cross-sections, and projection shadows. Property tests prove the maths (rotations orthonormal, Bellman backups contract, belief stays a distribution). |
-| M6 Polish | Finished feel. | 60 fps on the reference iGPU, accessibility pass (subtitle size, colour-blind-safe slice cues), audio mix sign-off. |
+| M5 Adversaries and deep puzzles | People to avoid who reason in 4D, and puzzles with real depth. | Wardens are partially-observing agents: they cannot see `w` directly and keep a belief over Alis's slice (particle filter over (x, z, w), updated from sight lines and the seam hum's audible pitch); patrols are planned (value iteration or MCTS over the slice graph) and can be tuned with RL against the traversal bot. Puzzles use non-commuting plane rotations (the Orrery as an SO(4) alignment puzzle), hypersphere and tesseract cross-sections, and projection shadows. Property tests prove the math (rotations orthonormal, Bellman backups contract, belief stays a distribution). |
+| M6 Polish | Finished feel. | 60 fps on the reference iGPU, accessibility pass (subtitle size, color-blind-safe slice cues), audio mix sign-off. |
 
 ## The feedback loop
 
@@ -46,7 +46,7 @@ Every chunk runs the same loop, and nothing skips a step:
 
 1. **Spec.** Write the requirement with its evidence before building (`specs/`).
 2. **Build** the smallest version that can be judged.
-3. **Evidence.** Automated: `make test` (behaviour), `make shots` + stats (look),
+3. **Evidence.** Automated: `make test` (behavior), `make shots` + stats (look),
    scripted-run metrics (time to first shift, seconds of text on screen).
    Human: a short playtest note in `specs/playtests/` (where they hesitated,
    what they predicted), without coaching.

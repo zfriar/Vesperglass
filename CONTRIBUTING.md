@@ -1,7 +1,7 @@
 # Contributing
 
 Vesperglass is a work in progress. Development is spec-first: read
-[specs/README.md](specs/README.md) before changing behaviour.
+[specs/README.md](specs/README.md) before changing behavior.
 
 ## Branches and history
 

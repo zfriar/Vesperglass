@@ -98,7 +98,7 @@ nav:
       - blog/index.md
   - Learn:
       - How the game works: guides/architecture.md
-      - The maths of Vesperglass: guides/the-maths.md
+      - The math of Vesperglass: guides/the-math.md
       - C++ lessons: prototype/cpp-console/LEARNING.md
   - Build:
       - guides/README.md

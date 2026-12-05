@@ -74,7 +74,7 @@ The Chart lights one plate per act, and the *fourth* lights first: she starts wi
 That makes three new chapters and a finale. Each keeps LD-11's rise: four ideas per puzzle, then five.
 
 ### The final lock: the Tesseract Strongroom
-The Bell hangs inside **a lock built as a tesseract**: eight cubic rooms, one per cell, each with doorways to six neighbours. A master rotor turns the whole lock in the xw and zw planes, which changes which room lies behind each door. The goal: turn the keyway cell face to face with the cell Alis stands in, with four tumblers set, one per note.
+The Bell hangs inside **a lock built as a tesseract**: eight cubic rooms, one per cell, each with doorways to six neighbors. A master rotor turns the whole lock in the xw and zw planes, which changes which room lies behind each door. The goal: turn the keyway cell face to face with the cell Alis stands in, with four tumblers set, one per note.
 - **D (Rotor).** Order matters: xw then zw docks a different cell than zw then xw. Each room's floor mosaic gives its position, so the order can be worked out rather than guessed.
 - **F (Lure).** A pin rises to the bead's section radius, r = √(R² − (w − w₀)²), so throwing at the right w-offset is lockpicking by rangefinder. Wrong use: the right height from the wrong side of w₀ also lifts the pin, then drops it as the bead drifts.
 - **A (Shadow Projector).** The key is 4D and cannot be carried. Its shadow, cast by a lamp she places, fits the ward. Move the lamp and the key changes.

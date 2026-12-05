@@ -9,7 +9,7 @@
 The vision promises adversaries that are real agents, not scripted paths. In a
 4D stealth game the interesting fact is that a guard cannot see `w` directly.
 A guard that always knows where the player is would cheat both the fiction and
-the maths.
+the math.
 
 ## Decision
 The warden ("the Lamplighter") is a partially observing agent:
@@ -26,7 +26,7 @@ The warden ("the Lamplighter") is a partially observing agent:
   room as the reward (`agents/patrol_planner.gd`). It walks the best move and
   hunts the belief's mean inside a room. When chasing, it goes to where it last
   saw her, never to where she is.
-- **Lantern.** It retunes slowly toward the `w` its belief favours, so hiding
+- **Lantern.** It retunes slowly toward the `w` its belief favors, so hiding
   in one slice works only for a while.
 - **Legibility.** In Alis's slice the warden is solid and its sight cone
   lights the floor. Out of it, the warden is a teal ghost like any other
@@ -34,7 +34,7 @@ The warden ("the Lamplighter") is a partially observing agent:
 
 ## Consequences
 Stealth becomes a 4D skill: shift out of the band, stay quiet, keep moving in
-`w`. The maths is checked by property tests: the belief stays a distribution,
+`w`. The math is checked by property tests: the belief stays a distribution,
 the Bellman backup is a gamma-contraction, and value iteration ends at its
 fixed point. Route proofs run with the warden off; a separate input-driven
 test proves it sees only its slice. Tuning (band width, retune rate, hearing

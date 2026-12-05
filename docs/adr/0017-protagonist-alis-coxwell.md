@@ -7,7 +7,7 @@
 ## Context
 The maintainer asked for the protagonist's name to be a vague nod to the
 mathematicians who worked in four dimensions, and to read as gritty fantasy
-meets steampunk (the mood board's genre) rather than as a maths joke.
+meets steampunk (the mood board's genre) rather than as a math joke.
 "Sera Vey" referred to nothing.
 
 ## Decision

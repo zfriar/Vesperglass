@@ -18,11 +18,11 @@ flowchart TD
 The spec row names its evidence; tick what applies and say what it showed.
 
 - [ ] `make ci` passes (the pre-push hook runs it)
-- [ ] New behaviour has a test (unit, property, smoke or traversal bot), and it **fails on a deliberate mutation**
+- [ ] New behavior has a test (unit, property, smoke or traversal bot), and it **fails on a deliberate mutation**
 - [ ] Routes: the traversal bots still finish every route
 - [ ] Look: `make shots --strict` passes; before/after contact sheet in `shots/`
 - [ ] Performance: `make profile` (paired A/B if the change is under 2 ms)
-- [ ] Maths: a C++ lesson or property test teaches or checks it
+- [ ] Math: a C++ lesson or property test teaches or checks it
 
 ## Record
 

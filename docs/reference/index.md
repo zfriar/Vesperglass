@@ -11,7 +11,7 @@ Generated from the code on every build of this site, so it is never stale.
 
 -   :material-language-cpp: **[C++ API](cpp.md)**
 
-    The 4D model and the warden's maths behind the terminal prototype and the
+    The 4D model and the warden's math behind the terminal prototype and the
     learning-track lessons.
 
 -   :material-check-decagram-outline: **[Test coverage](coverage.md)**

@@ -11,7 +11,7 @@ crossbars, cylinder candles and sphere flames. The board shows tiered
 wrought-iron chandeliers with scrolled arms on a chain, and turned-brass
 candelabra with drip pans. The brief is gritty fantasy meets steampunk.
 
-The project has no artist and no modelling pipeline. Art comes from generators
+The project has no artist and no modeling pipeline. Art comes from generators
 in code, so a new fitting had to be code too.
 
 ## Decision
@@ -63,8 +63,8 @@ clusters and tests still find them.
   - Indexing the mesh was the big saving: Compatibility shades each vertex
     once per light pass.
   - The fittings' shadows were not the cost.
-- **Colour:** the fittings use aged brass (`#a68a5c`) as a metal (metallic
-  0.85, roughness 0.38), with the old wax colour.
+- **Color:** the fittings use aged brass (`#a68a5c`) as a metal (metallic
+  0.85, roughness 0.38), with the old wax color.
   - As a dielectric the brass washed out to ivory beside its own candles. As a
     metal it shows gold highlights and a dark body that reflects the night.
   - The vault's mid-tone saturation is now 0.55+ (prints as 0.55 or 0.56 by

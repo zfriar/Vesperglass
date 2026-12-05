@@ -1,6 +1,6 @@
 # 006 Audio
 
-All audio is synthesised by `tools/gen_audio.py`; mix levels live in
+All audio is synthesized by `tools/gen_audio.py`; mix levels live in
 `audio_director.gd`.
 
 | ID | Requirement | Evidence | Status |

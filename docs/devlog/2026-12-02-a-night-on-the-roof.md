@@ -19,7 +19,7 @@ the level was a straight corridor, with no progression, and it did not feel
 like Vesperglass Keep. A day of work turned the Prologue into a hub on paper
 and in whitebox. Then, before bed, came this: *see what you can get done in
 the next six hours, toward something you would sell: mood-board quality, with
-the RL and 4D maths covered. Get creative.*
+the RL and 4D math covered. Get creative.*
 
 <!-- more -->
 
@@ -56,7 +56,7 @@ the first shift" can.
   it goes to where it last saw her, never to where she is. Out of its slice,
   you see it as a ghost. In its slice, you see its sight cone lighting the
   floor.
-- **The maths, taught.** Two new C++ lessons (value iteration, belief) teach
+- **The math, taught.** Two new C++ lessons (value iteration, belief) teach
   the warden's algorithms by asserting them, and a docs page maps every idea in
   the game to its lesson.
 
@@ -72,7 +72,7 @@ when `make test` is green. Some details that mattered:
   deliberately broken version of the code to confirm it catches the bug: wards
   that open early, a tool panel that never hides, a Bellman backup without its
   discount, a warden that ignores `w`.
-- **Pictures, then judgement.** Each look change was captured from fixed
+- **Pictures, then judgment.** Each look change was captured from fixed
   viewpoints and compared against the mood board. The
   [before/after sheet](../../shots/contact_06_keep_exterior_and_rooms.jpg) is
   the night's evidence for the dressing.
@@ -87,7 +87,7 @@ Plenty, and that is the point of writing it down:
   moving the suite to the hub.
 - **Hidden geometry.** The Rose and every exterior lancet were first built
   *inside* the wall, because walls stand outside the room rectangle and the
-  offsets assumed they were centred on it. A buttress then stood in front of
+  offsets assumed they were centered on it. A buttress then stood in front of
   the Rose, and the sea gate's wall piers stood in its doorway.
 - **A stair you could walk under.** The first stairs collided only on their
   ramp.

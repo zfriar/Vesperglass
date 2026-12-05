@@ -10,7 +10,7 @@ across many sessions. Agents forget between sessions; chat is not a record.
 Unverified claims ("written but never run") had accumulated in HANDOFF.
 
 ## Decision
-Every behaviour is a requirement row in `specs/` with named evidence (a test,
+Every behavior is a requirement row in `specs/` with named evidence (a test,
 capture or measurement) and a status that may only be `verified` when the
 evidence passes. Memory is split in two:
 
