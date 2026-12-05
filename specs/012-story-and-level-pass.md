@@ -165,7 +165,7 @@ Whole-chapter bot runs (spawn to exit, the bot's route, `make test`):
 | Chapter | Bot time | Decisions and beats | Shifts | Jumps | Longest gap |
 | --- | --- | --- | --- | --- | --- |
 | Level One (the strip) | 12 s | 23 | 10 | 6 | 1.9 s |
-| Level One (the district, 016) | 34 s | 27 | 11 | 9 | 7.5 s |
+| Level One (the district, 016, with the watch) | 40 s | 28 | 12 | 9 | 7.5 s |
 | Level Two | 25 s | 37 | 17 | 13 | 4.1 s |
 | Level Three | 22 s | 16 | 8 | 0 | 6.1 s |
 | Level Three, gap screens | 26 s | 21 | 13 | 0 | 5.2 s |

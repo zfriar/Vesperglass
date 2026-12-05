@@ -72,6 +72,7 @@ func _run() -> void:
 		_test_lure_bay_shadow,
 		_test_world_slice_is_shut,
 		_test_key_prompts,
+		_test_night_watch,
 	]
 	for test in tests:
 		if only == "" or test.get_method().contains(only):
@@ -2188,15 +2189,22 @@ func _test_level_one_whole() -> void:
 	var start := frames
 	var decisions := _start_decision_log()
 	var rz: float = demo.WARD_REGISTRY_Z
-	# Up the water stair into the square, then west into Scriveners' Row.
+	# Out of the watch's slice first (L1-4), then up the water stair into the
+	# square and west into Scriveners' Row.
+	if not await _shift_to(2.0, "ward: out of the watch's slice"): return
 	if not await _walk_to(Vector3(6.0, 0.0, -10.0), "ward: up the water stair into the square", 0.4): return
 	if not await _walk_to(Vector3(6.0, 0.0, -3.0), "ward: across the square", 0.4): return
 	if not await _walk_to(Vector3(-3.5, 0.0, -3.0), "ward: into the Row", 0.4): return
-	# The Familiar latch, at the Row's north end, in the world's slice.
+	# The Familiar latch, at the Row's north end, in the world's slice (L1-5):
+	# wait out of sight for the Row watchman's back, step down, tune, step up.
+	if not await _walk_to(Vector3(-3.5, 0.0, 5.8), "ward: to the Familiar latch, out of the watch's slice", 0.3): return
+	if not await _wait_for(func(): return _watch_walking_away("Row watchman", 2.5), 40.0,
+		"ward: the Row watchman's back turned"): return
 	if not await _shift_to(0.85, "ward: the Familiar latch's slice"): return
-	if not await _walk_to(Vector3(-3.5, 0.0, 5.8), "ward: to the Familiar latch", 0.3): return
 	await _tap(KEY_F)
-	if not _check(demo.echo_latches_activated == 1, "ward: the Familiar latch should tune"): return
+	if not _check(demo.echo_latches_activated == 1, "ward: the Familiar latch should tune behind the watch (at %s)"
+		% _position()): return
+	if not await _shift_to(2.0, "ward: back out of the watch's slice"): return
 	# North into the Registry: the index steps cross its well through w.
 	if not await _walk_to(Vector3(-3.5, 0.0, -3.0), "ward: back down the Row", 0.4): return
 	if not await _walk_to(Vector3(6.0, 0.0, -3.0), "ward: back to the square", 0.4): return
@@ -2239,6 +2247,19 @@ func _test_level_one_whole() -> void:
 	if not await _walk_to(Vector3(25.5, 0.0, 0.0), "ward: through the Chord Gate to the landing", 0.3, 10.0): return
 	if not await _unwritten_approach_route(): return
 	_report_decision_gaps(decisions, start, "Level One")
+
+
+## The named watchman, heading back to his first post (his back to the route's
+## far end) and at least `clear` metres past his turn.
+func _watch_walking_away(name: String, clear: float) -> bool:
+	for guard: Dictionary in demo.index_guards:
+		if guard["name"] != name:
+			continue
+		var route: Array = guard["route"]
+		var turn: Vector3 = route[route.size() - 1]
+		return int(guard["target_index"]) == 0 \
+			and (guard["root"] as Node3D).position.distance_to(turn) > clear
+	return false
 
 
 ## LD-11: the whole of Level Two, spawn to exit: the pier and the west span to
@@ -2785,3 +2806,76 @@ func _test_key_prompts() -> void:
 			"UX-1: Z / K shows at the rotor cradle (shows \"%s\")" % _prompt_text(cradle))
 		demo.archive_key_taken = true
 		_check(_prompt_text(cradle) == "", "UX-1: no rotor prompt once the cradle is empty")
+
+
+# --- The Night Watch (spec 016: L1-4, L1-5) ---------------------------------------
+
+## Posts the named watchman at `at`, facing `toward`, standing still.
+func _post_watchman(name: String, at: Vector3, toward: Vector3) -> void:
+	for guard: Dictionary in demo.index_guards:
+		if guard["name"] == name:
+			guard["route"] = [at, toward] as Array[Vector3]
+			guard["target_index"] = 1
+			guard["speed"] = 0.0
+			guard["forward"] = (toward - at).normalized()
+			(guard["root"] as Node3D).position = at
+
+
+## Puts Alis at `at` in slice `w`, waits, and says whether the watch took her.
+func _watched(at: Vector3, w: float) -> bool:
+	demo.watch_grace = 0.0
+	_place(at, w)
+	demo.watch_grace = 0.0
+	await _frames(4)
+	return _position().distance_to(at) > 1.0
+
+
+## At `at` in her own slice, holds Q down to the latch's slice, then F.
+func _tune_from_above(at: Vector3) -> void:
+	demo.watch_grace = 0.0
+	_place(at, 2.0)
+	await _frames(2)
+	for i in int(2.0 / STEP):
+		if demo.current_w <= 0.85:
+			break
+		_key(KEY_Q, true)
+		await _frames(1)
+	_key(KEY_Q, false)
+	await _tap(KEY_F)
+	await _frames(4)
+
+
+func _test_night_watch() -> void:
+	await _load_prologue("res://level_one.tscn")
+	_check(demo.index_guards.size() >= 3, "L1-4: the Ward has at least three watchmen (has %d)" % demo.index_guards.size())
+	# Out of the way: the Row's and the tower's watchmen, posted far off.
+	_post_watchman("Row watchman", Vector3(-3.5, 0.0, -10.0), Vector3(-3.5, 0.0, -14.0))
+	_post_watchman("Tower watchman", Vector3(18.0, 0.0, 4.0), Vector3(18.0, 0.0, 5.0))
+	_post_watchman("Square watchman", Vector3(3.0, 0.0, -3.0), Vector3(9.0, 0.0, -3.0))
+	# A latch already tuned stays tuned when the watch takes her.
+	demo.echo_latches[1]["activated"] = true
+	demo.echo_latches_activated = 1
+	var ahead := Vector3(8.0, 0.0, -3.0)
+	_check(await _watched(ahead, demo.W_WORLD), "L1-4: seen ahead of the watchman in the world's slice")
+	_check(demo.current_w >= demo.ALIS_W_FLOOR and demo.echo_latches_activated == 1
+		and demo.echo_latches[1]["activated"],
+		"L1-4: returned in her own slice with her latch kept (w %.2f, latches %d)" % [demo.current_w, demo.echo_latches_activated])
+	_check(not await _watched(ahead, demo.ALIS_W_FLOOR), "L1-4: not seen one band up, at w %.2f" % demo.ALIS_W_FLOOR)
+	_check(not await _watched(Vector3(1.0, 0.0, -3.0), demo.W_WORLD), "L1-4: not seen behind the watchman")
+	_check(not await _watched(Vector3(3.0 + demo.WATCH_RANGE + 1.0, 0.0, -3.0), demo.W_WORLD),
+		"L1-4: not seen beyond the lantern's reach")
+	# L1-5: the Familiar latch. In plain view the watch takes her; behind his back she tunes it.
+	_post_watchman("Square watchman", Vector3(10.0, 0.0, -10.0), Vector3(10.0, 0.0, -11.0))
+	var familiar: Dictionary = demo.echo_latches[0]
+	var at_latch: Vector3 = familiar["position"] + Vector3(0.0, -0.75, -1.2)
+	demo.current_w = demo.ALIS_W_FLOOR
+	_check(not demo._w_intersects(familiar["w_min"], familiar["w_max"]),
+		"L1-5: from her own lowest slice (w %.2f) the Familiar latch is out of reach" % demo.ALIS_W_FLOOR)
+	# As a player does it: at the latch out of sight, shift down, then F.
+	_post_watchman("Row watchman", Vector3(-3.5, 0.0, 0.0), Vector3(-3.5, 0.0, 4.0))
+	await _tune_from_above(at_latch)
+	_check(not familiar["activated"], "L1-5: the Familiar latch cannot be tuned in the watchman's view")
+	_post_watchman("Row watchman", Vector3(-3.5, 0.0, 0.0), Vector3(-3.5, 0.0, -4.0))
+	await _tune_from_above(at_latch)
+	_check(familiar["activated"] and _position().distance_to(at_latch) < 1.0,
+		"L1-5: behind the watchman's back she tunes it (tuned %s, at %s)" % [familiar["activated"], _position()])

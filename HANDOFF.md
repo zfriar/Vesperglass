@@ -32,11 +32,15 @@ its own branch and squash-merged PR.
 **Now: spec 016, the Level One pass (2026-12-05).** The maintainer found
 Level One a letdown after the Prologue: a straight hall, no enemy, little
 story. [Spec 016](specs/016-level-one-pass.md) re-lays it as a district.
-Done: step 1, the shell (L1-1, L1-2). `levels/ward_hub.gd` is built by
-`HubBuilder.build_shell()`, which the Prologue now shares. The bot takes 34 s
-(was 12 s). Next, in order: the Night Watch (L1-4, L1-5; this is also
-014's WS-6 for Level One), harder spoke puzzles (L1-6), the arrival and
-story (L1-7, L1-8), the look (L1-9).
+Done: step 1, the shell (L1-1, L1-2): `levels/ward_hub.gd` is built by
+`HubBuilder.build_shell()`, which the Prologue now shares. Step 2, the Night
+Watch (L1-4, L1-5; also 014's WS-6 for Level One): three watchmen in the
+world's slice; the Familiar latch can be tuned only there. The bot takes
+40 s (was 12 s). Next, in order: harder spoke puzzles (L1-6), the arrival
+and story (L1-7, L1-8), the look (L1-9).
+- **Playtest question:** is being returned to the last latch (latches kept)
+  the right cost for being seen, or too soft for a chapter after the
+  Lamplighter? Level Three restarts the chapter.
 - **Known: the look went back.** The rooms are bare brick; the strip's glass,
   vaults and brass did not fit rooms (`shots/contact_39_ward_district.jpg`).
   The arch crowns float over the square without their arches. L1-9 fixes it.

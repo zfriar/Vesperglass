@@ -59,8 +59,11 @@ A night heist through one connected building, about ten minutes.
 The heist goes on through three chapters, each harder than the last, and each
 earns Alis one more 4D tool:
 
-- **Level One: the Unwritten Ward,** a district folded out of every map. The
-  **Echo Spool** remembers a slice so you can see it from another.
+- **Level One: the Unwritten Ward,** a district folded out of every map: a
+  square, Scriveners' Row, the Registry over its well, a belfry and the Chord
+  Tower. Three latches, one in each spoke, in any order. The **Night Watch**
+  still walks its rounds in the world's slice; one latch can be tuned only
+  there. The **Echo Spool** remembers a slice so you can see it from another.
 - **Level Two: the Saltbreak Causeway,** over the black tide to the Outer
   Beacon. The **Phase Anchor** marks safe ground and recalls you to it;
   **Fold Chalk** makes one block solid in every slice.

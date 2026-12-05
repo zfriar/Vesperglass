@@ -2502,6 +2502,15 @@ const WARD_SPAWN := Vector3(6.0, -1.18, -16.5)
 const WARD_REGISTRY_Z := 13.0  # the index steps' row, moved north from z 0
 const WARD_BELFRY_Z := -13.0  # the baffle's row, moved south from z 0
 const WARD_BELFRY_DX := 4.3  # and east, so the step sits clear of the doorway
+## L1-4: the Night Watch sees the world's slice only (spec 014: w 0 to 1.3).
+## Alis at ALIS_W_FLOOR or above is out of its sight.
+const WATCH_W := Vector2(0.0, WORLD_BARRIER_W_TOP)
+const WATCH_LANTERN := Color("#8fd0c0")  # the first water's tint (015)
+const WATCH_RANGE := 9.0
+const WATCH_ANGLE := 70.0
+## After the watch returns her, it cannot catch her again for this long.
+const WATCH_GRACE := 2.5
+var watch_grace := 0.0
 
 
 func _build_level_one() -> void:
@@ -2556,11 +2565,14 @@ func _build_level_one() -> void:
 	_add_block("Convergence perch", Vector3(21.3 + bx, 1.25, bz - 3.2), Vector3(2.4, 0.5, 2.4),
 		5.2, 6.5, Color("#8d826c"), saltstone_texture)
 	_build_unwritten_approach()
-	_add_echo_latch("Familiar latch", Vector3(-3.5, 0.75, 7.0), 0.35, 1.35)
+	# L1-5: its band is in the world's slice, so to tune it she stands where
+	# the watch can see her (to reach it from w 1.65 the band would need 1.3+).
+	_add_echo_latch("Familiar latch", Vector3(-3.5, 0.75, 7.0), 0.35, 1.0)
 	_add_echo_latch("Displacement latch", Vector3(12.5, 2.05, rz + 1.0), 3.4, 4.45)
 	_add_echo_latch("Convergence latch", Vector3(21.3 + bx, 2.05, bz - 3.2), 6.15, 7.25)
 	_add_latch_gate()
 	_add_ward_sweep()
+	_build_night_watch()
 	_add_relic("The Ward's first voice", Vector3(38.0, 4.25, 2.7),
 		7.0, 7.8, true, "voice")
 	_add_extraction_portal()
@@ -2570,6 +2582,37 @@ func _build_level_one() -> void:
 	architecture.name = "WardArchitecture"
 	add_child(architecture)
 	_dress_unwritten_ward(architecture)
+
+
+## L1-4: the Night Watch, folded away with the Ward, still walks its last
+## night's rounds in the world's slice: one round of the square, one up and
+## down the Row to the Familiar latch and back, one across the Chord Tower.
+func _build_night_watch() -> void:
+	_add_index_guard("Square watchman",
+		[Vector3(2.5, 0.0, -9.5), Vector3(9.5, 0.0, -9.5), Vector3(9.5, 0.0, 3.5), Vector3(2.5, 0.0, 3.5)],
+		WATCH_W.x, WATCH_W.y, WATCH_RANGE, WATCH_ANGLE, 1.1, WATCH_LANTERN)
+	_add_index_guard("Row watchman",
+		[Vector3(-3.5, 0.0, -5.0), Vector3(-3.5, 0.0, 4.0)],
+		WATCH_W.x, WATCH_W.y, WATCH_RANGE, WATCH_ANGLE, 1.1, WATCH_LANTERN)
+	_add_index_guard("Tower watchman",
+		[Vector3(17.5, 0.0, -3.5), Vector3(17.5, 0.0, 3.5)],
+		WATCH_W.x, WATCH_W.y, WATCH_RANGE, WATCH_ANGLE, 0.8, WATCH_LANTERN)
+
+
+## L1-4: seen by the watch, Alis is folded back to her last tuned latch (the
+## landing before the first), latches kept, in her own slice so the watch
+## cannot take her again where it stands.
+func _return_from_watch(watchman: String) -> void:
+	if audio != null:
+		audio.play("warden_alert", -2.0)
+	current_w = maxf(checkpoint_w, ALIS_W_FLOOR)
+	player.global_position = checkpoint_position
+	player.velocity = Vector3.ZERO
+	watch_grace = WATCH_GRACE
+	_sync_slice_objects()
+	_sync_index_guards()
+	_update_objective_hud()
+	_show_notice("The %s lifts his lantern. The Ward folds you back to your last latch; your tuned latches hold." % watchman.to_lower())
 
 
 ## Which of the Ward's rooms holds `at` ("" outside them all).
@@ -4795,7 +4838,8 @@ func _add_index_guard(
 	maximum_w: float,
 	view_range: float,
 	view_angle_degrees: float,
-	walk_speed: float = -1.0
+	walk_speed: float = -1.0,
+	lantern: Color = Color("#e49b58")
 ) -> void:
 	var root_node := Node3D.new()
 	root_node.name = guard_name
@@ -4805,12 +4849,12 @@ func _add_index_guard(
 	var active_visual := Node3D.new()
 	active_visual.name = "Resolved w-slice"
 	root_node.add_child(active_visual)
-	_build_warden_figure(active_visual, 1.0)
+	_build_warden_figure(active_visual, 1.0, lantern)
 	var ghost_visual := Node3D.new()
 	ghost_visual.name = "Off-slice w-silhouette"
 	ghost_visual.visible = false
 	root_node.add_child(ghost_visual)
-	_build_warden_figure(ghost_visual, 0.22)
+	_build_warden_figure(ghost_visual, 0.22, lantern)
 
 	var initial_forward := (patrol_route[1] - patrol_route[0]).normalized()
 	index_guards.append({
@@ -4830,11 +4874,11 @@ func _add_index_guard(
 	_sync_index_guards()
 
 
-func _build_warden_figure(parent: Node3D, alpha: float) -> void:
+func _build_warden_figure(parent: Node3D, alpha: float, lantern_color: Color = Color("#e49b58")) -> void:
 	var coat := _make_material(Color("#202a35"), alpha, alpha >= 1.0)
 	var hood_material := _make_material(Color("#543e50"), alpha, alpha >= 1.0)
 	var brass := _make_material(KEEP_BRASS_COLOR, alpha, alpha >= 1.0)
-	var lantern_glass := _make_material(Color("#e49b58"), alpha, true)
+	var lantern_glass := _make_material(lantern_color, alpha, true)
 	var body := CapsuleMesh.new()
 	body.radius = 0.31
 	body.height = 1.55
@@ -4852,7 +4896,7 @@ func _build_warden_figure(parent: Node3D, alpha: float) -> void:
 	if alpha >= 1.0:
 		var lantern_light := OmniLight3D.new()
 		lantern_light.position = Vector3(-0.43, 1.12, -0.08)
-		lantern_light.light_color = Color("#d59458")
+		lantern_light.light_color = lantern_color.darkened(0.1)
 		lantern_light.light_energy = 0.4
 		lantern_light.omni_range = 4.0
 		parent.add_child(lantern_light)
@@ -4945,8 +4989,9 @@ func _update_seam_echo(delta: float) -> void:
 
 
 func _update_index_guards(delta: float) -> bool:
-	if campaign_stage != "level_three":
+	if campaign_stage != "level_three" and campaign_stage != "level_one":
 		return false
+	watch_grace = maxf(0.0, watch_grace - delta)
 	for guard in index_guards:
 		var guard_root: Node3D = guard["root"]
 		if _guard_is_distracted(guard):
@@ -4979,7 +5024,7 @@ func _update_index_guards(delta: float) -> bool:
 
 		var facing: Vector3 = guard["forward"]
 		guard_root.rotation.y = atan2(-facing.x, -facing.z)
-		if _guard_can_see_player(guard):
+		if watch_grace <= 0.0 and _guard_can_see_player(guard):
 			_handle_index_guard_spotted(String(guard["name"]))
 			return true
 	return false
@@ -5245,6 +5290,9 @@ func _update_lure(delta: float) -> void:
 
 
 func _handle_index_guard_spotted(guard_name: String) -> void:
+	if campaign_stage == "level_one":
+		_return_from_watch(guard_name)
+		return
 	if audio != null:
 		audio.play("warden_alert", -2.0)
 	_reset_demo()
