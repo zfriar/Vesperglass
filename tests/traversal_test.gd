@@ -42,6 +42,7 @@ func _run() -> void:
 	await _test_story_follows_any_order()
 	await _test_entrance_shown()
 	await _test_warden_sees_only_its_slice()
+	await _test_treasury_wrong_answers()
 	# The audio thread frees stopped playbacks on its own real-time mix cycle;
 	# fixed-fps frames run faster than that, so give it wall-clock time to drain.
 	OS.delay_msec(300)
@@ -59,6 +60,7 @@ func _run() -> void:
 # --- Scenes and invariants ---------------------------------------------------
 
 func _load_prologue(scene_path := "res://main.tscn") -> void:
+	decision_probe = Callable()  # a failed route must not leave its probe on the next scene
 	if demo != null:
 		_release_all()
 		demo.queue_free()
@@ -441,7 +443,7 @@ func _test_shift_sweeps_never_trap() -> void:
 		[Vector3(0.5, 0.0, 2.9), 0.5, "at the foot of the ledge stair"],
 		[Vector3(4.7, 0.0, 7.5), 0.5, "annex vestibule"],
 		[Vector3(22.5, 0.0, -3.0), 4.5, "in the Chart Hall beside the Chart"],
-		[Vector3(32.4, 0.0, 0.0), 4.5, "against the vault ward"],
+		[Vector3(30.9, 0.0, 0.0), 4.5, "on the treasury landing, against its curtain"],
 		[Vector3(22.0, 3.5, 6.6), 4.5, "on the balcony"],
 		[Vector3(27.6, 8.0, -4.0), 4.5, "in the loft"],
 		[Vector3(22.5, -2.5, -14.0), 4.5, "against the tide engine ward"],
@@ -611,7 +613,8 @@ func _test_hub_critical_path() -> void:
 	if not await _walk_to(Vector3(24.6, 8.0, -2.4), "hub: off the Bell's Throat to the oculus rim", 0.3, 8.0): return
 	if not await _wait_for(func(): return demo.player.is_on_floor() and _position().y < 0.5, 4.0,
 		"hub: landing in the Chart Hall"): return
-	if not await _walk_to(Vector3(33.0, 0.0, 0.0), "hub: through the dissolved vault ward"): return
+	if not await _walk_to(Vector3(31.0, 0.0, 0.0), "hub: through the dissolved ward onto the treasury landing", 0.2): return
+	if not await _cross_treasury_curtain(): return
 	if not await _shift_to(4.5, "hub: the Heart's slice"): return
 	if not await _walk_to(Vector3(34.0, 0.0, 0.0), "hub: at the Heart", 0.25): return
 	await _frames(10)
@@ -664,6 +667,62 @@ func _test_hub_critical_path() -> void:
 	_check(overlap_violations == 0, "TRV-6 violations on the hub path: %d" % overlap_violations)
 
 
+# --- The treasury (spec: LD-10) -------------------------------------------------
+
+## The way in: at the curtain's high tide, stand just below its band, jump
+## east and shift up once past it, so the treasury floor is there to land on.
+func _cross_treasury_curtain() -> bool:
+	var curtain := _block("Treasury curtain")
+	if not await _wait_for(func(): return curtain.w_min > 3.55, 12.0, "hub: the curtain's high tide"):
+		return false
+	if not await _shift_to(curtain.w_min - 0.45, "hub: just below the curtain's band", 0.08): return false
+	return await _jump_to(Vector3(33.4, 0.0, -1.6), "hub: over the threshold, shifting up in the air", 4.4)
+
+
+## LD-10: the answers that look right fail, and fail safely. Setup puts Alis on
+## the landing with both seals (the ward test proves the door); everything
+## after is inputs and the game's own logic.
+func _test_treasury_wrong_answers() -> void:
+	await _load_prologue()
+	demo.seals_collected = 2
+	demo.player.global_position = Vector3(30.8, 0.05, 0.0)
+	demo.current_w = 4.5
+	demo._sync_slice_objects()
+	await _frames(5)
+	# 1. The Heart's slice, walked: the curtain stands in it at every tide.
+	for i in int(3.0 / STEP):
+		_face(Vector3(34.0, 0.0, 0.0))
+		_key(KEY_W, true)
+		await _frames(1)
+	_release_all()
+	await _frames(3)
+	_check(_position().x < 31.6 and not demo.heart_stolen,
+		"LD-10: walking in at the Heart's slice should meet the curtain (at %s)" % _position())
+	# 2. Under the curtain on foot, no shift: no floor, the undertide, back to the landing.
+	await _shift_to(1.4, "treasury: under the curtain's band")
+	var returned := [false]
+	frame_probe = func():
+		if _position().distance_to(demo.TREASURY_RETURN) < 0.2 and is_equal_approx(demo.current_w, demo.TREASURY_RETURN_W):
+			returned[0] = true
+	var fell := false
+	for i in int(4.0 / STEP):
+		_face(Vector3(35.0, 0.0, 0.0))
+		_key(KEY_W, true)
+		await _frames(1)
+		fell = fell or _position().y < -1.0
+		if returned[0]:
+			break
+	_release_all()
+	frame_probe = Callable()
+	await _frames(5)
+	_check(fell and returned[0] and demo.seals_collected == 2 and not demo.heart_stolen,
+		"LD-10: walking under the curtain should drop Alis into the undertide and return her, seals kept (fell %s, returned %s, at %s)"
+		% [fell, returned[0], _position()])
+	# 3. The right answer still works from where the undertide put her.
+	_check(await _cross_treasury_curtain() and _position().x > 32.0,
+		"LD-10: after the undertide, the curtain can still be crossed (at %s)" % _position())
+
+
 # --- Tightening (spec: LD-9) ---------------------------------------------------
 
 ## The longest the bot may go on the critical path without a decision or a beat.
@@ -703,7 +762,7 @@ func _start_decision_log() -> Array:
 		if gains != state["gains"]:
 			note.call("pickup")
 			state["gains"] = gains
-		if demo.story_seen.size() != state["beats"]:
+		if demo.story_seen.size() > state["beats"]:
 			note.call("beat " + String(demo.story_seen.keys().back()))
 			state["beats"] = demo.story_seen.size()
 	return events
@@ -1111,7 +1170,7 @@ func _test_hub_wards_hold_until_their_gates() -> void:
 	await _shift_to(4.5, "hub wards: a neutral slice")
 	await _frames(10)
 	var cases := [
-		["seals_2", Vector3(33.0, 0.0, 0.0), func(): demo.seals_collected = 2],
+		["seals_2", Vector3(31.2, 0.0, 0.0), func(): demo.seals_collected = 2],
 		["orrery_solved", Vector3(22.5, -2.5, -12.5), func(): demo.orrery_awakened = true],
 	]
 	for case in cases:

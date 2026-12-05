@@ -14,7 +14,8 @@ class_name PrologueHub
 ## "existing" for rooms whose geometry still comes from main.gd builders, and
 ## `content` "existing" for rooms whose floor and fittings come from main.gd but
 ## whose walls the hub builds. `plinth_brass` adds a brass band along the
-## relief's plinth (ATM-13).
+## relief's plinth (ATM-13). `treasury` replaces the floor with the vault's
+## curtain puzzle (LD-10).
 
 const LANDMARKS := ["bell", "orrery_dome", "sea_gate"]
 
@@ -48,6 +49,10 @@ const ROOMS := {
 		"fiction": "the bell loft and the Bell's Throat", "idea": "hypersphere",
 		"sees": ["bell", "sea_gate"]},
 	"vault": {"centre": Vector3(34.0, 0.0, 0.0), "size": Vector2(8.0, 11.0), "walls": 6.0, "floor": "mosaic",
+		# LD-10: a landing inside the door, then floor only in the Heart's slices
+		# behind a curtain whose band drifts (HubBuilder._build_treasury).
+		"treasury": {"landing": 1.6, "floor_w": Vector2(3.9, 8.0), "curtain_w": Vector2(3.0, 6.0),
+			"drift": 0.8, "period": 9.0},
 		"fiction": "the treasury of the Folded Heart", "idea": "slice + drift",
 		"sees": ["bell"]},
 	"service": {"centre": Vector3(34.0, -1.2, -12.0), "size": Vector2(3.0, 13.0), "walls": 3.2,

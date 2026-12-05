@@ -419,6 +419,10 @@ var exit_position := Vector3(30.5, 1.5, 0.0)
 var dome_center := DOME_CENTER
 # Hub layout: doorway wards dissolved by gates, and the Orrery's return fold.
 var hub_wards: Array = []
+## LD-10: the treasury's floor beyond its landing (x, z), set by HubBuilder.
+var hub_treasury_pit := Rect2()
+const TREASURY_RETURN := Vector3(30.8, 0.05, 0.0)
+const TREASURY_RETURN_W := 1.5
 var hub_return_fold := Vector3.INF
 var hub_return_visual: Node3D
 var hub_hatch_hinted := false
@@ -526,7 +530,7 @@ func _physics_process(delta: float) -> void:
 	_update_ward_sweep(delta)
 	player.move_and_slide()
 	_update_player_audio(delta)
-	if _handle_fall_death():
+	if _handle_fall_death() or _handle_treasury_pit():
 		return
 	_update_saltbreak_checkpoint()
 	_update_wing_checkpoint()
@@ -6042,7 +6046,7 @@ func _try_shift_w(delta: float) -> void:
 	var candidate := clampf(current_w + float(direction) * W_SPEED * delta, W_MIN, W_MAX)
 	if is_equal_approx(candidate, current_w):
 		return
-	var player_bounds := _player_bounds()
+	var player_bounds := _player_swept_bounds(_player_bounds(), delta)
 	for block in slice_blocks:
 		# Only a block that would newly become solid can trap Alis. Blocks already
 		# solid here are walls she is touching; they must not freeze the shift.
@@ -6062,6 +6066,15 @@ func _player_bounds() -> AABB:
 	return AABB(origin, Vector3(0.7, 1.68, 0.7))
 
 
+## TRV-6: a block switched solid this frame only collides from the next frame
+## (its collision is set deferred), and move_and_slide runs in between. So the
+## guards test where Alis is and where her velocity takes her this frame.
+func _player_swept_bounds(bounds: AABB, delta: float) -> AABB:
+	var ahead := bounds
+	ahead.position += player.velocity * delta
+	return bounds.merge(ahead)
+
+
 func _step_dynamic_blocks(delta: float) -> void:
 	if dynamic_blocks.is_empty():
 		return
@@ -6071,7 +6084,7 @@ func _step_dynamic_blocks(delta: float) -> void:
 	for block in dynamic_blocks:
 		var rider := block.is_active() and _player_stands_on(block, bounds)
 		var moved: Vector3 = block.step_motion(
-			dynamic_clock, current_w, PLAYER_W_HALF_WIDTH, bounds
+			dynamic_clock, current_w, PLAYER_W_HALF_WIDTH, _player_swept_bounds(bounds, delta)
 		)
 		if rider and moved != Vector3.ZERO:
 			# Standing on a slanted plank while shifting carries you with it.
@@ -6831,6 +6844,24 @@ func _handle_fall_death() -> bool:
 		return true
 	_reset_demo()
 	_show_notice("You fell out of the museum. The heist restarts from the entrance.")
+	return true
+
+
+## LD-10: a fall from the treasury floor lands in the undertide below the vault
+## and returns Alis to the landing inside its door, with everything she holds.
+func _handle_treasury_pit() -> bool:
+	if hub_treasury_pit.size == Vector2.ZERO:
+		return false
+	var at := player.global_position
+	if at.y > -2.8 or not hub_treasury_pit.has_point(Vector2(at.x, at.z)):
+		return false
+	if audio != null:
+		audio.play("fall_splash", -3.0)
+	current_w = TREASURY_RETURN_W
+	player.global_position = TREASURY_RETURN
+	player.velocity = Vector3.ZERO
+	_sync_slice_objects()
+	_show_notice("The undertide throws you back onto the threshold.")
 	return true
 
 

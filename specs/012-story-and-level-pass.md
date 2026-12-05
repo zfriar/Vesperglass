@@ -47,9 +47,9 @@ lines, the barred door and the grapnel line say the rest.
 | STO-3 | Notices agree with the hub's order: what shows when the Heart is taken (its ward's notice) sends Alis to the sea gate only once the Orrery has woken the tide engine, and says the tide engine is still warded otherwise. | traversal critical path: the notice on screen after the Heart, and no corridor-era notice in the field log; `_test_story_follows_any_order`: what the opened ward shows with the Orrery unsolved | verified (fails if the ward shows its old notice, and if the old "Find both resonance seals" notice returns) |
 | STO-4 | The entrance is shown: from the roof start, Alis can see how she got there (the client's line over the parapet and the skiff's light on the tide) and why not a door (the roof stair's door, visibly barred). | captures `hub_roof_door` and `hub_roof_climb` (both new), `hub_roof_arrival` and `hub_roof_east`: `shots/contact_19_entrance_shown.jpg`. `_test_entrance_shown` reads what the builder publishes (`main.hub_entrance`): the line crosses the parapet above the sill and in a crenel, and reaches the tide; the lantern is more than 20 m offshore; the sightline from Alis's eye at the spawn to the lantern clears the parapet through a crenel; at least four bars span the door; a ray finds the door shut | verified (fails if the line goes through a merlon or the sill, if it stops short of the tide, if the skiff sits where the first build put it (hidden by the parapet from the spawn), and if the bars go. The skiff is about 89 m out, through the crenel in front of the spawn, because the parapet hides the sea for the first ~43 m from Alis's eye. The turret is at the walk's west end, so the east view keeps the Bell and the Rose. The lantern is emissive, not a light, so the sea mesh gets no extra pass. Everything but the skiff merges into the roof's draws) |
 | LD-9 | Tightening: on the bot's critical path, no stretch longer than 12 s passes without a decision (a shift starting, a take-off, a drop that lasts, a pickup or record read) or a story beat. | `_test_hub_critical_path` logs every decision by frame (`decision_probe`) and fails on any gap over `LD9_MAX_GAP`; the route log prints the six longest (`LD9_TRACE=1` prints them all) | verified (fails at a 4 s limit: the longest gap is 4.3 s, on the Orrery dais waiting for the tide stone. 49 decisions and beats in 55 s. "A choice of exit" is not logged: the bot never chooses) |
-| LD-10 | Harder puzzles: each spoke ends in one puzzle that combines two learned ideas and has a wrong answer that looks right; first attempts fail safely (LD-6). | per-puzzle bot proof plus a mutation that takes the obvious wrong route; playtest note | proposed |
+| LD-10 | Harder puzzles: each spoke ends in one puzzle that combines two learned ideas and has a wrong answer that looks right; first attempts fail safely (LD-6). | per-puzzle bot proof plus a mutation that takes the obvious wrong route; playtest note | partial: **the vault** is done (the treasury curtain, drift + mid-air shift). The bot crosses it on the critical path (`_cross_treasury_curtain`); `_test_treasury_wrong_answers` proves the Heart's slice walked meets the curtain, under its band on foot drops to the undertide and back with the seals kept, and the right answer still works after. Fails if the curtain's band leaves the Heart's slice. Captures `hub_vault`, `hub_treasury_low`: `shots/contact_20_treasury_curtain.jpg`. Still to do: the Orrery Wing, the Bell. No playtest yet |
 | LD-11 | The challenge rises: every chapter after the Prologue is harder than the one before, by more ideas combined per puzzle, more wrong answers that look right, and fewer hints. The game is not easy to beat (maintainer, 2026-12-04). | per-chapter table in this spec: ideas per puzzle, decoys, hints; bot route counts per chapter; playtest times rise chapter to chapter | proposed |
-| LD-12 | Maps are earned: the full chart is not near any spawn. In the Prologue the station may stay easy to find; in later chapters it is hidden (another slice, a side route, behind a puzzle), and until then the map shows only explored space. | a test that each chapter's station is more than 15 m and at least one decision from the spawn (Prologue exempt), and that the map before download holds only explored cells | proposed (today every level puts it at (2, 0, 3.8), by the spawn) |
+| LD-12 | Maps are earned: the full chart is not near any spawn. In the Prologue the station may stay easy to find; in later chapters it is hidden (another slice, a side route, behind a puzzle), and until then the map shows only explored space. | a test that each chapter's station is more than 15 m and at least one decision from the spawn (Prologue exempt), and that the map before download holds only explored cells | proposed (today every level puts it at (2, 0, 3.8), by the spawn). The maintainer finds the field chart itself out of place (2026-12-04): a flat navy screen panel, not a surveyor's chart. Redraw it in the world's materials (ink on vellum, brass, jewel glass) when this lands |
 
 ## What LD-9 found (2026-12-04)
 
@@ -60,6 +60,26 @@ walking. Every puzzle on the path is solved by its first idea, and the bot
 never backtracks. So the next lever is LD-10, not more tightening: harder
 puzzles that make a player stop, try the wrong answer and see why. The LD-9
 gate stays on so harder puzzles do not bring in long walks.
+
+## The treasury curtain (LD-10, the vault)
+
+A landing inside the door; beyond it the floor is real only in the Heart's
+slices (w 3.9 to 8). A crimson curtain spans the room; its band, 3.0 to 6.0,
+drifts 0.8 either way over 9 s, so it always reaches above the floor's lowest
+slice and no single slice lets Alis walk through.
+
+- *The answer that looks right:* the Heart is plainly behind the curtain, so
+  shift to its slice and walk in. The curtain is solid there at every tide.
+- *The second guess:* shift under the curtain and walk. There is no floor:
+  she drops into the undertide and is put back on the landing, holding
+  everything.
+- *The answer:* jump from below the curtain's band and shift up in the air
+  once past it, so the floor is there when she lands. At the curtain's high
+  tide the shift is a tap; at its low tide it is most of the jump. Reading
+  the drift (the Prism shows the band) makes it easier.
+
+Ideas combined: drift (the Orrery's tide stone) and the mid-air shift
+(calibration's stair B).
 
 ## Order of work
 

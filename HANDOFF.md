@@ -64,8 +64,23 @@ relief PR, though, the story and level-design pass comes first (spec 012).
    Tightening is measured (LD-9): the bot plays the hub in 55 s with no gap
    over 4.3 s between decisions, and a gate keeps it that way. The walk has no
    dead stretches; the Prologue is short because every puzzle falls to its
-   first idea. Next:
-    - LD-10: one harder, two-idea puzzle per spoke, starting with the vault.
+   first idea. The vault is now a real puzzle (LD-10): the treasury curtain,
+   crossed by jumping under its drifting band and shifting up in the air.
+   The protagonist is Alis Coxwell ([ADR 0017](docs/adr/0017-protagonist-alis-coxwell.md)).
+   Next:
+    - LD-10 for the Orrery Wing and the Bell;
+    - LD-11 (each chapter harder) and LD-12 (the full map is earned, and the
+      field chart redrawn to belong to the world);
+    - a gadget plan: one tool earned per chapter (the Prism, the Echo Spool
+      and the Phase Anchor are all given at once today).
+   Risks from LD-10:
+    - shift and drift guards now test where Alis will be this frame as well
+      as where she is (TRV-6). In every level, a shift made while running at
+      a block is refused about 0.12 m sooner. Play a shift-while-running
+      stretch (the Saltbreak Span) to check the feel;
+    - the warden moves without physics and can walk through the curtain;
+    - the Heart's plinth and the far candelabrum float over the undertide in
+      the low slices; the curtain's crimson is a first pass.
 
 1. **Roofs and vaults** (M, next). Wall relief has landed (ATM-13): every
    built hub wall has plinths, a cornice, door frames, pilasters at most
