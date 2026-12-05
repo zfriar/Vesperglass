@@ -1396,7 +1396,7 @@ func _test_level_three() -> void:
 
 	_check(level.campaign_stage == "level_three",
 		"The third chapter scene should launch the Drowned Index.")
-	_check(level.earned_tools == ["prism", "spool", "anchor", "chalk", "lure"],
+	_check(level.earned_tools == ["prism", "spool", "anchor", "chalk", "lure", "rotor"],
 		"GAD-1: level_three should give exactly the tools earned by then (has %s)." % [level.earned_tools])
 	_check(level.get_tree().get_nodes_in_group("map_download_station").size() == 1
 		and level.get_tree().get_nodes_in_group("tactical_map_panel").size() == 1,
@@ -1521,6 +1521,20 @@ func _test_level_three() -> void:
 		"The lower archive exit should require the correct high w-slice.")
 	level.current_w = 7.2
 	level._sync_slice_objects()
+	level.notice_timer = 0.0
+	level._check_extraction()
+	_check(not level.won and level.notice_text.contains("rotor cradle"),
+		"GAD-7: the lower archive exit should stay locked without the archive key.")
+	# GAD-7: the cradle's plaque must tell the truth about the turns.
+	_check(Rotor.quarter(Vector4(1, 0, 0, 0), "xw") == Vector4(0, 0, 0, 1)
+		and Rotor.quarter(Vector4(0, 0, 0, 1), "xw") == Vector4(-1, 0, 0, 0)
+		and Rotor.quarter(Vector4(0, 0, 1, 0), "zw") == Vector4(0, 0, 0, 1)
+		and Rotor.quarter(Vector4(0, 0, 0, 1), "zw") == Vector4(0, 0, -1, 0),
+		"GAD-7: Z should carry east to far to west, and K north to far to south, as the plaque says.")
+	var plaque_text: String = (level.find_child("Rotor cradle plate", true, false) as Label3D).text
+	_check(plaque_text.contains("4 EAST, 4 SOUTH, 2 NEAR") and level.ROTOR_START_OFFSET == Vector4(4, 0, -4, -2),
+		"GAD-7: the plaque should give the key's true starting offset.")
+	level.archive_key_taken = true  # the cradle is proven in tests/traversal_test.gd
 	level._check_extraction()
 	_check(level.won and level.win_label.text.contains("THE INDEX REMEMBERS"),
 		"Reaching the resolved exit with every folio should complete Level Three.")
