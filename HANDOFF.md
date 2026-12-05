@@ -71,8 +71,9 @@ relief PR, though, the story and level-design pass comes first (spec 012).
     - LD-10 for the Orrery Wing and the Bell;
     - LD-11 (each chapter harder) and LD-12 (the full map is earned, and the
       field chart redrawn to belong to the world);
-    - a gadget plan: one tool earned per chapter (the Prism, the Echo Spool
-      and the Phase Anchor are all given at once today).
+    - the gadgets ([spec 013](specs/013-gadgets.md), approved): one tool
+      earned per chapter, starting with GAD-1 (today the Prism, the Echo
+      Spool and the Phase Anchor are all given at once).
    Risks from LD-10:
     - shift and drift guards now test where Alis will be this frame as well
       as where she is (TRV-6). In every level, a shift made while running at

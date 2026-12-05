@@ -1,0 +1,66 @@
+# 013 Gadgets: tools Alis earns, one chapter at a time
+
+**Ask (maintainer, 2026-12-04):** tools and gadgets that let Alis exploit the
+fourth dimension in a 3D world, becoming available over the course of the
+game. The proposed set was approved as a whole ("I loved the tools"). This
+serves the difficulty curve too ([012](012-story-and-level-pass.md) LD-11):
+each chapter adds a tool, and later puzzles need two or three together.
+
+## What is wrong today
+
+Every tool is handed over at once. The title screen lists the Parallax Prism
+(G), the Echo Spool (T) and the Phase Anchor (C) before the first step, and
+all three work from the roof. Nothing is earned, so nothing feels earned, and
+no puzzle can rely on a player meeting a tool for the first time.
+
+## The set
+
+Each tool is one 4D idea from the vision (slice, drift, shear, hypersphere,
+rotation, projection), and each has a **wrong use that looks right**, which is
+what makes puzzles built on it hard rather than long.
+
+| Tool | What it does in 4D | The wrong use that looks right | Earned |
+| --- | --- | --- | --- |
+| **Seamfinder** | Shift through w (Q/E) | (the base verb) | Prologue, from the start |
+| **Parallax Prism** (exists) | Tags nearby ghost structures with their w-band | Trusting a band without watching it drift | Prologue |
+| **Echo Spool** (exists) | Remembers one slice and shows it in amber from any other | Remembering the slice the floor *was* in, before it drifted | Level One |
+| **Phase Anchor** (exists, upgraded) | Marks safe footing; the upgrade snaps her back to it once per charge | Anchoring in a slice that later drifts out from under the mark | Level Two |
+| **Fold Chalk** (new, limited charges) | Marks one block solid in every w | The chalked block also walls off the way out in another slice | Level Two |
+| **Hypersphere Lure** (new) | A thrown 4D bead; its 3D section grows and shrinks as it drifts in w. Wardens see it only in their own slice. Its size is a rangefinder in w | Throwing it where the warden will not be in w | Level Three |
+| **Rotor Gauntlet** (new) | Rotates a small object in the xw or zw plane, bringing a key or lock into her slice | Rotations do not commute: the right two turns in the wrong order | Level Three |
+| **Shadow Projector** (new) | Casts a 4D object's 3D shadow, which she can stand on | The shadow moves when its light does | after Level Three |
+| **4D Grapnel** (new) | The client's line, upgraded: hooks an anchor in another slice and pulls her through w along it | Hooking an anchor whose slice is walled on the far side | after Level Three |
+
+The Echo Latches (Level One) and the Seam Echo (Level Three) stay as level
+props, not tools she carries.
+
+## Requirements
+
+| ID | Requirement | Evidence | Status |
+| --- | --- | --- | --- |
+| GAD-1 | Tools are earned: in each chapter only the tools earned by then respond to their keys, and the title screen, field log controls and HUD name only those. A key for an unearned tool does nothing visible. | unit test: tool keys per `campaign_stage`; title capture names no unearned tool | proposed |
+| GAD-2 | Each new tool is met in a safe room where it is the only answer (LD-6), then tested in a puzzle, then combined with an earlier one in a later chapter. | per-chapter table in this spec; bot proof per room | proposed |
+| GAD-3 | Each tool's wrong use (the table above) appears in at least one puzzle, fails safely, and a mutation test takes it. | traversal test per tool, mutation-checked | proposed |
+| GAD-4 | The Phase Anchor recall: one press returns Alis to the mark at its w, a limited number of times per chapter; it refuses if the mark's slice would put a solid inside her (TRV-6). | unit + traversal test | proposed |
+| GAD-5 | Fold Chalk: a chalked block is solid in every w until the chalk is lifted; charges are limited and shown on the wrist lens. | unit + traversal test | proposed |
+| GAD-6 | Hypersphere Lure: its section radius is exact (r = √(R² − (w − w₀)²)); a warden's belief (ADR 0008) reacts to it only inside the warden's slice. | property test of the section; warden test | proposed |
+| GAD-7 | Rotor Gauntlet: rotations are exact plane rotations in SO(4), orthonormal, and two rotations in different orders give different results; the puzzle needs the order. | property tests (orthonormal, non-commuting); traversal proof | proposed |
+| GAD-8 | Shadow Projector and 4D Grapnel are specified when the chapters after Level Three are. | this spec | proposed |
+
+## Order of work
+
+1. **GAD-1: gate the tools** by chapter, and stop the title screen listing
+   them. Cheap, and it makes every later tool a moment.
+2. **GAD-4: the Anchor's recall**, with Level Two's first puzzle built on it.
+3. **GAD-5, GAD-6, GAD-7** one at a time, each with its safe room and its
+   puzzle (GAD-2, GAD-3).
+4. GAD-8 waits for the chapters after Level Three.
+
+## Grill
+
+- *Does gating make the Prologue harder to learn?* No: the Prologue keeps
+  the Seamfinder and the Prism, the two it teaches.
+- *Can a player skip a tool's room and be stuck?* Each tool is a pickup on
+  the critical path of its chapter, before its first puzzle; the bot route
+  proves it.
+- *Out of scope:* tool art beyond a first pass, controller bindings.
