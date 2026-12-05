@@ -491,6 +491,8 @@ var hub_hatch_hinted := false
 var hub_door_points := {}
 # Link "from|to" -> {centre, east_west, width, floors: Vector2(low, high), head}.
 var hub_door_frames := {}
+## Every hub stair flight, [foot, head, width] (HubBuilder.stair_runs).
+var hub_stair_runs: Array = []
 # STO-4: what the roof entrance built (the line, the lamp, the bars, the parapet).
 var hub_entrance := {}
 # "room side" for each side a neighbour's shared wall serves (see HubBuilder).

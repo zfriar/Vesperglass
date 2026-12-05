@@ -40,6 +40,7 @@ func _run() -> void:
 	await _test_hub_wall_relief()
 	await _test_hub_doorways_open()
 	await _test_hub_doorways_clear_of_dressing()
+	await _test_hub_candelabra_clear()
 	await _test_hub_walls_stay_out_of_rooms()
 	await _test_story_follows_any_order()
 	await _test_entrance_shown()
@@ -1756,6 +1757,45 @@ func _test_hub_doorways_clear_of_dressing() -> void:
 	_check(probes.size() > 200, "LD-7: the doorway probes ran (%d)" % probes.size())
 	for body in bodies:
 		body.queue_free()
+
+
+## No candelabrum stands in a way through: clear of every doorway and stair
+## run, and of anything solid. One stood at the head of the window walk's
+## stair, another inside the service passage's ramp.
+func _test_hub_candelabra_clear() -> void:
+	await _load_prologue()
+	await physics_frame
+	var space: PhysicsDirectSpaceState3D = demo.player.get_world_3d().direct_space_state
+	var stands := demo.get_tree().get_nodes_in_group("level_candelabrum")
+	_check(stands.size() >= 8, "LD-7: the hub's candelabra are found (%d)" % stands.size())
+	for stand: Node3D in stands:
+		var at := stand.global_position
+		var label := "the candelabrum at %s" % at
+		for key: String in demo.hub_door_points:
+			var door: Vector3 = demo.hub_door_points[key]
+			_check(absf(door.y - at.y) > 1.0 or Vector2(door.x, door.z).distance_to(Vector2(at.x, at.z)) >= 2.4,
+				"LD-7: %s stands in the %s doorway" % [label, key])
+		for run: Array in demo.hub_stair_runs:
+			var foot: Vector3 = run[0]
+			var head: Vector3 = run[1]
+			if at.y < minf(foot.y, head.y) - 0.5 or at.y > maxf(foot.y, head.y) + 0.5:
+				continue
+			var nearest := Geometry2D.get_closest_point_to_segment(Vector2(at.x, at.z),
+				Vector2(foot.x, foot.z), Vector2(head.x, head.z))
+			# Only where the stair is at the stand's own height (a stair ending
+			# 3.5 m up at a wall does not block a vault floor beyond it).
+			var plan := Vector2(head.x - foot.x, head.z - foot.z)
+			var t := clampf((nearest - Vector2(foot.x, foot.z)).dot(plan) / maxf(plan.length_squared(), 0.001), 0.0, 1.0)
+			if absf(lerpf(foot.y, head.y, t) - at.y) > 1.0:
+				continue
+			_check(nearest.distance_to(Vector2(at.x, at.z)) >= float(run[2]) * 0.5 + 0.9,
+				"LD-7: %s stands on the stair from %s to %s" % [label, foot, head])
+		var column := BoxShape3D.new()
+		column.size = Vector3(0.7, 2.2, 0.7)
+		var query := PhysicsShapeQueryParameters3D.new()
+		query.shape = column
+		query.transform = Transform3D(Basis(), at + Vector3(0.0, 1.25, 0.0))
+		_check(space.intersect_shape(query, 1).is_empty(), "LD-7: %s stands inside something solid" % label)
 
 
 func _under_slice_block(node: Node) -> bool:

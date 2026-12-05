@@ -53,6 +53,10 @@ const VIEWPOINTS := [
 	# Mid-jump from the Bell climb's top step: the loft's foundation once drew
 	# a false floor across the oculus here, seen only from above.
 	{"name": "hub_oculus_from_top_step", "scene": "res://main.tscn", "eye": Vector3(23.3, 8.15, -2.0), "look": Vector3(20.0, 7.9, 1.5), "w": 4.48},
+	# Up the window walk's stair, and into the service passage: each once had a
+	# candelabrum standing in the way.
+	{"name": "hub_window_walk_stair", "scene": "res://main.tscn", "eye": Vector3(-0.7, 3.2, -1.2), "look": Vector3(0.2, 4.2, -5.0), "w": 0.35},
+	{"name": "hub_service_entry", "scene": "res://main.tscn", "eye": Vector3(33.7, 0.5, -10.5), "look": Vector3(33.7, -0.2, -5.5), "w": 0.35},
 	{"name": "hub_gallery_east_door", "scene": "res://main.tscn", "eye": Vector3(11.0, 1.62, 0.6), "look": Vector3(16.0, 1.8, 0.0), "w": 7.56},
 	{"name": "hub_gallery_annex_portal", "scene": "res://main.tscn", "eye": Vector3(3.2, 1.62, 3.0), "look": Vector3(4.7, 1.0, 9.0), "w": 3.0},
 	{"name": "hub_gallery_door", "scene": "res://main.tscn",

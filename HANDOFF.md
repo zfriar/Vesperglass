@@ -120,6 +120,25 @@ relief PR, though, the story and level-design pass comes first (spec 012).
     - the Heart's plinth and the far candelabrum float over the undertide in
       the low slices; the curtain's crimson is a first pass.
 
+   **From the maintainer's walkthrough (2026-12-05).** Fixed: the gallery's
+   door to the Chart Hall looked bricked up from the gallery side (the loft's
+   foundation filled the hall), a rail barred the annex portal, a false floor
+   filled the oculus above the Bell climb (the same foundation), and two
+   candelabra stood in the way (the window walk's stair, the service
+   passage); tests now probe every doorway, the oculus and every candelabrum.
+   Next, in order:
+    - the cartography station: a teal box with a floating FIELD CHART label;
+      rebuild it as a surveyor's chart table that belongs to the Keep;
+    - the tide engine and sea gate (the maintainer's screenshot): a deeper
+      pass to make them gritty and match the mood board ("I love the
+      elements but it is simple");
+    - a job dossier: one key for the brief (what and why), what is found and
+      what is missing, and the tools carried; never where things are;
+    - the long-run shape (proposed, to spec): chapters of exploring and
+      collecting; the Chart of Four Waters lights one water per chapter and
+      opens a final level; a very hard final 4D lock; a blitz out; bosses
+      that are outthought, not fought.
+
 1. **Roofs and vaults** (M, next). Wall relief has landed (ATM-13): every
    built hub wall has plinths, a cornice, door frames, pilasters at most
    4.8 m apart and string courses, in dressed limestone. It costs +0.3-0.4 ms,
