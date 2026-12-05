@@ -107,6 +107,11 @@ const VIEWPOINTS := [
 	# GAD-6: the Lure bay from behind the phase screen, at the gap's slice.
 	{"name": "index_lure_bay", "scene": "res://level_three.tscn",
 		"eye": Vector3(43.6, 1.62, 1.5), "look": Vector3(51.0, 1.2, -1.5), "w": 3.6},
+	# LD-11: the Index's gap screens: gap one in the North warden's slice,
+	# gap three with the Lower warden at its post, in its slice.
+	{"name": "index_gap_one", "scene": "res://level_three.tscn", "eye": Vector3(5.6, 1.62, 3.4), "look": Vector3(12.0, 1.0, 4.0), "w": 3.6},
+	{"name": "index_gap_three", "scene": "res://level_three.tscn", "eye": Vector3(19.4, 1.62, 3.0), "look": Vector3(25.0, 1.0, 3.8), "w": 6.4},
+	{"name": "index_gap_three_unseen", "scene": "res://level_three.tscn", "eye": Vector3(19.4, 1.62, 3.0), "look": Vector3(25.0, 1.0, 3.8), "w": 2.2},
 	# ATM-14: the hands in motion, posed: at rest, mid-stride, mid-throw, lens up.
 	{"name": "hands_rest", "scene": "res://level_one.tscn", "eye": Vector3(20.0, 1.62, 1.5), "look": Vector3(26.0, 1.2, 1.5), "w": 1.6, "hands": {}},
 	{"name": "hands_stride", "scene": "res://level_one.tscn", "eye": Vector3(20.0, 1.62, 1.5), "look": Vector3(26.0, 1.2, 1.5), "w": 1.6, "hands": {"walk": 1.0, "phase": 1.57}},

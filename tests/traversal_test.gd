@@ -59,6 +59,7 @@ func _run() -> void:
 	await _test_level_one_whole()
 	await _test_level_two_whole()
 	await _test_level_three_whole()
+	await _test_index_gaps_wrong()
 	# The audio thread frees stopped playbacks on its own real-time mix cycle;
 	# fixed-fps frames run faster than that, so give it wall-clock time to drain.
 	OS.delay_msec(300)
@@ -2042,19 +2043,27 @@ func _test_level_three_whole() -> void:
 	await _frames(3)
 	if not await _shift_to(2.2, "index: out of the West warden's slice"): return
 	if not _check(demo.relics_collected == 1, "index: the North folio should be taken (%s)" % demo.notice_text): return
-	# North through partition 1, south through 2 (under the tidal baffle's band).
-	if not await _walk_path([Vector3(7.0, 0.0, 4.2), Vector3(9.0, 0.0, 4.2), Vector3(13.5, 0.0, -4.2),
-		Vector3(16.5, 0.0, -4.2)], "index: partitions one and two"): return
-	# The Tidal folio, hidden from the North warden by partition 2.
+	# Gap one opens only in the North warden's slice: cross on its turned back.
+	if not await _cross_gap_one(): return
+	if not await _walk_path([Vector3(13.5, 0.0, -4.2), Vector3(16.5, 0.0, -4.2)], "index: south through partition two"): return
+	# The Seam Echo, in its slice, then the Tidal folio, hidden from the North
+	# warden by partition 2.
+	if not await _shift_to(5.5, "index: the Seam Echo's slice"): return
+	if not await _walk_to(Vector3(demo.INDEX_ECHO_POSITION.x, 0.0, demo.INDEX_ECHO_POSITION.z), "index: the Seam Echo", 0.3): return
+	await _frames(3)
+	if not _check(demo.seam_echo_available, "index: the Seam Echo should be taken"): return
 	if not await _walk_to(Vector3(18.6, 0.0, 3.2), "index: toward the Tidal folio", 0.3): return
 	if not await _shift_to(3.8, "index: the Tidal folio's slice"): return
 	if not await _walk_to(Vector3(19.0, 0.0, 3.8), "index: the Tidal folio", 0.3): return
 	await _frames(3)
 	if not await _shift_to(2.2, "index: back to the unseen slice"): return
 	if not _check(demo.relics_collected == 2, "index: the Tidal folio should be taken (%s)" % demo.notice_text): return
-	# North through 3, south through 4 (under the high-water baffle's band),
-	# north through 5, round the oscillating gate to the Lower folio.
-	if not await _walk_path([Vector3(21.0, 0.0, 4.2), Vector3(23.0, 0.0, 4.2), Vector3(28.0, 0.0, -4.2),
+	# Gap three opens only in the Lower warden's slice, and it stands its post
+	# facing the gap: the Seam Echo, cast in its slice from behind the wall.
+	if not await _cast_echo_and_cross_gap_three(6.4): return
+	# South through 4 (under the high-water baffle's band), north through 5,
+	# round the oscillating gate to the Lower folio.
+	if not await _walk_path([Vector3(28.0, 0.0, -4.2),
 		Vector3(30.0, 0.0, -4.2), Vector3(35.0, 0.0, 4.2), Vector3(37.5, 0.0, 4.2), Vector3(40.5, 0.0, 3.2),
 		Vector3(40.5, 0.0, -3.0)], "index: partitions three to five"): return
 	if not await _shift_to(6.7, "index: the Lower folio's slice"): return
@@ -2091,3 +2100,115 @@ func _test_level_three_whole() -> void:
 	_release_all()
 	if not _check(demo.won, "index: out through the fold (at %s, w %.2f, %s)" % [_position(), demo.current_w, demo.notice_text]): return
 	_report_decision_gaps(decisions, start, "Level Three")
+
+
+## Walk the points; stop (false, no failure) if a warden sees her: the wrong
+## answers expect it, and the right ones check the notice.
+func _walk_unless_seen(points: Array, label: String) -> bool:
+	for target: Vector3 in points:
+		bot_step = label
+		for i in int(4.0 / STEP):
+			if demo.notice_text.contains("spotted"):
+				_release_all()
+				return false
+			if _flat_distance(target) <= 0.3:
+				break
+			_face(target)
+			_key(KEY_W, true)
+			await _frames(1)
+		_key(KEY_W, false)
+	return _check(_flat_distance(points.back()) <= 0.4, "%s: could not walk to %s (at %s)" % [label, points.back(), _position()])
+
+
+## Gap one: wait at w 2.2 for the North warden's back, shift into its slice
+## (the screen's only open band), through, and out of its slice.
+func _cross_gap_one(wait_for_back := true) -> bool:
+	if not await _walk_to(Vector3(7.0, 0.0, 4.0), "index: before gap one", 0.2): return false
+	var north := _index_guard("North Index Warden")
+	if wait_for_back:
+		if not await _wait_for(func(): return int(north["target_index"]) == 1 and north["root"].position.x > 10.4, 12.0,
+			"index: the North warden's back turned"): return false
+	else:
+		if not await _wait_for(func(): return int(north["target_index"]) == 0 and north["root"].position.x > 11.5, 12.0,
+			"index: the North warden walking toward the gap"): return false
+	if not await _shift_to(3.6, "index: gap one's band, the North warden's slice"): return false
+	if not await _walk_unless_seen([Vector3(9.3, 0.0, 4.0)], "index: through gap one"): return false
+	return await _shift_to(2.2, "index: out of the North warden's slice")
+
+
+## Gap three: from behind partition three's wall, shift to cast_w, cast the
+## Seam Echo east of the warden's post, then into its slice, through, and out.
+func _cast_echo_and_cross_gap_three(cast_w: float) -> bool:
+	if not await _walk_to(Vector3(20.5, 0.0, 0.5), "index: behind partition three", 0.2): return false
+	if not await _shift_to(cast_w, "index: the Echo's casting slice"): return false
+	_face(Vector3(24.5, 0.0, 0.5))
+	await _frames(1)
+	await _tap(KEY_F)
+	if not await _shift_to(6.4, "index: gap three's band, the Lower warden's slice"): return false
+	if not await _walk_unless_seen([Vector3(22.0, 0.0, 4.0), Vector3(23.3, 0.0, 4.0)], "index: through gap three"): return false
+	return await _shift_to(5.0, "index: out of the Lower warden's slice")
+
+
+## Latches the first sighting's notice (a sighting restarts the Index, and a
+## bot still walking may be seen again).
+func _watch_first_sighting() -> Array:
+	var first := [""]
+	frame_probe = func():
+		if first[0] == "" and demo.notice_text.contains("spotted"):
+			first[0] = demo.notice_text
+	return first
+
+
+## The wrong answers that look right: crossing gap one as the North warden
+## walks toward it, and casting the Echo from a slice no warden sees (the one
+## she travels in), so the Lower warden ignores it. Each is a sighting, and
+## the Index restarts.
+func _test_index_gaps_wrong() -> void:
+	# Patrols turn at both ends (a warden once froze 0.1 m short of its first
+	# turn, facing one way for the rest of the chapter).
+	await _load_prologue("res://level_three.tscn")
+	demo.current_w = 7.6  # in no warden's slice
+	var north := _index_guard("North Index Warden")
+	var reached := [false, false]
+	frame_probe = func():
+		reached[0] = reached[0] or north["root"].position.x > 12.95
+		reached[1] = reached[1] or (reached[0] and north["root"].position.x < 10.05)
+	await _wait_for(func(): return reached[1], 9.0, "index: the North warden's whole patrol")
+	frame_probe = Callable()
+	_check(reached[1], "LD-11: the North warden should walk its patrol both ways")
+	await _load_prologue("res://level_three.tscn")
+	var first_seen := _watch_first_sighting()
+	if not await _shift_to(2.2, "index: a slice no warden sees"): return
+	await _cross_gap_one(false)
+	frame_probe = Callable()
+	_check(first_seen[0].contains("North Index Warden spotted"),
+		"LD-11: crossing gap one in the North warden's view should be seen (first: '%s')" % first_seen[0])
+	# At gap three, with the Echo in hand and the folios set aside.
+	await _load_prologue("res://level_three.tscn")
+	demo.seam_echo_available = true
+	demo.seam_echo_holder.visible = false
+	demo.player.global_position = Vector3(20.5, 0.05, 0.5)
+	demo.current_w = 2.2
+	demo._sync_slice_objects()
+	await _frames(5)
+	first_seen = _watch_first_sighting()
+	await _cast_echo_and_cross_gap_three(2.2)
+	frame_probe = Callable()
+	_check(first_seen[0].contains("Lower Index Warden spotted"),
+		"LD-11: the Echo cast outside the Lower warden's slice should not distract it (first: '%s')" % first_seen[0])
+	# And the right answer from the same place.
+	await _load_prologue("res://level_three.tscn")
+	demo.seam_echo_available = true
+	demo.seam_echo_holder.visible = false
+	demo.player.global_position = Vector3(20.5, 0.05, 0.5)
+	demo.current_w = 2.2
+	demo._sync_slice_objects()
+	await _frames(5)
+	_check(await _cast_echo_and_cross_gap_three(6.4) and _position().x > 23.0
+		and not demo.notice_text.contains("spotted"),
+		"LD-11: the Echo cast in the Lower warden's slice should let Alis through gap three (at %s, %s)" % [_position(), demo.notice_text])
+	# Once the Echo fades, the posted warden faces its gap again.
+	var lower := _index_guard("Lower Index Warden")
+	await _frames(int(5.0 / STEP))
+	_check((lower["forward"] as Vector3).is_equal_approx(Vector3.LEFT),
+		"LD-11: a posted warden should turn back to its post after a distraction (facing %s)" % lower["forward"])

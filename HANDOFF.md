@@ -116,15 +116,16 @@ relief PR, though, the story and level-design pass comes first (spec 012).
       shoulder pivots, breathing, a walking counter-swing, look lag, jump
       and landing, the lens raised while shifting, and a gesture per tool.
       Whole-chapter bot runs now cover Levels One to Three (spec 012
-      LD-11 table). They found Level Three's maze is walked in one slice no
-      warden sees. Next: make the maze's gaps open only in their warden's
-      slice, then LD-10's Prologue rooms.
+      LD-11 table). They found Level Three's maze was walked in one slice no
+      warden sees; its gaps now open only in their warden's slice (timing,
+      the Seam Echo, the Lure), and patrolling wardens no longer freeze at
+      their first turn. Next: LD-10's Prologue rooms.
 
     Playtest questions, batched for the maintainer's playthrough at the end:
     the Lure bay's sink timing; whether the rotor plaque can be reasoned out;
     whether hidden chart stations feel found or chored; the Saltbreak Span
     and tide walk shift feel; whether the tide sluice's spool cue is
-    readable; whether the hands' motion feels alive or busy; and anywhere "hard" became "unfair". Level Two's undertide walks still reach the
+    readable; whether the hands' motion feels alive or busy; whether a sighting in the Index restarting the whole chapter is too harsh now the gaps force Alis into each warden's slice; and anywhere "hard" became "unfair". Level Two's undertide walks still reach the
       beacon in every slice: the chapter needs more of this (LD-11).
    Risks from LD-10:
     - shift and drift guards now test where Alis will be this frame as well
