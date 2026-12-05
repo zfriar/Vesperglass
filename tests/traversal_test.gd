@@ -49,6 +49,7 @@ func _run() -> void:
 	await _test_unwritten_approach_decoy()
 	await _test_beacon_chalk()
 	await _test_chalk_guards()
+	await _test_lure_bay()
 	# The audio thread frees stopped playbacks on its own real-time mix cycle;
 	# fixed-fps frames run faster than that, so give it wall-clock time to drain.
 	OS.delay_msec(300)
@@ -1031,6 +1032,66 @@ func _test_chalk_guards() -> void:
 	_check(marked == 2 and demo.chalk_sticks_left == 0 and not _block("Beacon portcullis").chalked
 		and demo.notice_text.contains("no sticks left"),
 		"GAD-5: two sticks, then chalk is refused (marked %d, left %d)" % [marked, demo.chalk_sticks_left])
+
+
+# --- Level Three: the Lure bay (spec: GAD-2, GAD-3, GAD-6) -----------------------
+
+const LURE_BAY_HIDE := Vector3(44.5, 0.05, -1.5)
+const LURE_BAY_THROW_AT := Vector3(51.0, 0.0, 4.5)
+
+
+## Alis behind the phase screen with the three folios: the bay is the setup.
+func _load_index_at_lure_bay(w: float) -> void:
+	await _load_prologue("res://level_three.tscn")
+	demo.relics_collected = 3
+	demo.player.global_position = LURE_BAY_HIDE
+	demo.player.velocity = Vector3.ZERO
+	demo.current_w = w
+	demo._sync_slice_objects()
+	demo._sync_index_guards()
+	await _frames(5)
+
+
+## Through the screen's gap and out, or caught: true if she got out.
+func _run_the_lure_bay() -> bool:
+	if not await _shift_to(3.6, "lure bay: the screen's gap"):
+		return false
+	# Walk to the fold, then shift up to its slice (out of the warden's band).
+	for i in int(5.0 / STEP):
+		if demo.won or _position().x < 40.0:
+			break
+		_face(demo.exit_position)
+		_key(KEY_W, _flat_distance(demo.exit_position) > 0.4)
+		_key(KEY_E, _flat_distance(demo.exit_position) < 1.2 and demo.current_w < 7.2)
+		await _frames(1)
+	_release_all()
+	return demo.won
+
+
+func _throw_lure_from(w: float) -> void:
+	if not await _shift_to(w, "lure bay: throwing slice"):
+		return
+	_face(LURE_BAY_THROW_AT)
+	await _frames(2)
+	await _tap(KEY_B)
+
+
+## The warden watches the gap: without the Lure, or with it thrown from below
+## its band (so it sinks away), she is caught. Thrown from above, it sinks
+## through the band while she crosses.
+func _test_lure_bay() -> void:
+	await _load_index_at_lure_bay(5.0)
+	_check(not await _run_the_lure_bay() and demo.notice_text.contains("Sluice Index Warden spotted"),
+		"GAD-2: without the Lure the sluice warden should catch Alis in the gap (%s)" % demo.notice_text)
+	await _load_index_at_lure_bay(2.0)
+	await _throw_lure_from(2.0)
+	_check(demo.lure_active and demo.lures_left == demo.LURES_PER_CHAPTER - 1, "GAD-6: B should throw the Lure")
+	_check(not await _run_the_lure_bay() and demo.notice_text.contains("Sluice Index Warden spotted"),
+		"GAD-3: a Lure thrown from below the warden's band sinks away from it (%s)" % demo.notice_text)
+	await _load_index_at_lure_bay(5.0)
+	await _throw_lure_from(5.0)
+	_check(await _run_the_lure_bay(),
+		"GAD-6: a Lure sinking through the warden's band should let Alis out (at %s, %s)" % [_position(), demo.notice_text])
 
 
 # --- Tightening (spec: LD-9) ---------------------------------------------------

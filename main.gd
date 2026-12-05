@@ -249,7 +249,9 @@ const LEVEL_THREE_BRIEFING := (
 	+ "and tide-glass aisles. Recover three missing folios and reach the lower archive. "
 	+ "The Index Wardens patrol fixed w-slices. Being seen resets the descent, so study "
 	+ "their rhythms and the maze before committing. No weapons—only the Seamfinder, "
-	+ "Parallax Prism, patience, and a Seam Echo that may help if you can find it."
+	+ "Parallax Prism, patience, and a Seam Echo that may help if you can find it. "
+	+ "NEW: the Hypersphere Lure. B throws a 4D bead: Wardens in every slice it "
+	+ "reaches turn to it, and it sinks through w as it rings. Two."
 )
 
 @export_enum("prologue", "level_one", "level_two", "level_three") var campaign_stage := "prologue"
@@ -259,10 +261,25 @@ const TOOLS_BY_STAGE := {
 	"prologue": ["prism"],
 	"level_one": ["prism", "spool"],
 	"level_two": ["prism", "spool", "anchor", "chalk"],
-	"level_three": ["prism", "spool", "anchor", "chalk"],
+	"level_three": ["prism", "spool", "anchor", "chalk", "lure"],
 }
 const TOOL_KEYS := {"prism": "PRISM G", "spool": "SPOOL T", "anchor": "ANCHOR C  /  RECALL X",
-	"chalk": "CHALK V"}
+	"chalk": "CHALK V", "lure": "LURE B"}
+## GAD-6: the Hypersphere Lure. A thrown 4D bead of radius LURE_RADIUS_W in w;
+## each slice sees a ball of radius sqrt(R^2 - (w - w0)^2), so it reaches
+## guards across a band of slices. Once thrown it sinks through w.
+const LURE_RADIUS_W := 1.2
+const LURE_SINK_RATE := 0.5
+const LURE_LIFETIME := 8.0
+const LURE_THROW := 6.0
+const LURE_METRES_PER_W := 0.5
+const LURES_PER_CHAPTER := 2
+var lures_left := LURES_PER_CHAPTER
+var lure_active := false
+var lure_position := Vector3.ZERO
+var lure_w := 0.0
+var lure_timer := 0.0
+var lure_visual: MeshInstance3D
 ## GAD-5: Fold Chalk. Two sticks a chapter; lifting a mark returns its stick.
 const CHALK_STICKS_PER_CHAPTER := 2
 const CHALK_REACH := 6.0
@@ -581,6 +598,7 @@ func _physics_process(delta: float) -> void:
 	_story_tick(delta)
 	_update_seam_echo(delta)
 	_update_seam_echo_pickup()
+	_update_lure(delta)
 	if _update_index_guards(delta):
 		return
 
@@ -738,6 +756,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif event.keycode == KEY_C and not won and has_tool("anchor"):
 		tool_panel_timer = TOOL_PANEL_HOLD
 		_place_phase_anchor()
+	elif event.keycode == KEY_B and not won and has_tool("lure"):
+		_throw_lure()
 	elif event.keycode == KEY_V and not won and has_tool("chalk"):
 		_use_fold_chalk()
 	elif event.keycode == KEY_X and not won and has_tool("anchor"):
@@ -2908,6 +2928,7 @@ func _build_level_three() -> void:
 		[Vector3(10.0, 0.0, 3.8), Vector3(13.0, 0.0, 3.8)], 3.0, 4.2, 8.5, 58.0)
 	_add_index_guard("Lower Index Warden",
 		[Vector3(24.0, 0.0, -3.8), Vector3(27.0, 0.0, -3.8)], 5.8, 7.3, 8.5, 58.0)
+	_build_lure_bay()
 	_add_extraction_portal()
 	_dress_drowned_index()
 
@@ -4360,7 +4381,8 @@ func _add_index_guard(
 	minimum_w: float,
 	maximum_w: float,
 	view_range: float,
-	view_angle_degrees: float
+	view_angle_degrees: float,
+	walk_speed: float = -1.0
 ) -> void:
 	var root_node := Node3D.new()
 	root_node.name = guard_name
@@ -4390,7 +4412,7 @@ func _add_index_guard(
 		"w_max": maximum_w,
 		"view_range": view_range,
 		"view_angle": view_angle_degrees,
-		"speed": 1.1
+		"speed": walk_speed if walk_speed >= 0.0 else 1.1
 	})
 	_sync_index_guards()
 
@@ -4515,7 +4537,7 @@ func _update_index_guards(delta: float) -> bool:
 	for guard in index_guards:
 		var guard_root: Node3D = guard["root"]
 		if _guard_is_distracted(guard):
-			var echo_direction: Vector3 = seam_echo_position - guard_root.global_position
+			var echo_direction: Vector3 = _guard_distraction(guard) - guard_root.global_position
 			echo_direction.y = 0.0
 			if echo_direction.length_squared() > 0.01:
 				guard["forward"] = echo_direction.normalized()
@@ -4565,14 +4587,94 @@ func _guard_can_see_player(guard: Dictionary) -> bool:
 
 
 func _guard_is_distracted(guard: Dictionary) -> bool:
-	if not seam_echo_active:
-		return false
-	if not _w_intersects_at(
-		seam_echo_w, float(guard["w_min"]), float(guard["w_max"])
-	):
-		return false
+	return _guard_distraction(guard) != Vector3.INF
+
+
+## Where a guard is looking instead of its patrol: the Seam Echo in its slice,
+## or a Hypersphere Lure whose section reaches its slices (GAD-6). INF if none.
+func _guard_distraction(guard: Dictionary) -> Vector3:
 	var guard_root: Node3D = guard["root"]
-	return guard_root.global_position.distance_to(seam_echo_position) <= 11.0
+	var at := guard_root.global_position
+	if lure_active and Hypersphere.reaches_band(LURE_RADIUS_W, lure_w,
+			float(guard["w_min"]), float(guard["w_max"])) and at.distance_to(lure_position) <= 11.0:
+		return lure_position
+	if seam_echo_active and _w_intersects_at(seam_echo_w, float(guard["w_min"]), float(guard["w_max"])) \
+			and at.distance_to(seam_echo_position) <= 11.0:
+		return seam_echo_position
+	return Vector3.INF
+
+
+## GAD-2/GAD-6 (Level Three): the Hypersphere Lure's room. A phase screen
+## closes the last bay in every slice but w 3.0 to 4.2, and a sluice warden
+## stands watch over the exit in exactly that band. From a slice behind the
+## screen the Seam Echo cannot reach the warden's band; the Lure's 4D radius
+## can, if it is thrown from above the band, so that it sinks through it.
+const LURE_BAY_GAP_W := Vector2(3.0, 4.2)
+
+
+func _build_lure_bay() -> void:
+	var screen := Color("#41545c")
+	_add_block("Lure bay phase screen (low)", Vector3(46.0, 1.8, 0.0), Vector3(0.4, 3.6, 11.65),
+		0.0, LURE_BAY_GAP_W.x, screen, saltstone_texture)
+	_add_block("Lure bay phase screen (high)", Vector3(46.0, 1.8, 0.0), Vector3(0.4, 3.6, 11.65),
+		LURE_BAY_GAP_W.y, 8.0, screen, saltstone_texture)
+	# It stands its post, facing the screen, and turns only for a lure.
+	_add_index_guard("Sluice Index Warden",
+		[Vector3(51.4, 0.0, -1.5), Vector3(44.0, 0.0, -1.5)],
+		LURE_BAY_GAP_W.x, LURE_BAY_GAP_W.y, 10.0, 100.0, 0.0)
+
+
+## GAD-6: B throws the lure ahead; it lands where it falls and starts sinking in w.
+func _throw_lure() -> void:
+	if lures_left <= 0:
+		_show_notice("HYPERSPHERE LURE: none left this chapter.")
+		return
+	var forward := -player.global_basis.z
+	forward.y = 0.0
+	if forward.length_squared() < 0.01:
+		forward = Vector3.FORWARD
+	lures_left -= 1
+	lure_active = true
+	lure_timer = LURE_LIFETIME
+	lure_w = current_w
+	lure_position = player.global_position + forward.normalized() * LURE_THROW
+	lure_position.y = player.global_position.y + 0.4
+	if lure_visual == null:
+		lure_visual = MeshInstance3D.new()
+		lure_visual.name = "Hypersphere lure section"
+		var ball := SphereMesh.new()
+		ball.radius = 1.0
+		ball.height = 2.0
+		lure_visual.mesh = ball
+		var glass := StandardMaterial3D.new()
+		glass.albedo_color = Color("#9fe3d6", 0.55)
+		glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		glass.emission_enabled = true
+		glass.emission = Color("#4fb8b4")
+		lure_visual.material_override = glass
+		lure_visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(lure_visual)
+	if audio != null:
+		audio.play("prism_ping", -6.0)
+	_update_lure(0.0)
+	_show_notice("HYPERSPHERE LURE: thrown at W %.1f. Guards in the slices it reaches turn to it while it sinks. %d left." % [
+		lure_w, lures_left])
+
+
+## The bead sinks through w; Alis sees its section in her own slice.
+func _update_lure(delta: float) -> void:
+	if not lure_active:
+		return
+	lure_timer -= delta
+	lure_w -= LURE_SINK_RATE * delta
+	if lure_timer <= 0.0 or lure_w + LURE_RADIUS_W <= W_MIN:
+		lure_active = false
+		lure_visual.visible = false
+		return
+	var r := Hypersphere.section_radius(LURE_RADIUS_W, current_w, lure_w) * LURE_METRES_PER_W
+	lure_visual.visible = r > 0.02
+	lure_visual.global_position = lure_position
+	lure_visual.scale = Vector3.ONE * maxf(r, 0.02)
 
 
 func _handle_index_guard_spotted(guard_name: String) -> void:

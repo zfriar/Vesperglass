@@ -1396,7 +1396,7 @@ func _test_level_three() -> void:
 
 	_check(level.campaign_stage == "level_three",
 		"The third chapter scene should launch the Drowned Index.")
-	_check(level.earned_tools == ["prism", "spool", "anchor", "chalk"],
+	_check(level.earned_tools == ["prism", "spool", "anchor", "chalk", "lure"],
 		"GAD-1: level_three should give exactly the tools earned by then (has %s)." % [level.earned_tools])
 	_check(level.get_tree().get_nodes_in_group("map_download_station").size() == 1
 		and level.get_tree().get_nodes_in_group("tactical_map_panel").size() == 1,
@@ -1418,8 +1418,8 @@ func _test_level_three() -> void:
 		and index_environment.environment.background_mode == Environment.BG_COLOR
 		and index_environment.environment.fog_enabled,
 		"The Drowned Index should read as a fogged, enclosed undercroft rather than another open Keep vista.")
-	_check(level.index_guards.size() == 3 and level.relics.size() == 3,
-		"The Drowned Index should have three patrols and three required folios.")
+	_check(level.index_guards.size() == 4 and level.relics.size() == 3,
+		"The Drowned Index should have three patrols, the Lure bay's sluice warden (GAD-6) and three required folios.")
 	_check(level.get_node_or_null("DrownedIndexArchitecture") != null
 		and _find_block(level, "Index maze partition 6") != null
 		and level.get_tree().get_nodes_in_group("index_vault_arch").size() >= 7,

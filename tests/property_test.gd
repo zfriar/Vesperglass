@@ -33,6 +33,8 @@ func _run() -> void:
 	_property("value iteration ends at a fixed point", _value_iteration_fixed_point)
 	_property("candle clusters partition the lights within one radius of a seed", _candle_clusters_partition)
 	_property("a cluster light reaches everywhere its candles did", _cluster_light_covers)
+	_property("a hypersphere's section is exact: r^2 + (w - w0)^2 = R^2 inside, 0 outside", _hypersphere_section_exact)
+	_property("a hypersphere reaches a band exactly when some slice in it has a section", _hypersphere_reaches_band)
 	if failures == 0:
 		print("Property tests passed (%d cases each, seed %d)." % [CASES, seed_value])
 	quit(1 if failures else 0)
@@ -269,4 +271,40 @@ func _cluster_light_covers() -> String:
 			return "the cluster light is dimmer than its brightest candle"
 		if members.size() == 1 and absf(float(merged["energy"]) - brightest) > 1e-6:
 			return "a lone candle's light changed brightness"
+	return ""
+
+
+# spec: GAD-6. The lure's 3D section in the slice at w.
+func _hypersphere_section_exact() -> String:
+	var radius := rng.randf_range(0.1, 3.0)
+	var w0 := rng.randf_range(-1.0, 9.0)
+	var w := rng.randf_range(-2.0, 10.0)
+	var r := Hypersphere.section_radius(radius, w, w0)
+	var d := w - w0
+	if r < 0.0 or r > radius + 1e-6:
+		return "r %f outside [0, R=%f]" % [r, radius]
+	if absf(d) >= radius and r != 0.0:
+		return "r %f should be 0 at |w - w0| = %f >= R = %f" % [r, absf(d), radius]
+	if absf(d) < radius and absf(r * r + d * d - radius * radius) > 1e-4:
+		return "r^2 + d^2 = %f, want R^2 = %f" % [r * r + d * d, radius * radius]
+	if not is_equal_approx(Hypersphere.section_radius(radius, w0, w0), radius):
+		return "the section through the centre should have radius R"
+	if not is_equal_approx(r, Hypersphere.section_radius(radius, w0 - d, w0)):
+		return "the section should be symmetric about w0"
+	return ""
+
+
+# spec: GAD-6. A band of slices meets the bead iff its nearest slice to w0 does.
+func _hypersphere_reaches_band() -> String:
+	var radius := rng.randf_range(0.1, 3.0)
+	var w0 := rng.randf_range(-1.0, 9.0)
+	var a := rng.randf_range(-1.0, 9.0)
+	var b := a + rng.randf_range(0.01, 4.0)
+	var nearest := clampf(w0, a, b)
+	# Open band: a section strictly inside it, or approached from inside.
+	var expected := Hypersphere.section_radius(radius, nearest, w0) > 0.0 \
+		and not (nearest == a and a - w0 >= radius) and not (nearest == b and w0 - b >= radius)
+	if Hypersphere.reaches_band(radius, w0, a, b) != expected:
+		return "band (%f, %f), w0 %f, R %f: reaches %s, want %s" % [a, b, w0, radius,
+			Hypersphere.reaches_band(radius, w0, a, b), expected]
 	return ""
