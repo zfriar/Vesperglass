@@ -323,7 +323,12 @@ var reticle_root: Control
 var reticle_label: Label
 var reticle_parts: Array[ColorRect] = []
 var view_model_root: Node3D
-var view_bob := 0.0
+## ATM-14: the hands' motion and their shoulder pivots (left, right).
+var hand_motion := HandMotion.new()
+var arm_pivots: Array[Node3D] = []
+var last_look := Vector2.ZERO
+## Captures pose the hands and hold them (tools/capture.gd).
+var hand_motion_frozen := false
 var records_read: Array[int] = []
 var record_layer: CanvasLayer
 var record_panel: PanelContainer
@@ -2620,6 +2625,7 @@ func _update_sluice_cistern() -> void:
 	if not saltbreak_wick and at.distance_to(WICK_POSITION) < 1.2:
 		saltbreak_wick = true
 		saltbreak_wick_visual.visible = false
+		_hand_gesture("pickup")
 		if audio != null:
 			audio.play("chime_checkpoint", -4.0)
 		_show_notice("Beacon wick recovered. Now get out of the cistern.")
@@ -4845,6 +4851,7 @@ func _turn_rotor(plane: String) -> void:
 		return
 	rotor_offset = Rotor.quarter(rotor_offset, plane)
 	rotor_turns += 1
+	_hand_gesture("rotor")
 	_sync_rotor_key()
 	if audio != null:
 		audio.play("prism_ping", -6.0)
@@ -4863,6 +4870,7 @@ func _update_rotor(delta: float) -> void:
 			and centre.distance_to(Vector3(key.x, key.y, key.z)) < ROTOR_KEY_REACH + 0.4:
 		archive_key_taken = true
 		rotor_key_visual.visible = false
+		_hand_gesture("pickup")
 		if audio != null:
 			audio.play("chime_checkpoint", -4.0)
 		_show_notice("Archive key taken. The fold will open for it.")
@@ -4880,6 +4888,7 @@ func _throw_lure() -> void:
 		forward = Vector3.FORWARD
 	lures_left -= 1
 	lure_active = true
+	_hand_gesture("lure")
 	lure_timer = LURE_LIFETIME
 	lure_w = current_w
 	lure_position = player.global_position + forward.normalized() * LURE_THROW
@@ -5631,10 +5640,28 @@ func _build_first_person_hands() -> void:
 	lens.rim = 0.8
 	lens.rim_tint = 0.2
 	var materials := [sleeve, brass, leather, lens]
+	# ATM-14: each arm hangs from its own shoulder pivot so it can move on its
+	# own (levels/hand_motion.gd); the mesh sits back by the shoulder's offset,
+	# so at rest it is exactly where it was built.
+	arm_pivots.clear()
 	for side: float in [-1.0, 1.0]:
-		var arm := _add_mesh_instance(view_model, Hands.pose(side).commit(materials), Vector3.ZERO, null)
+		var pivot := Node3D.new()
+		pivot.name = "Left shoulder" if side < 0.0 else "Right shoulder"
+		pivot.position = _shoulder(side)
+		view_model.add_child(pivot)
+		var arm := _add_mesh_instance(pivot, Hands.pose(side).commit(materials), -_shoulder(side), null)
 		arm.name = "Left arm" if side < 0.0 else "Right arm"
+		arm_pivots.append(pivot)
 	_disable_decorative_shadows(view_model)
+
+
+func _shoulder(side: float) -> Vector3:
+	return Vector3(HandMotion.SHOULDER.x * side, HandMotion.SHOULDER.y, HandMotion.SHOULDER.z)
+
+
+## ATM-14: a tool's hand gesture.
+func _hand_gesture(gesture_name: String) -> void:
+	hand_motion.play(gesture_name)
 
 
 func _add_limb(parent: Node3D, from: Vector3, to: Vector3, radius: float, material: Material) -> MeshInstance3D:
@@ -5662,18 +5689,22 @@ func _add_ring(parent: Node3D, center: Vector3, axis: Vector3, radius: float, th
 
 
 func _animate_view_model(delta: float) -> void:
-	if view_model_root == null or player == null:
+	if view_model_root == null or player == null or arm_pivots.size() != 2:
 		return
 	var speed := Vector2(player.velocity.x, player.velocity.z).length()
-	var walking := player.is_on_floor() and speed > 0.4
-	view_bob += delta * (7.5 if walking else 1.4)
-	var amount := 0.012 if walking else 0.0035
-	view_model_root.position = Vector3(
-		sin(view_bob * 0.5) * amount,
-		absf(sin(view_bob)) * -amount * (1.6 if walking else 0.4),
-		0.0
-	)
-	view_model_root.rotation = Vector3(0.0, 0.0, sin(view_bob * 0.5) * amount * 0.6)
+	var look_rate := Vector2.ZERO
+	if delta > 0.0:
+		look_rate = Vector2(wrapf(camera_yaw - last_look.x, -PI, PI), camera_pitch - last_look.y) / delta
+	last_look = Vector2(camera_yaw, camera_pitch)
+	var shifting := 0.0
+	if not won:
+		shifting = (1.0 if Input.is_key_pressed(KEY_E) else 0.0) - (1.0 if Input.is_key_pressed(KEY_Q) else 0.0)
+	if not hand_motion_frozen:
+		hand_motion.step(delta, speed, player.is_on_floor(), player.velocity.y, look_rate, shifting)
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		var offset := hand_motion.arm_offset(side)
+		arm_pivots[i].transform = Transform3D(offset.basis, _shoulder(side) + offset.origin)
 
 
 func _update_camera(_delta: float) -> void:
@@ -6692,6 +6723,7 @@ func _use_fold_chalk() -> void:
 		return
 	block.set_chalked(true)
 	chalk_sticks_left -= 1
+	_hand_gesture("chalk")
 	block.update_slice(current_w, PLAYER_W_HALF_WIDTH)
 	_sync_slice_objects()
 	if audio != null:
@@ -6734,6 +6766,7 @@ func _pulse_parallax_prism() -> void:
 		audio.play("prism_ping", -4.0)
 	prism_pulse_timer = PRISM_PULSE_DURATION
 	prism_refresh_timer = 0.0
+	_hand_gesture("prism")
 	_update_parallax_prism(0.0)
 	_show_notice("PARALLAX PRISM: nearby ghost structures are tagged with their w-band and bearing.")
 
@@ -6741,6 +6774,7 @@ func _pulse_parallax_prism() -> void:
 func _record_echo_spool() -> void:
 	echo_spool_w = current_w
 	echo_spool_set = true
+	_hand_gesture("spool")
 	_sync_slice_objects()
 	_update_goggle_tool_readouts()
 	_show_notice(
@@ -6900,6 +6934,7 @@ func _place_phase_anchor() -> void:
 	phase_anchor_position = player.global_position
 	phase_anchor_w = current_w
 	phase_anchor_set = true
+	_hand_gesture("anchor")
 	if phase_anchor_visual == null:
 		_build_phase_anchor_visual()
 	phase_anchor_visual.global_position = phase_anchor_position
@@ -6931,6 +6966,7 @@ func _recall_phase_anchor() -> void:
 	anchor_recalls_left -= 1
 	current_w = phase_anchor_w
 	player.global_position = phase_anchor_position
+	_hand_gesture("recall")
 	player.velocity = Vector3.ZERO
 	_sync_slice_objects()
 	if audio != null:
@@ -7193,6 +7229,7 @@ func _update_relics() -> void:
 		if player.global_position.distance_to(target) > 1.25:
 			continue
 		relic["taken"] = true
+		_hand_gesture("pickup")
 		relic["holder"].visible = false
 		if audio != null:
 			var pickup_kind: String = relic.get("kind", "")
