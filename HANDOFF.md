@@ -115,8 +115,10 @@ relief PR, though, the story and level-design pass comes first (spec 012).
       cistern station away). The hands now move (ATM-14):
       shoulder pivots, breathing, a walking counter-swing, look lag, jump
       and landing, the lens raised while shifting, and a gesture per tool.
-      Next: a whole-chapter bot run per chapter for route counts, then
-      LD-10's Prologue rooms.
+      Whole-chapter bot runs now cover Levels One to Three (spec 012
+      LD-11 table). They found Level Three's maze is walked in one slice no
+      warden sees. Next: make the maze's gaps open only in their warden's
+      slice, then LD-10's Prologue rooms.
 
     Playtest questions, batched for the maintainer's playthrough at the end:
     the Lure bay's sink timing; whether the rotor plaque can be reasoned out;
