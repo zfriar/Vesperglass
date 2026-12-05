@@ -593,6 +593,42 @@ func _run_tests() -> void:
 		and demo.notice_text.contains("stable footing"),
 		"The Phase Anchor should reject airborne placement without moving the existing mark.")
 
+	# GAD-4: X recalls Alis to the mark at its w, a limited number of times.
+	demo.player.global_position = Vector3(1.0, 0.02, 0.0)
+	demo.current_w = 0.5
+	demo.player.velocity = Vector3.ZERO
+	await physics_frame
+	_press_key(demo, KEY_C)
+	var mark: Vector3 = demo.phase_anchor_position
+	demo.player.global_position = mark + Vector3(2.0, 0.0, 1.0)
+	demo.current_w = 1.2
+	_press_key(demo, KEY_X)
+	_check(demo.player.global_position.is_equal_approx(mark) and is_equal_approx(demo.current_w, 0.5)
+		and demo.anchor_recalls_left == demo.ANCHOR_RECALLS_PER_CHAPTER - 1,
+		"GAD-4: X should return Alis to the mark at its w and spend one recall (at %s, w %.2f, left %d)."
+			% [demo.player.global_position, demo.current_w, demo.anchor_recalls_left])
+	# Refused when something solid stands at the mark in its slice.
+	var blocker: SliceBlock = demo._add_block("GAD-4 test blocker", mark + Vector3(0.0, 0.9, 0.0),
+		Vector3(0.6, 0.6, 0.6), 0.3, 0.7, Color.WHITE, null)
+	blocker.update_slice(0.0, 0.0)  # not solid where Alis stands now
+	demo.player.global_position = mark + Vector3(3.0, 0.0, 0.0)
+	demo.current_w = 2.0
+	var left_before: int = demo.anchor_recalls_left
+	_press_key(demo, KEY_X)
+	_check(not demo.player.global_position.is_equal_approx(mark) and demo.anchor_recalls_left == left_before
+		and demo.notice_text.contains("Recall refused"),
+		"GAD-4: recall should refuse, and keep its charge, if a solid stands at the mark in its slice.")
+	demo.slice_blocks.erase(blocker)
+	blocker.queue_free()
+	# Spent after its charges.
+	for i in left_before:
+		_press_key(demo, KEY_X)
+	_check(demo.anchor_recalls_left == 0, "GAD-4: each recall should spend a charge.")
+	demo.player.global_position = mark + Vector3(3.0, 0.0, 0.0)
+	_press_key(demo, KEY_X)
+	_check(not demo.player.global_position.is_equal_approx(mark) and demo.notice_text.contains("spent"),
+		"GAD-4: with no charges left, X should not recall.")
+
 	var low_bridge = _find_block(demo, "Fold bridge low slice")
 	var high_bridge = _find_block(demo, "Fold bridge high slice")
 	_check(low_bridge != null and low_bridge.w_intersects(0.5, 0.35),
