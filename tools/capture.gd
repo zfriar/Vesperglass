@@ -107,6 +107,10 @@ const VIEWPOINTS := [
 	# GAD-6: the Lure bay from behind the phase screen, at the gap's slice.
 	{"name": "index_lure_bay", "scene": "res://level_three.tscn",
 		"eye": Vector3(43.6, 1.62, 1.5), "look": Vector3(51.0, 1.2, -1.5), "w": 3.6},
+	# GAD-3 (chalk): the beacon stair inside the gallery, at w 2.5: stair A
+	# sliding toward the spot, stair B's ghost on it, the plinth's niche beyond.
+	{"name": "saltbreak_beacon_stair", "scene": "res://level_two.tscn",
+		"eye": Vector3(61.9, 3.75, -2.4), "look": Vector3(64.6, 3.6, 0.6), "w": 2.5},
 	# GAD-5: from the beacon deck, the causeway's ghost and the barred gallery door.
 	{"name": "saltbreak_beacon_gallery", "scene": "res://level_two.tscn",
 		"eye": Vector3(52.0, 3.67, -1.5), "look": Vector3(61.0, 2.8, 0.0), "w": 1.6},

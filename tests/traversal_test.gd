@@ -49,6 +49,7 @@ func _run() -> void:
 	await _test_unwritten_approach_decoy()
 	await _test_beacon_chalk()
 	await _test_chalk_guards()
+	await _test_beacon_stair_wrong()
 	await _test_lure_bay()
 	await _test_rotor_cradle()
 	# The audio thread frees stopped playbacks on its own real-time mix cycle;
@@ -986,24 +987,11 @@ func _test_beacon_chalk() -> void:
 	await _tap(KEY_V)
 	if not await _shift_to(4.0, "beacon: a slice clear of the portcullis"): return
 	_check(causeway.is_active(), "GAD-5: the chalked causeway should be solid at w 4.0")
-	if not await _walk_to(Vector3(63.5, 2.1, 0.0), "beacon: over the chalked causeway into the gallery", 0.3, 10.0): return
-	# 4. Out through the beacon's fold (standing this close, the shift itself
-	# reaches it: a win freezes input, so shift by hand until won).
-	for i in int(6.0 / STEP):
-		if demo.won:
-			break
-		_key(KEY_E, demo.current_w < 7.2)
-		_face(demo.exit_position)
-		_key(KEY_W, demo.current_w >= 7.0)
-		await _frames(1)
-	_release_all()
-	for i in int(6.0 / STEP):
-		if demo.won:
-			break
-		_face(demo.exit_position)
-		_key(KEY_W, true)
-		await _frames(1)
-	_release_all()
+	if not await _walk_to(Vector3(61.8, 2.1, 0.0), "beacon: over the chalked causeway to the door", 0.3, 10.0): return
+	if not await _walk_to(BEACON_INSIDE, "beacon: into the gallery", 0.3): return
+	# 3. Up the beacon stair: chalk A where it sits on the stair spot, then climb
+	# in the fold's slice.
+	if not await _climb_beacon_stair(): return
 	_check(demo.won, "GAD-2: the beacon gallery should lead out of the Saltbreak (at %s, w %.2f)" % [_position(), demo.current_w])
 
 
@@ -1162,6 +1150,71 @@ func _test_rotor_cradle() -> void:
 		await _frames(1)
 	_release_all()
 	_check(demo.won, "GAD-7: with the key the fold should open (at %s, w %.2f, %s)" % [_position(), demo.current_w, demo.notice_text])
+
+
+# --- Level Two: the beacon stair (spec: GAD-3, Fold Chalk) -------------------------
+
+const BEACON_INSIDE := Vector3(62.6, 2.1, -1.8)
+
+
+## From the gallery, at w 5 stair A sits on the stair spot: chalk it, shift to
+## the fold's slice, climb A and the plinth.
+func _climb_beacon_stair() -> bool:
+	if not await _shift_to(5.0, "beacon stair: where A sits on the spot"):
+		return false
+	_look_at(demo.BEACON_STAIR_SPOT)
+	await _tap(KEY_V)
+	var stair_a := _block("Beacon stair A")
+	_check(stair_a.chalked, "GAD-5: V at the stair spot in w 5 should chalk stair A (%s, w %.2f, at %s)" % [demo.notice_text, demo.current_w, _position()])
+	if not await _shift_to(7.2, "beacon stair: the fold's slice"):
+		return false
+	if not await _jump_to(demo.BEACON_STAIR_SPOT + Vector3(0.0, 0.75, 0.0), "beacon stair: onto A"):
+		return false
+	for i in int(3.0 / STEP):
+		if demo.won:
+			break
+		_face(demo.exit_position)
+		_key(KEY_W, true)
+		_key(KEY_SPACE, demo.player.is_on_floor() and _position().x < 64.2)
+		await _frames(1)
+	_release_all()
+	return true
+
+
+## Chalk's wrong use: in w 2 the block on the stair spot is B. Chalked, it holds
+## in the niche in the fold's slice, plugging the fold, and there is no stair.
+## Lifting B and chalking A recovers.
+func _test_beacon_stair_wrong() -> void:
+	await _load_prologue("res://level_two.tscn")
+	demo.saltbreak_wick = true
+	demo.earned_tools.append("chalk")  # the case is proven in _test_beacon_chalk
+	demo.player.global_position = BEACON_INSIDE + Vector3(0.0, 0.05, 0.0)
+	demo.player.velocity = Vector3.ZERO
+	demo.current_w = 2.0
+	demo._sync_slice_objects()
+	await _frames(5)
+	_look_at(demo.BEACON_STAIR_SPOT)
+	await _tap(KEY_V)
+	var stair_b := _block("Beacon stair B")
+	_check(stair_b.chalked, "GAD-3: in w 2 the block on the stair spot should be B")
+	if not await _shift_to(7.2, "beacon stair: the fold's slice, B chalked"): return
+	_check(stair_b.spatial_bounds.get_center().distance_to(Vector3(65.15, 5.6, 0.0)) < 0.1,
+		"GAD-3: chalked B should hold in the niche in the fold's slice (at %s)" % stair_b.spatial_bounds.get_center())
+	for i in int(3.0 / STEP):
+		_face(demo.exit_position)
+		_key(KEY_W, true)
+		_key(KEY_SPACE, demo.player.is_on_floor())
+		await _frames(1)
+	_release_all()
+	_check(not demo.won, "GAD-3: with B chalked the fold should be out of reach")
+	# Recover: back off, lift B (it sits in the niche), then the right stair.
+	if not await _walk_to(BEACON_INSIDE, "beacon stair: back off", 0.4): return
+	_look_at(stair_b.spatial_bounds.get_center())
+	await _tap(KEY_V)
+	_check(not stair_b.chalked and demo.chalk_sticks_left == demo.CHALK_STICKS_PER_CHAPTER,
+		"GAD-3: V on B in the niche should lift it and return the stick")
+	if not await _climb_beacon_stair(): return
+	_check(demo.won, "GAD-3: after lifting B, stair A should lead to the fold (at %s)" % _position())
 
 
 # --- Tightening (spec: LD-9) ---------------------------------------------------
