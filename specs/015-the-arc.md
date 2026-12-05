@@ -63,7 +63,7 @@ The Chart lights one plate per act, and the *fourth* lights first: she starts wi
 | # | Place | New tool | Enemy | Beat | Water lit |
 |---|---|---|---|---|---|
 | P | The Keep (built) | Seamfinder, Prism | one Lamplighter | The Heart answers | **E**, blue, w 6-8 |
-| 1 | Unwritten Ward (built) | Echo Spool | none | The district knows her name | - |
+| 1 | Unwritten Ward (built; re-laid by [016](016-level-one-pass.md)) | Echo Spool | the Night Watch (tier 0, many eyes) | The district knows her name | - |
 | 2 | Saltbreak Causeway (built) | Anchor, Chalk | the tide | The beacons mark a route through slices | **D**, teal: the beacon calls the walls |
 | ↺ | **Interlude in the Keep** | - | Lamplighter awake for good | The teal plate lights; one new door opens | - |
 | 3 | Drowned Index (built) | Lure, Rotor | Wardens (tier 1) | Marenne's survey team is listed as *removed* | **F**, gold: the archive key opens the way |
@@ -72,6 +72,13 @@ The Chart lights one plate per act, and the *fourth* lights first: she starts wi
 | F | **The Bell Under the Keep** | all | all | The choice | all four |
 
 That makes three new chapters and a finale. Each keeps LD-11's rise: four ideas per puzzle, then five.
+
+**Adversaries rise too (maintainer, 2026-12-05).** The Prologue already has an
+enemy (one Lamplighter), so no chapter after it is empty. Each chapter adds
+pressure: more eyes, more reach, or a smarter enemy, and its puzzles must be
+solved where an enemy can see. Level One: several watchmen in the Sea Slice,
+and a latch that can be tuned only there. Level Two: the tide, plus the watch
+on the causeway (to do). Level Three: Wardens, each bound to its shelf's slice.
 
 ### The final lock: the Tesseract Strongroom
 The Bell hangs inside **a lock built as a tesseract**: eight cubic rooms, one per cell, each with doorways to six neighbors. A master rotor turns the whole lock in the xw and zw planes, which changes which room lies behind each door. The goal: turn the keyway cell face to face with the cell Alis stands in, with four tumblers set, one per note.

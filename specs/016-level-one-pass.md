@@ -1,0 +1,94 @@
+# 016 Level One pass: the Unwritten Ward as a place
+
+**Ask (maintainer, 2026-12-05):** do the same deep review on Level One that
+the Prologue got. "Level 1 really feels like a let down: it is simple, no more
+difficulty and no adversaries, and just a plain straightforward path. It also
+feels really disconnected from the rest of the world and feel of the game: it
+is just a straight hall in an open room, not a lot of story and level design
+built in." Builds on [009](009-level-design.md), [012](012-story-and-level-pass.md),
+[014](014-review-pass.md) and [015](015-the-arc.md).
+
+## What is wrong today (audit, 2026-12-05)
+
+Four lenses, as in 014. Each finding names what the player gets and what the
+game must give.
+
+| Lens | What the player gets | What it must be |
+| --- | --- | --- |
+| Level designer | One strip along `x`, 40 m long and 11 m wide: arrival, three slice steps, archive, gate, sweep, approach, exit. No room, no choice, no return. | A district: a hub with spokes, as in the Prologue (009). Each spoke ends in a puzzle. Routes cross and come back. |
+| Level designer | The bot runs it in **12 s** with a longest gap of 1.9 s. The Prologue takes **63 s**. | Harder than the Prologue (LD-11): three ideas per puzzle, a wrong answer that looks right in each, fewer hints. |
+| First-time player | No one is there. The "ward sweep" is a timed wall. | Adversaries that use the chapter's rule: the Ward's watch, many eyes, all in the world's slice (015, tier 0). |
+| First-time player | The three latches are in a line. The way on is always ahead. | The latches are in three places. The player chooses the order. The map earns its place (LD-12). |
+| Art director | Floor slabs, rails and a few blocks under an open sky, with the Keep's generic dressing. | Streets, house fronts, a square, a tower, roofs. Gritty fantasy meets steampunk (the mood board). |
+| Narrative designer | Three lines. "A whole district, missing from every map." Nothing says where the Ward is, why it is empty, or why it knows her. | The Ward is at the foot of the Keep: the Bell is on its skyline. Its watch still walks its last night. Doors carry painted-out names, and one carries hers (015: "the district knows her name"). |
+| Narrative designer | The Prologue ends in the sea gate's fold. Level One starts on a slab. | She arrives through that fold, on a water stair below the Keep, and sees where she came from. |
+
+## The proposal (the maintainer may veto)
+
+**The Ward.** A district of chart-makers at the foot of the Keep. The
+Curator folded it out of the world's slice the night it divided the Bell.
+Its streets still stand in the other waters. From inside, the Keep's Bell
+tower stands over the roofs. From the Keep, nobody can see the Ward.
+
+**Why an enemy, and why this one.** The Prologue already has the
+Lamplighter (tier 2: one enemy that keeps a belief over `w`). LD-11 says the
+challenge rises, so Level One cannot have none (015 now says so). The Night
+Watch rises by a different axis: not a smarter eye, but many eyes, in the
+slice where one latch must be tuned. Its puzzles are solved in view.
+
+**The Night Watch (tier 0, new).** The Ward's watch was folded away with it.
+It still walks its rounds, in the world's slice only (w 0 to about 1.3, as
+015 says of tier 0). Its lanterns carry the first water's tint. It is many
+eyes, not one clever one. It sees what is in its slice and in its lantern's
+cone. If it sees Alis, she is returned to her last latch. This changes
+015's row for Level One from "none" to "the Night Watch (tier 0)". The
+Lamplighter (tier 2) stays the Prologue's and the interlude's.
+
+**The layout.** A hub with three spokes, from a room table as in 009:
+
+| Room | Fiction | Idea | Holds |
+| --- | --- | --- | --- |
+| `landing` | the water stair where the fold sets her down | arrival | the view of the Keep |
+| `square` | the Ward Square, its fountain dry | stealth in the world's slice | the watch's main round; the Chord Tower door |
+| `row` | Scriveners' Row: houses with painted-out names | slice + timing | the Familiar latch, in the world's slice, on a watch round |
+| `registry` | the Registry, where the Ward kept its rolls | slice + height + spool | the Displacement latch; the map station on a hidden ledge |
+| `belfry` | the tuning roofs over the Row | shear + mid-air shift | the Convergence latch behind the baffle |
+| `tower` | the Chord Tower, behind the Chord Gate | timing (the sweep) | the ward sweep |
+| `approach` | the Unwritten Approach (GAD-3) | spool + shear + mid-air shift | the decoy slabs and the true step |
+| `exit` | the fold beneath the Ward | extraction | the Ward's first voice |
+
+The latches are tuned in any order. The Familiar latch is in the world's
+slice, so to tune it Alis must stand where the watch can see her: she
+watches the round, steps in behind it, tunes, and shifts out.
+
+## Requirements
+
+Ranked: tier 1 first. Each row is closed by its evidence.
+
+| ID | Requirement | Evidence | Status |
+| --- | --- | --- | --- |
+| **Tier 1: a place, not a strip** | | | |
+| L1-1 | The Ward is built from a room table (`levels/ward_hub.gd`) by the same builder as the Prologue hub: rooms, walls, doorways, stairs, lights. | `tests/level_graph_test.gd`: every room is reachable from `landing`, the exit needs all three latches, no room is a dead end without a reason | proposed |
+| L1-2 | The three latches are in three different spokes, and each spoke is reachable from the square without the others. | level graph test: each latch's room reachable with no latch tuned | proposed |
+| L1-3 | The whole chapter, by the bot, from spawn to exit by real keys, takes longer than the Prologue's critical path and holds LD-9's gap limit. | `_test_level_one_whole` logs time and decisions; table in 012 updated | proposed |
+| **Tier 2: adversaries** | | | |
+| L1-4 | The Night Watch: at least three watchmen on rounds that cross the square and the Row, each seeing only the world's slice. Seen in their slice and cone, Alis returns to her last latch. | traversal: seen in the world's slice inside the cone; not seen one band up; not seen behind; the reset keeps tuned latches | proposed |
+| L1-5 | The Familiar latch can only be tuned in the world's slice, on a watch round: tuning it in plain view fails; behind the round it works. | traversal: the wrong answer (tune in view) resets; the right answer (step in behind) tunes | proposed |
+| **Tier 3: harder puzzles** | | | |
+| L1-6 | Each spoke ends in a puzzle that combines at least two learned ideas, plus the Echo Spool in at least one, with a wrong answer that looks right. | a bot proof and a wrong-answer test per spoke | proposed |
+| **Tier 4: story and connection** | | | |
+| L1-7 | The arrival shows the Keep: from the spawn, the Bell tower stands over the roofs, in the direction she came from. | `_test_ward_sees_the_keep`: the sightline from Alis's eye at the spawn to the Bell clears every roof | proposed |
+| L1-8 | Story beats follow the rooms (as STO-2): one beat on entering each spoke, one on the first watchman seen, and the name on the door. No beat tells the player to do something already done. | traversal: the beats fire in room order on the bot's route | proposed |
+| **Tier 5: the look** | | | |
+| L1-9 | Streets read as streets: house fronts with doors and windows along the Row, a dry fountain in the square, the tower over the gate, the Registry's dome. | `make shots`: `ward_square`, `ward_row`, `ward_registry`, `ward_arrival`; a contact sheet | proposed |
+
+## Order of work
+
+Small, playable steps. Each step ends with `make test` green.
+
+1. The room table and the shell (L1-1, L1-2). The existing puzzle pieces move
+   into their rooms. The bot's whole-chapter route moves with them.
+2. The Night Watch (L1-4, L1-5).
+3. The spoke puzzles (L1-6), then the time and gap table (L1-3).
+4. The arrival and the story (L1-7, L1-8).
+5. The look (L1-9), with captures.
