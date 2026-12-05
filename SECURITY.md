@@ -1,8 +1,8 @@
 # Security policy
 
-Vesperglass is a single-player game with no servers, accounts or network
-features, but the repository, its CI and the published docs site are still
-worth keeping safe.
+Vesperglass is a single-player game. It has no servers, accounts or network
+features. The repository, its CI and the published docs site must still be
+kept safe.
 
 ## Reporting a vulnerability
 
@@ -10,9 +10,10 @@ Please report privately: use **[Report a vulnerability](https://github.com/zfria
 on the repository's Security tab (GitHub private vulnerability reporting).
 Do not open a public issue for a security problem.
 
-Useful things to include: what is affected (the game, the docs site, a
-workflow, a tool in `tools/`), how to reproduce it, and what an
-attacker could do with it.
+Include these things in your report:
+- what is affected (the game, the docs site, a workflow, a tool in `tools/`);
+- how to reproduce it;
+- what an attacker could do with it.
 
 This is a hobby project maintained by one person, so there is no fixed response
 time; expect an acknowledgement within a week or two. Fixes land on `main` and

@@ -1,8 +1,8 @@
 # How the game works
 
-A map of the Godot project for anyone about to change it: what runs when, where
-the fourth dimension lives in the code, and how the warden thinks. Each box
-names the script to open.
+This is a map of the Godot project for anyone who will change it. It shows
+what runs when, where the fourth dimension lives in the code, and how the
+warden thinks. Each box names the script to open.
 
 ## From title to heist
 
@@ -47,8 +47,8 @@ flowchart TD
     GH --> PR["Prism (G) and reticle<br/>read the ghost's w-band"]
 ```
 
-Blocks can also move: a tide stone drifts through `w` over time, and a slanted
-span changes its position as `w` changes, carrying Alis with it
+Blocks can also move. A tide stone drifts through `w` over time. A slanted
+span changes its position as `w` changes, and carries Alis with it
 (`SliceBlock.step_motion`). The C++ track teaches the same model from scratch
 in [lessons 01 to 05](../prototype/cpp-console/LEARNING.md).
 
@@ -94,9 +94,9 @@ flowchart TD
 The math behind each box, and the lesson that teaches it, is in
 [The math of Vesperglass](the-math.md).
 
-Level Three's Index Wardens are simpler and do not reason: each walks a fixed
-route (or holds a post), and sees along its cone only in its own band of `w`
-(`_update_index_guards` in `main.gd`). The Hypersphere Lure turns those whose
+Level Three's Index Wardens are simpler and do not reason. Each one walks a
+fixed route or holds a post. It sees along its cone, and only in its own band
+of `w` (`_update_index_guards` in `main.gd`). The Hypersphere Lure turns those whose
 slice its section reaches.
 
 ## How a change gets in

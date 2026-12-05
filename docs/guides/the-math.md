@@ -1,8 +1,9 @@
 # The math of Vesperglass
 
 Everything in the game that looks like magic is mathematics you can learn.
-Each idea below has a lesson in the C++ learning track (Catch2 tests that
-teach by asserting) and a place in the Godot game where you can feel it.
+Each idea below has a lesson in the C++ learning track: Catch2 tests that
+teach by asserting. Each idea also has a place in the Godot game where you can
+feel it.
 Lessons live in `prototype/cpp-console/tests/lessons/` and run with
 `make learn`; one lesson runs with
 `./prototype/cpp-console/build/lessons "[lesson-08]"`.
