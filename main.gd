@@ -289,8 +289,8 @@ const CHALK_STICKS_PER_CHAPTER := 2
 const CHALK_REACH := 6.0
 var chalk_sticks_left := CHALK_STICKS_PER_CHAPTER
 var earned_tools: Array = []
-## Prologue only: "corridor" is the proven original; "hub" is the rebuild in progress
-## (specs/009-level-design.md), shown by prologue_hub.tscn until its routes are proven.
+## Prologue only: "hub" is the game (specs/009-level-design.md); "corridor" is the
+## original layout, kept only for the corridor test fixture until it is retired.
 @export_enum("corridor", "hub") var prologue_layout := "hub"
 ## PRO-7: merge the hub's candle lights into cluster key lights (off: one per fixture).
 @export var cluster_candlelight := true

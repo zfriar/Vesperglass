@@ -17,8 +17,11 @@ shifts), `_shift_to` and `_wait_for`. Never set `position` or `current_w` on a
 route. Log the time with `_log_time`.
 
 ### 4. Cover falling and shifting
-Add the route's standing points to `_test_shift_sweeps_never_trap`, and a fall
-case that must return to a checkpoint or restart, never softlock.
+Add the route's standing points to `_test_shift_sweeps_never_trap` (the hub)
+or `_test_chapter_sweeps_never_trap` (Levels One to Three), and a fall case
+that must return to a checkpoint or restart, never softlock. A standing point's
+footing must hold in every slice: on a perch with its own band, a sweep drops
+her and rightly cannot shift back.
 
 ### 5. Run it
 ```sh

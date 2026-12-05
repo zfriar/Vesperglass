@@ -135,17 +135,18 @@ self-illuminated: this is what lets the scene hold contrast.
 
 ## What to expect in the demo
 
-- **Camera-relative 3D movement and jumping:** arrows/WASD move, Space/J jumps,
-  right-drag orbits the camera, and the wheel zooms.
-- **Slice navigation:** Q/E moves Alis through `w`. The HUD gives her current
+- **First person:** the mouse looks, WASD moves, Space or J jumps. Alis's
+  gloved hands and the Seamfinder on her left wrist are always in view.
+- **Slice navigation:** Q/E moves Alis through `w`. The lens gives her current
   slice; ghost geometry previews off-slice objects. Only geometry intersecting
   the current slice is solid.
-- **A readable route with a secret:** learn the shifting stair, find a slice
-  that bypasses the doorless vault, cross the changing hypersphere, and look
-  off-route for the optional Curator's specimen.
+- **A hub with a secret:** from the clerestory roof into the Salt Gallery,
+  out through the Orrery Wing, up the bell loft to the Bell's corbel, under
+  the oculus to the treasury, and off-route for the optional Curator's
+  specimen.
 - **Heist objective:** steal the Folded Heart and both resonance seals, then
-  reach the extraction fold. Falling below the level restarts the heist and
-  resets its objectives.
+  reach the extraction fold. Falling restarts the heist and resets its
+  objectives, except in the Orrery Wing, which returns her to its last island.
 - **Story transition:** completing the heist reveals why the Folded Heart and
   Alis's fourth-dimensional ability matter, then Enter continues into Level
   One; finishing the Ward continues into the Saltbreak Causeway, then the
@@ -167,9 +168,12 @@ Parallax Prism panel. The prism pulse is short and local; it labels the
 `w`-bands of nearby ghost geometry rather than solving the route.
 The Echo Spool preserves a visited cross-section as restrained amber ghostwork;
 the Phase Anchor is a small brass-and-tidal-glass field marker with a bearing
-readout, never a teleport effect. The M-key field map remembers explored spaces;
-teal marks the active slice, amber marks known structures in other slices, and
-uncharted regions stay dark until a cartography station downloads the survey.
+readout, and its recall (X) returns her to it. The wrist lens counts what the
+satchel holds (chalk sticks, Lures) for the tools she has earned. The M-key
+field chart is a surveyor's chart on stained vellum in a walnut-and-brass
+case: this slice in iron-gall ink, other slices in red-ochre dashes, unwalked
+ground hatched. Only explored space is drawn until a cartography station
+downloads the survey, and after the Prologue each station is hidden.
 Use H to open a quiet, scrollable field log of recent tutorial and story notices;
 important writing should remain readable from the thief's approach, never mirrored.
 
@@ -184,12 +188,14 @@ should the game expect players to infer slice changes without explicit prompts.
 Keep the Curator's specimen off the main route and discoverable from its
 silhouette.
 
-Escalate one new demand per chapter: the prologue teaches shifting and then
-uses it to reveal story; Level One combines shifting with latch puzzles and
-timed traversal; Level Two expands the same skill into longer jumps and
-optional vertical routes, with a checkpoint before its hardest crossing;
-Level Three adds fixed-slice patrols, distraction, and the campaign's highest
-failure cost. State stealth consequences clearly, but let architecture,
+Escalate one new demand per chapter, and one new tool: the prologue teaches
+shifting with the Prism and then uses it to reveal story; Level One combines
+shifting with latch puzzles, timed traversal and the Echo Spool; Level Two
+adds tides, the Phase Anchor and Fold Chalk, with a checkpoint before its
+hardest crossing; Level Three adds fixed-slice patrols, the Hypersphere Lure,
+the Rotor Gauntlet and the campaign's highest failure cost. Each puzzle has a
+wrong answer that looks right and fails safely, and hints thin out chapter by
+chapter (spec 012 LD-11). State stealth consequences clearly, but let architecture,
 patrol rhythms, and environmental clues carry route discovery. Track optional
 finds without exposing their locations.
 
@@ -208,6 +214,11 @@ Gate, the Bell's sweep closes a marked seam on a readable rhythm. Alis must
 time the crossing, then jump from the low bridge and shift to high `w` in
 midair to land on the raised span. Checkpoints after each latch keep
 experimentation from restarting the chapter.
+
+The last crossing is the Unwritten Approach, the Echo Spool's room: an ink span
+rides east as Alis shifts, and of the slabs beyond it the solid one ahead is a
+decoy. The true step is a ghost whose slice meets the exit's; spooled, it shows
+in amber from the span.
 
 An optional voice ledger addresses Alis by name and says the Folded Heart has
 "returned." The ending reveals a route beneath the Ward and a second answering
@@ -255,9 +266,19 @@ lights should be paired, narrow tide-glass panes visibly seated in dark
 mounting plates on the piers; avoid isolated blue squares in the arch opening,
 which can read as floating platforms or pickups.
 
-The beacon is the chapter's visual anchor and narrative handoff. Its light
-resolves only when Alis reaches the high slice, echoing the game's theme that
-the world is revealed locally rather than all at once.
+Off the tide isle, the sealed Sluice Cistern holds the beacon's wick. Its only
+way out is the Phase Anchor's recall, and the gangway at its lip rides the
+tide, so the mark holds only on the right tide. The undertide is a tide walk:
+mid-air shifts between alternating bands while following the tide.
+
+The beacon is the chapter's visual anchor and narrative handoff. It stays dark
+until Alis brings the wick. It stands in a walled gallery across a chasm,
+reached by a causeway that exists only where a portcullis bars the door; Fold
+Chalk, found in a case on the deck, holds one block solid in every slice. The
+gallery ends in the beacon stair: of two sliding stairs, the one that starts
+on the stair spot looks right, but chalked it ends in the fold's niche and
+plugs it; the one to chalk is the stair that ends on the spot. The gallery
+is still a blockout for the art round.
 
 Alis should read at a glance as a person equipped for a cold, wet break-in:
 layered stormcoat, high collar and hood, fitted gloves, reinforced boots,
@@ -274,12 +295,20 @@ serpentine library maze. Shelved folio stacks, hanging beams, and shallow
 reflective channels make each turn legible while keeping the palette coastal
 and tactile.
 
-The three Wardens use dark archival coats, brass masks, and warm lanterns.
+The four Wardens use dark archival coats, brass masks, and warm lanterns.
 Their off-slice silhouettes remain visible as ghosts, communicating that each
 patrol occupies one fixed `w`-slice instead of existing everywhere at once.
 The moving phase gate is likewise shown as a ghost when it is outside its
 active slice. Its movement and the maze's alternating openings make the
 Seamfinder's local cross-section information essential, not decorative.
+
+Each gap in the maze's screens opens only in its warden's slice, so every
+warden must be faced in its own band: the North warden by timing its back,
+the posted Lower warden with the Seam Echo. In the last bay a phase screen
+opens only in the band the sluice warden watches; the Hypersphere Lure, thrown
+from above that band, turns it away. Past it, the archive key hangs in a 4D rotor cradle: two quarter
+turns with the Rotor Gauntlet, in the right order, set it down within reach.
+Being seen restarts the chapter.
 
 ## Story: The Bell Under the Keep
 

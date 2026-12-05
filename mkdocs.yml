@@ -8,6 +8,11 @@ copyright: Code under the MIT License · made in the open by a human and Claude
 docs_dir: .docs-src
 site_dir: site
 strict: true
+# A page left out of the nav is a build failure, not an info line: specs 012
+# and 013 and ADRs 0016 and 0017 went unlisted for days.
+validation:
+  nav:
+    omitted_files: warn
 
 theme:
   name: material
@@ -116,6 +121,8 @@ nav:
       - Level design: specs/009-level-design.md
       - A sellable Prologue: specs/010-sellable-prologue.md
       - Atmosphere: specs/011-atmosphere.md
+      - Story and level pass: specs/012-story-and-level-pass.md
+      - Gadgets: specs/013-gadgets.md
       - C++ learning track: specs/100-cpp-learning-track.md
   - Reference:
       - reference/index.md
@@ -139,5 +146,7 @@ nav:
           - "0013 Ornate fittings": adr/0013-procedural-ornate-fittings.md
           - "0014 Gloved hands": adr/0014-procedural-gloved-hands.md
           - "0015 Desktop only": adr/0015-desktop-only.md
+          - "0016 Renderer spike": adr/0016-renderer-spike-keep-compatibility.md
+          - "0017 Alis Coxwell": adr/0017-protagonist-alis-coxwell.md
           - Template: adr/0000-template.md
       - License: LICENSE.md

@@ -16,6 +16,15 @@ Lessons live in `prototype/cpp-console/tests/lessons/` and run with
 | Rotation in planes | 4D has six rotation planes, and rotations in different planes do not commute. | 02 rotation, 07 properties | The Orrery's tesseract |
 | Hyperspheres | A slice of a 4-ball is a 3-ball whose radius is `sqrt(R² - (w - w₀)²)`: shift and the dome grows or shrinks. | 04 hypersphere | The Bell's Throat in the loft |
 | Moving in 4D | Move, then resolve collisions one axis at a time; a shift in `w` is a fourth pass that must never leave a solid inside you. | 05 collision | `_try_shift_w`; the shift-sweep tests |
+| Shear | A block slanted in 4D: its position in space is a linear function of `w`, `offset = shear × (w − w_min)`, so shifting slides it and carries you. | none yet | `SliceBlock.step_motion`; the Orrery's spans, Level One's ink span |
+| Drift | A block's `w`-band moves over time, `w_min(t) = w_min + A sin(2πt / T + φ)`: the slice it exists in is a tide. | none yet | `SliceBlock.w_range_at`; the tide stone, span two, the tide sluice |
+
+## The tools
+
+| Idea | In one sentence | Lesson | In the game |
+| --- | --- | --- | --- |
+| A hypersphere's reach | The Lure is a 4-ball: in each slice it is a ball of radius `sqrt(R² - (w - w₀)²)`, so it reaches a band of slices, and as it sinks through `w` the band moves. | 04 hypersphere | `levels/hypersphere.gd`; the Lure bay |
+| Non-commuting rotations | A quarter turn in the `xw` plane then the `zw` plane is not the same as the other order: turns that share an axis do not commute. | 02 rotation, 07 properties | `levels/rotor.gd`; Level Three's rotor cradle |
 
 ## The Lamplighter's mind
 
@@ -32,6 +41,8 @@ Lessons live in `prototype/cpp-console/tests/lessons/` and run with
 The same claims are checked by property tests on thousands of generated cases:
 
 - a slice block never becomes solid inside the player;
+- the Lure's section matches the formula, and plane rotations stay
+  orthonormal and do not commute when their planes share an axis;
 - the belief stays a probability distribution, inside the rooms, whatever it
   is told;
 - the Bellman backup shrinks distances by at least `γ`;
@@ -43,5 +54,6 @@ They live in `tests/property_test.gd` (Godot) and the `[property]` lessons
 ## Where it goes next
 
 Milestone M5 adds learning: tuning the warden's patrol by reinforcement learning
-against the traversal bot, and an Orrery puzzle built on non-commuting
-rotations. Each will arrive with its lesson.
+against the traversal bot. Shear and drift still need a lesson of their own;
+the rotor cradle already uses non-commuting rotations, and lessons 02 and 07
+teach them.

@@ -4,15 +4,17 @@ Where the project stands, what is next, and what needs a human. This file
 holds the current state only: the history lives in `git log`, the
 [ADRs](docs/adr/README.md) and the devlog (`docs/devlog/`).
 
-**Status (2026-12-03).** The Prologue is the hub, from the roof arrival to the
-sea gate, and a bot plays it end to end. The game is desktop-only
+**Status (2026-12-05).** The Prologue is the hub, from the roof arrival to the
+sea gate, and three chapters follow it, each earning a new 4D tool. Bots play
+all four end to end. The game is desktop-only
 ([ADR 0015](docs/adr/0015-desktop-only.md)); the docs site deploys from
 `main`. Specs PRO-1..6 and PRO-8 are verified. PRO-7 (60 fps every
 frame) is still partial after the candle clusters ([ADR 0010](docs/adr/0010-candle-clusters.md)).
 The repository is hardened: reviewed, checked squash merges and pinned
 actions ([ADR 0009](docs/adr/0009-feature-branches-and-local-gates.md)).
-**The weak point is the look.** The maintainer finds it cartoony and
-repetitive, and no stranger has played it yet.
+**The weak points are the look and the lack of playtests.** The maintainer
+found it cartoony and repetitive before the art round; nobody has played the
+new puzzles yet.
 
 ## Goal for the next milestone (M6: atmosphere and proof)
 
@@ -57,74 +59,41 @@ The maintainer's direction (2026-12-03): keep doing art passes until the game
 matches the mood board and its feel, detail first, desktop only. After the
 relief PR, though, the story and level-design pass comes first (spec 012).
 
-0. **Story and level pass** (spec 012, in progress). Done: the radio follows
-   the hub (STO-1..3). The opening says why it is Alis, the beats fire by room
-   in the hub's order, and the way out follows the Orrery. The entrance is
-   shown (STO-4): the client's line, the skiff offshore, the barred stair door.
-   Tightening is measured (LD-9): the bot plays the hub in 55 s with no gap
-   over 4.3 s between decisions, and a gate keeps it that way. The walk has no
-   dead stretches; the Prologue is short because every puzzle falls to its
-   first idea. The vault is now a real puzzle (LD-10): the treasury curtain,
-   crossed by jumping under its drifting band and shifting up in the air.
-   The protagonist is Alis Coxwell ([ADR 0017](docs/adr/0017-protagonist-alis-coxwell.md)).
-   Next:
-    - LD-10 for the Orrery Wing and the Bell;
-    - LD-11 (each chapter harder) and LD-12 (the full map is earned, and the
-      field chart redrawn to belong to the world);
-    - the gadgets ([spec 013](specs/013-gadgets.md), approved): one tool
-      earned per chapter. GAD-1 is done: the Prologue gives only the Prism,
-      Level One adds the Echo Spool, Level Two the Phase Anchor, now with a
-      recall (GAD-4: X, three a chapter). Level Two's beacon now needs the
-      wick from the Sluice Cistern, which only the recall climbs out of
-      (GAD-3). Level One's last crossing is the Unwritten Approach, the Echo
-      Spool's puzzle: spool the slice where step and exit meet, then jump at
-      its amber ghost, not at the solid decoy. Level Two also earns Fold
-      Chalk (GAD-5: V, two sticks): its beacon now stands in a walled
-      gallery across a chasm, whose only causeway exists where a portcullis
-      bars the door. The gallery is a blockout for the art round. Level Three earns the
-      Hypersphere Lure (GAD-6: B, two): a 4D bead whose section reaches
-      wardens across a band of slices while it sinks through w. Its room is
-      the Index's last bay, where a phase screen opens only in the band a
-      sluice warden watches; thrown from below the band it sinks away. No
-      bot played Level Three before this one. Fold Chalk moved from the
-      start of Level Two to a case on the beacon deck, after that chapter's
-      other puzzles (a side review found chalk could flatten the helix and
-      the cistern's lip). Open risk: in Level Three chalk is carried from
-      the start, and a chalked phase baffle is solid in every slice, so it
-      can block an Index warden's sight line. That may be a fair combined
-      use or a skip; decide when Level Three is reworked (LD-11). Level Three also earns the
-      Rotor Gauntlet (GAD-7: Z turns xw, K turns zw, at a cradle): the
-      fold's key hangs in a 4D cradle past the Lure bay, and only Z then K
-      sets it down where Alis can reach it. The beacon gallery now ends
-      in the beacon stair (chalk's wrong use, GAD-3): the fold is on a
-      plinth only its slices have, and of two sliding stairs the one that
-      starts on the stair spot ends in the fold's niche. Every tool in the
-      set now has a room and a wrong use. LD-12: after the Prologue the
-      full chart is earned (a ledge in low slices, the cistern, a dead-end
-      bay corner), and the field chart is redrawn as a surveyor's chart in
-      a brass case. A reset (spotted, fallen,
-      R) now refills every tool's charges and lifts all chalk, as it already
-      restarted the job's pickups: a side review found two wasted Lures
-      could leave Level Three unwinnable. LD-11 (partial): Level Two's
-      undertide was a free all-w way under the helix; it is now a tide walk
-      (midair shifts between alternating bands while following the tide).
-      Spec 012 has a per-chapter difficulty table. Level Two's three-idea room is
-      the tide sluice: the gangway rides the lip's tide, so the Anchor's
-      recall holds only on the right tide, read with the Spool. The map
-      station glyph no longer draws through stone (it gave the hidden
-      cistern station away). The hands now move (ATM-14):
-      shoulder pivots, breathing, a walking counter-swing, look lag, jump
-      and landing, the lens raised while shifting, and a gesture per tool.
-      Whole-chapter bot runs now cover Levels One to Three (spec 012
-      LD-11 table). They found Level Three's maze was walked in one slice no
-      warden sees; its gaps now open only in their warden's slice (timing,
-      the Seam Echo, the Lure), and patrolling wardens no longer freeze at
-      their first turn. LD-10 is done: the Bell (the ringer's corbel) and the
-      Orrery Wing (span two on the tide). The loose ends are tied: chalk sticks
-      and Lures on the wrist lens, the archive key on the objective HUD
-      (its exit had read OPEN without it), and chalk against warden sight
-      (allowed: in the Index it can only hide her by closing her way).
-      The list is done; what is left is the playtest (questions below).
+0. **Story and level pass** (specs 012 and 013): built; waiting on the
+   maintainer's playthrough. Done:
+    - **Story** (STO-1..4): the radio follows the hub; the opening says why it
+      is Alis; the entrance is shown (the client's line, the skiff, the barred
+      stair door). The protagonist is Alis Coxwell
+      ([ADR 0017](docs/adr/0017-protagonist-alis-coxwell.md)).
+    - **Tightening** (LD-9): the bot plays the hub in 63 s, never more than
+      7.0 s without a decision, and a gate keeps it under 12 s.
+    - **Harder puzzles** (LD-10): every Prologue spoke ends in a two-idea room
+      with a wrong answer that looks right: the treasury curtain, the Bell's
+      corbel, span two on the tide.
+    - **Each chapter harder** (LD-11): whole-chapter bot runs for Levels One
+      to Three, and a per-chapter table in spec 012. Level Three's maze gaps
+      open only in their warden's slice.
+    - **Routes proven** (LD-7, LD-8): every chapter spawn to exit by real
+      keys, w sweeps in every chapter's puzzle rooms, the first shift inside
+      60 s, the controls on demand.
+    - **Maps earned** (LD-12): after the Prologue each chapter's chart station
+      is hidden; the field chart is a surveyor's chart in a brass case.
+    - **The gadgets** (spec 013, GAD-1..7): one tool earned per chapter, each
+      with a safe room and a puzzle whose wrong use fails safely. The Prologue
+      gives the Prism; Level One the Echo Spool (the Unwritten Approach);
+      Level Two the Phase Anchor and its recall (the Sluice Cistern, the tide
+      sluice) and Fold Chalk (the beacon gallery and stair); Level Three the
+      Hypersphere Lure (the Lure bay) and the Rotor Gauntlet (the cradle that
+      holds the archive key). The wrist lens shows chalk and Lures left; a
+      reset refills them. Chalk against an Index warden's sight is allowed: it
+      can only hide her by closing her own way.
+    - **The hands move** (ATM-14): shoulders, breathing, a walking swing, look
+      lag, jumps, the lens raised while shifting, a gesture per tool.
+
+   Still open in level design: LD-3 (landmarks measured with rays), LD-4
+   (each room's props say its purpose), LD-6 (teaching in space, judged in
+   playtests), and GAD-2's last step (each tool combined with an earlier one
+   in a later chapter, which needs chapters after Level Three).
 
     Playtest questions, batched for the maintainer's playthrough at the end:
     - the Lure bay's sink timing;
@@ -167,7 +136,8 @@ relief PR, though, the story and level-design pass comes first (spec 012).
    ornate now (ATM-10). Give the wall candles and lanterns the same lathe and
    sweep treatment, and add soot above each flame on the stone (rather than
    the even streaks across the walls).
-4. **First-person hands** (S, ATM-12): rebuilt (ADR 0014), and partial. Next,
+4. **First-person hands** (S, ATM-12): rebuilt (ADR 0014), and partial; they
+   move now (ATM-14). Next,
    an asymmetric pose: the left hand raising the Seamfinder, the right holding
    a tool, through `Hands.arm`. Creases that follow the knuckles and wrist.
    Then the maintainer's eye: if they still read "off", say which part.
@@ -198,12 +168,11 @@ relief PR, though, the story and level-design pass comes first (spec 012).
    warden (band 0.6, retune 0.45 w/s, hearing 7/11 m are guesses), and add one
    route proof with the warden **on**.
 10. **Keep the learning track in step** (S-M):
-    - Add a lesson on drift and shear (the Orrery depends on them, and they
-      have neither a lesson nor a row in `the-maths.md`).
+    - Add a lesson on drift and shear (the Orrery and both tides depend on
+      them; `the-maths.md` has rows for them but no lesson).
     - Add golden-value tests that feed the same inputs to Catch2 and the
       GDScript property tests.
     - Enforce CPP-1's "no warnings" with `-Werror` in CI.
-    - Fix "seven lessons" to nine in `prototype/cpp-console/LEARNING.md`.
 
 ## Decisions needed
 
@@ -216,7 +185,7 @@ relief PR, though, the story and level-design pass comes first (spec 012).
 1. **Minimum GPU:** the spike kept Compatibility because the reference
    machine is an iGPU (ADR 0016). If the minimum spec becomes a discrete GPU,
    Forward+ already draws a matching frame; say so and it can be reopened.
-2. **Orrery difficulty** (TRV-9): the bot needs 27 s, so a careful player
+2. **Orrery difficulty** (TRV-9): the bot needs 23 s, so a careful player
    might take 3-6 minutes. Accept it, add a third tide crossing, or narrow the
    overlap window? Needs a playtest.
 3. **Level 3 warden at spawn:** delay its first patrol until the player moves,
@@ -235,14 +204,8 @@ jump; the Lamplighter wakes at the first seal; the Prologue is a compact hub.
     - LOOK-2..5.
     - REN-3: "max 28 lights", but the hub now has 40; re-run
       `tools/light_audit.gd`.
-- **Spec 009:**
-    - LD-8 is still "proposed", though PRO-2 proves it.
-    - LD-7 gives the bot 45 s; it now takes 55 s.
-    - The "sees" fields in LD-3 are authored, not measured with rays.
-- **Dead references:**
-    - `make hub` and `prologue_hub.tscn` are cited in the Makefile help,
-      `009`, `tools/capture.gd` and a `main.gd` comment, but neither exists.
-    - The Makefile help still says "Jewel Thief 4D".
+- **Spec 009:** the "sees" fields in LD-3 are authored, not measured with
+  rays.
 - **Exterior pieces (from the relief PR's reviews, unchanged on main):**
     - the tide engine's north buttresses stand up to 0.65 m into the Chart
       Hall, from its floor to about 4.7 m, and its corner piers there sink
@@ -258,8 +221,7 @@ jump; the Lamplighter wakes at the first seal; the Prologue is a compact hub.
   Decide the hub's restart point and what a fall resets.
 - **HUD "EXIT OPEN"** shows once the Heart is taken, even when the Orrery is
   unsolved and the tide engine is still warded.
-- **HUD:** the directive panel covers about 15-20% of every hub frame and
-  says "CALIBRATION" even at the tide engine.
+- **HUD:** the directive panel covers about 15-20% of every hub frame.
 - **HUD shots at 1920x1080:** the reference laptop's screen cannot fit the
   window, so `make shots` takes them at 1850x1040 (`capture.gd` now says so).
 - **Never measured:**
@@ -267,10 +229,12 @@ jump; the Lamplighter wakes at the first seal; the Prologue is a compact hub.
 
 ## Play and check
 
-- **Play:** `make godot`, or the docs site's **Play** page (latest `main`).
-  You go from the roof, through the gallery seal (which wakes the Lamplighter)
-  and the Orrery Wing, up the Bell climb and the Bell's Throat, to the Folded
-  Heart and out through the sea gate. **H** shows the controls and the brief.
+- **Play:** `make godot` (desktop only, ADR 0015). You go from the roof,
+  through the gallery seal (which wakes the Lamplighter) and the Orrery Wing,
+  up the Bell climb and the Bell's Throat to the corbel's seal, to the Folded
+  Heart and out through the sea gate; Enter then takes you through Levels One
+  to Three. `make level-one`, `level-two` and `level-three` start a chapter
+  directly. **H** shows the controls and the brief.
 - **Check:** `make ci` runs everything CI runs (the pre-push hook runs it too).
   `make shots`, `make profile` and `make renderer-check` need a window.
   `tools/check_repo_settings.sh` reads back the GitHub settings.

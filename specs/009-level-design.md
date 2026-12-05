@@ -114,7 +114,7 @@ hall balcony), the sea-gate glow (tide-engine arches, vault grilles).
    `tests/level_graph_test.gd` before any geometry (LD-1, LD-2, LD-3, LD-5 on paper).
    The builder and the bots will read the same table.
 2. **Done:** `levels/hub_builder.gd` builds the hub from the table
-   (`prologue_hub.tscn`; `make hub`), the Chart Hall is dressed (the Chart of Four
+   (now in `main.tscn`), the Chart Hall is dressed (the Chart of Four
    Waters, the tongueless Bell through the oculus), and the heist plays end to end:
    seal-, Heart- and Orrery-gated wards, the slice spiral around the Bell into the
    loft, the Bell's Throat, the oculus drop, the service run and the sea-gate fold.

@@ -1,4 +1,4 @@
-# Learning track: four dimensions in seven lessons
+# Learning track: four dimensions in nine lessons
 
 The console prototype is the smallest complete model of Vesperglass. Each
 lesson in `tests/lessons/` is a Catch2 file that teaches one idea by asserting

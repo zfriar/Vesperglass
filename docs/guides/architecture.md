@@ -24,6 +24,12 @@ lists every room and link, and `HubBuilder` turns that graph into floors, walls,
 doorways, stairs and lights. The same graph drives the traversal bots and
 `tests/level_graph_test.gd` ([ADR 0006](../adr/0006-level-graph-as-data.md)).
 
+The chapters after the Prologue are scenes of their own (`level_one.tscn`,
+`level_two.tscn`, `level_three.tscn`), and each runs the same `main.gd` with a
+different `campaign_stage`. Winning one and pressing Enter loads the next. The
+chapters are built by hand in `main.gd`, not from a room graph, and
+`TOOLS_BY_STAGE` says which tools each has earned (spec 013).
+
 ## Where the fourth dimension lives
 
 Every piece of 4D architecture is a `SliceBlock` (`slice_block.gd`): an ordinary
@@ -87,6 +93,11 @@ flowchart TD
 
 The maths behind each box, and the lesson that teaches it, is in
 [The maths of Vesperglass](the-maths.md).
+
+Level Three's Index Wardens are simpler and do not reason: each walks a fixed
+route (or holds a post), and sees along its cone only in its own band of `w`
+(`_update_index_guards` in `main.gd`). The Hypersphere Lure turns those whose
+slice its section reaches.
 
 ## How a change gets in
 

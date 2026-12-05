@@ -1,8 +1,9 @@
 # Architecture decision records
 
 One record per significant decision: what we decided, why, and what it costs.
-Records are never edited after acceptance except to mark them superseded; a
-changed mind is a new record that supersedes the old one.
+Records are never edited after acceptance except to mark them superseded, or
+to keep a name current (a renamed character, file or function), with a note
+saying so. A changed mind is a new record that supersedes the old one.
 
 | ADR | Decision | Status |
 | --- | --- | --- |

@@ -61,6 +61,10 @@ never backtracks. So the next lever is LD-10, not more tightening: harder
 puzzles that make a player stop, try the wrong answer and see why. The LD-9
 gate stays on so harder puzzles do not bring in long walks.
 
+After LD-10 (2026-12-05) the bot takes **63 s** over 53 decisions and beats;
+the longest gap is **7.0 s**, from the landing in the Chart Hall to the shift
+under the treasury curtain's band, still inside the 12 s gate.
+
 ## The treasury curtain (LD-10, the vault)
 
 A landing inside the door; beyond it the floor is real only in the Heart's

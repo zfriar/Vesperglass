@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-12-03
+- **Renamed:** written when the protagonist was called Sera; her name is now Alis ([ADR 0017](0017-protagonist-alis-coxwell.md)).
 - **Specs:** ATM-12 (specs/011-atmosphere.md)
 
 ## Context
@@ -9,7 +10,7 @@ The maintainer found the first-person hands "off". They were 30
 primitives in all. Each arm had a capsule forearm, two brass cylinder rings, a squashed
 sphere for a palm, and two capsules per finger and thumb, all a flat untextured brown. The
 forearms pointed almost straight into the screen, so the back of each hand was
-foreshortened to nothing and the palm sphere read as a blob. The board's Sera
+foreshortened to nothing and the palm sphere read as a blob. The board's Alis
 wears a dark coat and worn leather gloves, with the Seamfinder on her wrist.
 
 ## Decision

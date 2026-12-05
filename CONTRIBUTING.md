@@ -33,7 +33,7 @@ Types in use: `feat`, `fix`, `test`, `docs`, `build`, `ci`, `chore`, `refactor`,
 ```sh
 make hooks   # once: leak scan + affected checks on commit, `make ci` on push
 make ci      # everything CI runs (the pre-push hook runs it for you)
-make test    # Godot import, scene boots, smoke and traversal tests
+make test    # Godot import, scene boots, unit, property, smoke and traversal tests
 make docs    # the docs site, with generated API and coverage pages (needs Godot)
 make learn   # C++ learning-track lessons
 make shots   # only for look changes; add a before/after contact sheet

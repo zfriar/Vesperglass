@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-12-01
+- **Renamed:** written when the protagonist was called Sera; her name is now Alis ([ADR 0017](0017-protagonist-alis-coxwell.md)).
 - **Specs:** LD-1..8, M2
 
 ## Context
@@ -11,7 +12,7 @@ one corridor along `x`; the Orrery Wing is a separate line along `z`.
 
 ## Decision
 A compact interior hub (about 40 x 49 m, under 60 x 60) around a Chart Hall beneath
-the Bell. Sera arrives through the clerestory roof. The Orrery Wing becomes a
+the Bell. Alis arrives through the clerestory roof. The Orrery Wing becomes a
 required knowledge gate: the tide engine and the service run need its lessons.
 
 ## Consequences
