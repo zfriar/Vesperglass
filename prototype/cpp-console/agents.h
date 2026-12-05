@@ -1,4 +1,4 @@
-// The warden's maths, in C++: value iteration over a room graph and a particle
+// The warden's math, in C++: value iteration over a room graph and a particle
 // belief over (x, z, w). The Godot game runs the same algorithms in
 // agents/patrol_planner.gd and agents/belief.gd (specs/010, PRO-5 and PRO-6).
 #pragma once

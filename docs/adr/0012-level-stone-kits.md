@@ -17,7 +17,7 @@ uses rather than using all of them everywhere.
 - **Floors are flagstone; the mosaic is a feature floor.** The stone generator
   takes a "cut" (`tools/gen_textures.py`: `SALTSTONE`, `FLAGSTONE`). Flagstone
   is 4 courses of 0.45-0.8 m slabs, flatter than the wall blocks, with broken
-  edges, mortar lost in places, and centres worn hollow and polished by feet.
+  edges, mortar lost in places, and centers worn hollow and polished by feet.
   It bakes its own ID map, so the stone shader varies every slab. The mosaic
   stays only where the story asks for it: the Chart Hall (the Keep's map
   table), the treasury vault, and the Ward's archive.

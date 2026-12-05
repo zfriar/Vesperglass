@@ -9,7 +9,7 @@ The Keep is built from one 2.5 m saltstone tile, and the eye finds its repeat at
 once. This was the biggest single source of the "same tile everywhere" read.
 A 12.5 m grime and salt layer (StandardMaterial3D's detail layer) helped across a
 wall, but not down it. On a lit 25 m probe (`tests/fixtures/material_probe.gd`),
-the block surfaces of neighbouring tiles matched pixel for pixel: their
+the block surfaces of neighboring tiles matched pixel for pixel: their
 high-passed correlation is 0.99 to 1.00.
 
 The usual fixes rotate, flip or swap whole tiles (stochastic or hex tiling).
@@ -23,10 +23,10 @@ Keep the tile's bond, and vary each block in every copy of the tile.
   proud blocks with their arrises, and a faint foot crust. Grain, speckle,
   pits and cracks were moved to `saltstone_face.png` (0.8 m), because anything
   baked into the tile repeats every 2.5 m pixel for pixel. The generator also
-  bakes `saltstone_ids.png`: each pixel's block centre and face mask, lossless
+  bakes `saltstone_ids.png`: each pixel's block center and face mask, lossless
   and without mipmaps.
 - **The shader** (`shaders/stone.gdshader`, Compatibility-safe, triplanar)
-  rebuilds each block's centre in world tile units, resolving blocks that wrap
+  rebuilds each block's center in world tile units, resolving blocks that wrap
   a tile border, and hashes it with PCG2D. The hash is integer, so it is exact
   on WebGL2, where `fract(sin())` bands. Each block gets:
   - a low-key tone and a slight warm or cool shift, on a cool bias, so the
@@ -52,7 +52,7 @@ Keep the tile's bond, and vary each block in every copy of the tile.
 
 ## Consequences
 - **What the probe measures** (`shot_stats` ATM-9, gated under `--strict`): the
-  correlation of neighbouring tiles' block surfaces, after a high-pass, so a
+  correlation of neighboring tiles' block surfaces, after a high-pass, so a
   per-block tone offset cannot hide repeating detail. There are three probes,
   one per projection (x, y, z). With the shader off: mean 0.98, max 1.00. With
   it on: mean 0.59, p90 0.67, max 0.74.

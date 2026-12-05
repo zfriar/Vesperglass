@@ -1,5 +1,5 @@
 extends SceneTree
-## Unit tests for the slice maths in slice_block.gd (specs/008-quality.md, QA-1).
+## Unit tests for the slice math in slice_block.gd (specs/008-quality.md, QA-1).
 ## Run: godot --headless --path . --script tests/unit_test.gd
 
 var failures := 0
@@ -104,7 +104,7 @@ func _test_never_activates_inside_player() -> void:
 	block.free()
 
 
-# --- the warden's maths (spec: PRO-5) --------------------------------------------
+# --- the warden's math (spec: PRO-5) --------------------------------------------
 
 func _test_value_iteration_chases_reward() -> void:
 	# a - b - c, with Alis certainly in c: from a, go to b; from b, go to c; in c, stay.

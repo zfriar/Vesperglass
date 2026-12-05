@@ -51,7 +51,7 @@ Merged so far:
 - slate stone with proud blocks and a light grade (#7);
 - the stone shader, which varies every block in every copy of the tile
   ([ADR 0011](docs/adr/0011-stone-shader-per-block-variation.md)). On the
-  probes, the worst pair of neighbouring tiles' block surfaces is 0.71 (it was 1.00).
+  probes, the worst pair of neighboring tiles' block surfaces is 0.71 (it was 1.00).
 - flagstone floors and a stone look per level: the Keep, the Ward, the
   Saltbreak and the Drowned Index
   ([ADR 0012](docs/adr/0012-level-stone-kits.md)).
@@ -64,7 +64,7 @@ Merged so far:
   ([ADR 0016](docs/adr/0016-renderer-spike-keep-compatibility.md)). Forward+
   misses the 16.7 ms p95 budget on the reference iGPU (13-24 ms bare, 20-33 ms
   with SSAO, SSIL and volumetric fog). The spike also found slate slice blocks
-  glowing as if they were slice feedback; with only phase and vault colours
+  glowing as if they were slice feedback; with only phase and vault colors
   glowing now (REN-6), both renderers draw the same frame.
 - wall relief in dressed limestone on every built hub wall (ATM-13, partial).
   No bare run is over 6 m, it works round existing dressing, and rooms side by
@@ -207,7 +207,7 @@ relief PR, though, the story and level-design pass comes first (spec 012).
    route proof with the warden **on**.
 10. **Keep the learning track in step** (S-M):
     - Add a lesson on drift and shear (the Orrery and both tides depend on
-      them; `the-maths.md` has rows for them but no lesson).
+      them; `the-math.md` has rows for them but no lesson).
     - Add golden-value tests that feed the same inputs to Catch2 and the
       GDScript property tests.
     - Enforce CPP-1's "no warnings" with `-Werror` in CI.

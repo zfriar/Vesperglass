@@ -1,4 +1,4 @@
-# The maths of Vesperglass
+# The math of Vesperglass
 
 Everything in the game that looks like magic is mathematics you can learn.
 Each idea below has a lesson in the C++ learning track (Catch2 tests that

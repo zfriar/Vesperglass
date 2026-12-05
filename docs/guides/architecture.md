@@ -91,8 +91,8 @@ flowchart TD
     BEL -- "most likely w" --> TUNE["retune the lantern"]
 ```
 
-The maths behind each box, and the lesson that teaches it, is in
-[The maths of Vesperglass](the-maths.md).
+The math behind each box, and the lesson that teaches it, is in
+[The math of Vesperglass](the-math.md).
 
 Level Three's Index Wardens are simpler and do not reason: each walks a fixed
 route (or holds a post), and sees along its cone only in its own band of `w`

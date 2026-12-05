@@ -136,7 +136,7 @@ func _shift_rule_never_traps(block: SliceBlock) -> String:
 
 
 
-# --- the warden's maths (spec: PRO-5) --------------------------------------------
+# --- the warden's math (spec: PRO-5) --------------------------------------------
 
 func _belief_stays_a_distribution() -> String:
 	var rooms := []

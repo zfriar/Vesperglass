@@ -13,7 +13,7 @@ Or fill in the short form below.
 ## Evidence
 
 - [ ] `make ci` passes (the pre-push hook runs it)
-- [ ] Spec row updated, if behaviour changed
+- [ ] Spec row updated, if behavior changed
 
 ## Title
 

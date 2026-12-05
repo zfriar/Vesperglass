@@ -54,8 +54,8 @@ self-illuminated: this is what lets the scene hold contrast.
   with flickering warm omni lights. Keep them localized; never scatter them as
   bright yellow highlights.
 - **Glass**: stained glass is drawn unshaded so candle and moon light never
-  bleach it; each pane keeps its true jewel colour. It throws a faint moonlight
-  shaft that starts in front of the glass, and a coloured pool on the floor.
+  bleach it; each pane keeps its true jewel color. It throws a faint moonlight
+  shaft that starts in front of the glass, and a colored pool on the floor.
   Tide-glass stays teal. Bloom is reserved for true highlights (flames,
   lanterns): `tonemap_white` is raised so highlights roll off, not clip.
 - **Grade**: filmic tonemap, bloom, mild contrast and saturation, and teal fog
@@ -171,7 +171,7 @@ the Phase Anchor is a small brass-and-tidal-glass field marker with a bearing
 readout, and its recall (X) returns her to it. The wrist lens counts what the
 satchel holds (chalk sticks, Lures) for the tools she has earned. The M-key
 field chart is a surveyor's chart on stained vellum in a walnut-and-brass
-case: this slice in iron-gall ink, other slices in red-ochre dashes, unwalked
+case: this slice in iron-gall ink, other slices in red-ocher dashes, unwalked
 ground hatched. Only explored space is drawn until a cartography station
 downloads the survey, and after the Prologue each station is hidden.
 Use H to open a quiet, scrollable field log of recent tutorial and story notices;
@@ -289,7 +289,7 @@ without overpowering the environment.
 ## Level Three: The Drowned Index
 
 The third chapter carries the mood-board language underground rather than
-replacing it: pale, readable saltstone, weathered brass catalogue rails,
+replacing it: pale, readable saltstone, weathered brass catalog rails,
 oxblood phase walls, tide-glass inlays, and warm archive lanterns frame a
 serpentine library maze. Shelved folio stacks, hanging beams, and shallow
 reflective channels make each turn legible while keeping the palette coastal

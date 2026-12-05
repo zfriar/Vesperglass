@@ -38,6 +38,6 @@ The docs site still deploys from `main`.
   export templates.
 - **Harder to try the game:** playtesters and contributors need Godot, or a
   desktop export, to play. When playtests begin (HANDOFF step 10), add a
-  desktop export (Linux and Windows) as a release artefact, not a Pages page.
+  desktop export (Linux and Windows) as a release artifact, not a Pages page.
 - **Stale links:** the old `play/` page and `game/` build disappear from the
   Pages site at the next deploy.

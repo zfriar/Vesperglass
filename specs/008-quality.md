@@ -6,7 +6,7 @@ The repository will be public. These rules hold for every change.
 
 | ID | Requirement | Evidence | Status |
 | --- | --- | --- | --- |
-| QA-1 | **Unit tests** cover the pure maths: slice intersection, column-vs-box overlap, sheared/drifting motion (GDScript), and the 4D model (C++ lessons). | `tests/unit_test.gd`, `make learn` | verified |
+| QA-1 | **Unit tests** cover the pure math: slice intersection, column-vs-box overlap, sheared/drifting motion (GDScript), and the 4D model (C++ lessons). | `tests/unit_test.gd`, `make learn` | verified |
 | QA-2 | **Integration tests** run real scenes end to end: smoke checks, input-driven traversal, scene boots with a clean console. | `make test` | verified |
 | QA-3 | **Property-based tests** check invariants over many generated cases, with a fixed seed so failures reproduce: rotations preserve length and compose orthonormally; a block never becomes active inside the player; column overlap implies box overlap; image statistics are bounded. GDScript uses a seeded generator; C++ uses Catch2 `GENERATE(random(...))`; Python tools use Hypothesis. | `tests/property_test.gd`, lessons, `tools/tests/` | verified (mutation-checked) |
 | QA-4 | Every acceptance criterion names the test that proves it; a spec row cannot be `verified` without one (or an explicit review note). | review | verified |

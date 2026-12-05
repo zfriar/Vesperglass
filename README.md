@@ -102,7 +102,7 @@ make godot              # title screen, then the Prologue
 make godot GODOT=godot4 # if your executable has another name
 ```
 
-## The maths is real
+## The math is real
 
 The fourth dimension is not a visual effect: the Keep is built from 4D shapes,
 you see their cross-section at your `w`, and collision follows that slice. The
@@ -117,7 +117,7 @@ warden is a real partially observing agent:
 
 Each idea is taught in a C++ learning track of nine Catch2 lessons
 ([LEARNING.md](prototype/cpp-console/LEARNING.md), `make learn`) and mapped to
-the game code in [The maths of Vesperglass](docs/guides/the-maths.md).
+the game code in [The math of Vesperglass](docs/guides/the-math.md).
 
 ## How it is made
 

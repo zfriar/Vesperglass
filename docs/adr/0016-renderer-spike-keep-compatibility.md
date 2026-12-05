@@ -12,8 +12,8 @@ Compatibility and under Forward+ (Vulkan 1.3 on the same Intel RPL-U iGPU), then
 measured frame times with `tools/profile.gd`.
 
 ### The first Forward+ frames looked broken
-The walls were a washed-out grey and the gallery floor was black. Bisecting by
-subtraction found the grey:
+The walls were a washed-out gray and the gallery floor was black. Bisecting by
+subtraction found the gray:
 - With every light, the ambient light, reflections and fog off, the stone still
   glowed.
 - Writing `EMISSION = vec3(0.0)` in `shaders/stone.gdshader` made it dark.
@@ -21,7 +21,7 @@ subtraction found the grey:
 ### The cause
 `_make_block_material` gave each slice block emission: 0.30 above saturation
 0.35 (meant for slice feedback) and 0.08 below it. Slate `PLATFORM_COLOR`
-(#344958, s = 0.41) and the other blue-grey stone crossed that line.
+(#344958, s = 0.41) and the other blue-gray stone crossed that line.
 
 ### The fix
 Textured blocks now glow only above `FEEDBACK_SATURATION` (0.5), which keeps
@@ -54,13 +54,13 @@ in ms:
 
 Forward+ costs 1.4-1.9x the Compatibility p95, and 2.2-2.6x with the effects.
 The effects add soft contact shadow, but the volumetric fog flattens the night
-exterior to blue-grey (`shots/contact_16_forward_plus_effects.jpg`, Compatibility
+exterior to blue-gray (`shots/contact_16_forward_plus_effects.jpg`, Compatibility
 on the left). None of them closes the board's gap, which is in content: roofs,
 relief and key lights.
 
 ## Decision
 Keep Compatibility, confirming ADR 0002. Stone and textured slice blocks glow
-only in the slice-feedback colours (REN-6), so the frame reads the same under
+only in the slice-feedback colors (REN-6), so the frame reads the same under
 either renderer and a later switch costs only settings. A smoke check guards
 the rule.
 

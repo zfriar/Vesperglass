@@ -175,7 +175,7 @@ def cpp_entries(source: str) -> tuple[str, list[tuple[str, str]]]:
 
 def cpp_page(headers: list[Path]) -> str:
     out = [GENERATED, "# C++ API\n\n",
-           "The 4D model and the warden's maths in C++, shared by the terminal prototype and "
+           "The 4D model and the warden's math in C++, shared by the terminal prototype and "
            "the learning-track lessons. Each entry is a declaration and the comment above it "
            "in the header; operators and one-line accessors are left to the source.\n\n"]
     for header in headers:
@@ -260,7 +260,7 @@ def coverage_page(root: Path, gcovr: Path | None, pycov: Path | None) -> str:
     if gcovr and gcovr.exists():
         data = json.loads(gcovr.read_text(encoding="utf-8"))
         out.append("\n## C++ line coverage\n\n")
-        out.append(f"The terminal prototype's 4D model and the warden maths, exercised by the Catch2 "
+        out.append(f"The terminal prototype's 4D model and the warden math, exercised by the Catch2 "
                    f"lessons (`make learn`): **{data['line_percent']:.1f}%** of lines, "
                    f"**{data.get('function_percent', 0.0):.1f}%** of functions.\n\n")
         out.append("| File | Lines | Covered | |\n| --- | --- | --- | --- |\n")

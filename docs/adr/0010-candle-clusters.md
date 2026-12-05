@@ -20,11 +20,11 @@ Option A. After the hub is built, its candle-fixture lights are grouped by
 **leader clustering** (`levels/light_clusters.gd`): the first unused light in a
 fixed order seeds a group of every unused light on its floor (within 1.5 m of
 height) within 9 m horizontally. Each group becomes one light at the
-energy-weighted centre, `brightest x sqrt(n)` bright, reaching as far as every
-member did, with the members' mean colour and flicker. The flames, wax and
+energy-weighted center, `brightest x sqrt(n)` bright, reaching as far as every
+member did, with the members' mean color and flicker. The flames, wax and
 brass stay; only the lights merge.
 
-Leader clustering, not single linkage: chaining nearest neighbours turned a
+Leader clustering, not single linkage: chaining nearest neighbors turned a
 hall's row of sconces into one light; a seed radius caps every group.
 
 Baking (B) was rejected for now: the Keep's 4D geometry moves through the
