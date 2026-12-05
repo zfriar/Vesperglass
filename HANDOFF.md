@@ -108,9 +108,20 @@ relief PR, though, the story and level-design pass comes first (spec 012).
       could leave Level Three unwinnable. LD-11 (partial): Level Two's
       undertide was a free all-w way under the helix; it is now a tide walk
       (midair shifts between alternating bands while following the tide).
-      Spec 012 has a per-chapter difficulty table. Next: a three-idea room
-      for Level Two (chalk on a tide walk?), and a whole-chapter bot run per
-      chapter for route counts. Level Two's undertide walks still reach the
+      Spec 012 has a per-chapter difficulty table. Level Two's three-idea room is
+      the tide sluice: the gangway rides the lip's tide, so the Anchor's
+      recall holds only on the right tide, read with the Spool. The map
+      station glyph no longer draws through stone (it gave the hidden
+      cistern station away). Next: **hand movement** (maintainer: the hands
+      look right but stiff sticks break the illusion: idle sway, walk bob,
+      jump lift, a gesture per tool), then a whole-chapter bot run per
+      chapter for route counts, then LD-10's Prologue rooms.
+
+    Playtest questions, batched for the maintainer's playthrough at the end:
+    the Lure bay's sink timing; whether the rotor plaque can be reasoned out;
+    whether hidden chart stations feel found or chored; the Saltbreak Span
+    and tide walk shift feel; whether the tide sluice's spool cue is
+    readable; and anywhere "hard" became "unfair". Level Two's undertide walks still reach the
       beacon in every slice: the chapter needs more of this (LD-11).
    Risks from LD-10:
     - shift and drift guards now test where Alis will be this frame as well

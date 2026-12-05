@@ -44,7 +44,8 @@ func _run() -> void:
 	await _test_warden_sees_only_its_slice()
 	await _test_treasury_wrong_answers()
 	await _test_sluice_cistern()
-	await _test_sluice_cistern_wrong_mark()
+	await _test_sluice_cistern_wrong_tide()
+	await _test_sluice_wheel()
 	await _test_unwritten_approach()
 	await _test_unwritten_approach_decoy()
 	await _test_beacon_chalk()
@@ -788,41 +789,63 @@ func _drop_into_cistern_for_wick(on_lip := false) -> bool:
 ## The right answer: mark the gangway (every slice), drop for the wick, recall.
 func _test_sluice_cistern() -> void:
 	await _load_saltbreak_at_isle()
-	if not await _walk_to(Vector3(demo.SLUICE_X, 1.35, -5.5), "sluice: out along the gangway", 0.2): return
-	await _tap(KEY_C)
-	var mark: Vector3 = demo.phase_anchor_position
-	_check(demo.phase_anchor_set and mark.z < -4.0, "GAD-4: the mark should be set on the gangway")
+	var mark_w := await _mark_and_spool_the_gangway()
+	if mark_w < 0.0: return
 	if not await _drop_into_cistern_for_wick(): return
+	# Wait for the tide to bring the gangway back to the mark's slice; the
+	# spool shows it amber from the cistern when it is there.
+	var gangway := _block("Sluice gangway")
+	if not await _wait_for(func(): return absf((gangway.w_min + gangway.w_max) * 0.5 - mark_w) < 0.3, 12.0,
+		"sluice: the tide bringing the gangway back to the mark's slice"): return
+	demo._sync_slice_objects()
+	_check(gangway.spool_highlighted or gangway.is_active(),
+		"LD-11: from the cistern the spool should show the gangway back in the mark's slice")
 	await _tap(KEY_X)
 	await _frames(20)
-	_check(demo.saltbreak_wick and _position().distance_to(mark) < 0.3 and demo.player.is_on_floor(),
-		"GAD-3: recall from the cistern should land Alis on the gangway with the wick (at %s)" % _position())
-	# The beacon now answers (its route is the level's own, proven by the smoke test).
-	_check(demo.has_tool("anchor") and demo.anchor_recalls_left == demo.ANCHOR_RECALLS_PER_CHAPTER - 1,
-		"GAD-4: one recall spent")
+	_check(demo.saltbreak_wick and demo.saltbreak_wick_secured and demo.player.is_on_floor() and _position().y > 1.0,
+		"GAD-3: recall on the right tide should land Alis on the gangway with the wick (at %s)" % _position())
+	_check(demo.anchor_recalls_left == demo.ANCHOR_RECALLS_PER_CHAPTER - 1, "GAD-4: one recall spent")
 
 
-## The wrong answer that looks right: mark the lip. By the recall it has drifted,
-## Alis falls back in, the charge is gone; the sluice gets her out, costing the wick.
-func _test_sluice_cistern_wrong_mark() -> void:
-	await _load_saltbreak_at_isle()
-	var lip := _block("Sluice lip")
-	if not await _shift_to(clampf((lip.w_min + lip.w_max) * 0.5, 0.4, 7.6), "sluice: into the lip's band", 0.1): return
-	if not await _walk_following(lip, Vector3(demo.SLUICE_X, 1.35, -8.0), "sluice: onto the lip"): return
+## Out on the gangway in its band: mark it (C) and spool its slice (T).
+func _mark_and_spool_the_gangway() -> float:
+	var gangway := _block("Sluice gangway")
+	if not await _shift_to(clampf((gangway.w_min + gangway.w_max) * 0.5, 0.4, 7.6), "sluice: into the gangway's band", 0.1):
+		return -1.0
+	if not await _walk_following(gangway, Vector3(demo.SLUICE_X, 1.35, -5.5), "sluice: out along the gangway", 0.25):
+		return -1.0
 	await _tap(KEY_C)
-	var mark_w: float = demo.phase_anchor_w
-	_check(demo.phase_anchor_set and absf(demo.phase_anchor_position.z + 8.0) < 0.5,
-		"GAD-3: the mark should be set on the lip (set %s at %s)" % [demo.phase_anchor_set, demo.phase_anchor_position])
-	if not await _drop_into_cistern_for_wick(true): return
-	# Recall once the lip has drifted out of the mark's slice.
-	if not await _wait_for(func(): return not lip.w_intersects(mark_w, 0.35), 12.0,
-		"sluice: the lip drifting out of the mark's slice"): return
+	await _tap(KEY_T)
+	_check(demo.phase_anchor_set and demo.phase_anchor_position.z < -4.0 and demo.echo_spool_set,
+		"GAD-4: the mark and the spool should be set on the gangway")
+	return demo.phase_anchor_w
+
+
+## The wrong answer that looks right: recall on the wrong tide. The mark is in
+## the sea's air, Alis falls, the wick sinks back, the charge is spent.
+func _test_sluice_cistern_wrong_tide() -> void:
+	await _load_saltbreak_at_isle()
+	var mark_w := await _mark_and_spool_the_gangway()
+	if mark_w < 0.0: return
+	if not await _drop_into_cistern_for_wick(): return
+	var gangway := _block("Sluice gangway")
+	if not await _wait_for(func(): return not gangway.w_intersects(mark_w, 0.6), 12.0,
+		"sluice: the tide carrying the gangway away from the mark's slice"): return
 	await _tap(KEY_X)
-	await _frames(90)
-	_check(_position().y < -1.0 and demo.anchor_recalls_left == demo.ANCHOR_RECALLS_PER_CHAPTER - 1,
-		"GAD-3: a mark on the drifting lip should drop Alis back into the cistern, charge spent (at %s, left %d)"
-			% [_position(), demo.anchor_recalls_left])
-	# The sluice: out to the isle, the wick back on the floor, the coil recharged.
+	await _wait_for(func(): return _position().y > 1.0 and _position().z > -4.0 and demo.player.is_on_floor(), 6.0,
+		"sluice: back on the isle after the fall")
+	_check(not demo.saltbreak_wick and demo.saltbreak_wick_visual.visible
+		and demo.anchor_recalls_left == demo.ANCHOR_RECALLS_PER_CHAPTER - 1,
+		"GAD-3: a recall on the wrong tide should drop Alis, sink the wick and spend the charge (wick %s, left %d, at %s)"
+			% [demo.saltbreak_wick, demo.anchor_recalls_left, _position()])
+
+
+## The sluice wheel: out of the cistern to the isle, the wick back on the floor,
+## the coil recharged (LD-6: a wrong recall costs time, never a dead end).
+func _test_sluice_wheel() -> void:
+	await _load_saltbreak_at_isle()
+	if not await _drop_into_cistern_for_wick(): return
+	demo.anchor_recalls_left = 0
 	if not await _walk_to(demo.SLUICE_WHEEL_POSITION + Vector3(-1.0, 0.0, 0.0), "sluice: to the wheel", 0.4): return
 	await _tap(KEY_F)
 	await _frames(5)
