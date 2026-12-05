@@ -57,6 +57,10 @@ const VIEWPOINTS := [
 	# candelabrum standing in the way.
 	{"name": "hub_window_walk_stair", "scene": "res://main.tscn", "eye": Vector3(-0.7, 3.2, -1.2), "look": Vector3(0.2, 4.2, -5.0), "w": 0.35},
 	{"name": "hub_service_entry", "scene": "res://main.tscn", "eye": Vector3(33.7, 0.5, -10.5), "look": Vector3(33.7, -0.2, -5.5), "w": 0.35},
+	# The clerestory from the roof walk: glass set in masonry, carried by a
+	# cornice and parapet, not standing in open sky.
+	{"name": "hub_clerestory_head", "scene": "res://main.tscn", "eye": Vector3(2.4, 10.6, -8.6), "look": Vector3(3.2, 12.2, -5.7), "w": 0.5},
+	{"name": "hub_clerestory_screen", "scene": "res://main.tscn", "eye": Vector3(6.4, 10.6, -9.0), "look": Vector3(1.6, 11.0, -5.7), "w": 0.5},
 	{"name": "hub_gallery_east_door", "scene": "res://main.tscn", "eye": Vector3(11.0, 1.62, 0.6), "look": Vector3(16.0, 1.8, 0.0), "w": 7.56},
 	{"name": "hub_gallery_annex_portal", "scene": "res://main.tscn", "eye": Vector3(3.2, 1.62, 3.0), "look": Vector3(4.7, 1.0, 9.0), "w": 3.0},
 	{"name": "hub_gallery_door", "scene": "res://main.tscn",
