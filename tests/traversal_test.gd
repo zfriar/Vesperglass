@@ -38,6 +38,7 @@ func _run() -> void:
 	await _test_hub_doorways_open()
 	await _test_hub_walls_stay_out_of_rooms()
 	await _test_story_follows_any_order()
+	await _test_entrance_shown()
 	await _test_warden_sees_only_its_slice()
 	# The audio thread frees stopped playbacks on its own real-time mix cycle;
 	# fixed-fps frames run faster than that, so give it wall-clock time to drain.
@@ -651,6 +652,67 @@ func _test_hub_critical_path() -> void:
 		"p_tide"]
 	_check(fired == expected, "STO-2: the Prologue's beats fire in the hub's order (got %s)" % [fired])
 	_check(overlap_violations == 0, "TRV-6 violations on the hub path: %d" % overlap_violations)
+
+
+## STO-4: the entrance is built and seen from the start: the client's line goes
+## over a crenel (not through a merlon or the sill) and down to the tide, the
+## skiff's lantern is offshore and in sight over the parapet from Sera's eye at
+## the spawn, and the roof stair's door is barred and shut (contact_19 judges
+## the look).
+func _test_entrance_shown() -> void:
+	await _load_prologue()
+	await physics_frame
+	var built: Dictionary = demo.hub_entrance
+	_check(not built.is_empty(), "STO-4: the entrance is built")
+	if built.is_empty():
+		return
+	var parapet: Dictionary = built["parapet"]
+	var line: Array = built["line"]
+	# Over the wall: every line point within the parapet's depth clears the sill
+	# and lies in a crenel.
+	var over := 0
+	for point: Vector3 in line:
+		if point.z <= parapet["inner"] + 0.05 and point.z >= parapet["outer"] - 0.05:
+			over += 1
+			_check(point.y >= parapet["sill"] + 0.02 and _in_crenel(point.x, parapet),
+				"STO-4: the line crosses the parapet over the sill in a crenel (at %s)" % point)
+	_check(over >= 2, "STO-4: the line is laid over the parapet's top (%d points on it)" % over)
+	_check(absf(line.back().y - demo.HUB_TIDE_LEVEL) < 0.3, "STO-4: the line reaches the tide")
+	var lamp: Vector3 = built["lamp"]
+	_check(lamp.z < parapet["outer"] - 20.0 and lamp.y > demo.HUB_TIDE_LEVEL
+		and lamp.y < demo.HUB_TIDE_LEVEL + 4.0, "STO-4: the skiff's lantern is offshore, on the tide")
+	# In sight from the spawn: the eye-to-lamp line crosses both parapet faces
+	# above the sill and inside a crenel (the parapet's collider is taller than
+	# the stone, so a physics ray cannot judge this).
+	var eye: Vector3 = demo.follow_camera.global_position
+	for face_z: float in [parapet["inner"], parapet["outer"]]:
+		var t := (face_z - eye.z) / (lamp.z - eye.z)
+		var crossing := eye.lerp(lamp, t)
+		_check(crossing.y > parapet["sill"] + 0.05 and _in_crenel(crossing.x, parapet),
+			"STO-4: the skiff's lantern is in sight from the start (crosses the parapet at %s)" % crossing)
+	# Barred: at least four bars, in front of the door face, spread across it.
+	var bars: Array = built["bars"]
+	var across := Vector2(INF, -INF)
+	for bar: Vector3 in bars:
+		_check(bar.x > HubBuilder.STAIR_DOOR_AT.x and bar.x < HubBuilder.STAIR_DOOR_AT.x + 0.2,
+			"STO-4: a bar stands in front of the stair door (at %s)" % bar)
+		across = Vector2(minf(across.x, bar.z), maxf(across.y, bar.z))
+	_check(bars.size() >= 4 and across.y - across.x >= 0.6,
+		"STO-4: the stair door is barred across its width (%d bars)" % bars.size())
+	var space: PhysicsDirectSpaceState3D = demo.player.get_world_3d().direct_space_state
+	var door := HubBuilder.STAIR_DOOR_AT + Vector3(0.0, 1.2, 0.0)
+	var ray := PhysicsRayQueryParameters3D.create(door + Vector3(1.0, 0, 0), door - Vector3(1.0, 0, 0))
+	ray.exclude = [demo.player.get_rid()]
+	var hit := space.intersect_ray(ray)
+	_check(not hit.is_empty() and absf(hit["position"].x - HubBuilder.STAIR_DOOR_AT.x) < 0.05,
+		"STO-4: the barred door is shut: Sera cannot walk into the stair turret")
+
+
+func _in_crenel(x: float, parapet: Dictionary) -> bool:
+	for merlon: float in parapet["merlons"]:
+		if absf(x - merlon) < parapet["width"] * 0.5 + 0.03:
+			return false
+	return true
 
 
 ## STO-2, STO-3 off the bot's route: the Heart taken before the Orrery is solved

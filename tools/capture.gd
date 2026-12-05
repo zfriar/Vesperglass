@@ -60,6 +60,13 @@ const VIEWPOINTS := [
 		"eye": Vector3(-14.0, 16.0, -36.0), "look": Vector3(20.0, 5.0, 0.0), "w": 0.5},
 	{"name": "hub_roof_arrival", "scene": "res://main.tscn",
 		"eye": Vector3(0.9, 10.58, -8.6), "look": Vector3(12.0, 9.6, -4.0), "w": 0.5},
+	# STO-4: from the spawn, out to sea through the crenel in front of her: the
+	# client's skiff and its lantern, the way Sera came.
+	{"name": "hub_roof_climb", "scene": "res://main.tscn",
+		"eye": Vector3(0.9, 10.58, -8.6), "look": Vector3(1.6, -8.0, -98.0), "w": 0.5},
+	# STO-4: the roof stair's barred door, the way she did not come in.
+	{"name": "hub_roof_door", "scene": "res://main.tscn",
+		"eye": Vector3(4.0, 10.58, -7.6), "look": Vector3(0.2, 10.0, -8.6), "w": 0.5},
 	{"name": "hub_roof_east", "scene": "res://main.tscn",
 		"eye": Vector3(5.5, 10.58, -8.8), "look": Vector3(24.0, 12.0, 0.0), "w": 0.5},
 	{"name": "hub_bell_climb", "scene": "res://main.tscn",
