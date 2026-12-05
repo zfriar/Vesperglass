@@ -919,6 +919,11 @@ func _build_foundations() -> void:
 		if room.get("mezzanine", false) or room.get("walls", 0.0) <= 0.0:
 			continue
 		var r := _rect(room).grow(0.35)
+		# A room stacked over another (the loft over the hall) stands on that
+		# room, not on rock. Its plinth once filled the hall: invisible from
+		# inside (culled faces), a brick wall in the gallery's doorway.
+		if _stacked_over_another(name):
+			continue
 		var top := _floor_y(room) - FLOOR_THICKNESS
 		if room.has("treasury"):
 			top = _floor_y(room) - UNDERTIDE_DEPTH - 0.05  # the undertide's shaft stays open
@@ -981,6 +986,16 @@ func _face_quad(parent: Node3D, texture_path: String, centre: Vector3, size: Vec
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.transform = Transform3D(Basis.looking_at(-outward, Vector3.UP), centre)
 	parent.add_child(node)
+
+
+func _stacked_over_another(name: String) -> bool:
+	var r := _rect(rooms[name])
+	for other: String in rooms:
+		if other == name or rooms[other].get("mezzanine", false):
+			continue
+		if _floor_y(rooms[other]) < _floor_y(rooms[name]) - 1.0 and _rect(rooms[other]).intersects(r):
+			return true
+	return false
 
 
 func _room_above(name: String, r: Rect2, top: float) -> bool:

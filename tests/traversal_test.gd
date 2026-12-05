@@ -39,6 +39,7 @@ func _run() -> void:
 	await _test_hub_wards_hold_until_their_gates()
 	await _test_hub_wall_relief()
 	await _test_hub_doorways_open()
+	await _test_hub_doorways_clear_of_dressing()
 	await _test_hub_walls_stay_out_of_rooms()
 	await _test_story_follows_any_order()
 	await _test_entrance_shown()
@@ -1645,6 +1646,131 @@ func _test_hub_doorways_open() -> void:
 				var where := "y %.1f, %.2f m from its middle" % [y, offset]
 				_check(not _wall_between(space, point - through, point + through),
 					"LD-7: the %s doorway is open at %s" % [key, where])
+
+
+## Nothing opaque is drawn across a hub doorway. The ray test above sees only
+## collision; trim is visual only, and a gallery rail once ran across the annex
+## portal like a bar. Every opaque mesh near a doorway becomes a temporary
+## trimesh on a spare layer; rays cross each room's wall plane at the doorway.
+func _test_hub_doorways_clear_of_dressing() -> void:
+	await _load_prologue()
+	const PROBE_LAYER := 1 << 19
+	var probes: Array[Array] = []  # [from, to, label]
+	for key: String in demo.hub_door_frames:
+		var frame: Dictionary = demo.hub_door_frames[key]
+		var room: Dictionary = PrologueHub.ROOMS[key.get_slice("|", 0)]
+		var east_west: bool = frame["east_west"]
+		var centre: Vector3 = frame["centre"]
+		var room_centre: Vector3 = room["centre"]
+		var size: Vector2 = room["size"]
+		# The room's wall plane on the doorway's side, and which way is out.
+		var axis := 0 if east_west else 2
+		var half := size.x * 0.5 if east_west else size.y * 0.5
+		var out := signf(centre[axis] - room_centre[axis])
+		var plane := room_centre[axis] + out * half
+		var along := Vector3.BACK if east_west else Vector3.RIGHT
+		# Between floors, steps fill the bottom of the opening: start above them.
+		var floor_y := maxf(room_centre.y, (frame["floors"] as Vector2).y)
+		var y := floor_y + 0.3
+		while y < float(frame["head"]) - 0.2:
+			for offset: float in [-1.0, 0.0, 1.0]:
+				var a: Vector3 = centre + along * offset * (float(frame["width"]) * 0.5 - 0.25)
+				var b := a
+				a[axis] = plane - out * 0.3
+				b[axis] = plane + out * 0.6
+				a.y = y
+				b.y = y
+				probes.append([a, b, "%s at y %.2f, %.1f across" % [key, y - floor_y, offset]])
+			y += 0.2
+	var near := func(box: AABB) -> bool:
+		for probe: Array in probes:
+			var seg := AABB(probe[0], Vector3.ZERO).expand(probe[1]).grow(0.05)
+			if seg.intersects(box):
+				return true
+		return false
+	var bodies: Array[Node] = []
+	for node in demo.find_children("*", "GeometryInstance3D", true, false):
+		var geo := node as GeometryInstance3D
+		if not geo.is_visible_in_tree() or _under_slice_block(geo):
+			continue
+		var mesh: Mesh = null
+		var placements: Array[Transform3D] = []
+		if geo is MeshInstance3D:
+			mesh = (geo as MeshInstance3D).mesh
+			placements.append(geo.global_transform)
+		elif geo is MultiMeshInstance3D and (geo as MultiMeshInstance3D).multimesh != null:
+			var mm := (geo as MultiMeshInstance3D).multimesh
+			mesh = mm.mesh
+			for i in mm.instance_count:
+				placements.append(geo.global_transform * mm.get_instance_transform(i))
+		if mesh == null:
+			continue
+		var faces := _opaque_faces(geo, mesh)
+		if faces.is_empty():
+			continue
+		for placement in placements:
+			if not near.call(placement * mesh.get_aabb()):
+				continue
+			var shape := ConcavePolygonShape3D.new()
+			shape.set_faces(faces)
+			shape.backface_collision = true
+			var body := StaticBody3D.new()
+			body.collision_layer = PROBE_LAYER
+			body.collision_mask = 0
+			body.set_meta("source", str(geo.get_path()).get_file())
+			var collider := CollisionShape3D.new()
+			collider.shape = shape
+			body.add_child(collider)
+			demo.add_child(body)
+			body.global_transform = placement
+			bodies.append(body)
+	await physics_frame
+	await physics_frame
+	var space: PhysicsDirectSpaceState3D = demo.player.get_world_3d().direct_space_state
+	var blocked := 0
+	for probe: Array in probes:
+		var query := PhysicsRayQueryParameters3D.create(probe[0], probe[1], PROBE_LAYER)
+		query.hit_back_faces = true
+		var hit := space.intersect_ray(query)
+		if not hit.is_empty():
+			blocked += 1
+			if blocked <= 5:
+				_check(false, "LD-7: %s is drawn across the %s doorway" % [hit["collider"].get_meta("source"), probe[2]])
+	_check(blocked == 0, "LD-7: %d doorway probes meet opaque dressing" % blocked)
+	_check(probes.size() > 200, "LD-7: the doorway probes ran (%d)" % probes.size())
+	for body in bodies:
+		body.queue_free()
+
+
+func _under_slice_block(node: Node) -> bool:
+	while node != null:
+		if node is SliceBlock:
+			return true
+		node = node.get_parent()
+	return false
+
+
+## The triangles of a mesh's opaque surfaces (glass, glows and light shafts
+## are see-through and may cross a doorway).
+func _opaque_faces(geo: GeometryInstance3D, mesh: Mesh) -> PackedVector3Array:
+	var faces := PackedVector3Array()
+	for surface in mesh.get_surface_count():
+		var material: Material = geo.material_override
+		if material == null and geo is MeshInstance3D:
+			material = (geo as MeshInstance3D).get_active_material(surface)
+		if material == null:
+			material = mesh.surface_get_material(surface)
+		if material is BaseMaterial3D and (material as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+			continue
+		var arrays := mesh.surface_get_arrays(surface)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var indices = arrays[Mesh.ARRAY_INDEX]
+		if indices is PackedInt32Array and not (indices as PackedInt32Array).is_empty():
+			for i in indices:
+				faces.append(vertices[i])
+		else:
+			faces.append_array(vertices)
+	return faces
 
 
 ## No wall stands inside a room, except a neighbour's shared wall along the

@@ -3780,6 +3780,11 @@ func _dress_inner_wall_bays(
 			continue
 		for side in [-1.0, 1.0]:
 			var z: float = side * 5.49
+			# A pilaster never stands in a doorway (the annex portal's east jamb).
+			var pier := Vector2(x - 0.41, x + 0.41)
+			var clear := _wall_runs(pier, z, 0.0)
+			if clear.size() != 1 or clear[0] != pier:
+				continue
 			_add_visual_box(parent, Vector3(x, 4.1, z),
 				Vector3(0.48, 8.1, 0.18), stone)
 			for y in [0.48, 7.88]:
@@ -3788,13 +3793,44 @@ func _dress_inner_wall_bays(
 			_add_visual_box(parent, Vector3(x, 4.35, z - side * 0.012),
 				Vector3(0.62, 0.10, 0.23), trim)
 
+	# The long bands stop at each doorway they would cross: the rail at 0.88 m
+	# once ran straight across the annex portal like a bar.
 	for side in [-1.0, 1.0]:
 		var z: float = side * 5.49
-		for y in [0.88, 7.82]:
-			_add_visual_box(parent, Vector3(keep_center_x, y, z),
-				Vector3(keep_length - 0.8, 0.12, 0.12), trim)
-		_add_visual_box(parent, Vector3(keep_center_x, 4.55, z),
-			Vector3(keep_length - 1.1, 0.055, 0.075), trim)
+		for band: Array in [[0.88, 0.8, Vector2(0.12, 0.12)], [7.82, 0.8, Vector2(0.12, 0.12)],
+				[4.55, 1.1, Vector2(0.055, 0.075)]]:
+			var y: float = band[0]
+			var half_run: float = (keep_length - float(band[1])) * 0.5
+			var size: Vector2 = band[2]
+			for run: Vector2 in _wall_runs(Vector2(keep_center_x - half_run, keep_center_x + half_run), z, y):
+				if run.y - run.x < 0.2:
+					continue
+				_add_visual_box(parent, Vector3((run.x + run.y) * 0.5, y, z),
+					Vector3(run.y - run.x, size.x, size.y), trim)
+
+
+## The parts of a run along x, on the wall at z, that no hub doorway crosses
+## at height y (a doorway crosses heights from its floor to its head).
+func _wall_runs(span: Vector2, z: float, y: float) -> Array[Vector2]:
+	var runs: Array[Vector2] = [span]
+	for key: String in hub_door_frames:
+		var frame: Dictionary = hub_door_frames[key]
+		var centre: Vector3 = frame["centre"]
+		# A frame's centre is midway between its rooms, up to ~1.3 m off the wall.
+		if frame["east_west"] or absf(centre.z - z) > 1.5 or y > float(frame["head"]):
+			continue
+		var gap := Vector2(centre.x - float(frame["width"]) * 0.5, centre.x + float(frame["width"]) * 0.5)
+		var kept: Array[Vector2] = []
+		for run in runs:
+			if gap.y <= run.x or gap.x >= run.y:
+				kept.append(run)
+				continue
+			if gap.x > run.x:
+				kept.append(Vector2(run.x, gap.x))
+			if gap.y < run.y:
+				kept.append(Vector2(gap.y, run.y))
+		runs = kept
+	return runs
 
 
 func _dress_keep_pilaster_details(
