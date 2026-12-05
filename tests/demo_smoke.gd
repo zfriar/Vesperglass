@@ -827,6 +827,7 @@ func _test_hub_lens_and_gallery() -> void:
 		"PRO-1 the title's Prologue should be the hub, starting on the roof.")
 	_check(hub.warden != null and not hub.warden.active,
 		"PRO-5 the Lamplighter should sleep until the first seal is taken.")
+	_check_bell_corbel(hub)
 	hub.seals_collected = 1
 	for i in 3:
 		await physics_frame
@@ -1842,3 +1843,28 @@ func _check(condition: bool, message: String) -> void:
 	if not condition:
 		failures += 1
 		push_error(message)
+
+
+## LD-10 (the Bell): the corbel is out of reach from every section of the
+## Throat that exists while the corbel is solid (jump height plus the capsule's
+## 0.25 m ledge slack), and in reach from the full section with room to spare.
+func _check_bell_corbel(demo: Node3D) -> void:
+	var corbel = _find_block(demo, "Bell ringer's corbel")
+	_check(corbel != null, "LD-10: the Bell ringer's corbel should exist")
+	if corbel == null:
+		return
+	var corbel_top: float = corbel.spatial_bounds.end.y
+	var jump: float = demo.JUMP_SPEED * demo.JUMP_SPEED / (2.0 * demo.GRAVITY)
+	var throat_top := func(w: float) -> float:
+		var d: float = w - demo.DOME_W_CENTER
+		return demo.dome_center.y + sqrt(maxf(demo.DOME_RADIUS * demo.DOME_RADIUS - d * d, 0.0))
+	var best := -INF
+	var w: float = demo.W_MIN
+	while w <= demo.W_MAX:
+		if corbel.w_intersects(w, demo.PLAYER_W_HALF_WIDTH):
+			best = maxf(best, throat_top.call(w) + jump + 0.25)
+		w += 0.01
+	_check(best < corbel_top,
+		"LD-10: from a section that exists with the corbel, a jump reaches %.2f, the corbel is at %.2f" % [best, corbel_top])
+	_check(throat_top.call(demo.DOME_W_CENTER) + jump > corbel_top + 0.5,
+		"LD-10: from the full section the corbel should be in reach")

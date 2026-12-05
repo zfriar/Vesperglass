@@ -43,6 +43,7 @@ func _run() -> void:
 	await _test_entrance_shown()
 	await _test_warden_sees_only_its_slice()
 	await _test_treasury_wrong_answers()
+	await _test_bell_corbel_wrong()
 	await _test_sluice_cistern()
 	await _test_sluice_cistern_wrong_tide()
 	await _test_sluice_wheel()
@@ -620,14 +621,14 @@ func _test_hub_critical_path() -> void:
 	if not await _walk_to(Vector3(27.6, 8.0, -4.0), "hub: loft south-east, clear of the oculus"): return
 	if not await _walk_to(Vector3(27.6, 8.0, 0.6), "hub: loft east rim"): return
 	if not await _walk_to(Vector3(dome.x, dome.y + 2.6, dome.z), "hub: climb the Bell's Throat", 0.35, 8.0): return
-	if not await _shift_to(4.0, "hub: the Bell's centre slice"): return
+	if not await _bell_corbel_jump(4.8): return
 	await _frames(20)
 	_check(demo.seals_collected == 2, "LD-7 hub: the Bell's seal should be collected (seals %d)" % demo.seals_collected)
 	_log_time("hub: loft climb + Bell's seal", bell_start)
 
 	# Down through the oculus (one way), into the vault for the Heart.
 	var vault_start := frames
-	if not await _walk_to(Vector3(24.6, 8.0, -2.4), "hub: off the Bell's Throat to the oculus rim", 0.3, 8.0): return
+	if not await _walk_to(Vector3(24.6, 8.0, -2.4), "hub: off the corbel to the oculus rim", 0.3, 8.0): return
 	if not await _wait_for(func(): return demo.player.is_on_floor() and _position().y < 0.5, 4.0,
 		"hub: landing in the Chart Hall"): return
 	if not await _walk_to(Vector3(31.0, 0.0, 0.0), "hub: through the dissolved ward onto the treasury landing", 0.2): return
@@ -2212,3 +2213,52 @@ func _test_index_gaps_wrong() -> void:
 	await _frames(int(5.0 / STEP))
 	_check((lower["forward"] as Vector3).is_equal_approx(Vector3.LEFT),
 		"LD-11: a posted warden should turn back to its post after a distraction (facing %s)" % lower["forward"])
+
+
+# --- The Bell (spec: LD-10) ------------------------------------------------------
+
+## On the Throat, shift toward its centre so the growing section lifts Alis,
+## then from its crown jump for the corbel, shifting to its slice in the air.
+func _bell_corbel_jump(lift_w: float) -> bool:
+	var dome: Vector3 = demo.dome_center
+	if not await _shift_to(lift_w, "hub: the Throat grows under her"): return false
+	if not await _walk_to(Vector3(dome.x, 0.0, dome.z - 0.4), "hub: the Throat's crown", 0.3): return false
+	return await _jump_to(demo.BELL_CORBEL_CENTRE + Vector3(0.0, 0.2, -0.1), "hub: for the corbel, shifting in the air", 6.95)
+
+
+## The wrong answer that looks right: the corbel's slice first, then climb
+## what is left of the Throat and jump. The section is too small there; she
+## lands back in the loft, seal untaken (LD-6: nothing lost).
+func _test_bell_corbel_wrong() -> void:
+	await _load_prologue()
+	demo.player.global_position = Vector3(26.8, 8.05, 1.0)
+	demo.player.velocity = Vector3.ZERO
+	demo.current_w = 6.3
+	demo._sync_slice_objects()
+	demo._refresh_dome(true)
+	await _frames(5)
+	var dome: Vector3 = demo.dome_center
+	var corbel := _block("Bell ringer's corbel")
+	_check(corbel.is_active(), "LD-10: at w 6.3 the corbel should be solid")
+	await _walk_to(Vector3(dome.x, 0.0, dome.z), "bell: the small Throat's crown", 0.3)
+	var peak := [-INF]
+	frame_probe = func(): peak[0] = maxf(peak[0], _position().y)
+	bot_step = "bell: jump for the corbel from the small section"
+	_face(demo.BELL_CORBEL_CENTRE)
+	_key(KEY_W, true)
+	_key(KEY_SPACE, true)
+	await _frames(1)
+	_key(KEY_SPACE, false)
+	await _frames(int(2.5 / STEP))
+	_release_all()
+	frame_probe = Callable()
+	await _frames(10)
+	_check(peak[0] < corbel.spatial_bounds.end.y and _position().y < 10.0 and demo.seals_collected == 0,
+		"LD-10: from the corbel's slice the Throat is too small to jump from (peak %.2f, at %s, seals %d)"
+			% [peak[0], _position(), demo.seals_collected])
+	# The right answer from the loft floor: the small slice, climb, lift, jump.
+	await _shift_to(2.5, "bell: the Throat's small slice")
+	await _walk_to(Vector3(dome.x, dome.y + 2.6, dome.z), "bell: climb the Throat", 0.35, 8.0)
+	_check(await _bell_corbel_jump(4.8) and demo.seals_collected == 1,
+		"LD-10: lifted by the Throat and shifting in the air, Alis should reach the corbel and its seal (at %s, seals %d)"
+			% [_position(), demo.seals_collected])

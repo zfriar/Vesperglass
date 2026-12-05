@@ -107,6 +107,10 @@ const VIEWPOINTS := [
 	# GAD-6: the Lure bay from behind the phase screen, at the gap's slice.
 	{"name": "index_lure_bay", "scene": "res://level_three.tscn",
 		"eye": Vector3(43.6, 1.62, 1.5), "look": Vector3(51.0, 1.2, -1.5), "w": 3.6},
+	# LD-10: the Bell's Throat and the ringer's corbel, at the full section and
+	# in the corbel's slice.
+	{"name": "hub_bell_throat_full", "scene": "res://main.tscn", "eye": Vector3(28.6, 9.62, -0.4), "look": Vector3(26.8, 11.6, 6.4), "w": 4.0},
+	{"name": "hub_bell_corbel_slice", "scene": "res://main.tscn", "eye": Vector3(28.6, 9.62, -0.4), "look": Vector3(26.8, 11.6, 6.4), "w": 6.9},
 	# LD-11: the Index's gap screens: gap one in the North warden's slice,
 	# gap three with the Lower warden at its post, in its slice.
 	{"name": "index_gap_one", "scene": "res://level_three.tscn", "eye": Vector3(5.6, 1.62, 3.4), "look": Vector3(12.0, 1.0, 4.0), "w": 3.6},
