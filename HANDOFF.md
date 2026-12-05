@@ -86,7 +86,13 @@ relief PR, though, the story and level-design pass comes first (spec 012).
       wardens across a band of slices while it sinks through w. Its room is
       the Index's last bay, where a phase screen opens only in the band a
       sluice warden watches; thrown from below the band it sinks away. No
-      bot played Level Three before this one. Next: the Rotor Gauntlet
+      bot played Level Three before this one. Fold Chalk moved from the
+      start of Level Two to a case on the beacon deck, after that chapter's
+      other puzzles (a side review found chalk could flatten the helix and
+      the cistern's lip). Open risk: in Level Three chalk is carried from
+      the start, and a chalked phase baffle is solid in every slice, so it
+      can block an Index warden's sight line. That may be a fair combined
+      use or a skip; decide when Level Three is reworked (LD-11). Next: the Rotor Gauntlet
       (GAD-7) and a puzzle on chalk's wrong use. Level Two's undertide walks still reach the
       beacon in every slice: the chapter needs more of this (LD-11).
    Risks from LD-10:

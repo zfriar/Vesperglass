@@ -938,6 +938,14 @@ func _test_beacon_chalk() -> void:
 	demo._sync_slice_objects()
 	await _frames(5)
 	var causeway := _block("Beacon causeway")
+	# 0. Chalk is not hers until she finds its case on the deck (GAD-1).
+	_look_at(Vector3(55.0, 1.9, 0.0))
+	await _tap(KEY_V)
+	_check(not causeway.chalked and not demo.has_tool("chalk"),
+		"GAD-5: V should do nothing before the chalk case is found")
+	if not await _walk_to(Vector3(49.0, 2.1, 1.6), "beacon: the chalk case", 0.3): return
+	_check(demo.has_tool("chalk") and demo.controls_text.contains("CHALK V"),
+		"GAD-5: the chalk case on the deck should give Fold Chalk")
 	# 1. In the causeway's slice the portcullis bars the door.
 	for i in int(3.0 / STEP):
 		_face(Vector3(63.5, 2.1, 0.0))
@@ -1002,6 +1010,7 @@ func _test_beacon_chalk() -> void:
 ## the sticks run out. Placement is setup (Alis inside the causeway's ghost).
 func _test_chalk_guards() -> void:
 	await _load_prologue("res://level_two.tscn")
+	demo.earned_tools.append("chalk")  # the case is proven in _test_beacon_chalk
 	var causeway := _block("Beacon causeway")
 	demo.current_w = 4.0
 	demo.player.global_position = Vector3(56.0, 1.45, 0.0)
