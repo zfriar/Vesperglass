@@ -7527,6 +7527,18 @@ func _reset_demo() -> void:
 	ward_sweep_armed = false
 	ward_sweep_active = false
 	ward_sweep_clock = 0.0
+	# The job starts again, and so do the tools' charges: a reset must never
+	# leave a chapter unwinnable (two wasted Lures, a spent coil, chalk left on
+	# the wrong blocks).
+	lures_left = LURES_PER_CHAPTER
+	lure_active = false
+	if lure_visual != null:
+		lure_visual.visible = false
+	for block in slice_blocks:
+		if block.chalked:
+			block.set_chalked(false)
+	chalk_sticks_left = CHALK_STICKS_PER_CHAPTER
+	anchor_recalls_left = ANCHOR_RECALLS_PER_CHAPTER
 	seam_echo_available = false
 	seam_echo_active = false
 	seam_echo_timer = 0.0

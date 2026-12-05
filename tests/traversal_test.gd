@@ -1031,6 +1031,16 @@ func _test_chalk_guards() -> void:
 	_check(marked == 2 and demo.chalk_sticks_left == 0 and not _block("Beacon portcullis").chalked
 		and demo.notice_text.contains("no sticks left"),
 		"GAD-5: two sticks, then chalk is refused (marked %d, left %d)" % [marked, demo.chalk_sticks_left])
+	# A reset (spotted, fallen, R) restarts the job with the tools refilled.
+	demo.anchor_recalls_left = 0
+	demo._reset_demo()
+	var still_marked := 0
+	for block in demo.slice_blocks:
+		if block.chalked:
+			still_marked += 1
+	_check(still_marked == 0 and demo.chalk_sticks_left == demo.CHALK_STICKS_PER_CHAPTER
+		and demo.anchor_recalls_left == demo.ANCHOR_RECALLS_PER_CHAPTER,
+		"GAD-5: a reset should lift every mark and refill the sticks and the coil (marked %d)" % still_marked)
 
 
 # --- Level Three: the Lure bay (spec: GAD-2, GAD-3, GAD-6) -----------------------
@@ -1086,8 +1096,12 @@ func _test_lure_bay() -> void:
 	await _load_index_at_lure_bay(2.0)
 	await _throw_lure_from(2.0)
 	_check(demo.lure_active and demo.lures_left == demo.LURES_PER_CHAPTER - 1, "GAD-6: B should throw the Lure")
+	await _tap(KEY_B)  # and waste the second one too
+	_check(demo.lures_left == 0, "GAD-6: two Lures a chapter")
 	_check(not await _run_the_lure_bay() and demo.notice_text.contains("Sluice Index Warden spotted"),
 		"GAD-3: a Lure thrown from below the warden's band sinks away from it (%s)" % demo.notice_text)
+	_check(demo.lures_left == demo.LURES_PER_CHAPTER and not demo.lure_active,
+		"GAD-6: being spotted restarts the job with both Lures, or two bad throws end the chapter (left %d)" % demo.lures_left)
 	await _load_index_at_lure_bay(5.0)
 	await _throw_lure_from(5.0)
 	_check(await _run_the_lure_bay(),
