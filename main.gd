@@ -25,6 +25,10 @@ const EXIT_W_MIN := 6.7
 const EXIT_W_MAX := 8.0
 const DOME_CENTER := Vector3(25.0, 0.0, 0.0)
 const DOME_W_CENTER := 4.0
+## LD-10 (the Bell): the ringer's corbel, top at y 12.6, in w 6.6 to 7.5.
+const BELL_CORBEL_CENTRE := Vector3(26.8, 12.35, 7.3)
+const BELL_CORBEL_SIZE := Vector3(2.4, 0.5, 1.4)
+const BELL_CORBEL_W := Vector2(6.6, 7.5)
 const DOME_RADIUS := 3.0
 const WARD_SWEEP_PERIOD := 5.2
 const WARD_SWEEP_REST_DURATION := 3.7
@@ -1482,10 +1486,26 @@ func _build_prologue_hub() -> void:
 	_build_parallax_annex()
 	_build_orrery_wing()
 	_add_map_station(Vector3(2.0, 0.0, 3.8))
-	# The Bell's Throat sits in the loft beside the Bell; its seal crowns the sphere.
+	# The Bell's Throat sits in the loft beside the Bell. LD-10: its seal hangs
+	# on the ringer's corbel over the north wall, which holds only in the
+	# Throat's narrow slices. From any section there the jump falls short (a
+	# slice is not a shrinking: the narrow slices are the small ones); from the
+	# full section it clears, if Alis shifts to the corbel's slice in the air.
 	dome_center = Vector3(26.8, 8.0, 4.4)
 	_add_dome()
-	_add_relic("Hypersphere resonance seal", dome_center + Vector3(0.0, 3.75, 0.0), 3.7, 4.3, false, "seal")
+	_add_block("Bell ringer's corbel", BELL_CORBEL_CENTRE, BELL_CORBEL_SIZE,
+		BELL_CORBEL_W.x, BELL_CORBEL_W.y, PHASE_COLOR, saltstone_texture)
+	_add_relic("Hypersphere resonance seal", BELL_CORBEL_CENTRE + Vector3(0.0, BELL_CORBEL_SIZE.y * 0.5 + 0.75, 0.0),
+		BELL_CORBEL_W.x, BELL_CORBEL_W.y, false, "seal")
+	# The ringer's lamp: the seal is the goal, so it is lit, seen from the loft.
+	var ringer_lamp := OmniLight3D.new()
+	ringer_lamp.name = "Bell ringer's lamp"
+	ringer_lamp.position = BELL_CORBEL_CENTRE + Vector3(0.0, 1.6, -1.2)
+	ringer_lamp.light_color = Color("#ffc27a")
+	ringer_lamp.light_energy = 2.2
+	ringer_lamp.omni_range = 4.0
+	ringer_lamp.shadow_enabled = false
+	add_child(ringer_lamp)
 	_add_relic("The Folded Heart", Vector3(34.0, 1.1, 0.0), 4.2, 4.8, false, "heart")
 	exit_position = Vector3(22.5, -1.0, -28.6)
 	_add_extraction_portal()
