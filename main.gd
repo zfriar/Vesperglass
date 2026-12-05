@@ -3029,6 +3029,15 @@ func _build_level_three() -> void:
 			Vector3(x, 1.8, wall_center_z), Vector3(0.55, 3.6, wall_length),
 			0.0, 8.0, Color("#6a5360"), saltstone_texture)
 
+	# LD-11: each warden guards a way on. The gaps into the North and Lower
+	# wardens' rooms are phase screens open only in that warden's slice, so
+	# Alis crosses in its sight: on its turned back (North, on patrol), or
+	# behind a Seam Echo cast in its slice (Lower, at its post). The baffles in
+	# the gaps out (tidal, high-water) close the same slices, so she leaves
+	# them before going on. One slice clear of every band no longer carries
+	# her through the maze.
+	_add_gap_screen("Index gap screen 1", 8.0, INDEX_NORTH_W)
+	_add_gap_screen("Index gap screen 3", 22.0, INDEX_LOWER_W)
 	_add_block("Tidal phase baffle", Vector3(15.0, 1.8, -4.0),
 		Vector3(0.7, 3.6, 3.2), 3.1, 4.25, VAULT_COLOR, vault_texture)
 	_add_block("High-water phase baffle", Vector3(29.0, 1.8, -4.0),
@@ -3044,17 +3053,36 @@ func _build_level_three() -> void:
 	_add_relic("North folio", Vector3(4.0, 0.85, -0.9), 0.6, 1.5, false, "folio")
 	_add_relic("Tidal folio", Vector3(19.0, 0.85, 3.8), 3.35, 4.15, false, "folio")
 	_add_relic("Lower folio", Vector3(40.0, 0.85, -3.8), 6.25, 7.25, false, "folio")
-	_add_seam_echo_pickup(Vector3(25.0, 0.9, 3.8), 5.0, 6.1)
+	# In the room before the Lower warden's: it is the way past its post.
+	_add_seam_echo_pickup(INDEX_ECHO_POSITION, 5.0, 6.1)
 	_add_index_guard("West Index Warden",
 		[Vector3(2.0, 0.0, 0.0), Vector3(6.0, 0.0, 0.0)], 0.45, 1.6, 8.0, 58.0)
 	_add_index_guard("North Index Warden",
-		[Vector3(10.0, 0.0, 3.8), Vector3(13.0, 0.0, 3.8)], 3.0, 4.2, 8.5, 58.0)
+		[Vector3(10.0, 0.0, 3.8), Vector3(13.0, 0.0, 3.8)], INDEX_NORTH_W.x, INDEX_NORTH_W.y, 8.5, 58.0)
+	# At its post inside the third gap, facing it: no turned back to wait for.
 	_add_index_guard("Lower Index Warden",
-		[Vector3(24.0, 0.0, -3.8), Vector3(27.0, 0.0, -3.8)], 5.8, 7.3, 8.5, 58.0)
+		[INDEX_LOWER_POST, INDEX_LOWER_POST + Vector3(-4.0, 0.0, 0.0)], INDEX_LOWER_W.x, INDEX_LOWER_W.y,
+		8.5, 58.0, 0.0)
 	_build_lure_bay()
 	_build_rotor_cradle()
 	_add_extraction_portal()
 	_dress_drowned_index()
+
+
+const INDEX_NORTH_W := Vector2(3.0, 4.2)
+const INDEX_LOWER_W := Vector2(5.8, 7.3)
+const INDEX_LOWER_POST := Vector3(24.6, 0.0, 3.8)
+const INDEX_ECHO_POSITION := Vector3(17.0, 0.9, -1.0)
+
+
+## A phase screen filling a partition's north gap (z 2.2 to the parapet),
+## solid in every slice but the open band.
+func _add_gap_screen(screen_name: String, x: float, open_w: Vector2) -> void:
+	var screen := Color("#41545c")
+	_add_block(screen_name + " (low)", Vector3(x, 1.8, 4.0), Vector3(0.55, 3.6, 3.7),
+		0.0, open_w.x, screen, saltstone_texture)
+	_add_block(screen_name + " (high)", Vector3(x, 1.8, 4.0), Vector3(0.55, 3.6, 3.7),
+		open_w.y, 8.0, screen, saltstone_texture)
 
 
 func _dress_drowned_index() -> void:
@@ -4671,13 +4699,20 @@ func _update_index_guards(delta: float) -> bool:
 			var direction := target - guard_root.position
 			direction.y = 0.0
 			var distance := direction.length()
-			if distance <= float(guard["speed"]) * delta:
+			# Arrive within the step, or within 0.1 m: below that the guard
+			# no longer moves (the facing guard below), so a stricter test
+			# froze it just short of its first turn.
+			if distance <= maxf(float(guard["speed"]) * delta, 0.1):
 				guard_root.position = target
 				guard["target_index"] = (int(guard["target_index"]) + 1) % route.size()
 				target = route[int(guard["target_index"])]
 				direction = target - guard_root.position
 				direction.y = 0.0
-			if direction.length_squared() > 0.01:
+			if float(guard["speed"]) <= 0.0:
+				# A posted warden turns back to its post's facing once a
+				# distraction ends (its route's first leg).
+				guard["forward"] = (route[1] - route[0]).normalized()
+			elif direction.length_squared() > 0.01:
 				guard["forward"] = direction.normalized()
 				guard_root.position += direction.normalized() * float(guard["speed"]) * delta
 

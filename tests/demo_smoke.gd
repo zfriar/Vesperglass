@@ -1453,6 +1453,28 @@ func _test_level_three() -> void:
 		and not high_water_baffle.w_intersects(4.0, 0.35),
 		"Folded corridors should change according to their w-slice.")
 
+	# LD-11: each gap screen opens only inside its warden's slice, so no slice
+	# clear of every warden carries Alis through the maze.
+	for pair: Array in [["Index gap screen 1", "North Index Warden"], ["Index gap screen 3", "Lower Index Warden"]]:
+		var low = _find_block(level, pair[0] + " (low)")
+		var high = _find_block(level, pair[0] + " (high)")
+		var warden: Dictionary = {}
+		for guard: Dictionary in level.index_guards:
+			if guard["name"] == pair[1]:
+				warden = guard
+		var open_slices := 0
+		var outside := 0
+		var w: float = level.W_MIN
+		while w <= level.W_MAX:
+			if low != null and high != null and not low.w_intersects(w, level.PLAYER_W_HALF_WIDTH) \
+					and not high.w_intersects(w, level.PLAYER_W_HALF_WIDTH):
+				open_slices += 1
+				if not level._w_intersects_at(w, float(warden["w_min"]), float(warden["w_max"])):
+					outside += 1
+			w += 0.01
+		_check(open_slices > 10 and outside == 0,
+			"LD-11: %s should open only in the %s's slice (%d open, %d outside it)" % [pair[0], pair[1], open_slices, outside])
+
 	level.current_w = 0.5
 	level._sync_slice_objects()
 	_check(level.index_guards[0]["active_visual"].visible
