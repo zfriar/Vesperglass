@@ -407,6 +407,15 @@ const TOOL_PANEL_HOLD := 4.0
 var checkpoint_position := Vector3(1.0, 0.02, 0.0)
 var checkpoint_w := 0.5
 var saltbreak_checkpoint_activated := false
+## GAD-3 / LD-10 (Level Two): the Sluice Cistern. The beacon's wick lies in a
+## sealed cistern off the tide isle; only the Anchor's recall climbs out.
+const WICK_POSITION := Vector3(21.8, -1.5, -13.0)
+## The gangway and lip run east of the bridge arch's south leg (x 21.8).
+const SLUICE_X := 23.3
+const SLUICE_WHEEL_POSITION := Vector3(24.2, -1.0, -14.2)
+var saltbreak_wick := false
+var saltbreak_wick_visual: Node3D
+var seen_cistern_hint := false
 var ward_sweep_collision: CollisionShape3D
 var ward_sweep_open_visual: Node3D
 var ward_sweep_active_visual: Node3D
@@ -550,6 +559,7 @@ func _physics_process(delta: float) -> void:
 	if _handle_fall_death() or _handle_treasury_pit():
 		return
 	_update_saltbreak_checkpoint()
+	_update_sluice_cistern()
 	_update_wing_checkpoint()
 	if prologue_layout == "hub":
 		_update_hub()
@@ -728,6 +738,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_reset_demo()
 	elif event.keycode == KEY_F and campaign_stage == "level_one" and not won:
 		_try_activate_echo_latch()
+	elif event.keycode == KEY_F and campaign_stage == "level_two" and not won:
+		_try_turn_sluice()
 	elif event.keycode == KEY_F and campaign_stage == "level_three" and not won:
 		_use_seam_echo()
 	elif event.keycode == KEY_F and campaign_stage == "prologue" and not won:
@@ -2351,8 +2363,92 @@ func _build_saltbreak() -> void:
 		5.6, 7.7, true, "folio")
 	_add_relic("Undertide tally", Vector3(36.2, -2.85, 0.0),
 		0.5, 1.8, true, "folio")
+	_build_sluice_cistern()
 	_dress_saltbreak()
 	_add_extraction_portal()
+
+
+## The Sluice Cistern, south of the tide isle. A gangway (every slice) runs out
+## to the sluice lip, whose band drifts; the cistern lies under the lip, its
+## walls too high to climb. The wrong answer that looks right: mark the lip,
+## the last footing before the drop. By the time Alis recalls, the lip has
+## drifted out of that slice and she falls back in. Mark the gangway instead.
+func _build_sluice_cistern() -> void:
+	var stone := FLAG_COLOR
+	_add_block("Sluice gangway", Vector3(SLUICE_X, 1.0, -5.5), Vector3(2.0, 0.7, 3.0), 0.0, 8.0,
+		stone, flagstone_texture)
+	var lip := _add_block("Sluice lip", Vector3(SLUICE_X, 1.0, -8.0), Vector3(2.0, 0.7, 2.0), 2.5, 4.5,
+		PHASE_COLOR, saltstone_texture)
+	lip.make_dynamic(Vector3.ZERO, 1.6, 11.0, 0.0)
+	dynamic_blocks.append(lip)
+	# The cistern: floor at y -2, sheer walls; its north wall stops under the lip.
+	var wall := Color("#2f3d44")
+	_add_block("Cistern floor", Vector3(21.8, -2.3, -11.0), Vector3(5.6, 0.6, 8.0), 0.0, 8.0,
+		Color("#3d555d"), flagstone_texture)
+	_add_block("Cistern west wall", Vector3(18.8, 0.75, -11.0), Vector3(0.4, 5.5, 8.4), 0.0, 8.0,
+		wall, saltstone_texture)
+	_add_block("Cistern east wall", Vector3(24.8, 0.75, -11.0), Vector3(0.4, 5.5, 8.4), 0.0, 8.0,
+		wall, saltstone_texture)
+	_add_block("Cistern south wall", Vector3(21.8, 0.75, -15.2), Vector3(6.4, 5.5, 0.4), 0.0, 8.0,
+		wall, saltstone_texture)
+	_add_block("Cistern north wall", Vector3(21.8, -0.7, -6.8), Vector3(5.6, 2.6, 0.4), 0.0, 8.0,
+		wall, saltstone_texture)
+	# The wick: a brass spool with a lit tip, on the cistern floor.
+	saltbreak_wick_visual = Node3D.new()
+	saltbreak_wick_visual.name = "Beacon wick"
+	saltbreak_wick_visual.position = WICK_POSITION
+	add_child(saltbreak_wick_visual)
+	_add_visual_box(saltbreak_wick_visual, Vector3.ZERO, Vector3(0.3, 0.4, 0.3), _make_weathered_brass_material())
+	var flame := _make_material(Color("#f2b45a"), 1.0, false)
+	_add_visual_box(saltbreak_wick_visual, Vector3(0.0, 0.3, 0.0), Vector3(0.08, 0.2, 0.08), flame)
+	# The sluice wheel: the way out that costs the wick (LD-6: failing is safe).
+	var wheel := Node3D.new()
+	wheel.name = "Sluice wheel"
+	wheel.position = SLUICE_WHEEL_POSITION
+	add_child(wheel)
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.4
+	ring.outer_radius = 0.5
+	var rim := _add_mesh_instance(wheel, ring, Vector3.ZERO, _make_weathered_brass_material()) as Node3D
+	rim.rotation.z = PI * 0.5
+
+
+## The wick, the hint at the gangway, and nothing else: the recall is the tool.
+func _update_sluice_cistern() -> void:
+	if campaign_stage != "level_two" or saltbreak_wick_visual == null:
+		return
+	var at := player.global_position
+	if not seen_cistern_hint and at.z < -4.5 and at.y > 1.0 and absf(at.x - SLUICE_X) < 1.5:
+		seen_cistern_hint = true
+		_show_notice("SLUICE CISTERN: the beacon's wick lies below. Its walls are sheer.")
+	if not saltbreak_wick and at.distance_to(WICK_POSITION) < 1.2:
+		saltbreak_wick = true
+		saltbreak_wick_visual.visible = false
+		if audio != null:
+			audio.play("chime_checkpoint", -4.0)
+		_show_notice("Beacon wick recovered. Now get out of the cistern.")
+		_update_objective_hud()
+		_update_exit_visual()
+
+
+## The sluice floods the cistern and lifts Alis to the tide isle. The wick goes
+## back to the floor and the surge recharges the Anchor's coil: the cost of a
+## wrong mark is time, never a dead end.
+func _try_turn_sluice() -> void:
+	if player.global_position.distance_to(SLUICE_WHEEL_POSITION) > 1.8:
+		return
+	saltbreak_wick = false
+	saltbreak_wick_visual.visible = true
+	anchor_recalls_left = ANCHOR_RECALLS_PER_CHAPTER
+	current_w = checkpoint_w
+	player.global_position = Vector3(21.8, 1.37, 0.0)
+	player.velocity = Vector3.ZERO
+	_sync_slice_objects()
+	if audio != null:
+		audio.play("fall_splash", -3.0)
+	_show_notice("The sluice floods the cistern and lifts you to the tide isle. The wick sank back; the surge recharged your Anchor.")
+	_update_objective_hud()
+	_update_exit_visual()
 
 
 func _dress_saltbreak() -> void:
@@ -5314,6 +5410,8 @@ func _build_hud() -> void:
 	)
 	if campaign_stage == "level_one":
 		controls_text += "\nTUNE LATCH F"
+	elif campaign_stage == "level_two":
+		controls_text += "\nTURN SLUICE F"
 	elif campaign_stage == "level_three":
 		controls_text += "\nCAST SEAM ECHO F"
 	elif campaign_stage == "prologue":
@@ -5717,9 +5815,9 @@ func _update_objective_hud() -> void:
 	elif campaign_stage == "level_two":
 		var checkpoint_status := "SET" if saltbreak_checkpoint_activated else "AHEAD"
 		objective_label.text = (
-			"PRIMARY  Cross the fractured spans; reach the Outer Beacon\n"
-			+ "TIDE ISLE  %s     OPTIONAL RECORDS  %d / 2"
-		) % [checkpoint_status, specimens_collected]
+			"PRIMARY  Light the Outer Beacon: its wick is in the sluice cistern\n"
+			+ "WICK  %s     TIDE ISLE  %s     OPTIONAL RECORDS  %d / 2"
+		) % ["HELD" if saltbreak_wick else "BELOW", checkpoint_status, specimens_collected]
 	elif campaign_stage == "level_three":
 		var echo_status := "ACTIVE" if seam_echo_active else (
 			"READY" if seam_echo_available else "NOT FOUND"
@@ -6785,7 +6883,7 @@ func _update_exit_visual() -> void:
 	if campaign_stage == "level_one":
 		ready = echo_latches_activated == 3
 	elif campaign_stage == "level_two":
-		ready = true
+		ready = saltbreak_wick
 	elif campaign_stage == "level_three":
 		ready = relics_collected == 3
 	else:
@@ -6808,6 +6906,10 @@ func _check_extraction() -> void:
 	):
 		if notice_timer <= 0.0:
 			_show_notice("Extraction locked. Steal the Folded Heart and recover both resonance seals.")
+		return
+	if campaign_stage == "level_two" and not saltbreak_wick:
+		if notice_timer <= 0.0:
+			_show_notice("The Outer Beacon is dark. Its wick lies in the sluice cistern off the tide isle.")
 		return
 	if campaign_stage == "level_three" and relics_collected < 3:
 		if notice_timer <= 0.0:

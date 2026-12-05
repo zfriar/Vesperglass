@@ -74,8 +74,11 @@ relief PR, though, the story and level-design pass comes first (spec 012).
     - the gadgets ([spec 013](specs/013-gadgets.md), approved): one tool
       earned per chapter. GAD-1 is done: the Prologue gives only the Prism,
       Level One adds the Echo Spool, Level Two the Phase Anchor, now with a
-      recall (GAD-4: X, three a chapter). Next: Level Two's first puzzle
-      built on the recall's wrong use, then Fold Chalk, the Lure, the Rotor.
+      recall (GAD-4: X, three a chapter). Level Two's beacon now needs the
+      wick from the Sluice Cistern, which only the recall climbs out of
+      (GAD-3). Next: a Level One puzzle for the Echo Spool, then Fold Chalk,
+      the Lure, the Rotor. Level Two's undertide walks still reach the
+      beacon in every slice: the chapter needs more of this (LD-11).
    Risks from LD-10:
     - shift and drift guards now test where Alis will be this frame as well
       as where she is (TRV-6). In every level, a shift made while running at
