@@ -1826,7 +1826,7 @@ func _add_map_station(position_3d: Vector3) -> void:
 	label.rotation.y = PI
 	label.font_size = 24
 	label.modulate = Color("#d4eee5")
-	label.no_depth_test = true
+	label.no_depth_test = false  # LD-12: a hidden station must not show through stone
 	station.add_child(label)
 
 
@@ -2555,13 +2555,27 @@ func _build_beacon_stair(wall: Color) -> void:
 ## walls too high to climb. The wrong answer that looks right: mark the lip,
 ## the last footing before the drop. By the time Alis recalls, the lip has
 ## drifted out of that slice and she falls back in. Mark the gangway instead.
+const SLUICE_TIDE_W := Vector2(2.5, 4.5)
+const SLUICE_TIDE_DRIFT := 2.4
+const SLUICE_TIDE_PERIOD := 11.0
+## The wick counts only once Alis stands on high ground with it; a fall before
+## that (a recall on the wrong tide) drops it back into the cistern.
+var saltbreak_wick_secured := false
+
+
 func _build_sluice_cistern() -> void:
 	var stone := FLAG_COLOR
-	_add_block("Sluice gangway", Vector3(SLUICE_X, 1.0, -5.5), Vector3(2.0, 0.7, 3.0), 0.0, 8.0,
-		stone, flagstone_texture)
-	var lip := _add_block("Sluice lip", Vector3(SLUICE_X, 1.0, -8.0), Vector3(2.0, 0.7, 2.0), 2.5, 4.5,
-		PHASE_COLOR, saltstone_texture)
-	lip.make_dynamic(Vector3.ZERO, 1.6, 11.0, 0.0)
+	# LD-11: the tide sluice. The gangway and the lip ride one tide through w,
+	# so a mark on either holds ground only when the tide brings it back to the
+	# mark's slice: anchor, tide and spool at once. Spool the mark's slice and
+	# the gangway shows amber from the cistern when it is there.
+	var gangway := _add_block("Sluice gangway", Vector3(SLUICE_X, 1.0, -5.5), Vector3(2.0, 0.7, 3.0),
+		SLUICE_TIDE_W.x, SLUICE_TIDE_W.y, stone, flagstone_texture)
+	gangway.make_dynamic(Vector3.ZERO, SLUICE_TIDE_DRIFT, SLUICE_TIDE_PERIOD, 0.0)
+	dynamic_blocks.append(gangway)
+	var lip := _add_block("Sluice lip", Vector3(SLUICE_X, 1.0, -8.0), Vector3(2.0, 0.7, 2.0),
+		SLUICE_TIDE_W.x, SLUICE_TIDE_W.y, PHASE_COLOR, saltstone_texture)
+	lip.make_dynamic(Vector3.ZERO, SLUICE_TIDE_DRIFT, SLUICE_TIDE_PERIOD, 0.0)
 	dynamic_blocks.append(lip)
 	# The cistern: floor at y -2, sheer walls; its north wall stops under the lip.
 	var wall := Color("#2f3d44")
@@ -2611,6 +2625,8 @@ func _update_sluice_cistern() -> void:
 		_show_notice("Beacon wick recovered. Now get out of the cistern.")
 		_update_objective_hud()
 		_update_exit_visual()
+	if saltbreak_wick and not saltbreak_wick_secured and player.is_on_floor() and at.y > 1.0:
+		saltbreak_wick_secured = true
 
 
 ## The sluice floods the cistern and lifts Alis to the tide isle. The wick goes
@@ -2620,6 +2636,7 @@ func _try_turn_sluice() -> void:
 	if player.global_position.distance_to(SLUICE_WHEEL_POSITION) > 1.8:
 		return
 	saltbreak_wick = false
+	saltbreak_wick_secured = false
 	saltbreak_wick_visual.visible = true
 	anchor_recalls_left = ANCHOR_RECALLS_PER_CHAPTER
 	current_w = checkpoint_w
@@ -7444,6 +7461,11 @@ func _handle_fall_death() -> bool:
 		return false
 	if audio != null:
 		audio.play("fall_splash", -3.0)
+	var lost_wick := campaign_stage == "level_two" and saltbreak_wick and not saltbreak_wick_secured
+	if lost_wick:
+		saltbreak_wick = false
+		saltbreak_wick_visual.visible = true
+		_update_exit_visual()
 	if campaign_stage == "level_one" or campaign_stage == "level_two":
 		current_w = checkpoint_w
 		player.global_position = checkpoint_position
@@ -7458,6 +7480,8 @@ func _handle_fall_death() -> bool:
 		_update_objective_hud()
 		if campaign_stage == "level_one":
 			_show_notice("The Ward returns you to the last tuned latch. Your progress is preserved.")
+		elif lost_wick:
+			_show_notice("The tide returns you to the safe isle, but the wick slipped from your hand and sank back to the cistern floor.")
 		elif saltbreak_checkpoint_activated:
 			_show_notice("The tide returns you to the safe isle. Your chart and checkpoint remain.")
 		else:
@@ -7555,6 +7579,10 @@ func _reset_demo() -> void:
 			block.set_chalked(false)
 	chalk_sticks_left = CHALK_STICKS_PER_CHAPTER
 	anchor_recalls_left = ANCHOR_RECALLS_PER_CHAPTER
+	saltbreak_wick = false
+	saltbreak_wick_secured = false
+	if saltbreak_wick_visual != null:
+		saltbreak_wick_visual.visible = true
 	seam_echo_available = false
 	seam_echo_active = false
 	seam_echo_timer = 0.0
