@@ -240,7 +240,9 @@ const SALTBREAK_BRIEFING := (
 	+ "the black tide. Reach the Outer Beacon, but do not assume the visible bridge is "
 	+ "the only road. The tide isle ahead is a safe place to gather your bearings. "
 	+ "NEW: the Phase Anchor. C marks the safe ground you stand on, the lens points "
-	+ "back to it, and X recalls you there, three times a chapter."
+	+ "back to it, and X recalls you there, three times a chapter. "
+	+ "NEW: Fold Chalk. V marks the block you look at, solid or ghost, solid in "
+	+ "every slice; V on it again lifts the mark. Two sticks."
 )
 const LEVEL_THREE_BRIEFING := (
 	"LEVEL THREE: THE DROWNED INDEX. The route below the Ward is a maze of catalogue walls "
@@ -256,10 +258,15 @@ const LEVEL_THREE_BRIEFING := (
 const TOOLS_BY_STAGE := {
 	"prologue": ["prism"],
 	"level_one": ["prism", "spool"],
-	"level_two": ["prism", "spool", "anchor"],
-	"level_three": ["prism", "spool", "anchor"],
+	"level_two": ["prism", "spool", "anchor", "chalk"],
+	"level_three": ["prism", "spool", "anchor", "chalk"],
 }
-const TOOL_KEYS := {"prism": "PRISM G", "spool": "SPOOL T", "anchor": "ANCHOR C  /  RECALL X"}
+const TOOL_KEYS := {"prism": "PRISM G", "spool": "SPOOL T", "anchor": "ANCHOR C  /  RECALL X",
+	"chalk": "CHALK V"}
+## GAD-5: Fold Chalk. Two sticks a chapter; lifting a mark returns its stick.
+const CHALK_STICKS_PER_CHAPTER := 2
+const CHALK_REACH := 6.0
+var chalk_sticks_left := CHALK_STICKS_PER_CHAPTER
 var earned_tools: Array = []
 ## Prologue only: "corridor" is the proven original; "hub" is the rebuild in progress
 ## (specs/009-level-design.md), shown by prologue_hub.tscn until its routes are proven.
@@ -731,6 +738,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif event.keycode == KEY_C and not won and has_tool("anchor"):
 		tool_panel_timer = TOOL_PANEL_HOLD
 		_place_phase_anchor()
+	elif event.keycode == KEY_V and not won and has_tool("chalk"):
+		_use_fold_chalk()
 	elif event.keycode == KEY_X and not won and has_tool("anchor"):
 		tool_panel_timer = TOOL_PANEL_HOLD
 		_recall_phase_anchor()
@@ -2308,7 +2317,7 @@ func _build_level_one() -> void:
 
 
 func _build_saltbreak() -> void:
-	exit_position = Vector3(50.0, 2.1, 1.5)
+	exit_position = Vector3(64.0, 2.1, 0.0)  # in the beacon gallery (GAD-5)
 	_add_block("Saltbreak departure pier", Vector3(4.0, -0.4, 0.0),
 		Vector3(8.0, 0.8, 10.0), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
 	_add_block("Saltbreak approach step", Vector3(9.0, 0.28, 0.0),
@@ -2360,6 +2369,7 @@ func _build_saltbreak() -> void:
 	_add_relic("Undertide tally", Vector3(36.2, -2.85, 0.0),
 		0.5, 1.8, true, "folio")
 	_build_sluice_cistern()
+	_build_beacon_gallery()
 	_dress_saltbreak()
 	_add_extraction_portal()
 
@@ -2390,6 +2400,34 @@ func _build_unwritten_approach() -> void:
 		var decoy: Array = UNWRITTEN_DECOYS[i]
 		_add_block("Unwritten decoy %d" % (i + 1), decoy[0], Vector3(1.8, 0.5, 2.4), decoy[1], decoy[2],
 			PHASE_COLOR, saltstone_texture)
+
+
+## GAD-2/GAD-5 (Level Two): the Fold Chalk's room. The beacon's lamp stands in
+## a walled gallery across a chasm too wide to jump. The only causeway exists
+## in w 1.0 to 2.2, and in those slices a portcullis fills the gallery door.
+## Chalk the causeway and cross in a slice where the portcullis is not.
+const BEACON_CAUSEWAY_W := Vector2(1.0, 2.2)
+const BEACON_PORTCULLIS_W := Vector2(0.6, 3.0)
+
+
+func _build_beacon_gallery() -> void:
+	var wall := Color("#2f3d44")
+	_add_block("Beacon causeway", Vector3(57.05, 1.75, 0.0), Vector3(8.1, 0.7, 2.0),
+		BEACON_CAUSEWAY_W.x, BEACON_CAUSEWAY_W.y, PHASE_COLOR, saltstone_texture)
+	_add_block("Beacon gallery floor", Vector3(63.5, 1.75, 0.0), Vector3(4.8, 0.7, 6.0), 0.0, 8.0,
+		FLAG_COLOR, flagstone_texture)
+	for z: float in [-3.2, 3.2]:
+		_add_block("Beacon gallery side wall", Vector3(63.5, 4.1, z), Vector3(5.2, 4.0, 0.4), 0.0, 8.0,
+			wall, saltstone_texture)
+	_add_block("Beacon gallery east wall", Vector3(66.1, 4.1, 0.0), Vector3(0.4, 4.0, 6.8), 0.0, 8.0,
+		wall, saltstone_texture)
+	for z: float in [-2.2, 2.2]:
+		_add_block("Beacon gallery west wall", Vector3(61.1, 4.1, z), Vector3(0.4, 4.0, 2.0), 0.0, 8.0,
+			wall, saltstone_texture)
+	_add_block("Beacon gallery lintel", Vector3(61.1, 5.35, 0.0), Vector3(0.4, 1.5, 2.4), 0.0, 8.0,
+		wall, saltstone_texture)
+	_add_block("Beacon portcullis", Vector3(61.1, 3.35, 0.0), Vector3(0.3, 2.5, 2.4),
+		BEACON_PORTCULLIS_W.x, BEACON_PORTCULLIS_W.y, VAULT_COLOR, vault_texture)
 
 
 ## The Sluice Cistern, south of the tide isle. A gangway (every slice) runs out
@@ -6269,6 +6307,63 @@ func _sync_slice_objects() -> void:
 	_sync_echo_latches()
 	_sync_index_guards()
 	_update_exit_visual()
+
+
+## GAD-5: the block under the reticle, solid or ghost, within reach. The
+## nearest block the view ray meets wins, so a wall hides what is behind it.
+func _chalk_target() -> SliceBlock:
+	var from := follow_camera.global_position
+	var direction := -follow_camera.global_basis.z
+	var best: SliceBlock = null
+	var best_distance := CHALK_REACH
+	for block in slice_blocks:
+		if not block.visible or block.spatial_bounds.has_point(from):
+			continue
+		var hit: Variant = block.spatial_bounds.intersects_ray(from, direction)
+		if hit == null:
+			continue
+		var distance := from.distance_to(hit)
+		if distance < best_distance:
+			best = block
+			best_distance = distance
+	return best
+
+
+## GAD-5: V chalks the block in view, or lifts its chalk.
+func _use_fold_chalk() -> void:
+	var block := _chalk_target()
+	if block == null:
+		_show_notice("FOLD CHALK: nothing within reach to mark. Look at a block, solid or ghost.")
+		return
+	if block.chalked:
+		block.set_chalked(false)
+		chalk_sticks_left += 1
+		_sync_slice_objects()
+		_show_notice("FOLD CHALK: lifted. The block keeps to its own slices again. %d stick%s." % [
+			chalk_sticks_left, "" if chalk_sticks_left == 1 else "s"])
+		return
+	if block.base_w_min <= W_MIN and block.base_w_max >= W_MAX:
+		_show_notice("FOLD CHALK: that is already solid in every slice.")
+		return
+	if chalk_sticks_left <= 0:
+		_show_notice("FOLD CHALK: no sticks left. Lift a mark (V on it) to take one back.")
+		return
+	# TRV-6: never make a block solid inside Alis.
+	block.chalked = true
+	var inside := block.overlaps_player_column_at(_player_swept_bounds(_player_bounds(), 1.0 / 60.0),
+		current_w, PLAYER_W_HALF_WIDTH)
+	block.chalked = false
+	if inside:
+		_show_notice("FOLD CHALK: you are standing where it would be. Step out of it first.")
+		return
+	block.set_chalked(true)
+	chalk_sticks_left -= 1
+	block.update_slice(current_w, PLAYER_W_HALF_WIDTH)
+	_sync_slice_objects()
+	if audio != null:
+		audio.play("prism_ping", -8.0)
+	_show_notice("FOLD CHALK: marked. It is solid in every slice now. %d stick%s left; V on it lifts the mark." % [
+		chalk_sticks_left, "" if chalk_sticks_left == 1 else "s"])
 
 
 ## GAD-1: whether Alis has earned a tool by this point in the heist.

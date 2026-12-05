@@ -101,6 +101,9 @@ const VIEWPOINTS := [
 	# true step's slice spooled (amber) and the decoy ahead solid.
 	{"name": "ward_unwritten_approach", "scene": "res://level_one.tscn",
 		"eye": Vector3(31.0, 1.57, 0.0), "look": Vector3(35.0, 1.5, -1.5), "w": 3.15, "spool": 4.6},
+	# GAD-5: from the beacon deck, the causeway's ghost and the barred gallery door.
+	{"name": "saltbreak_beacon_gallery", "scene": "res://level_two.tscn",
+		"eye": Vector3(52.0, 3.67, -1.5), "look": Vector3(61.0, 2.8, 0.0), "w": 1.6},
 	# GAD-3: from the tide isle's gangway, the drifting lip and the cistern below.
 	{"name": "saltbreak_cistern", "scene": "res://level_two.tscn",
 		"eye": Vector3(23.3, 2.92, -3.6), "look": Vector3(22.5, -1.0, -11.5), "w": 3.5},

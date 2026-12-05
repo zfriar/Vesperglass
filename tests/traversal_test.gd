@@ -47,6 +47,8 @@ func _run() -> void:
 	await _test_sluice_cistern_wrong_mark()
 	await _test_unwritten_approach()
 	await _test_unwritten_approach_decoy()
+	await _test_beacon_chalk()
+	await _test_chalk_guards()
 	# The audio thread frees stopped playbacks on its own real-time mix cycle;
 	# fixed-fps frames run faster than that, so give it wall-clock time to drain.
 	OS.delay_msec(300)
@@ -911,6 +913,124 @@ func _test_unwritten_approach_decoy() -> void:
 	_check(fell[0] and not reached_exit[0] and _position().distance_to(demo.checkpoint_position) < 0.5,
 		"GAD-3: from the decoy the exit's slice should drop Alis, not reach the exit; the Ward returns her to the last latch (fell %s, reached exit %s, at %s)"
 			% [fell[0], reached_exit[0], _position()])
+
+
+# --- Level Two: the beacon gallery (spec: GAD-2, GAD-5) --------------------------
+
+## Look at a point, as the mouse would: yaw and pitch.
+func _look_at(target: Vector3) -> void:
+	var eye: Vector3 = demo.follow_camera.global_position
+	var d := target - eye
+	demo.camera_yaw = atan2(-d.x, -d.z)
+	demo.camera_pitch = atan2(d.y, Vector2(d.x, d.z).length())
+	demo._update_camera(0.0)
+
+
+## The gallery is out of reach without chalk; chalk the causeway and cross in a
+## slice where the portcullis is not. Setup puts Alis on the beacon deck with
+## the wick (the cistern test proves the wick; the deck is the level's route).
+func _test_beacon_chalk() -> void:
+	await _load_prologue("res://level_two.tscn")
+	demo.saltbreak_wick = true
+	demo.player.global_position = Vector3(51.5, 2.15, 0.0)
+	demo.current_w = 1.6
+	demo._sync_slice_objects()
+	await _frames(5)
+	var causeway := _block("Beacon causeway")
+	# 1. In the causeway's slice the portcullis bars the door.
+	for i in int(3.0 / STEP):
+		_face(Vector3(63.5, 2.1, 0.0))
+		_key(KEY_W, true)
+		await _frames(1)
+	_release_all()
+	await _frames(3)
+	_check(_position().x < 61.0 and _position().y > 1.5,
+		"GAD-2: in the causeway's slice the portcullis should bar the gallery (at %s)" % _position())
+	# 1b. Above the portcullis's band there is no causeway: she drops into the tide.
+	if not await _walk_to(Vector3(52.4, 2.1, 0.0), "beacon: back to the deck's edge", 0.2): return
+	if not await _shift_to(4.0, "beacon: above the portcullis's band"): return
+	var dropped := false
+	for i in int(2.5 / STEP):
+		_face(Vector3(63.5, 2.1, 0.0))
+		_key(KEY_W, true)
+		await _frames(1)
+		dropped = dropped or _position().y < 1.0
+		if dropped:
+			break
+	_release_all()
+	_check(dropped, "GAD-2: without chalk, above the portcullis's band the causeway should not be there (at %s)" % _position())
+	demo.player.global_position = Vector3(51.5, 2.15, 0.0)  # the tide's own return is proven elsewhere
+	demo.player.velocity = Vector3.ZERO
+	await _frames(5)
+	if not await _shift_to(1.6, "beacon: back to the causeway's slice"): return
+	# 2. Chalk the causeway from the deck, then cross where the portcullis is not.
+	if not await _walk_to(Vector3(52.4, 2.1, 0.0), "beacon: back to the deck's edge", 0.2): return
+	_look_at(Vector3(55.0, 1.9, 0.0))
+	await _tap(KEY_V)
+	_check(causeway.chalked and demo.chalk_sticks_left == demo.CHALK_STICKS_PER_CHAPTER - 1,
+		"GAD-5: V should chalk the causeway in view (chalked %s, sticks %d)" % [causeway.chalked, demo.chalk_sticks_left])
+	# Lift the mark (the stick comes back), then chalk it again.
+	await _tap(KEY_V)
+	_check(not causeway.chalked and demo.chalk_sticks_left == demo.CHALK_STICKS_PER_CHAPTER,
+		"GAD-5: V on a chalked block should lift the mark and return the stick")
+	await _tap(KEY_V)
+	if not await _shift_to(4.0, "beacon: a slice clear of the portcullis"): return
+	_check(causeway.is_active(), "GAD-5: the chalked causeway should be solid at w 4.0")
+	if not await _walk_to(Vector3(63.5, 2.1, 0.0), "beacon: over the chalked causeway into the gallery", 0.3, 10.0): return
+	# 4. Out through the beacon's fold (standing this close, the shift itself
+	# reaches it: a win freezes input, so shift by hand until won).
+	for i in int(6.0 / STEP):
+		if demo.won:
+			break
+		_key(KEY_E, demo.current_w < 7.2)
+		_face(demo.exit_position)
+		_key(KEY_W, demo.current_w >= 7.0)
+		await _frames(1)
+	_release_all()
+	for i in int(6.0 / STEP):
+		if demo.won:
+			break
+		_face(demo.exit_position)
+		_key(KEY_W, true)
+		await _frames(1)
+	_release_all()
+	_check(demo.won, "GAD-2: the beacon gallery should lead out of the Saltbreak (at %s, w %.2f)" % [_position(), demo.current_w])
+
+
+## GAD-5, TRV-6: chalk never makes a block solid inside Alis, and stops when
+## the sticks run out. Placement is setup (Alis inside the causeway's ghost).
+func _test_chalk_guards() -> void:
+	await _load_prologue("res://level_two.tscn")
+	var causeway := _block("Beacon causeway")
+	demo.current_w = 4.0
+	demo.player.global_position = Vector3(56.0, 1.45, 0.0)
+	demo.player.velocity = Vector3.ZERO
+	demo._sync_slice_objects()
+	demo._update_camera(0.0)
+	_look_at(Vector3(59.5, 1.75, 0.0))
+	demo._use_fold_chalk()
+	_check(not causeway.chalked and demo.chalk_sticks_left == demo.CHALK_STICKS_PER_CHAPTER
+		and demo.notice_text.contains("standing where it would be"),
+		"TRV-6: chalk should refuse a block Alis stands inside, keeping the stick")
+	# Out of sticks: from the deck chalk the last helix span (its near edge is in
+	# reach) and the causeway,
+	# then from out on the causeway the portcullis is refused.
+	demo.player.global_position = Vector3(51.5, 2.15, 0.0)
+	demo._update_camera(0.0)
+	for target: Vector3 in [Vector3(46.2, 1.9, 0.0), Vector3(55.0, 1.9, 0.0)]:
+		_look_at(target)
+		demo._use_fold_chalk()
+	var marked := 0
+	for block in demo.slice_blocks:
+		if block.chalked:
+			marked += 1
+	demo.player.global_position = Vector3(58.0, 2.15, 0.0)
+	await _frames(3)
+	_look_at(Vector3(61.1, 3.0, 0.0))
+	demo._use_fold_chalk()
+	_check(marked == 2 and demo.chalk_sticks_left == 0 and not _block("Beacon portcullis").chalked
+		and demo.notice_text.contains("no sticks left"),
+		"GAD-5: two sticks, then chalk is refused (marked %d, left %d)" % [marked, demo.chalk_sticks_left])
 
 
 # --- Tightening (spec: LD-9) ---------------------------------------------------
