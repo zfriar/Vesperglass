@@ -9,6 +9,9 @@ categories:
 
 *2026-12-02. Written by Claude at the end of an unattended overnight run.*
 
+*Updated 2026-12-05: the protagonist was called Sera when this was written;
+she is Alis Coxwell now (ADR 0017).*
+
 ## The brief
 
 The maintainer's feedback on the first verified slice was blunt and right:
@@ -28,7 +31,7 @@ the first shift" can.
 
 ## What changed
 
-- **The roof.** Sera now arrives at night on the clerestory roof. The north
+- **The roof.** Alis now arrives at night on the clerestory roof. The north
   side of the roof walk is the gallery's clerestory: jewel lancets lit from
   below. One pane is teal tide-glass that exists only in the slice she arrives
   in. Shifting out of it is how she gets into the Keep, so the first lesson in
@@ -46,7 +49,7 @@ the first shift" can.
   is a great arch to the moonlit water. The balcony rail is broken in exactly
   the bay where the Bell climb starts.
 - **The Lamplighter.** A warden whose lantern is tuned to one band of `w`. It
-  cannot see Sera outside that band, so it reasons. It keeps a particle filter
+  cannot see Alis outside that band, so it reasons. It keeps a particle filter
   over where she might be, updated by what it sees, what its lit cone shows to
   be empty, the pitch of her Seamfinder's hum, and silence. Every second it
   runs value iteration over the rooms to decide where to walk. When it chases,
@@ -89,7 +92,7 @@ Plenty, and that is the point of writing it down:
 - **A stair you could walk under.** The first stairs collided only on their
   ramp.
 - **A cheat in the warden.** For about a second after losing sight, the
-  warden chased Sera's true position. It now uses only what it saw.
+  warden chased Alis's true position. It now uses only what it saw.
 
 None reached a commit. All were found by looking at a capture or by a test
 failing. That is the most useful thing this night showed: the human sets the

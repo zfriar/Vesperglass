@@ -7,8 +7,9 @@ real physics. The two routes (TRV-1, TRV-2) use inputs only: no position or
 player at chosen standing points or a checkpoint, then use inputs only.
 
 Run: `godot --headless --fixed-fps 60 --path . --script tests/traversal_test.gd`
-(part of `make test`). Bot times on the reference run: Prologue critical path
-10.8 s, Orrery Wing 27.4 s (annex to chamber 18.7 s, lecterns 7.3 s).
+(part of `make test`). Bot times on the reference run (2026-12-05): the hub's
+critical path 63.4 s, roof to sea gate; the Orrery Wing alone 22.7 s (annex to
+chamber 14.1 s, lecterns 7.2 s); the corridor fixture's critical path 10.8 s.
 
 | ID | Requirement | Evidence | Status |
 | --- | --- | --- | --- |

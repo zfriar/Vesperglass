@@ -41,10 +41,11 @@ A night heist through one connected building, about ten minutes.
 - **Learn `w` by doing.** The gallery's partition opens in one slice only; its
   stairs exist in others.
 - **The Orrery Wing.** A rotating tesseract, slanted spans that slide as you
-  shift, a tide stone that drifts through `w`, and five records of the
-  surveyors who built the Keep.
-- **The Bell.** Leap and shift up slice steps into the bell loft, then climb
-  the Bell's Throat, a hypersphere, to its centre.
+  shift, a tide stone that drifts through `w`, a last span that rides the
+  tide, and five records of the surveyors who built the Keep.
+- **The Bell.** Leap and shift up slice steps into the bell loft. The second
+  seal waits on a high corbel: ride the Bell's Throat, a hypersphere that
+  grows as you shift, and change slices in mid-air to reach it.
 - **The Lamplighter.** Take the first seal and a warden wakes below. Its
   lantern sees only one band of `w`; it cannot see you, so it *believes* where
   you are, from what it saw and what it heard, and plans its patrol from that
@@ -53,9 +54,24 @@ A night heist through one connected building, about ten minutes.
 
 ![The Chart Hall under the Bell, with the Chart of Four Waters and a jewel window](docs/images/hall.jpg)
 
-Three earlier chapters (the Unwritten Ward, the Saltbreak Causeway and the
-Drowned Index) still run with `make level-one`, `level-two` and
-`level-three` while they are rebuilt to the Prologue's standard.
+## After the Prologue
+
+The heist goes on through three chapters, each harder than the last, and each
+earns Alis one more 4D tool:
+
+- **Level One: the Unwritten Ward,** a district folded out of every map. The
+  **Echo Spool** remembers a slice so you can see it from another.
+- **Level Two: the Saltbreak Causeway,** over the black tide to the Outer
+  Beacon. The **Phase Anchor** marks safe ground and recalls you to it;
+  **Fold Chalk** makes one block solid in every slice.
+- **Level Three: the Drowned Index,** a library maze watched by wardens who
+  each see one band of `w`. The **Hypersphere Lure** draws them across
+  slices; the **Rotor Gauntlet** turns a 4D cradle, and the order of turns
+  matters.
+
+Finish a chapter and Enter takes you to the next. `make level-one`,
+`level-two` and `level-three` start one directly. The chapters are not yet
+dressed to the Prologue's standard.
 
 ## Controls
 
@@ -63,11 +79,16 @@ Drowned Index) still run with `make level-one`, `level-two` and
 | --- | --- |
 | Mouse, WASD | Look, move |
 | **Q / E** | Shift down / up in `w` |
-| Space | Jump |
-| F | Read a record, use what is in front of you |
+| Space or J | Jump |
+| F | Use what is in front of you: read a record, tune a latch, turn a sluice, cast the Seam Echo |
 | G | Parallax Prism: tag nearby off-slice ghosts with their `w`-bands |
-| T, C, M | Echo Spool (remember a cross-section), Phase Anchor, map |
-| H | Field log: every control, the brief, earlier messages |
+| T, Backspace | Echo Spool: remember the slice you stand in, forget it |
+| C, X | Phase Anchor: mark safe ground, recall to it |
+| V | Fold Chalk: a block solid in every slice (V again lifts it) |
+| B | Hypersphere Lure: throw it |
+| Z, K | Rotor Gauntlet: turn a cradle in the `xw` or `zw` plane |
+| M, N | Map; download the full chart at a cartography station |
+| H | Field log: the controls you have earned, the brief, earlier messages |
 | R | Restart from the checkpoint |
 | [ / ] | Darker / brighter |
 | Esc | Release the mouse (click to recapture) |
@@ -91,6 +112,8 @@ warden is a real partially observing agent:
   and what a tesseract or hypersphere looks like one slice at a time.
 - **The Lamplighter:** a particle-filter belief over Alis's `(x, z, w)` and
   value iteration over the room graph.
+- **The tools:** the Lure's reach is a hypersphere's section, and the Rotor
+  Gauntlet's turns are rotations in SO(4) that do not commute.
 
 Each idea is taught in a C++ learning track of nine Catch2 lessons
 ([LEARNING.md](prototype/cpp-console/LEARNING.md), `make learn`) and mapped to

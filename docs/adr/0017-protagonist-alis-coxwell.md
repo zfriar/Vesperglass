@@ -34,6 +34,8 @@ Neither nod is spelled out in the game.
 - Code, tests, specs, guides and the README say Alis. Identifiers follow the
   story (`sera_w` is now `alis_w`). The player's costume node is
   `Alis Coxwell`.
-- The devlog and older ADRs keep "Sera": they record what was true when they
-  were written.
+- The devlog and older ADRs say Alis too, each with a note that it was
+  written when she was Sera. (Amended 2026-12-05: they first kept "Sera" as a
+  record of their time, but the maintainer found it read as an error on the
+  docs site.)
 - Her pronouns stay she/her.

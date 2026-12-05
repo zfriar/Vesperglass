@@ -47,7 +47,7 @@ const VIEWPOINTS := [
 	{"name": "probe_wall", "scene": "res://tests/fixtures/material_probe.tscn"},
 	{"name": "probe_wall_x", "scene": "res://tests/fixtures/material_probe_x.tscn"},
 	{"name": "probe_floor", "scene": "res://tests/fixtures/material_probe_y.tscn"},
-	# The Prologue hub rebuild (specs/009-level-design.md), prologue_hub.tscn.
+	# The Prologue hub (specs/009-level-design.md), in main.tscn.
 	{"name": "hub_gallery_door", "scene": "res://main.tscn",
 		"eye": Vector3(12.0, 1.7, 0.0), "look": Vector3(26.0, 1.6, 0.0), "w": 4.5},
 	{"name": "hub_hall", "scene": "res://main.tscn",

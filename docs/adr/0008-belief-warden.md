@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-12-02
+- **Renamed:** written when the protagonist was called Sera; her name is now Alis ([ADR 0017](0017-protagonist-alis-coxwell.md)).
 - **Specs:** PRO-5, vision pillar 6 (real mathematics, honestly used)
 
 ## Context
@@ -13,13 +14,13 @@ the maths.
 ## Decision
 The warden ("the Lamplighter") is a partially observing agent:
 
-- **Senses.** A lantern tuned to one band of `w`. It sees Sera only when she
+- **Senses.** A lantern tuned to one band of `w`. It sees Alis only when she
   is in its cone, in line of sight, and inside that band. It hears the
   Seamfinder's hum within 7 m, or 11 m while she shifts, as a noisy distance
   and a noisy `w`.
 - **Belief.** A particle filter over `(x, z, w)` (`agents/belief.gd`). Sight,
   failed sight (a lit, empty cone), hearing and silence all reweight it.
-  Systematic resampling keeps it healthy, and losing Sera entirely resets it
+  Systematic resampling keeps it healthy, and losing Alis entirely resets it
   to uniform.
 - **Plan.** Value iteration over the room graph, with the belief mass in each
   room as the reward (`agents/patrol_planner.gd`). It walks the best move and
@@ -27,7 +28,7 @@ The warden ("the Lamplighter") is a partially observing agent:
   saw her, never to where she is.
 - **Lantern.** It retunes slowly toward the `w` its belief favours, so hiding
   in one slice works only for a while.
-- **Legibility.** In Sera's slice the warden is solid and its sight cone
+- **Legibility.** In Alis's slice the warden is solid and its sight cone
   lights the floor. Out of it, the warden is a teal ghost like any other
   structure in another slice.
 

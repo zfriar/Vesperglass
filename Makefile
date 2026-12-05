@@ -13,7 +13,7 @@ all: help
 
 help:
 	@printf '%s\n' \
-		'Jewel Thief 4D - development commands' \
+		'Vesperglass - development commands' \
 		'' \
 		'Usage: make [target]' \
 		'' \
