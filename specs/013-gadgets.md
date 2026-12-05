@@ -38,7 +38,7 @@ props, not tools she carries.
 
 | ID | Requirement | Evidence | Status |
 | --- | --- | --- | --- |
-| GAD-1 | Tools are earned: in each chapter only the tools earned by then respond to their keys, and the title screen, field log controls and HUD name only those. A key for an unearned tool does nothing visible. | unit test: tool keys per `campaign_stage`; title capture names no unearned tool | proposed |
+| GAD-1 | Tools are earned: in each chapter only the tools earned by then respond to their keys, and the title screen, field log controls and HUD name only those. A key for an unearned tool does nothing visible. | unit test: tool keys per `campaign_stage`; title capture names no unearned tool | verified: `main.gd` `TOOLS_BY_STAGE` and `earned_tools` (GAD-2 pickups will add to it); `tests/demo_smoke.gd` proves T and C do nothing in the Prologue and are not in its controls, that each chapter scene gives exactly its tools, and that the title names neither (fails if the Spool's key is ungated). Level One's and Level Two's briefings name the new tool. Title capture: the controls list only the Prism |
 | GAD-2 | Each new tool is met in a safe room where it is the only answer (LD-6), then tested in a puzzle, then combined with an earlier one in a later chapter. | per-chapter table in this spec; bot proof per room | proposed |
 | GAD-3 | Each tool's wrong use (the table above) appears in at least one puzzle, fails safely, and a mutation test takes it. | traversal test per tool, mutation-checked | proposed |
 | GAD-4 | The Phase Anchor recall: one press returns Alis to the mark at its w, a limited number of times per chapter; it refuses if the mark's slice would put a solid inside her (TRV-6). | unit + traversal test | proposed |

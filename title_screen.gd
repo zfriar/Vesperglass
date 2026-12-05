@@ -136,7 +136,7 @@ func _build_screen() -> void:
 	controls.name = "ControlGuide"
 	controls.text = (
 		"MOVE  WASD       LOOK  Mouse       JUMP  Space / J\n"
-		+ "SHIFT  Q / E       PARALLAX PRISM  G       SPOOL  T       ANCHOR  C\n"
+		+ "SHIFT  Q / E       PARALLAX PRISM  G\n"
 		+ "MAP  M       DOWNLOAD CHART  N AT A CONSOLE       FIELD LOG  H\n"
 		+ "RELEASE  Esc      BRIGHTNESS  [ / ]"
 	)
@@ -149,7 +149,7 @@ func _build_screen() -> void:
 	calibration_note.text = (
 		"Your Seamfinder maps the slice you're in. G pulses the Parallax Prism to "
 		+ "tag nearby ghosts with their w-bands; shift into another slice to enter them. "
-		+ "T stores a cross-section, C marks safe ground, and M recalls places explored. "
+		+ "M recalls places explored; the Keep may teach you more. "
 		+ "At a survey console, press N to download the full chart. Press H at any time "
 		+ "to read earlier field messages."
 	)

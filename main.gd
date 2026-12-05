@@ -221,9 +221,8 @@ const OPENING_BRIEFING := (
 	"ALIS COXWELL / JOB: lift the Folded Heart from Vesperglass Keep. "
 	+ "Your Seamfinder maps only the slice you occupy. The first gallery is quiet: "
 	+ "read the ghosted partition, then shift until the passage opens. G pulses the "
-	+ "Parallax Prism to tag nearby structures with their w-bands. T stores a slice; "
-	+ "C marks safe ground. M recalls explored space; find a survey console and press "
-	+ "N to download a full chart."
+	+ "Parallax Prism to tag nearby structures with their w-bands. M recalls explored "
+	+ "space; find a survey console and press N to download a full chart."
 )
 # Arrival (M2): two lines at most; the full brief waits in the field log.
 const HUB_ARRIVAL := "VESPERGLASS KEEP  /  THE CLERESTORY ROOF\nThe Folded Heart is somewhere below you."
@@ -232,12 +231,16 @@ const LEVEL_ONE_BRIEFING := (
 	"LEVEL ONE: THE UNWRITTEN WARD. The Heart has opened a passage to the district "
 	+ "the Curator folded out of ordinary space. Three Echo Latches keep its exit sealed. "
 	+ "The Ward's routes do not agree with its maps; read the architecture and decide "
-	+ "which slice to trust. It remembers more than the plans admit."
+	+ "which slice to trust. It remembers more than the plans admit. "
+	+ "NEW: the Echo Spool. T remembers the slice you stand in; shift away and it "
+	+ "shows in amber. Backspace forgets it."
 )
 const SALTBREAK_BRIEFING := (
 	"LEVEL TWO: THE SALTBREAK CAUSEWAY. The Ward opens onto a broken causeway above "
 	+ "the black tide. Reach the Outer Beacon, but do not assume the visible bridge is "
-	+ "the only road. The tide isle ahead is a safe place to gather your bearings."
+	+ "the only road. The tide isle ahead is a safe place to gather your bearings. "
+	+ "NEW: the Phase Anchor. C marks the safe ground you stand on, and the lens "
+	+ "points back to it."
 )
 const LEVEL_THREE_BRIEFING := (
 	"LEVEL THREE: THE DROWNED INDEX. The route below the Ward is a maze of catalogue walls "
@@ -248,6 +251,16 @@ const LEVEL_THREE_BRIEFING := (
 )
 
 @export_enum("prologue", "level_one", "level_two", "level_three") var campaign_stage := "prologue"
+## GAD-1 (specs/013-gadgets.md): the tools Alis has earned by each chapter.
+## The Seamfinder's shift is always hers; the rest are earned one at a time.
+const TOOLS_BY_STAGE := {
+	"prologue": ["prism"],
+	"level_one": ["prism", "spool"],
+	"level_two": ["prism", "spool", "anchor"],
+	"level_three": ["prism", "spool", "anchor"],
+}
+const TOOL_KEYS := {"prism": "PRISM G", "spool": "SPOOL T", "anchor": "ANCHOR C"}
+var earned_tools: Array = []
 ## Prologue only: "corridor" is the proven original; "hub" is the rebuild in progress
 ## (specs/009-level-design.md), shown by prologue_hub.tscn until its routes are proven.
 @export_enum("corridor", "hub") var prologue_layout := "hub"
@@ -448,6 +461,7 @@ var exit_ghost_visual: Node3D
 
 
 func _ready() -> void:
+	earned_tools = (TOOLS_BY_STAGE.get(campaign_stage, ["prism"]) as Array).duplicate()
 	var saved_messages: Variant = get_tree().root.get_meta(FIELD_LOG_ROOT_META, [])
 	if saved_messages is Array:
 		for message in saved_messages:
@@ -687,7 +701,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_adjust_brightness(-1)
 	elif event.keycode == KEY_BRACKETRIGHT:
 		_adjust_brightness(1)
-	elif event.keycode == KEY_G and not won:
+	elif event.keycode == KEY_G and not won and has_tool("prism"):
 		tool_panel_timer = TOOL_PANEL_HOLD
 		_pulse_parallax_prism()
 	elif event.keycode == KEY_M and not won:
@@ -696,12 +710,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_toggle_message_history()
 	elif event.keycode == KEY_N and not won:
 		_download_local_map()
-	elif event.keycode == KEY_T and not won:
+	elif event.keycode == KEY_T and not won and has_tool("spool"):
 		tool_panel_timer = TOOL_PANEL_HOLD
 		_record_echo_spool()
 	elif event.keycode == KEY_BACKSPACE and echo_spool_set:
 		_clear_echo_spool()
-	elif event.keycode == KEY_C and not won:
+	elif event.keycode == KEY_C and not won and has_tool("anchor"):
 		tool_panel_timer = TOOL_PANEL_HOLD
 		_place_phase_anchor()
 	elif event.keycode == KEY_R:
@@ -5284,9 +5298,12 @@ func _build_hud() -> void:
 
 	_build_reticle(overlay)
 
+	var tool_keys: Array[String] = []
+	for tool: String in earned_tools:
+		tool_keys.append(TOOL_KEYS[tool])
 	controls_text = (
 		"LOOK MOUSE  /  MOVE WASD  /  JUMP SPACE/J  /  SHIFT Q/E\n"
-		+ "PRISM G  /  SPOOL T  /  ANCHOR C  /  MAP M  /  LOG H\n"
+		+ "  /  ".join(tool_keys + ["MAP M", "LOG H"]) + "\n"
 		+ "N DOWNLOADS A FULL CHART AT A CARTOGRAPHY STATION"
 	)
 	if campaign_stage == "level_one":
@@ -6124,6 +6141,11 @@ func _sync_slice_objects() -> void:
 	_sync_echo_latches()
 	_sync_index_guards()
 	_update_exit_visual()
+
+
+## GAD-1: whether Alis has earned a tool by this point in the heist.
+func has_tool(tool: String) -> bool:
+	return tool in earned_tools
 
 
 func _pulse_parallax_prism() -> void:

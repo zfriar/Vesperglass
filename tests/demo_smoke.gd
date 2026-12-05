@@ -31,8 +31,8 @@ func _run_tests() -> void:
 		and controls != null
 		and controls.text.contains("Q / E")
 		and controls.text.contains("PARALLAX PRISM")
-		and controls.text.contains("SPOOL  T")
-		and controls.text.contains("ANCHOR  C")
+		and not controls.text.contains("SPOOL")  # GAD-1: not earned before the Prologue
+		and not controls.text.contains("ANCHOR")
 		and controls.text.contains("MAP  M")
 		and controls.text.contains("DOWNLOAD CHART")
 		and controls.text.contains("FIELD LOG  H")
@@ -508,8 +508,16 @@ func _run_tests() -> void:
 		and lingering_highlights == 0,
 		"The prism pulse should expire cleanly and restore ordinary ghost visibility.")
 
+	# GAD-1: the Prologue earns only the Prism; T and C do nothing until their chapters.
 	demo.current_w = 0.5
 	demo._sync_slice_objects()
+	_press_key(demo, KEY_T)
+	_press_key(demo, KEY_C)
+	_check(not demo.echo_spool_set and not demo.phase_anchor_set
+		and not demo.controls_text.contains("SPOOL") and not demo.controls_text.contains("ANCHOR")
+		and demo.controls_text.contains("PRISM G"),
+		"GAD-1: the Prologue should not offer the Echo Spool or the Phase Anchor.")
+	demo.earned_tools.append_array(["spool", "anchor"])  # as Level Two would have them
 	_press_key(demo, KEY_T)
 	_check(demo.echo_spool_set
 		and is_equal_approx(demo.echo_spool_w, 0.5)
@@ -850,6 +858,8 @@ func _test_level_one() -> void:
 	await process_frame
 
 	_check(level.campaign_stage == "level_one", "The separate scene should launch Level One.")
+	_check(level.earned_tools == ["prism", "spool"],
+		"GAD-1: level_one should give exactly the tools earned by then (has %s)." % [level.earned_tools])
 	_check(level.get_tree().get_nodes_in_group("map_download_station").size() == 1
 		and level.get_tree().get_nodes_in_group("tactical_map_panel").size() == 1,
 		"Level One should offer explored-area mapping and a discoverable full-chart station.")
@@ -1023,6 +1033,8 @@ func _test_level_two() -> void:
 
 	_check(level.campaign_stage == "level_two",
 		"The second chapter scene should launch the Saltbreak Causeway.")
+	_check(level.earned_tools == ["prism", "spool", "anchor"],
+		"GAD-1: level_two should give exactly the tools earned by then (has %s)." % [level.earned_tools])
 	_check(level.get_tree().get_nodes_in_group("map_download_station").size() == 1
 		and level.get_tree().get_nodes_in_group("tactical_map_panel").size() == 1,
 		"Saltbreak should offer explored-area mapping and a discoverable full-chart station.")
@@ -1338,6 +1350,8 @@ func _test_level_three() -> void:
 
 	_check(level.campaign_stage == "level_three",
 		"The third chapter scene should launch the Drowned Index.")
+	_check(level.earned_tools == ["prism", "spool", "anchor"],
+		"GAD-1: level_three should give exactly the tools earned by then (has %s)." % [level.earned_tools])
 	_check(level.get_tree().get_nodes_in_group("map_download_station").size() == 1
 		and level.get_tree().get_nodes_in_group("tactical_map_panel").size() == 1,
 		"The Drowned Index should offer explored-area mapping and a discoverable full-chart station.")
