@@ -45,6 +45,8 @@ func _run() -> void:
 	await _test_treasury_wrong_answers()
 	await _test_sluice_cistern()
 	await _test_sluice_cistern_wrong_mark()
+	await _test_unwritten_approach()
+	await _test_unwritten_approach_decoy()
 	# The audio thread frees stopped playbacks on its own real-time mix cycle;
 	# fixed-fps frames run faster than that, so give it wall-clock time to drain.
 	OS.delay_msec(300)
@@ -819,6 +821,96 @@ func _test_sluice_cistern_wrong_mark() -> void:
 	_check(_position().distance_to(Vector3(21.8, 1.37, 0.0)) < 0.5 and not demo.saltbreak_wick
 		and demo.anchor_recalls_left == demo.ANCHOR_RECALLS_PER_CHAPTER,
 		"LD-6: the sluice should lift Alis to the isle, return the wick and recharge the coil (at %s)" % _position())
+
+
+# --- Level One: the Unwritten Approach (spec: GAD-2, GAD-3) ----------------------
+
+## Starts Level One on the gate landing with the latches tuned, as its last
+## latch checkpoint would restore.
+func _load_ward_at_gate() -> void:
+	await _load_prologue("res://level_one.tscn")
+	demo.echo_latches_activated = 3
+	if demo.latch_gate_collision != null:
+		demo.latch_gate_collision.disabled = true
+	demo.checkpoint_position = Vector3(25.5, 0.05, 0.0)
+	demo.checkpoint_w = 0.5
+	demo.current_w = 0.5
+	demo.player.global_position = demo.checkpoint_position
+	demo._sync_slice_objects()
+	await _frames(5)
+
+
+## Onto the ink span low, then ride it east by shifting up to the top of its band.
+func _ride_ink_span() -> bool:
+	if not await _shift_to(0.5, "ward: the span's low slice"): return false
+	if not await _walk_to(Vector3(28.4, 0.0, 0.0), "ward: onto the ink span", 0.3): return false
+	if not await _shift_to(3.15, "ward: ride the span up its band", 0.04, 6.0): return false
+	return _check(_position().x > 30.5 and demo.player.is_on_floor(),
+		"GAD-2: the ink span should carry Alis east as she shifts up (at %s)" % _position())
+
+
+## The answer: spool the slice where step and exit are solid together, ride,
+## jump at the amber ghost and shift up in the air, then out.
+func _test_unwritten_approach() -> void:
+	await _load_ward_at_gate()
+	var step := _block("Unwritten step")
+	if not await _shift_to(4.6, "ward: the slice where step and exit meet"): return
+	_check(step.is_active() and _block("Unwritten exit floor").is_active(),
+		"GAD-2: from the gate landing, the step and the exit floor should be solid together at w 4.6")
+	await _tap(KEY_T)
+	_check(demo.echo_spool_set and absf(demo.echo_spool_w - 4.6) < 0.06, "GAD-2: the slice should be spooled")
+	if not await _ride_ink_span(): return
+	_check(step.spool_highlighted and not step.is_active(),
+		"GAD-2: from the span the true step should be an amber ghost")
+	if not await _jump_to(demo.UNWRITTEN_STEP + Vector3(0.0, 0.25, 0.0), "ward: at the amber ghost, shifting up", 4.2): return
+	if not await _shift_to(4.65, "ward: the exit floor's slice, still on the step"): return
+	if not await _jump_to(Vector3(35.4, 3.0, -3.2), "ward: up onto the exit floor"): return
+	if not await _shift_to(7.2, "ward: the exit fold's slice"): return
+	for i in int(6.0 / STEP):
+		if demo.won:
+			break
+		_face(demo.exit_position)
+		_key(KEY_W, true)
+		await _frames(1)
+	_release_all()
+	_check(demo.won, "GAD-2: the Unwritten Approach should lead out of the Ward (at %s, w %.2f)" % [_position(), demo.current_w])
+
+
+## The wrong answer that looks right: the slab ahead is solid at the top of the
+## ride. Its slice never meets the exit's: shifting up for the exit drops Alis,
+## and the Ward returns her to the last latch.
+func _test_unwritten_approach_decoy() -> void:
+	await _load_ward_at_gate()
+	if not await _ride_ink_span(): return
+	var decoy := _block("Unwritten decoy 1")
+	_check(decoy.is_active(), "GAD-3: at the top of the ride the slab ahead should be solid")
+	if not await _jump_to(decoy.spatial_bounds.get_center() + Vector3(0.0, 0.25, 0.0), "ward: onto the solid decoy"): return
+	# What a player tries next: the exit's slice, then a jump for the exit floor.
+	var fell := [false]
+	var reached_exit := [false]
+	frame_probe = func():
+		fell[0] = fell[0] or _position().y < 0.0
+		reached_exit[0] = reached_exit[0] or (_position().y > 2.9 and _position().x > 34.4)
+	for i in int(1.5 / STEP):
+		_key(KEY_E, demo.current_w < 4.65)
+		await _frames(1)
+	_key(KEY_E, false)
+	_face(Vector3(35.4, 3.0, 0.0))
+	_key(KEY_W, true)
+	_key(KEY_SPACE, true)
+	await _frames(1)
+	_key(KEY_SPACE, false)
+	for i in int(5.0 / STEP):
+		_face(Vector3(35.4, 3.0, 0.0))
+		await _frames(1)
+		if fell[0] and _position().distance_to(demo.checkpoint_position) < 0.3:
+			break
+	_release_all()
+	frame_probe = Callable()
+	await _frames(5)
+	_check(fell[0] and not reached_exit[0] and _position().distance_to(demo.checkpoint_position) < 0.5,
+		"GAD-3: from the decoy the exit's slice should drop Alis, not reach the exit; the Ward returns her to the last latch (fell %s, reached exit %s, at %s)"
+			% [fell[0], reached_exit[0], _position()])
 
 
 # --- Tightening (spec: LD-9) ---------------------------------------------------

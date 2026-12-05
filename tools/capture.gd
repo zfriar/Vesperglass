@@ -97,6 +97,10 @@ const VIEWPOINTS := [
 	{"name": "ward_archive", "scene": "res://level_one.tscn",
 		"eye": Vector3(14.5, 1.7, 3.5), "look": Vector3(22.0, 0.4, -1.0), "w": 0.5},
 	{"name": "saltbreak_causeway", "scene": "res://level_two.tscn"},
+	# GAD-2: Level One's Unwritten Approach from the top of the ink span, with the
+	# true step's slice spooled (amber) and the decoy ahead solid.
+	{"name": "ward_unwritten_approach", "scene": "res://level_one.tscn",
+		"eye": Vector3(31.0, 1.57, 0.0), "look": Vector3(35.0, 1.5, -1.5), "w": 3.15, "spool": 4.6},
 	# GAD-3: from the tide isle's gangway, the drifting lip and the cistern below.
 	{"name": "saltbreak_cistern", "scene": "res://level_two.tscn",
 		"eye": Vector3(23.3, 2.92, -3.6), "look": Vector3(22.5, -1.0, -11.5), "w": 3.5},
@@ -227,6 +231,9 @@ func _pose(scene: Node, viewpoint: Dictionary) -> void:
 		scene.camera_yaw = atan2(-direction.x, -direction.z)
 		scene.camera_pitch = atan2(direction.y, Vector2(direction.x, direction.z).length())
 		scene.player.global_position = eye - Vector3(0.0, EYE_HEIGHT, 0.0)
+	if viewpoint.has("spool"):
+		scene.echo_spool_w = viewpoint["spool"]
+		scene.echo_spool_set = true
 	scene._sync_slice_objects()
 	# Physics is off here, so drifting blocks (the tide stone, the treasury
 	# curtain) take one zero-time step to show their band at this slice.

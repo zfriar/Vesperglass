@@ -910,9 +910,10 @@ func _test_level_one() -> void:
 	_check(level.echo_latches.size() == 3, "Level One should contain three Echo Latches.")
 	_check(level.latch_gate_collision != null and not level.latch_gate_collision.disabled,
 		"The Chord Gate should block the route before the latches are tuned.")
-	_check(_find_block(level, "Echo bridge low slice") != null
-		and _find_block(level, "Echo bridge high slice") != null,
-		"The final traversal should have slice-dependent bridge spans.")
+	_check(_find_block(level, "Unwritten ink span") != null
+		and _find_block(level, "Unwritten step") != null
+		and _find_block(level, "Unwritten decoy 1") != null,
+		"The final traversal should be the Unwritten Approach: a span, a true step and decoys.")
 	var convergence_perch = _find_block(level, "Convergence perch")
 	var exit_platform = _find_block(level, "Unwritten exit floor")
 	_check(convergence_perch != null
