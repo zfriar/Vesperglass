@@ -183,8 +183,8 @@ SHOTS ?= shots/current
 # Fixed-viewpoint screenshots at 720p (all) and 1080p (HUD set), then image stats.
 shots: import
 	rm -rf $(SHOTS)
-	$(GODOT) --path . --script tools/capture.gd -- --out=$(SHOTS)
-	$(GODOT) --path . --script tools/capture.gd -- --out=$(SHOTS) --res=1920x1080 --hud-only
+	$(GODOT) --audio-driver Dummy --path . --script tools/capture.gd -- --out=$(SHOTS)
+	$(GODOT) --audio-driver Dummy --path . --script tools/capture.gd -- --out=$(SHOTS) --res=1920x1080 --hud-only
 	python3 tools/shot_stats.py $(SHOTS) --strict
 
 $(PROTOTYPE): $(PROTOTYPE_SOURCES) $(PROTOTYPE_HEADERS)

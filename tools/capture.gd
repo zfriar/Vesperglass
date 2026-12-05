@@ -177,6 +177,9 @@ var regions := {}
 
 
 func _initialize() -> void:
+	# Captures are silent: a screenshot run should never play the game's sound
+	# through the speakers of whoever is working (or playing) alongside it.
+	AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), true)
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--out="):
 			out_dir = argument.trim_prefix("--out=")
