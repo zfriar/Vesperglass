@@ -23,6 +23,8 @@ var rooms: Dictionary
 # Door openings per room and side: room -> side -> Array[Vector3(along_min, along_max, top_y)]
 var doors := {}
 # One entry per doorway: its link, orientation and position, for wards.
+## Every flight built: [foot, head, width], so dressing can keep clear.
+var stair_runs: Array = []
 var door_sites: Array = []
 const WARDED_GATES := ["seals_2", "heart", "orrery_solved"]
 
@@ -45,9 +47,12 @@ func build() -> void:
 			if room.get("content", "") != "existing":
 				_build_floor(name, room)
 			_build_walls(name, room)
-		_build_light(name, room)
 	for link in PrologueHub.LINKS:
 		_build_stair_for(link["from"], link["to"])
+	# After the stairs and doorways exist, so each candelabrum can keep clear.
+	for name in rooms:
+		if rooms[name].get("built_by", "") != "existing":
+			_build_light(name, rooms[name])
 	_build_wards()
 	_publish_doors()
 	_build_exterior()
@@ -702,9 +707,39 @@ func _build_light(name: String, room: Dictionary) -> void:
 	var dressing := Node3D.new()
 	dressing.name = "%s dressing" % name
 	main.add_child(dressing)
-	# A candelabrum in a corner away from doorways keeps light pooled and local.
-	var corner := Vector2(r.position.x + 1.2, r.end.y - 1.2)
-	main._add_candelabrum(dressing, Vector3(corner.x, y, corner.y))
+	# A candelabrum in a corner away from doorways and stairs keeps light pooled
+	# and local. The first clear corner, north-west first; none if all are taken
+	# (one once stood at the head of the window walk's stair, another in the
+	# service passage's).
+	# A walkway under 2 m deep (the window walk, where Alis lands from the
+	# hatch) has no room for one; its own windows light it.
+	if minf(r.size.x, r.size.y) < 2.0:
+		return
+	for corner: Vector2 in [Vector2(r.position.x + 1.2, r.end.y - 1.2), Vector2(r.end.x - 1.2, r.end.y - 1.2),
+			Vector2(r.position.x + 1.2, r.position.y + 1.2), Vector2(r.end.x - 1.2, r.position.y + 1.2)]:
+		if _corner_clear(Vector3(corner.x, y, corner.y)):
+			main._add_candelabrum(dressing, Vector3(corner.x, y, corner.y))
+			return
+
+
+## Clear of every doorway (2.4 m) and every stair's run (its half-width and
+## 0.9 m), at this floor's height.
+func _corner_clear(at: Vector3) -> bool:
+	for site in door_sites:
+		var door := Vector2(site["across"], site["along"]) if site["east_west"] \
+			else Vector2(site["along"], site["across"])
+		if door.distance_to(Vector2(at.x, at.z)) < 2.4 and at.y >= site["low"] - 0.5 and at.y <= site["top"]:
+			return false
+	for run: Array in stair_runs:
+		var foot: Vector3 = run[0]
+		var head: Vector3 = run[1]
+		if at.y < minf(foot.y, head.y) - 0.5 or at.y > maxf(foot.y, head.y) + 0.5:
+			continue
+		var nearest := Geometry2D.get_closest_point_to_segment(Vector2(at.x, at.z),
+			Vector2(foot.x, foot.z), Vector2(head.x, head.z))
+		if nearest.distance_to(Vector2(at.x, at.z)) < float(run[2]) * 0.5 + 0.9:
+			return false
+	return true
 
 
 # --- stairs between floor heights ----------------------------------------------
@@ -757,6 +792,7 @@ func _stair_beside_mezzanine(low: Dictionary, high: Dictionary) -> void:
 # A flight of visual steps from foot to head (floor points on the centreline),
 # walked on a hidden ramp: CharacterBody3D does not climb risers by itself.
 func _stairs(foot: Vector3, head: Vector3, width: float) -> void:
+	stair_runs.append([foot, head, width])
 	var flight := StaticBody3D.new()
 	flight.name = "Stair flight"
 	main.add_child(flight)
@@ -792,6 +828,7 @@ func _stairs(foot: Vector3, head: Vector3, width: float) -> void:
 
 ## Doorway points (at the lower floor) for anything that walks between rooms.
 func _publish_doors() -> void:
+	main.hub_stair_runs = stair_runs
 	for site in door_sites:
 		var point := Vector3(site["across"], site["low"], site["along"]) if site["east_west"] \
 			else Vector3(site["along"], site["low"], site["across"])
