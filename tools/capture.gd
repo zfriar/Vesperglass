@@ -115,6 +115,8 @@ const VIEWPOINTS := [
 	# in the corbel's slice.
 	{"name": "hub_bell_throat_full", "scene": "res://main.tscn", "eye": Vector3(28.6, 9.62, -0.4), "look": Vector3(26.8, 11.6, 6.4), "w": 4.0},
 	{"name": "hub_bell_corbel_slice", "scene": "res://main.tscn", "eye": Vector3(28.6, 9.62, -0.4), "look": Vector3(26.8, 11.6, 6.4), "w": 6.9},
+	# The satchel on the wrist lens (Level Three: chalk sticks and Lures left).
+	{"name": "index_satchel_lens", "scene": "res://level_three.tscn", "eye": Vector3(44.5, 1.62, -1.5), "look": Vector3(51.0, 1.0, -1.5), "w": 5.0, "satchel": {"lures": 1, "chalk": 2}},
 	# LD-11: the Index's gap screens: gap one in the North warden's slice,
 	# gap three with the Lower warden at its post, in its slice.
 	{"name": "index_gap_one", "scene": "res://level_three.tscn", "eye": Vector3(5.6, 1.62, 3.4), "look": Vector3(12.0, 1.0, 4.0), "w": 3.6},
@@ -284,6 +286,15 @@ func _pose(scene: Node, viewpoint: Dictionary) -> void:
 				for cell_z in range(-2, 2):
 					scene.explored_map_cells["%d:%d" % [cell_x, cell_z]] = true
 		scene._toggle_tactical_map()
+	# The wrist lens's tool panel, held open (as after a tool key), with the
+	# satchel's charges set.
+	if viewpoint.has("satchel"):
+		var satchel: Dictionary = viewpoint["satchel"]
+		scene.lures_left = satchel.get("lures", scene.lures_left)
+		scene.chalk_sticks_left = satchel.get("chalk", scene.chalk_sticks_left)
+		scene.tool_panel_timer = 999.0
+		scene._update_tool_panel(0.0)
+		scene._update_goggle_tool_readouts()
 	# ATM-14: pose the hands' motion (a stride, a gesture, the lens raised).
 	if viewpoint.has("hands"):
 		var pose: Dictionary = viewpoint["hands"]

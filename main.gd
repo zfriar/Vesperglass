@@ -375,6 +375,8 @@ var spool_status_label: Label
 var spool_readout_label: Label
 var anchor_status_label: Label
 var anchor_readout_label: Label
+## The satchel: charges of the tools that run out (chalk sticks, Lures).
+var satchel_status_label: Label
 var map_station_label: Label
 var map_panel: PanelContainer
 var tactical_map_view: Control
@@ -772,8 +774,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif (event.keycode == KEY_Z or event.keycode == KEY_K) and not won and has_tool("rotor"):
 		_turn_rotor("xw" if event.keycode == KEY_Z else "zw")
 	elif event.keycode == KEY_B and not won and has_tool("lure"):
+		tool_panel_timer = TOOL_PANEL_HOLD  # the satchel shows what is left
 		_throw_lure()
 	elif event.keycode == KEY_V and not won and has_tool("chalk"):
+		tool_panel_timer = TOOL_PANEL_HOLD
 		_use_fold_chalk()
 	elif event.keycode == KEY_X and not won and has_tool("anchor"):
 		tool_panel_timer = TOOL_PANEL_HOLD
@@ -4940,6 +4944,7 @@ func _update_rotor(delta: float) -> void:
 			audio.play("chime_checkpoint", -4.0)
 		_show_notice("Archive key taken. The fold will open for it.")
 		_update_exit_visual()
+		_update_objective_hud()
 
 
 ## GAD-6: B throws the lure ahead; it lands where it falls and starts sinking in w.
@@ -5967,6 +5972,11 @@ func _build_hud() -> void:
 	anchor_readout_label.add_theme_font_size_override("font_size", 10)
 	anchor_readout_label.add_theme_color_override("font_color", Color("#d5e0e2"))
 	prism_content.add_child(anchor_readout_label)
+	satchel_status_label = Label.new()
+	satchel_status_label.name = "Satchel status"
+	satchel_status_label.add_theme_font_size_override("font_size", 12)
+	satchel_status_label.add_theme_color_override("font_color", Color("#e6c58e"))
+	prism_content.add_child(satchel_status_label)
 	_update_parallax_prism(0.0)
 	_update_goggle_tool_readouts()
 
@@ -6313,12 +6323,14 @@ func _update_objective_hud() -> void:
 		var echo_status := "ACTIVE" if seam_echo_active else (
 			"READY" if seam_echo_available else "NOT FOUND"
 		)
-		var exit_status := "OPEN" if relics_collected == 3 else "SEALED"
+		# The fold needs the folios and the archive key (GAD-7).
+		var exit_status := "OPEN" if relics_collected == 3 and archive_key_taken else "SEALED"
+		var key_status := "HELD" if archive_key_taken else "IN THE CRADLE"
 		objective_label.text = (
-			"PRIMARY  Recover the Index folios; reach the lower archive\n"
-			+ "FOLIOS  %d / 3     EXIT  %s\n"
+			"PRIMARY  Recover the Index folios and the archive key; reach the lower archive\n"
+			+ "FOLIOS  %d / 3     KEY  %s     EXIT  %s\n"
 			+ "SEAM ECHO  %s     WARDENS  evade or shift out of their slice"
-		) % [relics_collected, exit_status, echo_status]
+		) % [relics_collected, key_status, exit_status, echo_status]
 	else:
 		var heart_status := "SECURED" if heart_stolen else "MISSING"
 		var exit_status := "OPEN" if relics_collected == 3 and seals_collected == 2 else "SEALED"
@@ -7112,6 +7124,21 @@ func _update_goggle_tool_readouts() -> void:
 		else:
 			anchor_status_label.text = "PHASE ANCHOR / UNSET  [C]"
 			anchor_readout_label.text = "Mark stable ground; X recalls you to it (%d left)." % anchor_recalls_left
+
+	if satchel_status_label != null:
+		satchel_status_label.text = satchel_text()
+		satchel_status_label.visible = satchel_status_label.text != ""
+
+
+## The satchel line on the wrist lens: chalk sticks and Lures left, for the
+## tools earned so far ("" when none are).
+func satchel_text() -> String:
+	var parts: Array[String] = []
+	if has_tool("chalk"):
+		parts.append("FOLD CHALK  %d / %d  [V]" % [chalk_sticks_left, CHALK_STICKS_PER_CHAPTER])
+	if has_tool("lure"):
+		parts.append("LURES  %d / %d  [B]" % [lures_left, LURES_PER_CHAPTER])
+	return "   |   ".join(parts)
 
 
 func _bearing_to(target: Vector3) -> String:

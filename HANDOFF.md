@@ -120,9 +120,11 @@ relief PR, though, the story and level-design pass comes first (spec 012).
       warden sees; its gaps now open only in their warden's slice (timing,
       the Seam Echo, the Lure), and patrolling wardens no longer freeze at
       their first turn. LD-10 is done: the Bell (the ringer's corbel) and the
-      Orrery Wing (span two on the tide). Next: the loose ends (tool charges
-      on the wrist lens, the rotor key on the objective HUD, chalk against
-      warden sightlines).
+      Orrery Wing (span two on the tide). The loose ends are tied: chalk sticks
+      and Lures on the wrist lens, the archive key on the objective HUD
+      (its exit had read OPEN without it), and chalk against warden sight
+      (allowed: in the Index it can only hide her by closing her way).
+      The list is done; what is left is the playtest (questions below).
 
     Playtest questions, batched for the maintainer's playthrough at the end:
     the Lure bay's sink timing; whether the rotor plaque can be reasoned out;

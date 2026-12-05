@@ -1076,6 +1076,13 @@ func _test_level_two() -> void:
 		"The second chapter scene should launch the Saltbreak Causeway.")
 	_check(level.earned_tools == ["prism", "spool", "anchor"],
 		"GAD-1: level_two should give exactly the tools earned by then (has %s)." % [level.earned_tools])
+	level._update_goggle_tool_readouts()
+	_check(level.satchel_text() == "",
+		"GAD-1: before the chalk case the lens should name no chalk (%s)" % level.satchel_text())
+	level.earned_tools.append("chalk")
+	_check(level.satchel_text() == "FOLD CHALK  2 / 2  [V]",
+		"GAD-5: with the chalk case the lens should show the sticks (%s)" % level.satchel_text())
+	level.earned_tools.erase("chalk")
 	_check(level.get_tree().get_nodes_in_group("map_download_station").size() == 1
 		and level.get_tree().get_nodes_in_group("tactical_map_panel").size() == 1,
 		"Saltbreak should offer explored-area mapping and a discoverable full-chart station.")
@@ -1424,6 +1431,48 @@ func _test_level_three() -> void:
 		and index_environment.environment.background_mode == Environment.BG_COLOR
 		and index_environment.environment.fog_enabled,
 		"The Drowned Index should read as a fogged, enclosed undercroft rather than another open Keep vista.")
+	# The wrist lens: the satchel names chalk sticks and Lures left, and the
+	# objective names the archive key, which the exit needs too (GAD-7).
+	level.lures_left = 1
+	level._update_goggle_tool_readouts()
+	_check(level.satchel_status_label.visible and level.satchel_status_label.text.contains("LURES  1 / 2")
+		and level.satchel_status_label.text.contains("FOLD CHALK  2 / 2"),
+		"GAD-5/6: the lens should show chalk sticks and Lures left (%s)" % level.satchel_status_label.text)
+	level.lures_left = level.LURES_PER_CHAPTER
+	level.relics_collected = 3
+	level._update_objective_hud()
+	_check(level.objective_label.text.contains("KEY  IN THE CRADLE") and level.objective_label.text.contains("EXIT  SEALED"),
+		"GAD-7: with the folios but not the key the lens should say the exit is sealed (%s)" % level.objective_label.text)
+	level.archive_key_taken = true
+	level._update_objective_hud()
+	_check(level.objective_label.text.contains("KEY  HELD") and level.objective_label.text.contains("EXIT  OPEN"),
+		"GAD-7: with the folios and the key the exit should read open (%s)" % level.objective_label.text)
+	level.archive_key_taken = false
+	level.relics_collected = 0
+	level._update_objective_hud()
+	# Chalk against warden sight (decided: allowed). A chalked block is solid
+	# in every slice, so it blocks sight, but in the Index it can only hide
+	# Alis by closing the way she needs: chalking the Lure bay's screen hides
+	# her from its warden and shuts the gap.
+	var sluice: Dictionary = {}
+	for guard: Dictionary in level.index_guards:
+		if guard["name"] == "Sluice Index Warden":
+			sluice = guard
+	var bay_screen = _find_block(level, "Lure bay phase screen (low)")
+	level.current_w = 3.6
+	level.player.global_position = Vector3(45.0, 0.05, -1.5)
+	level._sync_slice_objects()
+	await physics_frame
+	await physics_frame
+	_check(level._guard_can_see_player(sluice), "GAD-5: in the gap's slice the sluice warden should see Alis through the gap")
+	bay_screen.set_chalked(true)
+	level._sync_slice_objects()
+	await physics_frame
+	await physics_frame
+	_check(not level._guard_can_see_player(sluice) and bay_screen.is_active(),
+		"GAD-5: a chalked screen should hide Alis from the warden, and close the gap to her")
+	bay_screen.set_chalked(false)
+	level._sync_slice_objects()
 	_check(level.index_guards.size() == 4 and level.relics.size() == 3,
 		"The Drowned Index should have three patrols, the Lure bay's sluice warden (GAD-6) and three required folios.")
 	_check(level.get_node_or_null("DrownedIndexArchitecture") != null
