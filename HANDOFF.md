@@ -81,9 +81,13 @@ relief PR, though, the story and level-design pass comes first (spec 012).
       its amber ghost, not at the solid decoy. Level Two also earns Fold
       Chalk (GAD-5: V, two sticks): its beacon now stands in a walled
       gallery across a chasm, whose only causeway exists where a portcullis
-      bars the door. The gallery is a blockout for the art round. Next: the
-      Hypersphere Lure and the Rotor Gauntlet (GAD-6, GAD-7), and a puzzle
-      on chalk's wrong use. Level Two's undertide walks still reach the
+      bars the door. The gallery is a blockout for the art round. Level Three earns the
+      Hypersphere Lure (GAD-6: B, two): a 4D bead whose section reaches
+      wardens across a band of slices while it sinks through w. Its room is
+      the Index's last bay, where a phase screen opens only in the band a
+      sluice warden watches; thrown from below the band it sinks away. No
+      bot played Level Three before this one. Next: the Rotor Gauntlet
+      (GAD-7) and a puzzle on chalk's wrong use. Level Two's undertide walks still reach the
       beacon in every slice: the chapter needs more of this (LD-11).
    Risks from LD-10:
     - shift and drift guards now test where Alis will be this frame as well
