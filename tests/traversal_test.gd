@@ -2234,11 +2234,14 @@ func _test_level_one_whole() -> void:
 	if not await _walk_to(Vector3(10.0, 0.0, -10.0), "ward: the square's south-east", 0.4): return
 	if not await _walk_to(Vector3(17.2, 0.0, -10.0), "ward: into the belfry", 0.4): return
 	if not await _belfry_route(): return
-	# Back over the baffle and the pit, out of the belfry, through the open gate.
-	if not await _shift_to(5.1, "ward: the crossing slice, on the perch"): return
-	var bell_top: Vector3 = demo.BELFRY_BELL + Vector3(demo.BELFRY_BELL_SHEAR * (demo.BELFRY_BELL_W.y - demo.BELFRY_BELL_W.x), 0.25, 0.0)
-	if not await _jump_to(bell_top, "ward: back past the baffle to the bell, shifting down", 4.3): return
-	if not await _shift_to(2.0, "ward: ride the bell back west", 0.04, 6.0): return
+	# Back across in the same slice: the far bell first, then the near one,
+	# inside the time both hold it.
+	if not await _shift_to(demo.BELFRY_SLICE, "ward: the crossing slice, on the perch"): return
+	if not await _catch_bell("Belfry far bell", "ward: the far bell swings into the slice"): return
+	if not await _jump_to(_bell_top("Belfry far bell"), "ward: back past the baffle to the far bell"): return
+	if not await _wait_for(func(): return _block("Belfry near bell").is_active(), 6.0,
+		"ward: the near bell holds the slice"): return
+	if not await _jump_to(_bell_top("Belfry near bell"), "ward: down to the near bell"): return
 	if not await _jump_to(Vector3(17.4, 0.0, demo.BELFRY_LINE_Z), "ward: back to the belfry landing"): return
 	if not await _walk_to(Vector3(17.2, 0.0, -10.0), "ward: to the belfry door", 0.4): return
 	if not await _walk_to(Vector3(10.0, 0.0, -10.0), "ward: back into the square", 0.4): return
@@ -2924,70 +2927,114 @@ func _test_registry_no_shortcut() -> void:
 	_check(not landed_far, "L1-6: a running jump from the middle step should not reach the far floor (at %s)" % _position())
 
 
-## L1-6 (the belfry): from the landing, spool the slice where the perch stands
-## and the baffle does not; ride the bell up its band; jump at the amber ghost
-## and shift up in the air into the spooled slice; then tune.
+func _bell_top(bell_name: String) -> Vector3:
+	return _block(bell_name).spatial_bounds.get_center() + Vector3(0.0, 0.25, 0.0)
+
+
+## Wait for a bell to swing into her slice afresh, so its whole window is ahead.
+func _catch_bell(bell_name: String, label: String) -> bool:
+	var bell := _block(bell_name)
+	# A moving block's state is only stepped in the physics step, so after a
+	# _place it is stale until a frame has passed.
+	await _frames(2)
+	if not await _wait_for(func(): return not bell.is_active(), 8.0, label + " (out first)"): return false
+	return await _wait_for(func(): return bell.is_active(), 8.0, label)
+
+
+## L1-6 (the belfry): find the one slice where the perch stands and the baffle
+## does not, spool it, hold it, and cross on the swinging bells in rhythm.
 func _belfry_route() -> bool:
 	var line: float = demo.BELFRY_LINE_Z
 	if not await _walk_to(Vector3(17.6, 0.0, line), "ward: the belfry landing's edge", 0.3): return false
 	var perch := _block("Convergence perch")
 	var baffle := _block("Ward phase baffle")
-	var bell := _block("Belfry casting bell")
-	if not await _shift_to(5.1, "ward: the slice where perch and baffle agree"): return false
-	_check(perch.is_active() and not baffle.is_active() and not bell.is_active(),
-		"L1-6: at w 5.1 the perch stands, the baffle and the bell are ghosts")
+	if not await _shift_to(demo.BELFRY_SLICE, "ward: the slice where perch and baffle agree"): return false
+	_check(perch.is_active() and not baffle.is_active(),
+		"L1-6: in the crossing slice the perch stands and the baffle is a ghost")
 	await _tap(KEY_T)
 	if not _check(demo.echo_spool_set, "L1-6: the crossing slice should be spooled"): return false
-	if not await _shift_to(2.0, "ward: the bell's low slice"): return false
-	if not await _jump_to(bell.spatial_bounds.get_center() + Vector3(0.0, 0.25, 0.0), "ward: onto the casting bell"): return false
-	if not await _shift_to(4.6, "ward: ride the bell up its band", 0.04, 6.0): return false
-	if not _check(_position().x > 22.5 and demo.player.is_on_floor(),
-		"L1-6: the bell should carry Alis east as she shifts up (at %s)" % _position()): return false
-	_check(perch.spool_highlighted and not perch.is_active(),
-		"L1-6: from the bell the perch should be an amber ghost")
-	if not await _jump_to(demo.BELFRY_PERCH + Vector3(0.0, 0.25, 0.0), "ward: at the amber perch, shifting up", 5.1): return false
+	if not await _catch_bell("Belfry near bell", "ward: the near bell swings into the slice"): return false
+	if not await _jump_to(_bell_top("Belfry near bell"), "ward: onto the near bell"): return false
+	if not await _wait_for(func(): return _block("Belfry far bell").is_active(), 6.0,
+		"ward: the far bell swings into the slice"): return false
+	if not await _jump_to(_bell_top("Belfry far bell"), "ward: onto the far bell"): return false
+	if not await _jump_to(demo.BELFRY_PERCH + Vector3(0.0, 0.25, 0.0), "ward: past the baffle to the perch"): return false
 	if not await _shift_to(6.3, "ward: the Convergence latch's slice"): return false
 	await _tap(KEY_F)
 	return _check(demo.echo_latches_activated == 3, "ward: the Convergence latch should tune")
 
 
-## L1-6: the belfry's wrong answers. From the bell's foot the perch is too far;
-## from its top, a plain jump finds the perch a ghost; going straight for the
-## latch's slice as she jumps makes the baffle solid before she reaches it (a
-## shift cannot pass into a solid block, so only an early shift is stopped).
-## Each ends in the pit.
+## One running jump from `from` at `target`; true if she ends standing on a
+## surface at the target's height.
+func _belfry_jump(from: Vector3, target: Vector3) -> bool:
+	_place(from, demo.current_w)
+	await _frames(2)
+	var jumped := false
+	var landed := false
+	for i in int(2.2 / STEP):
+		_face(target)
+		_key(KEY_W, true)
+		var launch: bool = not jumped and demo.player.is_on_floor() and _flat_distance(from) > 0.3
+		_key(KEY_SPACE, launch)
+		jumped = jumped or launch
+		await _frames(1)
+		if jumped and demo.player.is_on_floor() and absf(_position().y - target.y) < 0.15 \
+			and _flat_distance(target) < 1.4:
+			landed = true
+	_release_all()
+	return landed
+
+
+## L1-6: the belfry's wrong answers. Each looks right and ends in the pit.
 func _test_belfry_wrong_answers() -> void:
 	await _load_prologue("res://level_one.tscn")
-	var tries := [
-		["from the bell's foot", 2.0, 2.0],
-		# The highest slice the bell holds her in: still under the perch's.
-		["from the top, no shift", demo.BELFRY_BELL_W.y + demo.PLAYER_W_HALF_WIDTH - 0.02, -1.0],
-		["from the top, shifting for the latch's slice at once", 4.6, 6.4],
-	]
-	for t: Array in tries:
-		await _load_prologue("res://level_one.tscn")
-		var w: float = t[1]
-		var x: float = demo.BELFRY_BELL.x + demo.BELFRY_BELL_SHEAR * (minf(w, demo.BELFRY_BELL_W.y) - demo.BELFRY_BELL_W.x)
-		_place(Vector3(x - 0.4, 0.62, demo.BELFRY_LINE_Z), w)
-		await _frames(6)
-		var on_perch := false
-		var jumped := false
-		for i in int(2.5 / STEP):
-			_face(demo.BELFRY_PERCH)
-			_key(KEY_W, true)
-			var launch: bool = not jumped and demo.player.is_on_floor() and _position().x > x
-			_key(KEY_SPACE, launch)
-			if launch:
-				jumped = true
-			if t[2] >= 0.0 and jumped and not demo.player.is_on_floor():
-				_key(KEY_E, demo.current_w < t[2] - 0.04)
-			await _frames(1)
-			if demo.player.is_on_floor() and _position().y > 2.2:
-				on_perch = true
-		_release_all()
-		_check(jumped, "L1-6 belfry: the bot should have jumped %s" % t[0])
-		_check(not on_perch, "L1-6 belfry: a jump %s should not land on the perch (at %s, w %.2f)" % [
-			t[0], _position(), demo.current_w])
+	var near := _block("Belfry near bell")
+	var far := _block("Belfry far bell")
+	var perch_top: Vector3 = demo.BELFRY_PERCH + Vector3(0.0, 0.25, 0.0)
+	var landing := Vector3(17.4, 0.02, demo.BELFRY_LINE_Z)
+	var near_top := near.spatial_bounds.get_center() + Vector3(0.0, 0.27, 0.0)
+	var far_top := far.spatial_bounds.get_center() + Vector3(0.0, 0.27, 0.0)
+	# 1. Skip the near bell: from the landing straight at the far bell, when it holds.
+	_place(landing, demo.BELFRY_SLICE)
+	await _catch_bell("Belfry far bell", "wrong answers: the far bell")
+	_check(not await _belfry_jump(landing, far_top - Vector3(0.0, 0.02, 0.0)),
+		"L1-6 belfry: the far bell should be out of reach from the landing")
+	# 2. Skip the far bell: from the near bell straight at the perch.
+	await _load_prologue("res://level_one.tscn")
+	near = _block("Belfry near bell")
+	_place(landing, demo.BELFRY_SLICE)
+	await _catch_bell("Belfry near bell", "wrong answers: the near bell")
+	_check(not await _belfry_jump(near_top, perch_top),
+		"L1-6 belfry: the perch should be out of reach from the near bell")
+	# 3. Hold the latch's slice: the bells swing up into it too, but the baffle
+	#    stands there, between the far bell and the perch.
+	await _load_prologue("res://level_one.tscn")
+	far = _block("Belfry far bell")
+	_place(landing, 6.3)
+	await _wait_for(func(): return far.is_active(), 12.0, "wrong answers: the far bell at w 6.3")
+	_check(far.is_active() and _block("Ward phase baffle").is_active(),
+		"L1-6 belfry: at w 6.3 the far bell swings in and the baffle stands")
+	_check(not await _belfry_jump(far_top, perch_top),
+		"L1-6 belfry: holding the latch's slice, the baffle should stop her short of the perch")
+	# 4. Jump late: the near bell looks solid from the landing, but its swing
+	#    takes it out of her slice before she lands.
+	await _load_prologue("res://level_one.tscn")
+	near = _block("Belfry near bell")
+	_place(landing, demo.BELFRY_SLICE)
+	await _catch_bell("Belfry near bell", "wrong answers: the near bell, late")
+	var held := 0
+	while near.is_active() and held < 600:
+		held += 1
+		await _frames(1)
+	print("belfry: the near bell holds the slice %.2f s" % (held * STEP))
+	await _load_prologue("res://level_one.tscn")
+	near = _block("Belfry near bell")
+	_place(landing, demo.BELFRY_SLICE)
+	await _catch_bell("Belfry near bell", "wrong answers: the near bell, late")
+	await _frames(maxi(held - 20, 1))
+	_check(near.is_active(), "L1-6 belfry: the near bell still looks solid at the late jump")
+	_check(not await _belfry_jump(landing, near_top - Vector3(0.0, 0.02, 0.0)),
+		"L1-6 belfry: a late jump should find the near bell gone")
 
 
 ## L1-7: the Keep stands where she came from. Nothing solid lies between her eye

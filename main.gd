@@ -2519,20 +2519,28 @@ func _update_wing_checkpoint() -> void:
 const WARD_SPAWN := Vector3(6.0, -1.18, -16.5)
 const WARD_REGISTRY_Z := 13.0  # the index steps' row, moved north from z 0
 const WARD_BELFRY_Z := -13.0  # the baffle's row, moved south from z 0
-## L1-6 (the belfry): the casting bell rides east as she shifts up through its
-## band (shear); the baffle stands between its far end and the perch. The
-## perch holds above w 4.85 and the baffle lets her by below w 5.35, so the
-## crossing is one thin slice that no standing place holds: the bell ends
-## at 4.75. She jumps from the bell and shifts up in the air into that slice.
-## From the landing the slice shows the perch solid and the baffle a ghost:
-## the spool keeps it.
+## L1-6 (the belfry): the perch holds above w 4.85 and the baffle lets her by
+## below 5.35, so she must hold one slice, about w 5.1, the whole way across.
+## The pit's two bells still swing: each one's band swings through that slice
+## (drift) and holds it for about 3 s a swing. They ring in turn: the far
+## bell's windows fall between the near bell's and overlap each end, so the
+## crossing works the same both ways (near, far, near, ...). She waits in the slice and crosses in rhythm: landing, near bell,
+## far bell, perch. Neither bell can be skipped: the far bell is out of a
+## jump's reach from the landing, the perch out of reach from the near bell.
+## Unlike the Approach, nothing rides and nothing needs a mid-air shift.
 const BELFRY_LINE_Z := -15.5
-const BELFRY_BELL := Vector3(19.9, 0.35, BELFRY_LINE_Z)
-const BELFRY_BELL_W := Vector2(1.8, 4.4)
-const BELFRY_BELL_SHEAR := 1.3  # metres east per unit of w
-const BELFRY_BAFFLE_X := 25.5  # 1.5 m clear of the bell's top: an early shift meets it
+const BELFRY_SLICE := 5.1
+const BELFRY_BELLS := [
+	# name, centre, phase (the far bell lags the near one by a quarter swing)
+	["Belfry near bell", Vector3(20.1, 0.35, BELFRY_LINE_Z), 0.0],
+	["Belfry far bell", Vector3(24.3, 1.75, BELFRY_LINE_Z), -TAU * 0.25],
+]
+const BELFRY_BELL_HALF_BAND := 0.3
+const BELFRY_SWING := 0.8  # how far each bell's band swings in w
+const BELFRY_SWING_PERIOD := 10.0
+const BELFRY_BAFFLE_X := 25.9  # between the far bell and the perch
 const BELFRY_BAFFLE_W := Vector2(5.7, 7.8)
-const BELFRY_PERCH := Vector3(27.0, 2.15, BELFRY_LINE_Z)
+const BELFRY_PERCH := Vector3(27.6, 2.65, BELFRY_LINE_Z)
 const BELFRY_PERCH_W := Vector2(5.2, 6.5)
 ## L1-6: the Registry's lip over the well, x 17 to 19.5, in high slices only.
 const WARD_ROLLS_LIP_W := Vector2(5.0, 8.0)
@@ -2608,10 +2616,12 @@ func _build_level_one() -> void:
 	var bz := WARD_BELFRY_Z
 	_add_block("Belfry landing", Vector3(17.2, -0.4, bz), Vector3(2.4, 0.8, 10.0),
 		0.0, 8.0, FLAG_COLOR, flagstone_texture)
-	var casting_bell := _add_block("Belfry casting bell", BELFRY_BELL, Vector3(1.8, 0.5, 2.6),
-		BELFRY_BELL_W.x, BELFRY_BELL_W.y, KEEP_BRASS_COLOR, saltstone_texture)
-	casting_bell.make_dynamic(Vector3(BELFRY_BELL_SHEAR, 0.0, 0.0))
-	dynamic_blocks.append(casting_bell)
+	for bell_row: Array in BELFRY_BELLS:
+		var swinging_bell := _add_block(bell_row[0], bell_row[1], Vector3(1.8, 0.5, 2.6),
+			BELFRY_SLICE - BELFRY_BELL_HALF_BAND, BELFRY_SLICE + BELFRY_BELL_HALF_BAND,
+			KEEP_BRASS_COLOR, saltstone_texture)
+		swinging_bell.make_dynamic(Vector3.ZERO, BELFRY_SWING, BELFRY_SWING_PERIOD, bell_row[2])
+		dynamic_blocks.append(swinging_bell)
 	# Wall to wall and into the pit: no channel round it, no jump over it.
 	_add_block("Ward phase baffle", Vector3(BELFRY_BAFFLE_X, 1.6, bz), Vector3(0.7, 6.4, 9.9),
 		BELFRY_BAFFLE_W.x, BELFRY_BAFFLE_W.y, Color("#a44d62"), vault_texture)
@@ -7990,7 +8000,7 @@ func _check_level_hints() -> void:
 			_show_notice("LATCH II / DISPLACEMENT: the index steps cross the well in three slices. Read their ghosts; the latch waits on the middle one.")
 		elif ward_room == "belfry" and not seen_convergence_hint:
 			seen_convergence_hint = true
-			_show_notice("LATCH III / CONVERGENCE: the perch and the red baffle agree in one thin slice, and nothing stands in it. The Echo Spool (T) remembers a slice.")
+			_show_notice("LATCH III / CONVERGENCE: the perch and the red baffle agree in one thin slice. The pit's bells still swing through it. The Echo Spool (T) remembers a slice.")
 		elif ward_room == "tower" and not seen_latch_hint:
 			seen_latch_hint = true
 			_show_notice("THE CHORD GATE: three tuned notes answer the lock. The marks are scattered through different slices.")

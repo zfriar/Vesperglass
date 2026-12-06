@@ -42,20 +42,22 @@ Still to do in L1-6: the belfry's puzzle and the Echo Spool in a spoke.
 Step 4 (L1-7, L1-8): the Keep across the water from the water stair, room
 beats, and her name on a door behind the racks. Step 5 in part (L1-9): relief,
 arches, fountain, house fronts, the tower's belfry, the Registry's shelves
-(`shots/contact_41_ward_look.jpg`). L1-6 done: the belfry is now a casting
-bell that rides the pit, a wall-to-wall baffle and a lit perch that agree in
-one slice; the Echo Spool is taught there before the Approach tests it
+(`shots/contact_41_ward_look.jpg`). L1-6 done: the belfry is two bells that swing through one slice and ring in
+turn; she holds that slice (perch above, baffle below) and crosses in rhythm.
+A side review found the first version (a shear ride and a mid-air shift)
+repeated the Approach; the maintainer chose the swinging bells
 (`shots/contact_42_ward_belfry.jpg`). The water stair is lit and dressed.
 Still open: the district is less warm than the strip was, and the chapter is 42 s
-by the bot, not longer than the Prologue's 63 s (L1-3).
+by the bot (51 s now), not longer than the Prologue's 63 s (L1-3).
 Decision needed (L1-3): the Prologue's 63 s includes the Orrery's five
 records, which its exit needs. To make the Ward longer by real play, add a
 fourth required beat: when the chord rings, the Ward wakes and the Night Watch
 closes on the Chord Tower, so the way to the gate is a stealth crossing of the
 square. Or measure difficulty by ideas per puzzle and wrong answers instead of
 the bot's time. Padding with walking is not an option (LD-9).
-Playtest: is the belfry's slice (w 4.85 to 5.35, crossed in the air) too thin
-for a first spool puzzle? Widen it by lowering the perch's band if so.
+Playtest: the belfry's bells hold her slice 3 s a swing and overlap about
+0.5 s at each end. Too tight, or too easy? Tune `BELFRY_SWING` (smaller is
+longer windows) and the far bell's phase.
 - **Playtest question:** is being returned to the last latch (latches kept)
   the right cost for being seen, or too soft for a chapter after the
   Lamplighter? Level Three restarts the chapter.
