@@ -984,11 +984,12 @@ func _test_level_one() -> void:
 		var middle: Vector3 = phase_baffle.spatial_bounds.get_center()
 		var foot: float = phase_baffle.spatial_bounds.position.y
 		var center_path := AABB(Vector3(middle.x - 0.35, foot + 0.04, middle.z - 0.35), Vector3(0.7, 1.68, 0.7))
+		# Spec 016 L1-6: wall to wall now, so the only way by is a slice.
 		var side_path := AABB(Vector3(middle.x - 0.35, foot + 0.04, middle.z + 4.35), Vector3(0.7, 1.68, 0.7))
 		_check(phase_baffle.overlaps_player_at(center_path, 6.7, 0.35)
 			and not phase_baffle.overlaps_player_at(center_path, 0.5, 0.35)
-			and not phase_baffle.overlaps_player_at(side_path, 6.7, 0.35),
-			"The baffle should reward shifting slices or using its narrow side channel.")
+			and phase_baffle.overlaps_player_at(side_path, 6.7, 0.35),
+			"The belfry's baffle should be passed by shifting slices, not round its side.")
 	var ward_voice := _find_relic(level, "The Ward's first voice")
 	_check(ward_voice.size() > 0
 		and ward_voice["active_mesh"].find_child("Ward's first bell", true, false) != null

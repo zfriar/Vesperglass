@@ -2519,7 +2519,21 @@ func _update_wing_checkpoint() -> void:
 const WARD_SPAWN := Vector3(6.0, -1.18, -16.5)
 const WARD_REGISTRY_Z := 13.0  # the index steps' row, moved north from z 0
 const WARD_BELFRY_Z := -13.0  # the baffle's row, moved south from z 0
-const WARD_BELFRY_DX := 4.3  # and east, so the step sits clear of the doorway
+## L1-6 (the belfry): the casting bell rides east as she shifts up through its
+## band (shear); the baffle stands between its far end and the perch. The
+## perch holds above w 4.85 and the baffle lets her by below w 5.35, so the
+## crossing is one thin slice that no standing place holds: the bell ends
+## at 4.75. She jumps from the bell and shifts up in the air into that slice.
+## From the landing the slice shows the perch solid and the baffle a ghost:
+## the spool keeps it.
+const BELFRY_LINE_Z := -15.5
+const BELFRY_BELL := Vector3(19.9, 0.35, BELFRY_LINE_Z)
+const BELFRY_BELL_W := Vector2(1.8, 4.4)
+const BELFRY_BELL_SHEAR := 1.3  # metres east per unit of w
+const BELFRY_BAFFLE_X := 25.5  # 1.5 m clear of the bell's top: an early shift meets it
+const BELFRY_BAFFLE_W := Vector2(5.7, 7.8)
+const BELFRY_PERCH := Vector3(27.0, 2.15, BELFRY_LINE_Z)
+const BELFRY_PERCH_W := Vector2(5.2, 6.5)
 ## L1-6: the Registry's lip over the well, x 17 to 19.5, in high slices only.
 const WARD_ROLLS_LIP_W := Vector2(5.0, 8.0)
 const WARD_ROLLS_SCREEN_W := Vector2(0.0, 4.95)
@@ -2588,18 +2602,32 @@ func _build_level_one() -> void:
 	_add_block("Surveyor's ledge", Vector3(22.5, 1.6, rz + 4.6), Vector3(2.4, 0.4, 1.8),
 		0.8, 2.6, Color("#8d826c"), saltstone_texture)
 
-	# The belfry: a landing inside its door, then a drop. A step in high slices,
-	# the red baffle, and the perch beyond it, as on the old archive.
+	# The belfry (L1-6): a landing inside its door, then the casting pit. The
+	# bell rides the pit through w; the red baffle and the perch beyond it
+	# agree in one thin slice.
 	var bz := WARD_BELFRY_Z
-	var bx := WARD_BELFRY_DX
 	_add_block("Belfry landing", Vector3(17.2, -0.4, bz), Vector3(2.4, 0.8, 10.0),
 		0.0, 8.0, FLAG_COLOR, flagstone_texture)
-	_add_block("Belfry step high slice", Vector3(15.5 + bx, 1.5, bz - 0.8), Vector3(1.8, 0.5, 2.6),
-		5.5, 7.5, Color("#7389a0"), saltstone_texture)
-	_add_block("Ward phase baffle", Vector3(19.2 + bx, 2.1, bz), Vector3(0.7, 4.2, 8.5),
-		6.0, 7.8, Color("#a44d62"), vault_texture)
-	_add_block("Convergence perch", Vector3(21.3 + bx, 1.25, bz - 3.2), Vector3(2.4, 0.5, 2.4),
-		5.2, 6.5, Color("#8d826c"), saltstone_texture)
+	var casting_bell := _add_block("Belfry casting bell", BELFRY_BELL, Vector3(1.8, 0.5, 2.6),
+		BELFRY_BELL_W.x, BELFRY_BELL_W.y, KEEP_BRASS_COLOR, saltstone_texture)
+	casting_bell.make_dynamic(Vector3(BELFRY_BELL_SHEAR, 0.0, 0.0))
+	dynamic_blocks.append(casting_bell)
+	# Wall to wall and into the pit: no channel round it, no jump over it.
+	_add_block("Ward phase baffle", Vector3(BELFRY_BAFFLE_X, 1.6, bz), Vector3(0.7, 6.4, 9.9),
+		BELFRY_BAFFLE_W.x, BELFRY_BAFFLE_W.y, Color("#a44d62"), vault_texture)
+	_add_block("Convergence perch", BELFRY_PERCH, Vector3(2.0, 0.5, 2.4),
+		BELFRY_PERCH_W.x, BELFRY_PERCH_W.y, Color("#8d826c"), saltstone_texture)
+	# The founder's lamp over the perch: from the landing, the perch must be
+	# seen to stand (or not) through the baffle's ghost.
+	var founder_lamp := OmniLight3D.new()
+	founder_lamp.name = "Belfry founder's lamp"
+	founder_lamp.position = BELFRY_PERCH + Vector3(-0.6, 2.2, 0.0)
+	founder_lamp.light_color = Color("#ffb066")
+	founder_lamp.light_energy = 1.6
+	founder_lamp.omni_range = 4.5
+	founder_lamp.shadow_enabled = false
+	add_child(founder_lamp)
+	_register_flicker(founder_lamp, 0.06)
 	_build_unwritten_approach()
 	# L1-5: its band is in the world's slice, so to tune it she stands where
 	# the watch can see her (to reach it from w 1.65 the band would need 1.3+).
@@ -2611,7 +2639,7 @@ func _build_level_one() -> void:
 	_add_block("Row fallen racks", Vector3(-3.5, 1.6, WARD_ROW_RACKS_Z), Vector3(5.0, 3.2, 0.5),
 		WARD_ROW_RACKS_W.x, WARD_ROW_RACKS_W.y, Color("#4a3a2c"), vault_texture)
 	_add_echo_latch("Displacement latch", Vector3(12.5, 2.05, rz + 1.0), 3.4, 4.45)
-	_add_echo_latch("Convergence latch", Vector3(21.3 + bx, 2.05, bz - 3.2), 6.15, 7.25)
+	_add_echo_latch("Convergence latch", BELFRY_PERCH + Vector3(0.0, 0.8, 0.0), 6.15, 7.25)
 	_add_latch_gate()
 	_add_ward_sweep()
 	_build_night_watch()
@@ -7935,11 +7963,11 @@ func _check_level_hints() -> void:
 			_show_notice("LATCH II / DISPLACEMENT: the index steps cross the well in three slices. Read their ghosts; the latch waits on the middle one.")
 		elif ward_room == "belfry" and not seen_convergence_hint:
 			seen_convergence_hint = true
-			_show_notice("LATCH III / CONVERGENCE: the step, the red baffle and the perch disagree across slices. Find a route that fits all three.")
+			_show_notice("LATCH III / CONVERGENCE: the perch and the red baffle agree in one thin slice, and nothing stands in it. The Echo Spool (T) remembers a slice.")
 		elif ward_room == "tower" and not seen_latch_hint:
 			seen_latch_hint = true
 			_show_notice("THE CHORD GATE: three tuned notes answer the lock. The marks are scattered through different slices.")
-		elif player.global_position.x > 27.0 and not seen_bridge_hint:
+		elif ward_room == "approach" and not seen_bridge_hint:
 			seen_bridge_hint = true
 			_show_notice("BELL SWEEP: the pulse alternates between warning and rest. Watch its rhythm, then study the ghost of the far landing before you commit.")
 		return

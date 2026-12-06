@@ -29,11 +29,12 @@ const ROOMS := {
 		"content": "existing", "well": true,
 		"fiction": "the Registry, where the Ward kept its rolls, over its well", "idea": "slice + height",
 		"sees": ["chord_tower"]},
-	"belfry": {"centre": Vector3(21.5, 0.0, -13.0), "size": Vector2(11.0, 10.0), "walls": 7.0,
+	# 13 m wide: the casting pit holds the bell's ride, the baffle and the perch.
+	"belfry": {"centre": Vector3(22.5, 0.0, -13.0), "size": Vector2(13.0, 10.0), "walls": 7.0,
 		"content": "existing", "well": true,
 		# The landing is 2.4 m wide: the light stands at its far end, clear of the door.
 		"light_at": Vector3(17.0, 0.0, -17.2),
-		"fiction": "the tuning loft, where the Ward's bells were cast", "idea": "slice under a baffle",
+		"fiction": "the tuning loft, where the Ward's bells were cast", "idea": "shear + mid-air shift + spool",
 		"sees": ["bell", "chord_tower"]},
 	"tower": {"centre": Vector3(21.5, 0.0, 0.0), "size": Vector2(11.0, 11.0), "walls": 9.0,
 		"content": "existing", "open": ["east"],

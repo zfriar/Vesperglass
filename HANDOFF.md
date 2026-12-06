@@ -42,10 +42,14 @@ Still to do in L1-6: the belfry's puzzle and the Echo Spool in a spoke.
 Step 4 (L1-7, L1-8): the Keep across the water from the water stair, room
 beats, and her name on a door behind the racks. Step 5 in part (L1-9): relief,
 arches, fountain, house fronts, the tower's belfry, the Registry's shelves
-(`shots/contact_41_ward_look.jpg`). Still open: the arrival is dark and bare,
-the district is less warm than the strip was, the belfry puzzle and the Echo
-Spool in a spoke (L1-6), and the chapter is 39 s, not longer than the
-Prologue's 63 s (L1-3).
+(`shots/contact_41_ward_look.jpg`). L1-6 done: the belfry is now a casting
+bell that rides the pit, a wall-to-wall baffle and a lit perch that agree in
+one slice; the Echo Spool is taught there before the Approach tests it
+(`shots/contact_42_ward_belfry.jpg`). Still open: the arrival is dark and
+bare, the district is less warm than the strip was, and the chapter is 42 s
+by the bot, not longer than the Prologue's 63 s (L1-3).
+Playtest: is the belfry's slice (w 4.85 to 5.35, crossed in the air) too thin
+for a first spool puzzle? Widen it by lowering the perch's band if so.
 - **Playtest question:** is being returned to the last latch (latches kept)
   the right cost for being seen, or too soft for a chapter after the
   Lamplighter? Level Three restarts the chapter.
