@@ -188,6 +188,10 @@ const STORY_LINES := {
 	"l1_latch1": [
 		["ALIS", "One note. Low, patient. Like something clearing its throat."]
 	],
+	"l1_wake": [
+		["ALIS", "The chord. And every door between me and the gate just rang shut."],
+		["CLIENT", "The Ward is waking, and it knows what was taken. Its watch is going to the tower."]
+	],
 	"l1_gate": [
 		["ALIS", "Three notes, and the gate opens. It was written to recognise the person who can finish the chord."],
 		["CLIENT", "Keep moving."]
@@ -2862,8 +2866,7 @@ func _build_row_doors() -> void:
 ## night's rounds in the world's slice: one round of the square, one up and
 ## down the Row to the Familiar latch and back, one across the Chord Tower.
 func _build_night_watch() -> void:
-	_add_index_guard("Square watchman",
-		[Vector3(2.5, 0.0, -9.5), Vector3(9.5, 0.0, -9.5), Vector3(9.5, 0.0, 3.5), Vector3(2.5, 0.0, 3.5)],
+	_add_index_guard("Square watchman", SQUARE_ROUND,
 		WATCH_W.x, WATCH_W.y, WATCH_RANGE, WATCH_ANGLE, 1.1, WATCH_LANTERN)
 	_add_index_guard("Row watchman",
 		[Vector3(-3.5, 0.0, -5.0), Vector3(-3.5, 0.0, 4.0)],
@@ -2871,6 +2874,67 @@ func _build_night_watch() -> void:
 	_add_index_guard("Tower watchman",
 		[Vector3(17.5, 0.0, -3.5), Vector3(17.5, 0.0, 3.5)],
 		WATCH_W.x, WATCH_W.y, WATCH_RANGE, WATCH_ANGLE, 0.8, WATCH_LANTERN)
+
+
+## L1-10: the Ward wakes when the chord rings (the third latch, in any spoke).
+## Chord shutters ring down across both doors into the Chord Tower, solid in
+## every slice but the world's, like the Row's racks; the square watchman
+## leaves his round for a beat across the tower door, and a new watchman walks
+## the Registry's side of the other door. The way to the gate is a crossing
+## in the watch's slice, behind its back, at the door she chooses.
+const CHORD_SHUTTER_W := Vector2(WORLD_BARRIER_W_TOP, 8.0)
+const CHORD_DOORS := ["square|tower", "registry|tower"]
+const SQUARE_DOOR_BEAT: Array[Vector3] = [Vector3(10.5, 0.0, 4.0), Vector3(10.5, 0.0, -4.0)]
+const REGISTRY_DOOR_BEAT: Array[Vector3] = [Vector3(25.0, 0.0, 9.6), Vector3(19.8, 0.0, 9.6)]
+const SQUARE_ROUND: Array[Vector3] = [Vector3(2.5, 0.0, -9.5), Vector3(9.5, 0.0, -9.5),
+	Vector3(9.5, 0.0, 3.5), Vector3(2.5, 0.0, 3.5)]
+var ward_awake := false
+var ward_wake_nodes: Array[Node] = []
+
+
+func _wake_the_ward() -> void:
+	if ward_awake:
+		return
+	ward_awake = true
+	for link: String in CHORD_DOORS:
+		if not hub_door_frames.has(link):
+			continue
+		var frame: Dictionary = hub_door_frames[link]
+		var floors: Vector2 = frame["floors"]
+		var height: float = float(frame["head"]) - floors.x
+		var width: float = frame["width"]
+		var size := Vector3(0.4, height, width) if frame["east_west"] else Vector3(width, height, 0.4)
+		var centre: Vector3 = frame["centre"]
+		ward_wake_nodes.append(_add_block("Chord shutter (%s)" % link.split("|")[0],
+			Vector3(centre.x, floors.x + height * 0.5, centre.z),
+			size, CHORD_SHUTTER_W.x, CHORD_SHUTTER_W.y, Color("#4a3a2c"), vault_texture))
+	for guard: Dictionary in index_guards:
+		if guard["name"] == "Square watchman":
+			guard["route"] = SQUARE_DOOR_BEAT
+			guard["target_index"] = 0
+	_add_index_guard("Registry watchman", REGISTRY_DOOR_BEAT,
+		WATCH_W.x, WATCH_W.y, WATCH_RANGE, WATCH_ANGLE, 1.1, WATCH_LANTERN)
+	ward_wake_nodes.append(index_guards[-1]["root"])
+	_sync_slice_objects()
+
+
+## A restart puts the Ward back to sleep: no shutters, no extra watchman, the
+## square watchman on his old round.
+func _sleep_the_ward() -> void:
+	if not ward_awake:
+		return
+	ward_awake = false
+	for node: Node in ward_wake_nodes:
+		if node is SliceBlock:
+			slice_blocks.erase(node)
+		for i in range(index_guards.size() - 1, -1, -1):
+			if index_guards[i]["root"] == node:
+				index_guards.remove_at(i)
+		node.queue_free()
+	ward_wake_nodes.clear()
+	for guard: Dictionary in index_guards:
+		if guard["name"] == "Square watchman":
+			guard["route"] = SQUARE_ROUND
 
 
 ## L1-4: seen by the watch, Alis is folded back to her last tuned latch (the
@@ -7160,7 +7224,9 @@ func _story_tick(delta: float) -> void:
 					_fire_story("l1_name")
 			if echo_latches_activated >= 1:
 				_fire_story("l1_latch1")
-			if echo_latches_activated >= 3:
+			if ward_awake:
+				_fire_story("l1_wake")
+			if ward_awake and ward_room_at(at) == "tower":
 				_fire_story("l1_gate")
 		"level_two":
 			if saltbreak_checkpoint_activated:
@@ -7849,7 +7915,11 @@ func _try_activate_echo_latch() -> void:
 		ward_sweep_armed = true
 		ward_sweep_clock = WARD_SWEEP_REST_DURATION
 		_update_ward_sweep(0.0)
-		_show_notice("The Chord Gate dissolves. A measured pulse wakes beyond it: cross during REST. The Seamfinder marks each sweep.")
+		if campaign_stage == "level_one":
+			_wake_the_ward()
+			_show_notice("The chord rings through the Ward. The Chord Gate dissolves, and every door into its tower rings shut.")
+		else:
+			_show_notice("The Chord Gate dissolves. A measured pulse wakes beyond it: cross during REST. The Seamfinder marks each sweep.")
 	else:
 		_show_notice("%s tuned. %d of 3 Echo Latches answer." % [
 			nearest["name"], echo_latches_activated
@@ -8328,6 +8398,7 @@ func _reset_demo() -> void:
 	ward_sweep_armed = false
 	ward_sweep_active = false
 	ward_sweep_clock = 0.0
+	_sleep_the_ward()
 	# The job starts again, and so do the tools' charges: a reset must never
 	# leave a chapter unwinnable (two wasted Lures, a spent coil, chalk left on
 	# the wrong blocks).

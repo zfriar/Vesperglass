@@ -75,6 +75,7 @@ func _run() -> void:
 		_test_night_watch,
 		_test_registry_no_shortcut,
 		_test_belfry_wrong_answers,
+		_test_ward_wakes,
 		_test_ward_sees_the_keep,
 	]
 	for test in tests:
@@ -2245,22 +2246,51 @@ func _test_level_one_whole() -> void:
 	if not await _jump_to(Vector3(17.4, 0.0, demo.BELFRY_LINE_Z), "ward: back to the belfry landing"): return
 	if not await _walk_to(Vector3(17.2, 0.0, -10.0), "ward: to the belfry door", 0.4): return
 	if not await _walk_to(Vector3(10.0, 0.0, -10.0), "ward: back into the square", 0.4): return
-	if not await _walk_to(Vector3(10.0, 0.0, 0.0), "ward: the square's east door", 0.4): return
+	if not await _cross_chord_shutter(): return
 	if not await _walk_to(Vector3(25.5, 0.0, 0.0), "ward: through the Chord Gate to the landing", 0.3, 10.0): return
 	if not await _unwritten_approach_route(): return
 	_report_decision_gaps(decisions, start, "Level One")
 	# L1-8: the beats follow the rooms on the bot's route.
 	var fired: Array = demo.story_seen.keys()
 	print("Level One beats: %s" % [fired])
-	for beat: String in ["l1_open", "l1_watch", "l1_row", "l1_name", "l1_latch1", "l1_registry", "l1_belfry", "l1_gate"]:
+	for beat: String in ["l1_open", "l1_watch", "l1_row", "l1_name", "l1_latch1", "l1_registry", "l1_belfry", "l1_wake", "l1_gate"]:
 		_check(fired.has(beat), "L1-8: the beat %s should fire on the bot's route (got %s)" % [beat, fired])
 	_check(fired.size() > 0 and fired[0] == "l1_open", "L1-8: the opening is the first beat (got %s)" % [fired])
-	var expected := ["l1_open", "l1_watch", "l1_row", "l1_name", "l1_latch1", "l1_registry", "l1_belfry", "l1_gate"]
+	var expected := ["l1_open", "l1_watch", "l1_row", "l1_name", "l1_latch1", "l1_registry", "l1_belfry", "l1_wake", "l1_gate"]
 	_check(fired == expected, "L1-8: the Ward's beats fire in room order (got %s)" % [fired])
 
 
 ## The named watchman, heading back to his first post (his back to the route's
 ## far end) and at least `clear` metres past his turn.
+## True if the watchman faces away from `point` (his back, or square to it).
+func _watch_back_to(name: String, point: Vector3) -> bool:
+	for guard: Dictionary in demo.index_guards:
+		if guard["name"] == name:
+			var at: Vector3 = (guard["root"] as Node3D).position
+			var to_point := Vector3(point.x - at.x, 0.0, point.z - at.z).normalized()
+			return (guard["forward"] as Vector3).dot(to_point) < 0.0
+	return true
+
+
+## L1-10: the Ward is awake; the chord shutter fills the square's door into
+## the tower in every slice but the watch's. Wait in her own slice at the
+## shutter until both watchmen near it have their backs to the door, step
+## down, through, and up again.
+func _cross_chord_shutter() -> bool:
+	if not _check(demo.ward_awake, "L1-10: the third latch should wake the Ward"): return false
+	var door: Vector3 = demo.hub_door_points["square|tower"]
+	if not await _shift_to(1.75, "ward: just above the watch's slice"): return false
+	if not await _walk_to(Vector3(door.x - 1.3, 0.0, door.z), "ward: at the chord shutter, in her own slice", 0.3): return false
+	var exit_point := Vector3(door.x + 2.6, 0.0, door.z)
+	if not await _wait_for(func(): return _watch_back_to("Square watchman", door) \
+			and _watch_back_to("Tower watchman", exit_point), 30.0,
+			"ward: both watchmen's backs to the tower door"): return false
+	if not await _shift_to(0.85, "ward: down into the watch's slice at the shutter"): return false
+	if not await _walk_to(exit_point, "ward: through the shutter into the tower", 0.4): return false
+	if not await _shift_to(2.0, "ward: back out of the watch's slice"): return false
+	return _check(demo.ward_room_at(_position()) == "tower", "L1-10: through the shutter, in the tower (at %s)" % _position())
+
+
 func _watch_walking_away(name: String, clear: float) -> bool:
 	for guard: Dictionary in demo.index_guards:
 		if guard["name"] != name:
@@ -3035,6 +3065,62 @@ func _test_belfry_wrong_answers() -> void:
 	_check(near.is_active(), "L1-6 belfry: the near bell still looks solid at the late jump")
 	_check(not await _belfry_jump(landing, near_top - Vector3(0.0, 0.02, 0.0)),
 		"L1-6 belfry: a late jump should find the near bell gone")
+
+
+## Walks from `from` toward `to` in slice `w` for a while; returns where she stopped.
+func _walk_into(from: Vector3, to: Vector3, w: float, seconds: float) -> Vector3:
+	_place(from, w)
+	await _frames(2)
+	for i in int(seconds / STEP):
+		_face(to)
+		_key(KEY_W, true)
+		await _frames(1)
+	_release_all()
+	return _position()
+
+
+## L1-10: asleep, the tower doors are open in every slice. The chord wakes the
+## Ward: shutters stop her in her own slice and let her by in the watch's;
+## the watch gathers at the doors; seen there, she goes back to her last
+## latch. A restart puts the Ward back to sleep.
+func _test_ward_wakes() -> void:
+	await _load_prologue("res://level_one.tscn")
+	var door: Vector3 = demo.hub_door_points["square|tower"]
+	var before := door + Vector3(-1.6, 0.0, 0.0)
+	var after := door + Vector3(2.4, 0.0, 0.0)
+	_post_watchman("Tower watchman", Vector3(17.5, 0.0, 3.5), Vector3(17.5, 0.0, 9.0))
+	_post_watchman("Square watchman", Vector3(2.5, 0.0, -9.5), Vector3(0.0, 0.0, -12.0))
+	_check((await _walk_into(before, after, 2.0, 1.2)).x > door.x + 1.0,
+		"L1-10: before the chord, the tower door is open in her own slice")
+	demo.echo_latches_activated = 3
+	demo._wake_the_ward()
+	await _frames(2)
+	_check(demo.index_guards.any(func(g: Dictionary) -> bool: return g["name"] == "Registry watchman"),
+		"L1-10: the chord brings a watchman to the Registry's door")
+	# In her own slice the shutter stops her: the right-looking way, wrong.
+	_post_watchman("Square watchman", Vector3(2.5, 0.0, -9.5), Vector3(0.0, 0.0, -12.0))
+	_check((await _walk_into(before, after, 2.0, 1.2)).x < door.x,
+		"L1-10: awake, the chord shutter stops her in her own slice")
+	# In the watch's slice, unwatched, she passes.
+	demo.checkpoint_position = Vector3(-3.5, 0.0, 6.0)
+	var through := await _walk_into(before, after, 0.85, 1.2)
+	_check(through.x > door.x + 1.0, "L1-10: in the watch's slice the shutter lets her by (at %s)" % through)
+	# In the watch's slice, in his sight, she is taken back to her last latch.
+	_post_watchman("Square watchman", Vector3(10.5, 0.0, -3.0), door)
+	demo.watch_grace = 0.0
+	var seen_at := await _walk_into(before, after, 0.85, 1.2)
+	# (The test keeps walking after the return, so she is near the latch, not on it.)
+	_check(seen_at.x < door.x - 6.0 and seen_at.distance_to(demo.checkpoint_position) < 4.0,
+		"L1-10: crossing in the square watchman's sight returns her to her last latch (at %s)" % seen_at)
+	# A restart: no shutters, no Registry watchman, the square round again.
+	demo._reset_demo()
+	await _frames(3)
+	_check(not demo.ward_awake and not demo.index_guards.any(func(g: Dictionary) -> bool: return g["name"] == "Registry watchman"),
+		"L1-10: a restart puts the Ward back to sleep")
+	_check(demo.slice_blocks.all(func(b: SliceBlock) -> bool: return not String(b.name).begins_with("Chord shutter")),
+		"L1-10: a restart takes the chord shutters away")
+	var square_route: Array = demo.index_guards.filter(func(g: Dictionary) -> bool: return g["name"] == "Square watchman")[0]["route"]
+	_check(square_route == demo.SQUARE_ROUND, "L1-10: after a restart the square watchman walks his old round")
 
 
 ## L1-7: the Keep stands where she came from. Nothing solid lies between her eye

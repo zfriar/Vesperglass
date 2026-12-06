@@ -49,12 +49,16 @@ repeated the Approach; the maintainer chose the swinging bells
 (`shots/contact_42_ward_belfry.jpg`). The water stair is lit and dressed.
 Still open: the district is less warm than the strip was, and the chapter is 42 s
 by the bot (51 s now), not longer than the Prologue's 63 s (L1-3).
-Decision needed (L1-3): the Prologue's 63 s includes the Orrery's five
-records, which its exit needs. To make the Ward longer by real play, add a
-fourth required beat: when the chord rings, the Ward wakes and the Night Watch
-closes on the Chord Tower, so the way to the gate is a stealth crossing of the
-square. Or measure difficulty by ideas per puzzle and wrong answers instead of
-the bot's time. Padding with walking is not an option (LD-9).
+L1-10 (the maintainer chose the fourth beat): when the chord rings, the
+Ward wakes. Chord shutters fill both doors into the Chord Tower in every slice
+but the watch's, and the watch gathers at them, so the way to the gate is a
+crossing in the world's slice behind two watchmen's backs. The bot now takes
+56 s (the Prologue: 63 s, with its Orrery). Still open: is the bot's time the
+right measure, or ideas per puzzle and wrong answers?
+Playtest: being seen at the shutter returns her to her last latch, which may
+be the far side of the belfry. Too costly?
+Note: `tools/capture.gd` prints "4 resources still in use at exit" on every
+run; it was there before this pass.
 Playtest: the belfry's bells hold her slice 3 s a swing and overlap about
 0.5 s at each end. Too tight, or too easy? Tune `BELFRY_SWING` (smaller is
 longer windows) and the far bell's phase.

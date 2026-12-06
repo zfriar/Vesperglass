@@ -129,6 +129,9 @@ const VIEWPOINTS := [
 		"eye": Vector3(17.4, 1.7, -11.0), "look": Vector3(25.0, 1.0, -15.5), "w": 2.0},
 	{"name": "ward_belfry_crossing", "scene": "res://level_one.tscn",
 		"eye": Vector3(17.4, 1.7, -11.0), "look": Vector3(25.0, 1.0, -15.5), "w": 5.1},
+	# L1-10: the Ward awake: the chord shutter in the square's door to the tower.
+	{"name": "ward_shutter", "scene": "res://level_one.tscn", "call": "_wake_the_ward",
+		"eye": Vector3(8.0, 1.62, 3.0), "look": Vector3(14.0, 1.6, 0.0), "w": 2.0},
 	# L1-7: looking back from the water stair: the Keep, the Bell, the Rose.
 	{"name": "ward_keep", "scene": "res://level_one.tscn",
 		"eye": Vector3(6.0, 0.44, -16.5), "look": Vector3(4.0, 22.0, -70.0), "w": 2.0},
@@ -266,6 +269,10 @@ func _capture(viewpoint: Dictionary) -> void:
 	# Let a spawn view play out briefly (patrols move) before freezing it.
 	var warmup_frames := int(float(viewpoint.get("warmup", 0.0)) * 60.0)
 	for frame in warmup_frames:
+		await physics_frame
+	# A view may set up a state first: the scene method it names is called.
+	if viewpoint.has("call") and scene.has_method(viewpoint["call"]):
+		scene.call(viewpoint["call"])
 		await physics_frame
 	if scene.get("player") != null:
 		_pose(scene, viewpoint)
