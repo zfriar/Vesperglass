@@ -45,8 +45,8 @@ arches, fountain, house fronts, the tower's belfry, the Registry's shelves
 (`shots/contact_41_ward_look.jpg`). L1-6 done: the belfry is now a casting
 bell that rides the pit, a wall-to-wall baffle and a lit perch that agree in
 one slice; the Echo Spool is taught there before the Approach tests it
-(`shots/contact_42_ward_belfry.jpg`). Still open: the arrival is dark and
-bare, the district is less warm than the strip was, and the chapter is 42 s
+(`shots/contact_42_ward_belfry.jpg`). The water stair is lit and dressed.
+Still open: the district is less warm than the strip was, and the chapter is 42 s
 by the bot, not longer than the Prologue's 63 s (L1-3).
 Playtest: is the belfry's slice (w 4.85 to 5.35, crossed in the air) too thin
 for a first spool puzzle? Widen it by lowering the perch's band if so.

@@ -2737,6 +2737,33 @@ func _dress_ward_district(parent: Node3D) -> void:
 	ward_bell.bottom_radius = 1.3
 	ward_bell.height = 1.8
 	_add_mesh_instance(parent, ward_bell, Vector3(tc.x, 12.6, tc.z), brass)
+	# The water stair: lanterns either side of the door up into the square, the
+	# district's name plaque over it, painted out like the Row's doors, and
+	# mooring posts at the water's edge.
+	var landing_top := -1.2
+	for side: float in [-1.0, 1.0]:
+		var lamp_at := Vector3(6.0 + side * 1.9, landing_top + 2.0, -12.25)
+		_add_visual_box(parent, lamp_at + Vector3(0.0, 0.3, 0.1), Vector3(0.08, 0.08, 0.4), brass)
+		_add_visual_box(parent, lamp_at + Vector3(0.0, 0.0, -0.15), Vector3(0.26, 0.4, 0.26), lit)
+		_add_visual_box(parent, lamp_at + Vector3(0.0, 0.24, -0.15), Vector3(0.34, 0.06, 0.34), brass)
+		var stair_lamp := OmniLight3D.new()
+		stair_lamp.name = "Water stair lantern"
+		stair_lamp.position = lamp_at + Vector3(0.0, 0.0, -0.4)
+		stair_lamp.light_color = Color("#ffb066")
+		stair_lamp.light_energy = 1.3
+		stair_lamp.omni_range = 5.5
+		stair_lamp.shadow_enabled = false
+		parent.add_child(stair_lamp)
+		_register_flicker(stair_lamp, 0.07)
+		var post := CylinderMesh.new()
+		post.top_radius = 0.16
+		post.bottom_radius = 0.2
+		post.height = 1.0
+		_add_mesh_instance(parent, post, Vector3(6.0 + side * 2.4, landing_top + 0.5, -17.6), dark_stone)
+		_add_visual_box(parent, Vector3(6.0 + side * 2.4, landing_top + 1.02, -17.6), Vector3(0.44, 0.06, 0.44), brass)
+	_add_visual_box(parent, Vector3(6.0, 4.3, -12.3), Vector3(2.4, 0.42, 0.06), brass)
+	_add_visual_box(parent, Vector3(6.0, 4.3, -12.34), Vector3(2.2, 0.32, 0.04),
+		_make_material(Color("#0c0f12"), 1.0, true))
 	# The Registry's rolls: shelves on its north wall over both floors.
 	for span: Vector2 in [Vector2(0.6, 7.4), Vector2(20.0, 25.4)]:
 		var middle := (span.x + span.y) * 0.5
