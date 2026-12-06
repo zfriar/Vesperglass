@@ -94,6 +94,9 @@ const VIEWPOINTS := [
 		"eye": Vector3(16.6, 9.7, -6.6), "look": Vector3(22.5, 8.6, 0.0), "w": 4.5},
 	{"name": "hub_warden", "scene": "res://main.tscn",
 		"eye": Vector3(28.5, 1.57, -6.5), "look": Vector3(22.5, 1.3, -4.8), "w": 4.5},
+	# L1-11: the Lamplighter close: hood, mask, goggles, the lantern on its pole.
+	{"name": "hub_warden_close", "scene": "res://main.tscn",
+		"eye": Vector3(24.6, 1.75, -6.2), "look": Vector3(22.5, 1.5, -4.8), "w": 4.5},
 	{"name": "hub_warden_ghost", "scene": "res://main.tscn",
 		"eye": Vector3(28.5, 1.57, -6.5), "look": Vector3(22.5, 1.3, -4.8), "w": 6.6},
 	{"name": "hub_vault", "scene": "res://main.tscn",
@@ -129,6 +132,9 @@ const VIEWPOINTS := [
 		"eye": Vector3(17.4, 1.7, -11.0), "look": Vector3(25.0, 1.0, -15.5), "w": 2.0},
 	{"name": "ward_belfry_crossing", "scene": "res://level_one.tscn",
 		"eye": Vector3(17.4, 1.7, -11.0), "look": Vector3(25.0, 1.0, -15.5), "w": 5.1},
+	# L1-11: a Night Watch watchman at the start of his round in the Row.
+	{"name": "ward_watchman", "scene": "res://level_one.tscn",
+		"eye": Vector3(-4.6, 1.55, -2.6), "look": Vector3(-3.5, 1.1, -5.0), "w": 0.5},
 	# L1-10: the Ward awake: the chord shutter in the square's door to the tower.
 	{"name": "ward_shutter", "scene": "res://level_one.tscn", "call": "_wake_the_ward",
 		"eye": Vector3(8.0, 1.62, 3.0), "look": Vector3(14.0, 1.6, 0.0), "w": 2.0},

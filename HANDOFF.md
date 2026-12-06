@@ -57,6 +57,9 @@ crossing in the world's slice behind two watchmen's backs. The bot now takes
 right measure, or ideas per puzzle and wrong answers?
 Playtest: being seen at the shutter returns her to her last latch, which may
 be the far side of the belfry. Too costly?
+L1-11: the Night Watch, the Index wardens and the Lamplighter have real
+bodies now (`levels/figures.gd`, `shots/contact_45_adversaries.jpg`). They
+still glide: a walk cycle is a look item.
 Note: `tools/capture.gd` prints "4 resources still in use at exit" on every
 run; it was there before this pass.
 Playtest: the belfry's bells hold her slice 3 s a swing and overlap about

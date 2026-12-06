@@ -5212,30 +5212,25 @@ func _add_index_guard(
 	_sync_index_guards()
 
 
+## L1-11: the wardens' and the watch's bodies come from levels/figures.gd
+## (greatcoat, mask, goggles that glow in the lantern's color, a lantern). The
+## Night Watch wears hats and carries pikes; the Index wardens wear helms.
 func _build_warden_figure(parent: Node3D, alpha: float, lantern_color: Color = Color("#e49b58")) -> void:
-	var coat := _make_material(Color("#202a35"), alpha, alpha >= 1.0)
-	var hood_material := _make_material(Color("#543e50"), alpha, alpha >= 1.0)
-	var brass := _make_material(KEEP_BRASS_COLOR, alpha, alpha >= 1.0)
-	var lantern_glass := _make_material(lantern_color, alpha, true)
-	var body := CapsuleMesh.new()
-	body.radius = 0.31
-	body.height = 1.55
-	_add_mesh_instance(parent, body, Vector3(0.0, 0.82, 0.0), coat)
-	var hood := SphereMesh.new()
-	hood.radius = 0.28
-	hood.height = 0.4
-	_add_mesh_instance(parent, hood, Vector3(0.0, 1.7, 0.0), hood_material)
-	var mask := BoxMesh.new()
-	mask.size = Vector3(0.28, 0.12, 0.08)
-	_add_mesh_instance(parent, mask, Vector3(0.0, 1.67, -0.24), brass)
-	var lantern := BoxMesh.new()
-	lantern.size = Vector3(0.22, 0.3, 0.2)
-	_add_mesh_instance(parent, lantern, Vector3(-0.43, 1.12, -0.08), lantern_glass)
+	var watchman := lantern_color.is_equal_approx(WATCH_LANTERN)
+	var figure := Figures.build(Figures.Kind.WATCHMAN if watchman else Figures.Kind.WARDEN)
+	var cloth := Color("#1f2830") if watchman else Color("#2c2433")
+	var body := MeshInstance3D.new()
+	body.name = "Figure"
+	body.mesh = (figure["parts"] as Fittings.Parts).commit(Figures.materials(cloth, lantern_color, alpha))
+	if alpha < 1.0:
+		body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(body)
 	if alpha >= 1.0:
 		var lantern_light := OmniLight3D.new()
-		lantern_light.position = Vector3(-0.43, 1.12, -0.08)
+		lantern_light.name = "Lantern"
+		lantern_light.position = figure["lantern"]
 		lantern_light.light_color = lantern_color.darkened(0.1)
-		lantern_light.light_energy = 0.4
+		lantern_light.light_energy = 0.6
 		lantern_light.omni_range = 4.0
 		parent.add_child(lantern_light)
 

@@ -45,7 +45,10 @@ var lost_timer := 0.0
 var rng := RandomNumberGenerator.new()
 var _belief_clock := 0.0
 var _plan_clock := 0.0
+const ROBE_COLOR := Color("#1b2430")
+const LEATHER_COLOR := Color("#2b2019")  # Figures.materials()'s leather
 var _robe: StandardMaterial3D
+var _leather: StandardMaterial3D
 var _lantern_light: OmniLight3D
 var _sight: SpotLight3D
 var _flame: StandardMaterial3D
@@ -267,63 +270,25 @@ func _set_mode(next: String) -> void:
 
 func _build_body() -> void:
 	name = "The Lamplighter"
-	_robe = StandardMaterial3D.new()
-	_robe.albedo_color = Color("#1b2430")
-	_robe.roughness = 0.9
-	var robe := MeshInstance3D.new()
-	var capsule := CapsuleMesh.new()
-	capsule.radius = 0.38
-	capsule.height = 1.95
-	robe.mesh = capsule
-	robe.position = Vector3(0, 0.98, 0)
-	robe.material_override = _robe
-	add_child(robe)
-	var hood := MeshInstance3D.new()
-	var cone := CylinderMesh.new()
-	cone.top_radius = 0.05
-	cone.bottom_radius = 0.34
-	cone.height = 0.55
-	hood.mesh = cone
-	hood.position = Vector3(0, 2.05, 0.05)
-	hood.material_override = _robe
-	add_child(hood)
-	# Brass yoke with the lantern held forward.
-	var brass := StandardMaterial3D.new()
-	brass.albedo_color = Color("#bd9b68")
-	brass.metallic = 0.3
-	brass.roughness = 0.5
-	for band: Vector2 in [Vector2(1.72, 0.36), Vector2(0.12, 0.42)]:  # collar and hem
-		var ring := MeshInstance3D.new()
-		var torus := TorusMesh.new()
-		torus.inner_radius = band.y - 0.05
-		torus.outer_radius = band.y + 0.03
-		ring.mesh = torus
-		ring.position = Vector3(0, band.x, 0)
-		ring.material_override = brass
-		add_child(ring)
-	var pole := MeshInstance3D.new()
-	var pole_mesh := BoxMesh.new()
-	pole_mesh.size = Vector3(0.05, 0.05, 0.7)
-	pole.mesh = pole_mesh
-	pole.position = Vector3(0.3, 1.35, -0.4)
-	pole.material_override = brass
-	add_child(pole)
-	_flame = StandardMaterial3D.new()
-	_flame.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_flame.albedo_color = Color("#d9c99f")
-	var lantern := MeshInstance3D.new()
-	var glass := SphereMesh.new()
-	glass.radius = 0.13
-	glass.height = 0.3
-	lantern.mesh = glass
-	lantern.position = Vector3(0.3, 1.2, -0.78)
-	lantern.material_override = _flame
-	add_child(lantern)
+	# L1-11: the figure from levels/figures.gd: greatcoat, mask and goggles,
+	# a deep pointed hood, and a lantern held forward on a pole.
+	var figure := Figures.build(Figures.Kind.LAMPLIGHTER)
+	var materials := Figures.materials(ROBE_COLOR, Color("#d9c99f"))
+	_robe = materials[Figures.CLOTH]
+	_leather = materials[Figures.LEATHER]
+	_flame = materials[Figures.GLOW]
+	var body := MeshInstance3D.new()
+	body.name = "Figure"
+	body.mesh = (figure["parts"] as Fittings.Parts).commit(materials)
+	# The Lamplighter stands a head taller than the Ward's watch.
+	body.scale = Vector3.ONE * 1.1
+	add_child(body)
+	var lantern_at: Vector3 = figure["lantern"] * 1.1
 	_lantern_light = OmniLight3D.new()
 	_lantern_light.light_color = Color("#d9c99f")
 	_lantern_light.light_energy = 1.2
 	_lantern_light.omni_range = 4.0
-	_lantern_light.position = lantern.position
+	_lantern_light.position = lantern_at
 	add_child(_lantern_light)
 	# The sight cone is a real light: where it falls is what the warden can see.
 	_sight = SpotLight3D.new()
@@ -331,7 +296,7 @@ func _build_body() -> void:
 	_sight.light_energy = 2.2
 	_sight.spot_range = SIGHT_REACH
 	_sight.spot_angle = rad_to_deg(SIGHT_HALF_ANGLE) * 0.7
-	_sight.position = Vector3(0.3, 1.25, -0.8)
+	_sight.position = lantern_at + Vector3(0.0, 0.05, -0.05)
 	_sight.rotation.x = -0.12
 	add_child(_sight)
 
@@ -346,6 +311,8 @@ func _update_look(alis_w: float) -> void:
 	_lantern_light.light_color = colour
 	_sight.light_color = colour
 	var solid := in_band(alis_w)
-	_robe.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED if solid else BaseMaterial3D.TRANSPARENCY_ALPHA
-	_robe.albedo_color = Color("#1b2430") if solid else Color(0.31, 0.72, 0.71, 0.28)
+	for material: StandardMaterial3D in [_robe, _leather]:
+		material.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED if solid else BaseMaterial3D.TRANSPARENCY_ALPHA
+	_robe.albedo_color = ROBE_COLOR if solid else Color(0.31, 0.72, 0.71, 0.28)
+	_leather.albedo_color = LEATHER_COLOR if solid else Color(0.31, 0.72, 0.71, 0.28)
 	_sight.visible = solid
