@@ -29,44 +29,58 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	await _check_route_geometry()
-	await _test_orrery_wing()
-	await _test_wing_fall_returns_to_checkpoint()
-	await _test_shift_sweeps_never_trap()
-	await _test_chapter_sweeps_never_trap()
-	await _test_player_audio()
-	await _test_hub_critical_path()
-	await _test_hub_wards_hold_until_their_gates()
-	await _test_hub_wall_relief()
-	await _test_hub_doorways_open()
-	await _test_hub_doorways_clear_of_dressing()
-	await _test_hub_candelabra_clear()
-	await _test_hub_walls_stay_out_of_rooms()
-	await _test_story_follows_any_order()
-	await _test_entrance_shown()
-	await _test_warden_sees_only_its_slice()
-	await _test_treasury_wrong_answers()
-	await _test_bell_corbel_wrong()
-	await _test_span_two_wrong()
-	await _test_sluice_cistern()
-	await _test_sluice_cistern_wrong_tide()
-	await _test_sluice_wheel()
-	await _test_unwritten_approach()
-	await _test_unwritten_approach_decoy()
-	await _test_beacon_chalk()
-	await _test_chalk_guards()
-	await _test_beacon_stair_wrong()
-	await _test_hidden_charts()
-	await _test_undertide_tide_walk()
-	await _test_undertide_tide_moves()
-	await _test_lure_bay()
-	await _test_rotor_cradle()
-	await _test_level_one_whole()
-	await _test_level_two_whole()
-	await _test_level_three_whole()
-	await _test_index_gaps_wrong()
-	await _test_lure_bay_shadow()
-	await _test_world_slice_is_shut()
+	# TRAVERSAL_ONLY=<part of a name> runs only the matching tests (a local aid;
+	# CI runs them all).
+	var only := OS.get_environment("TRAVERSAL_ONLY")
+	var tests: Array[Callable] = [
+		_check_route_geometry,
+		_test_orrery_wing,
+		_test_wing_fall_returns_to_checkpoint,
+		_test_shift_sweeps_never_trap,
+		_test_chapter_sweeps_never_trap,
+		_test_player_audio,
+		_test_hub_critical_path,
+		_test_hub_wards_hold_until_their_gates,
+		_test_hub_wall_relief,
+		_test_hub_doorways_open,
+		_test_hub_doorways_clear_of_dressing,
+		_test_hub_candelabra_clear,
+		_test_hub_walls_stay_out_of_rooms,
+		_test_story_follows_any_order,
+		_test_entrance_shown,
+		_test_warden_sees_only_its_slice,
+		_test_treasury_wrong_answers,
+		_test_bell_corbel_wrong,
+		_test_span_two_wrong,
+		_test_sluice_cistern,
+		_test_sluice_cistern_wrong_tide,
+		_test_sluice_wheel,
+		_test_unwritten_approach,
+		_test_unwritten_approach_decoy,
+		_test_beacon_chalk,
+		_test_chalk_guards,
+		_test_beacon_stair_wrong,
+		_test_hidden_charts,
+		_test_undertide_tide_walk,
+		_test_undertide_tide_moves,
+		_test_lure_bay,
+		_test_rotor_cradle,
+		_test_level_one_whole,
+		_test_level_two_whole,
+		_test_level_three_whole,
+		_test_index_gaps_wrong,
+		_test_lure_bay_shadow,
+		_test_world_slice_is_shut,
+		_test_key_prompts,
+		_test_night_watch,
+		_test_registry_no_shortcut,
+		_test_belfry_wrong_answers,
+		_test_ward_wakes,
+		_test_ward_sees_the_keep,
+	]
+	for test in tests:
+		if only == "" or test.get_method().contains(only):
+			await test.call()
 	# The audio thread frees stopped playbacks on its own real-time mix cycle;
 	# fixed-fps frames run faster than that, so give it wall-clock time to drain.
 	OS.delay_msec(300)
@@ -495,7 +509,7 @@ func _test_chapter_sweeps_never_trap() -> void:
 			[Vector3(25.5, 0.0, 0.0), 0.5, "on the Ward's gate landing"],
 			[Vector3(28.4, 0.0, 0.0), 0.5, "on the ink span"],
 			# Footing must hold in every slice (a band-limited perch drops her).
-			[Vector3(20.05, 0.0, 0.0), 6.4, "beside the Ward's phase baffle"],
+			[Vector3(17.6, 0.0, 12.2), 6.4, "on the Registry's rolls floor by the high step"],
 		],
 		"res://level_two.tscn": [
 			[Vector3(21.8, 1.37, 0.0), 0.5, "on the tide isle"],
@@ -742,7 +756,7 @@ func _test_hub_critical_path() -> void:
 			_check(not String(line[1]).to_lower().contains(unseen),
 				"STO-1: the opening names no %s, which the roof cannot show" % unseen)
 	var fired: Array = demo.story_seen.keys()
-	var expected := ["p_open", "p_shift", "p_inside", "p_wing", "p_seals", "p_heart", "p_way_out",
+	var expected := ["p_open", "p_shift", "p_inside", "p_wing", "p_record", "p_seals", "p_heart", "p_way_out",
 		"p_tide"]
 	_check(fired == expected, "STO-2: the Prologue's beats fire in the hub's order (got %s)" % [fired])
 	_check(overlap_violations == 0, "TRV-6 violations on the hub path: %d" % overlap_violations)
@@ -1414,14 +1428,14 @@ func _download_here(label: String) -> void:
 func _test_hidden_charts() -> void:
 	# Level One: the surveyor's ledge, from the archive floor, in a low slice.
 	await _load_prologue("res://level_one.tscn")
-	demo.player.global_position = Vector3(18.0, 0.05, 2.4)
+	demo.player.global_position = demo.map_station_position + Vector3(0.0, -1.75, -2.2)
 	demo.current_w = 5.0
 	demo._sync_slice_objects()
 	await _frames(5)
 	await _tap(KEY_N)
 	_check(not demo.map_chart_downloaded, "LD-12: under the ledge the chart should be out of reach")
 	if not await _shift_to(1.6, "chart: the ledge's slice"): return
-	if not await _jump_to(Vector3(18.0, 1.8, 4.4), "chart: up onto the surveyor's ledge"): return
+	if not await _jump_to(demo.map_station_position + Vector3(0.0, 0.0, -0.2), "chart: up onto the surveyor's ledge"): return
 	await _download_here("Level One")
 	# Level Two: in the sealed cistern, after the drop.
 	await _load_saltbreak_at_isle()
@@ -1611,12 +1625,20 @@ func _test_story_follows_any_order() -> void:
 	var shown := "\n".join(demo.notice_history)
 	_check(shown.contains("still hold") and not shown.contains("Past the tide engine"),
 		"STO-3: the Heart's ward says the tide engine is still warded (shows %s)" % shown)
+	# STO-5: the HUD does not call the exit open while the tide engine is warded.
+	demo.relics_collected = 3
+	demo._update_objective_hud()
+	_check(demo.objective_label.text.contains("EXIT  WARDED"),
+		"STO-5: Heart before the Orrery shows the exit warded (shows \"%s\")" % demo.objective_label.text)
 	# A queued "warded" line is dropped once the Orrery opens the way.
 	demo.story_queue.clear()
 	demo.story_queue.append(demo.STORY_LINES["p_way_shut"][0])
 	demo.orrery_awakened = true
 	demo._story_tick(0.0)
 	_check(demo.story_seen.has("p_way_out"), "STO-2: solving the Orrery then gives the way out")
+	demo._update_objective_hud()
+	_check(demo.objective_label.text.contains("EXIT  OPEN"),
+		"STO-5: with the Orrery awake the exit shows open (shows \"%s\")" % demo.objective_label.text)
 	_check(not demo.story_queue.has(demo.STORY_LINES["p_way_shut"][0]),
 		"STO-2: the stale \"warded\" line is dropped once the Orrery opens the way")
 	_check(not demo.hub_ward_notice("heart").contains("still hold"),
@@ -2170,31 +2192,114 @@ func _test_level_one_whole() -> void:
 	await _load_prologue("res://level_one.tscn")
 	var start := frames
 	var decisions := _start_decision_log()
-	# The Familiar latch, in the arrival's low slices.
-	if not await _shift_to(0.85, "ward: the Familiar latch's slice"): return
-	if not await _walk_to(Vector3(4.0, 0.0, 0.0), "ward: to the Familiar latch", 0.3): return
+	var rz: float = demo.WARD_REGISTRY_Z
+	# Out of the watch's slice first (L1-4), then up the water stair into the
+	# square and west into Scriveners' Row.
+	if not await _shift_to(2.0, "ward: out of the watch's slice"): return
+	if not await _walk_to(Vector3(6.0, 0.0, -10.0), "ward: up the water stair into the square", 0.4): return
+	if not await _walk_to(Vector3(2.0, 0.0, -3.0), "ward: across the square, west of the fountain", 0.4): return
+	if not await _walk_to(Vector3(-3.5, 0.0, -3.0), "ward: into the Row", 0.4): return
+	# The Familiar latch, at the Row's north end, in the world's slice (L1-5):
+	# wait out of sight for the Row watchman's back, step down, tune, step up.
+	# Beside the racks, out of the watchman's path, in her own slice.
+	var racks_z: float = demo.WARD_ROW_RACKS_Z
+	if not await _walk_to(Vector3(-5.3, 0.0, racks_z - 0.9), "ward: beside the racks, out of the watch's slice", 0.3): return
+	if not await _wait_for(func(): return _watch_walking_away("Row watchman", 1.5), 40.0,
+		"ward: the Row watchman's back turned"): return
+	if not await _shift_to(0.85, "ward: the racks' open slice"): return
+	if not await _walk_to(Vector3(-3.5, 0.0, 5.9), "ward: through the racks to the Familiar latch", 0.3): return
 	await _tap(KEY_F)
-	if not _check(demo.echo_latches_activated == 1, "ward: the Familiar latch should tune"): return
-	# The index steps climb through w: low, middle (its latch), high.
+	if not _check(demo.echo_latches_activated == 1, "ward: the Familiar latch should tune behind the watch (at %s)"
+		% _position()): return
+	if not await _walk_to(Vector3(-5.3, 0.0, racks_z - 0.9), "ward: back out through the racks", 0.3): return
+	if not await _shift_to(2.0, "ward: back out of the watch's slice"): return
+	# North into the Registry: the index steps cross its well through w.
+	if not await _walk_to(Vector3(-3.5, 0.0, -3.0), "ward: back down the Row", 0.4): return
+	if not await _walk_to(Vector3(2.0, 0.0, -3.0), "ward: back to the square", 0.4): return
+	if not await _walk_to(Vector3(6.0, 0.0, 9.0), "ward: past the fountain into the Registry", 0.4): return
 	if not await _shift_to(1.8, "ward: the low step's slice"): return
-	if not await _walk_to(Vector3(6.2, 0.0, 0.0), "ward: run-up to the low step", 0.2): return
-	if not await _jump_to(Vector3(8.3, 0.7, 0.0), "ward: onto the low step"): return
+	if not await _walk_to(Vector3(6.2, 0.0, rz), "ward: run-up to the low step", 0.2): return
+	if not await _jump_to(Vector3(8.3, 0.7, rz), "ward: onto the low step"): return
 	if not await _shift_to(2.1, "ward: top of the low step's band"): return
-	if not await _jump_to(Vector3(12.5, 1.45, 1.0), "ward: to the middle step, shifting up", 3.9): return
+	if not await _jump_to(Vector3(12.5, 1.45, rz + 1.0), "ward: to the middle step, shifting up", 3.9): return
 	await _tap(KEY_F)
 	if not _check(demo.echo_latches_activated == 2, "ward: the Displacement latch should tune"): return
 	if not await _shift_to(4.8, "ward: top of the middle step's band"): return
-	if not await _jump_to(Vector3(15.5, 1.75, -0.8), "ward: to the high step, shifting up", 5.8): return
-	# Under the baffle's band, then across to the perch and up to its latch.
-	if not await _shift_to(5.6, "ward: under the baffle's band"): return
-	if not await _jump_to(Vector3(21.3, 1.5, -3.2), "ward: past the baffle to the perch"): return
-	if not await _shift_to(6.4, "ward: the Convergence latch's slice"): return
-	await _tap(KEY_F)
-	if not _check(demo.echo_latches_activated == 3, "ward: the Convergence latch should tune"): return
-	# Down to the gate landing, then the Unwritten Approach.
-	if not await _walk_to(Vector3(25.5, 0.0, 0.0), "ward: down to the gate landing", 0.3, 10.0): return
+	if not await _jump_to(Vector3(15.5, 1.75, rz - 0.8), "ward: to the high step, shifting up", 5.8): return
+	if not await _walk_to(Vector3(18.5, 0.0, rz - 0.8), "ward: down onto the rolls floor", 0.4): return
+	# Out through the Chord Tower and back across the square to the belfry.
+	if not await _walk_to(Vector3(20.0, 0.0, 8.5), "ward: to the Registry's tower door", 0.4): return
+	if not await _walk_to(Vector3(20.0, 0.0, 2.0), "ward: into the Chord Tower", 0.4): return
+	if not await _walk_to(Vector3(17.0, 0.0, 0.0), "ward: the tower's west side", 0.4): return
+	if not await _walk_to(Vector3(10.0, 0.0, 0.0), "ward: back into the square", 0.4): return
+	if not await _walk_to(Vector3(10.0, 0.0, -10.0), "ward: the square's south-east", 0.4): return
+	if not await _walk_to(Vector3(17.2, 0.0, -10.0), "ward: into the belfry", 0.4): return
+	if not await _belfry_route(): return
+	# Back across in the same slice: the far bell first, then the near one,
+	# inside the time both hold it.
+	if not await _shift_to(demo.BELFRY_SLICE, "ward: the crossing slice, on the perch"): return
+	if not await _catch_bell("Belfry far bell", "ward: the far bell swings into the slice"): return
+	if not await _jump_to(_bell_top("Belfry far bell"), "ward: back past the baffle to the far bell"): return
+	if not await _wait_for(func(): return _block("Belfry near bell").is_active(), 6.0,
+		"ward: the near bell holds the slice"): return
+	if not await _jump_to(_bell_top("Belfry near bell"), "ward: down to the near bell"): return
+	if not await _jump_to(Vector3(17.4, 0.0, demo.BELFRY_LINE_Z), "ward: back to the belfry landing"): return
+	if not await _walk_to(Vector3(17.2, 0.0, -10.0), "ward: to the belfry door", 0.4): return
+	if not await _walk_to(Vector3(10.0, 0.0, -10.0), "ward: back into the square", 0.4): return
+	if not await _cross_chord_shutter(): return
+	if not await _walk_to(Vector3(25.5, 0.0, 0.0), "ward: through the Chord Gate to the landing", 0.3, 10.0): return
 	if not await _unwritten_approach_route(): return
 	_report_decision_gaps(decisions, start, "Level One")
+	# L1-8: the beats follow the rooms on the bot's route.
+	var fired: Array = demo.story_seen.keys()
+	print("Level One beats: %s" % [fired])
+	for beat: String in ["l1_open", "l1_watch", "l1_row", "l1_name", "l1_latch1", "l1_registry", "l1_belfry", "l1_wake", "l1_gate"]:
+		_check(fired.has(beat), "L1-8: the beat %s should fire on the bot's route (got %s)" % [beat, fired])
+	_check(fired.size() > 0 and fired[0] == "l1_open", "L1-8: the opening is the first beat (got %s)" % [fired])
+	var expected := ["l1_open", "l1_watch", "l1_row", "l1_name", "l1_latch1", "l1_registry", "l1_belfry", "l1_wake", "l1_gate"]
+	_check(fired == expected, "L1-8: the Ward's beats fire in room order (got %s)" % [fired])
+
+
+## The named watchman, heading back to his first post (his back to the route's
+## far end) and at least `clear` metres past his turn.
+## True if the watchman faces away from `point` (his back, or square to it).
+func _watch_back_to(name: String, point: Vector3) -> bool:
+	for guard: Dictionary in demo.index_guards:
+		if guard["name"] == name:
+			var at: Vector3 = (guard["root"] as Node3D).position
+			var to_point := Vector3(point.x - at.x, 0.0, point.z - at.z).normalized()
+			return (guard["forward"] as Vector3).dot(to_point) < 0.0
+	return true
+
+
+## L1-10: the Ward is awake; the chord shutter fills the square's door into
+## the tower in every slice but the watch's. Wait in her own slice at the
+## shutter until both watchmen near it have their backs to the door, step
+## down, through, and up again.
+func _cross_chord_shutter() -> bool:
+	if not _check(demo.ward_awake, "L1-10: the third latch should wake the Ward"): return false
+	var door: Vector3 = demo.hub_door_points["square|tower"]
+	if not await _shift_to(1.75, "ward: just above the watch's slice"): return false
+	if not await _walk_to(Vector3(door.x - 1.3, 0.0, door.z), "ward: at the chord shutter, in her own slice", 0.3): return false
+	var exit_point := Vector3(door.x + 2.6, 0.0, door.z)
+	if not await _wait_for(func(): return _watch_back_to("Square watchman", door) \
+			and _watch_back_to("Tower watchman", exit_point), 30.0,
+			"ward: both watchmen's backs to the tower door"): return false
+	if not await _shift_to(0.85, "ward: down into the watch's slice at the shutter"): return false
+	if not await _walk_to(exit_point, "ward: through the shutter into the tower", 0.4): return false
+	if not await _shift_to(2.0, "ward: back out of the watch's slice"): return false
+	return _check(demo.ward_room_at(_position()) == "tower", "L1-10: through the shutter, in the tower (at %s)" % _position())
+
+
+func _watch_walking_away(name: String, clear: float) -> bool:
+	for guard: Dictionary in demo.index_guards:
+		if guard["name"] != name:
+			continue
+		var route: Array = guard["route"]
+		var turn: Vector3 = route[route.size() - 1]
+		return int(guard["target_index"]) == 0 \
+			and (guard["root"] as Node3D).position.distance_to(turn) > clear
+	return false
 
 
 ## LD-11: the whole of Level Two, spawn to exit: the pier and the west span to
@@ -2630,7 +2735,10 @@ const WORLD_SLICE_CHECKS := [
 		["the gallery floor", Vector3(2.0, 0.0, 0.0), "x", 8.2, "the calibration partition"],
 		["the window walk", Vector3(3.5, 3.5, -4.6), "x", 8.2, "the calibration partition"]]],
 	["res://level_one.tscn", AABB(Vector3(-10, -6, -20), Vector3(60, 20, 40)), [
-		["the Ward's arrival", Vector3.INF, "x", 11.0, "the index steps"]]],
+		# A district, not a strip: the Registry runs further east than the gate,
+		# so the rule is a region: nothing past the gate, inside the tower's width.
+		["the Ward's arrival", Vector3.INF, "in", AABB(Vector3(24.0, -2.0, -5.5), Vector3(30.0, 12.0, 11.0)),
+			"the Chord Gate"]]],
 	["res://level_two.tscn", AABB(Vector3(-10, -8, -20), Vector3(90, 20, 40)), [
 		["the causeway's approach", Vector3.INF, "x", 12.0, "the broken causeway"]]],
 	["res://level_three.tscn", AABB(Vector3(-10, -6, -20), Vector3(75, 16, 40)), [
@@ -2657,7 +2765,11 @@ func _test_world_slice_is_shut() -> void:
 			_check(got.size() > 20, "WS-2 %s: the flood from %s found no floor (%d nodes)" % [check[0], start[0], got.size()])
 			for node: Vector3i in got:
 				var p := reach.point(node)
-				var past: bool = p.y < start[3] if start[2] == "y" else p.x > start[3]
+				var past: bool
+				match start[2]:
+					"y": past = p.y < start[3]
+					"in": past = (start[3] as AABB).has_point(p)
+					_: past = p.x > start[3]
 				if past:
 					_fail("WS-2 %s: in the world's slice, a thief from %s gets past %s to %s by %s" % [
 						check[0], start[0], start[4], p, reach.path_to(node).slice(-4)])
@@ -2675,3 +2787,353 @@ func _test_world_slice_is_shut() -> void:
 				break
 		w += 0.5
 
+
+
+# --- Key prompts (spec: UX-1) --------------------------------------------------
+
+## The floating prompt on `node`, after an update at the player's place.
+func _prompt_text(node: Node) -> String:
+	demo._update_map_station_status()
+	demo._update_world_prompts(0.0)
+	for entry: Dictionary in demo.world_prompts:
+		var label := entry["label"] as Label3D
+		if label.get_parent() == node:
+			return label.text if label.visible else ""
+	return "(no prompt)"
+
+
+func _place(at: Vector3, w: float) -> void:
+	demo.player.global_position = at
+	demo.player.velocity = Vector3.ZERO
+	demo.current_w = w
+	demo._sync_slice_objects()
+
+
+## UX-1: every keyed interaction has a floating prompt, shown only where its
+## key works (the action's own reach test), and hidden where it would not.
+func _test_key_prompts() -> void:
+	await _load_prologue()
+	var lectern := demo.get_tree().get_nodes_in_group("record_lectern")[0] as Node3D
+	_place(lectern.global_position + Vector3(2.0, 0.0, 0.0), 4.0)
+	_check(_prompt_text(lectern) == "F  READ", "UX-1: F READ shows in reach of a lectern")
+	_place(lectern.global_position + Vector3(2.8, 0.0, 0.0), 4.0)
+	_check(_prompt_text(lectern) == "" and demo._nearest_record_lectern() == null,
+		"UX-1: no F READ where F would not read (2.8 m)")
+	var station := demo.get_tree().get_nodes_in_group("map_download_station")[0] as Node3D
+	_place(demo.map_station_position + Vector3(1.5, 0.0, 0.0), demo.current_w)
+	_check(_prompt_text(station) == "N  DOWNLOAD CHART", "UX-1: N DOWNLOAD CHART shows at the station")
+	demo.map_chart_downloaded = true
+	_check(_prompt_text(station) == "", "UX-1: no N prompt once the chart is stored")
+
+	await _load_prologue("res://level_one.tscn")
+	var latch: Dictionary = demo.echo_latches[0]
+	var holder := (latch["active_mark"] as Node).get_parent()
+	var outside: float = latch["w_max"] + 1.5 if latch["w_max"] + 1.5 <= 8.0 else latch["w_min"] - 1.5
+	_place(latch["position"] + Vector3(0.8, -0.5, 0.0), outside)
+	_check(_prompt_text(holder) == "", "UX-1: no F TUNE while the latch is a ghost")
+	_place(latch["position"] + Vector3(0.8, -0.5, 0.0), (latch["w_min"] + latch["w_max"]) * 0.5)
+	_check(_prompt_text(holder) == "F  TUNE", "UX-1: F TUNE shows at a latch in its slice")
+
+	await _load_prologue("res://level_two.tscn")
+	var wheel := demo.get_node("Sluice wheel") as Node3D
+	_place(demo.SLUICE_WHEEL_POSITION + Vector3(1.0, 0.0, 0.0), demo.current_w)
+	_check(_prompt_text(wheel) == "F  TURN THE SLUICE", "UX-1: F TURN THE SLUICE shows at the wheel")
+	_place(demo.SLUICE_WHEEL_POSITION + Vector3(4.0, 0.0, 0.0), demo.current_w)
+	_check(_prompt_text(wheel) == "", "UX-1: no sluice prompt out of reach")
+
+	await _load_index_at_rotor()
+	var cradle: Node3D = null
+	for entry: Dictionary in demo.world_prompts:
+		if String((entry["label"] as Label3D).get_parent().name).contains("cradle") \
+				or String((entry["label"] as Label3D).get_parent().name).contains("Cradle"):
+			cradle = (entry["label"] as Label3D).get_parent()
+	_check(cradle != null and demo.has_tool("rotor"), "UX-1: Level Three has the rotor and its cradle prompt")
+	if cradle != null:
+		_check(_prompt_text(cradle) == "Z / K  TURN THE CRADLE",
+			"UX-1: Z / K shows at the rotor cradle (shows \"%s\")" % _prompt_text(cradle))
+		demo.archive_key_taken = true
+		_check(_prompt_text(cradle) == "", "UX-1: no rotor prompt once the cradle is empty")
+
+
+# --- The Night Watch (spec 016: L1-4, L1-5) ---------------------------------------
+
+## Posts the named watchman at `at`, facing `toward`, standing still.
+func _post_watchman(name: String, at: Vector3, toward: Vector3) -> void:
+	for guard: Dictionary in demo.index_guards:
+		if guard["name"] == name:
+			guard["route"] = [at, toward] as Array[Vector3]
+			guard["target_index"] = 1
+			guard["speed"] = 0.0
+			guard["forward"] = (toward - at).normalized()
+			(guard["root"] as Node3D).position = at
+
+
+## Puts Alis at `at` in slice `w`, waits, and says whether the watch took her.
+func _watched(at: Vector3, w: float) -> bool:
+	demo.watch_grace = 0.0
+	_place(at, w)
+	demo.watch_grace = 0.0
+	await _frames(4)
+	return _position().distance_to(at) > 1.0
+
+
+## At `at` in her own slice, holds Q down to the latch's slice, then F.
+func _tune_from_above(at: Vector3) -> void:
+	demo.watch_grace = 0.0
+	_place(at, 2.0)
+	await _frames(2)
+	for i in int(2.0 / STEP):
+		if demo.current_w <= 0.85:
+			break
+		_key(KEY_Q, true)
+		await _frames(1)
+	_key(KEY_Q, false)
+	await _tap(KEY_F)
+	await _frames(4)
+
+
+func _test_night_watch() -> void:
+	await _load_prologue("res://level_one.tscn")
+	_check(demo.index_guards.size() >= 3, "L1-4: the Ward has at least three watchmen (has %d)" % demo.index_guards.size())
+	# Out of the way: the Row's and the tower's watchmen, posted far off.
+	_post_watchman("Row watchman", Vector3(-3.5, 0.0, -10.0), Vector3(-3.5, 0.0, -14.0))
+	_post_watchman("Tower watchman", Vector3(18.0, 0.0, 4.0), Vector3(18.0, 0.0, 5.0))
+	_post_watchman("Square watchman", Vector3(3.0, 0.0, -3.0), Vector3(9.0, 0.0, -3.0))
+	# A latch already tuned stays tuned when the watch takes her.
+	demo.echo_latches[1]["activated"] = true
+	demo.echo_latches_activated = 1
+	var ahead := Vector3(8.0, 0.0, -3.0)
+	_check(await _watched(ahead, demo.W_WORLD), "L1-4: seen ahead of the watchman in the world's slice")
+	_check(demo.current_w >= demo.ALIS_W_FLOOR and demo.echo_latches_activated == 1
+		and demo.echo_latches[1]["activated"],
+		"L1-4: returned in her own slice with her latch kept (w %.2f, latches %d)" % [demo.current_w, demo.echo_latches_activated])
+	_check(not await _watched(ahead, demo.ALIS_W_FLOOR), "L1-4: not seen one band up, at w %.2f" % demo.ALIS_W_FLOOR)
+	_check(not await _watched(Vector3(1.0, 0.0, -3.0), demo.W_WORLD), "L1-4: not seen behind the watchman")
+	_check(not await _watched(Vector3(3.0 + demo.WATCH_RANGE + 1.0, 0.0, -3.0), demo.W_WORLD),
+		"L1-4: not seen beyond the lantern's reach")
+	# L1-5: the Familiar latch. In plain view the watch takes her; behind his back she tunes it.
+	_post_watchman("Square watchman", Vector3(10.0, 0.0, -10.0), Vector3(10.0, 0.0, -11.0))
+	var familiar: Dictionary = demo.echo_latches[0]
+	var at_latch: Vector3 = familiar["position"] + Vector3(0.0, -0.75, -1.2)
+	demo.current_w = demo.ALIS_W_FLOOR
+	_check(not demo._w_intersects(familiar["w_min"], familiar["w_max"]),
+		"L1-5: from her own lowest slice (w %.2f) the Familiar latch is out of reach" % demo.ALIS_W_FLOOR)
+	# As a player does it: at the latch out of sight, shift down, then F.
+	_post_watchman("Row watchman", Vector3(-3.5, 0.0, 0.0), Vector3(-3.5, 0.0, 4.0))
+	await _tune_from_above(at_latch)
+	_check(not familiar["activated"], "L1-5: the Familiar latch cannot be tuned in the watchman's view")
+	_post_watchman("Row watchman", Vector3(-3.5, 0.0, 0.0), Vector3(-3.5, 0.0, -4.0))
+	await _tune_from_above(at_latch)
+	_check(familiar["activated"] and _position().distance_to(at_latch) < 1.0,
+		"L1-5: behind the watchman's back she tunes it (tuned %s, at %s)" % [familiar["activated"], _position()])
+	# L1-6 (the Row): in her own slice the racks stop her short of the alcove.
+	familiar["activated"] = false
+	_post_watchman("Row watchman", Vector3(-3.5, 0.0, -5.0), Vector3(-3.5, 0.0, -6.0))
+	_place(Vector3(-3.5, 0.0, demo.WARD_ROW_RACKS_Z - 1.2), 2.0)
+	for i in int(2.0 / STEP):  # push north into the racks for two seconds
+		_face(Vector3(-3.5, 0.0, 6.2))
+		_key(KEY_W, true)
+		await _frames(1)
+	_key(KEY_W, false)
+	_check(_position().z < demo.WARD_ROW_RACKS_Z, "L1-6: at w 2 the racks stop her (at %s)" % _position())
+
+
+## L1-6 (the Registry): from the middle step, running east and jumping at the
+## latch's slice, Alis never stands on the far floor: the high step is needed.
+func _test_registry_no_shortcut() -> void:
+	await _load_prologue("res://level_one.tscn")
+	var rz: float = demo.WARD_REGISTRY_Z
+	_place(Vector3(11.75, 1.47, rz + 1.0), 4.3)
+	await _frames(6)
+	var landed_far := false
+	for i in int(2.5 / STEP):
+		_face(Vector3(24.0, 0.0, rz + 1.0))
+		_key(KEY_W, true)
+		_key(KEY_SPACE, _position().x > 13.1 and demo.player.is_on_floor())
+		await _frames(1)
+		if demo.player.is_on_floor() and _position().x > 16.9 and _position().y > -0.2:
+			landed_far = true
+	_release_all()
+	_check(not landed_far, "L1-6: a running jump from the middle step should not reach the far floor (at %s)" % _position())
+
+
+func _bell_top(bell_name: String) -> Vector3:
+	return _block(bell_name).spatial_bounds.get_center() + Vector3(0.0, 0.25, 0.0)
+
+
+## Wait for a bell to swing into her slice afresh, so its whole window is ahead.
+func _catch_bell(bell_name: String, label: String) -> bool:
+	var bell := _block(bell_name)
+	# A moving block's state is only stepped in the physics step, so after a
+	# _place it is stale until a frame has passed.
+	await _frames(2)
+	if not await _wait_for(func(): return not bell.is_active(), 8.0, label + " (out first)"): return false
+	return await _wait_for(func(): return bell.is_active(), 8.0, label)
+
+
+## L1-6 (the belfry): find the one slice where the perch stands and the baffle
+## does not, spool it, hold it, and cross on the swinging bells in rhythm.
+func _belfry_route() -> bool:
+	var line: float = demo.BELFRY_LINE_Z
+	if not await _walk_to(Vector3(17.6, 0.0, line), "ward: the belfry landing's edge", 0.3): return false
+	var perch := _block("Convergence perch")
+	var baffle := _block("Ward phase baffle")
+	if not await _shift_to(demo.BELFRY_SLICE, "ward: the slice where perch and baffle agree"): return false
+	_check(perch.is_active() and not baffle.is_active(),
+		"L1-6: in the crossing slice the perch stands and the baffle is a ghost")
+	await _tap(KEY_T)
+	if not _check(demo.echo_spool_set, "L1-6: the crossing slice should be spooled"): return false
+	if not await _catch_bell("Belfry near bell", "ward: the near bell swings into the slice"): return false
+	if not await _jump_to(_bell_top("Belfry near bell"), "ward: onto the near bell"): return false
+	if not await _wait_for(func(): return _block("Belfry far bell").is_active(), 6.0,
+		"ward: the far bell swings into the slice"): return false
+	if not await _jump_to(_bell_top("Belfry far bell"), "ward: onto the far bell"): return false
+	if not await _jump_to(demo.BELFRY_PERCH + Vector3(0.0, 0.25, 0.0), "ward: past the baffle to the perch"): return false
+	if not await _shift_to(6.3, "ward: the Convergence latch's slice"): return false
+	await _tap(KEY_F)
+	return _check(demo.echo_latches_activated == 3, "ward: the Convergence latch should tune")
+
+
+## One running jump from `from` at `target`; true if she ends standing on a
+## surface at the target's height.
+func _belfry_jump(from: Vector3, target: Vector3) -> bool:
+	_place(from, demo.current_w)
+	await _frames(2)
+	var jumped := false
+	var landed := false
+	for i in int(2.2 / STEP):
+		_face(target)
+		_key(KEY_W, true)
+		var launch: bool = not jumped and demo.player.is_on_floor() and _flat_distance(from) > 0.3
+		_key(KEY_SPACE, launch)
+		jumped = jumped or launch
+		await _frames(1)
+		if jumped and demo.player.is_on_floor() and absf(_position().y - target.y) < 0.15 \
+			and _flat_distance(target) < 1.4:
+			landed = true
+	_release_all()
+	return landed
+
+
+## L1-6: the belfry's wrong answers. Each looks right and ends in the pit.
+func _test_belfry_wrong_answers() -> void:
+	await _load_prologue("res://level_one.tscn")
+	var near := _block("Belfry near bell")
+	var far := _block("Belfry far bell")
+	var perch_top: Vector3 = demo.BELFRY_PERCH + Vector3(0.0, 0.25, 0.0)
+	var landing := Vector3(17.4, 0.02, demo.BELFRY_LINE_Z)
+	var near_top := near.spatial_bounds.get_center() + Vector3(0.0, 0.27, 0.0)
+	var far_top := far.spatial_bounds.get_center() + Vector3(0.0, 0.27, 0.0)
+	# 1. Skip the near bell: from the landing straight at the far bell, when it holds.
+	_place(landing, demo.BELFRY_SLICE)
+	await _catch_bell("Belfry far bell", "wrong answers: the far bell")
+	_check(not await _belfry_jump(landing, far_top - Vector3(0.0, 0.02, 0.0)),
+		"L1-6 belfry: the far bell should be out of reach from the landing")
+	# 2. Skip the far bell: from the near bell straight at the perch.
+	await _load_prologue("res://level_one.tscn")
+	near = _block("Belfry near bell")
+	_place(landing, demo.BELFRY_SLICE)
+	await _catch_bell("Belfry near bell", "wrong answers: the near bell")
+	_check(not await _belfry_jump(near_top, perch_top),
+		"L1-6 belfry: the perch should be out of reach from the near bell")
+	# 3. Hold the latch's slice: the bells swing up into it too, but the baffle
+	#    stands there, between the far bell and the perch.
+	await _load_prologue("res://level_one.tscn")
+	far = _block("Belfry far bell")
+	_place(landing, 6.3)
+	await _wait_for(func(): return far.is_active(), 12.0, "wrong answers: the far bell at w 6.3")
+	_check(far.is_active() and _block("Ward phase baffle").is_active(),
+		"L1-6 belfry: at w 6.3 the far bell swings in and the baffle stands")
+	_check(not await _belfry_jump(far_top, perch_top),
+		"L1-6 belfry: holding the latch's slice, the baffle should stop her short of the perch")
+	# 4. Jump late: the near bell looks solid from the landing, but its swing
+	#    takes it out of her slice before she lands.
+	await _load_prologue("res://level_one.tscn")
+	near = _block("Belfry near bell")
+	_place(landing, demo.BELFRY_SLICE)
+	await _catch_bell("Belfry near bell", "wrong answers: the near bell, late")
+	var held := 0
+	while near.is_active() and held < 600:
+		held += 1
+		await _frames(1)
+	print("belfry: the near bell holds the slice %.2f s" % (held * STEP))
+	await _load_prologue("res://level_one.tscn")
+	near = _block("Belfry near bell")
+	_place(landing, demo.BELFRY_SLICE)
+	await _catch_bell("Belfry near bell", "wrong answers: the near bell, late")
+	await _frames(maxi(held - 20, 1))
+	_check(near.is_active(), "L1-6 belfry: the near bell still looks solid at the late jump")
+	_check(not await _belfry_jump(landing, near_top - Vector3(0.0, 0.02, 0.0)),
+		"L1-6 belfry: a late jump should find the near bell gone")
+
+
+## Walks from `from` toward `to` in slice `w` for a while; returns where she stopped.
+func _walk_into(from: Vector3, to: Vector3, w: float, seconds: float) -> Vector3:
+	_place(from, w)
+	await _frames(2)
+	for i in int(seconds / STEP):
+		_face(to)
+		_key(KEY_W, true)
+		await _frames(1)
+	_release_all()
+	return _position()
+
+
+## L1-10: asleep, the tower doors are open in every slice. The chord wakes the
+## Ward: shutters stop her in her own slice and let her by in the watch's;
+## the watch gathers at the doors; seen there, she goes back to her last
+## latch. A restart puts the Ward back to sleep.
+func _test_ward_wakes() -> void:
+	await _load_prologue("res://level_one.tscn")
+	var door: Vector3 = demo.hub_door_points["square|tower"]
+	var before := door + Vector3(-1.6, 0.0, 0.0)
+	var after := door + Vector3(2.4, 0.0, 0.0)
+	_post_watchman("Tower watchman", Vector3(17.5, 0.0, 3.5), Vector3(17.5, 0.0, 9.0))
+	_post_watchman("Square watchman", Vector3(2.5, 0.0, -9.5), Vector3(0.0, 0.0, -12.0))
+	_check((await _walk_into(before, after, 2.0, 1.2)).x > door.x + 1.0,
+		"L1-10: before the chord, the tower door is open in her own slice")
+	demo.echo_latches_activated = 3
+	demo._wake_the_ward()
+	await _frames(2)
+	_check(demo.index_guards.any(func(g: Dictionary) -> bool: return g["name"] == "Registry watchman"),
+		"L1-10: the chord brings a watchman to the Registry's door")
+	# In her own slice the shutter stops her: the right-looking way, wrong.
+	_post_watchman("Square watchman", Vector3(2.5, 0.0, -9.5), Vector3(0.0, 0.0, -12.0))
+	_check((await _walk_into(before, after, 2.0, 1.2)).x < door.x,
+		"L1-10: awake, the chord shutter stops her in her own slice")
+	# In the watch's slice, unwatched, she passes.
+	demo.checkpoint_position = Vector3(-3.5, 0.0, 6.0)
+	var through := await _walk_into(before, after, 0.85, 1.2)
+	_check(through.x > door.x + 1.0, "L1-10: in the watch's slice the shutter lets her by (at %s)" % through)
+	# In the watch's slice, in his sight, she is taken back to her last latch.
+	_post_watchman("Square watchman", Vector3(10.5, 0.0, -3.0), door)
+	demo.watch_grace = 0.0
+	var seen_at := await _walk_into(before, after, 0.85, 1.2)
+	# (The test keeps walking after the return, so she is near the latch, not on it.)
+	_check(seen_at.x < door.x - 6.0 and seen_at.distance_to(demo.checkpoint_position) < 4.0,
+		"L1-10: crossing in the square watchman's sight returns her to her last latch (at %s)" % seen_at)
+	# A restart: no shutters, no Registry watchman, the square round again.
+	demo._reset_demo()
+	await _frames(3)
+	_check(not demo.ward_awake and not demo.index_guards.any(func(g: Dictionary) -> bool: return g["name"] == "Registry watchman"),
+		"L1-10: a restart puts the Ward back to sleep")
+	_check(demo.slice_blocks.all(func(b: SliceBlock) -> bool: return not String(b.name).begins_with("Chord shutter")),
+		"L1-10: a restart takes the chord shutters away")
+	var square_route: Array = demo.index_guards.filter(func(g: Dictionary) -> bool: return g["name"] == "Square watchman")[0]["route"]
+	_check(square_route == demo.SQUARE_ROUND, "L1-10: after a restart the square watchman walks his old round")
+
+
+## L1-7: the Keep stands where she came from. Nothing solid lies between her eye
+## at the spawn and the Bell, nor between the square and the Bell's spire.
+func _test_ward_sees_the_keep() -> void:
+	await _load_prologue("res://level_one.tscn")
+	var bell: Vector3 = demo.WARD_KEEP_BELL
+	var space := demo.get_world_3d().direct_space_state
+	# From the spawn, the Bell itself, with nothing in front of it.
+	var at_spawn := PhysicsRayQueryParameters3D.create(demo.WARD_SPAWN + Vector3(0.0, 1.62, 0.0), bell)
+	at_spawn.exclude = [demo.player.get_rid()]
+	_check(space.intersect_ray(at_spawn).is_empty(), "L1-7: from the spawn the Bell is in plain sight")
+	# From the square, the spire over its south wall.
+	var from_square := PhysicsRayQueryParameters3D.create(Vector3(6.0, 1.62, -3.0), bell + Vector3(0.0, 14.0, 0.0))
+	from_square.exclude = [demo.player.get_rid()]
+	_check(space.intersect_ray(from_square).is_empty(), "L1-7: from the square the spire clears the south wall")

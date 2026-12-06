@@ -24,5 +24,6 @@ function). A note says so. A changed mind is a new record that supersedes the ol
 | [0015](0015-desktop-only.md) | Desktop only; no browser build | accepted |
 | [0016](0016-renderer-spike-keep-compatibility.md) | Renderer spike: keep Compatibility on the reference iGPU | accepted |
 | [0017](0017-protagonist-alis-coxwell.md) | The protagonist is Alis Coxwell | accepted |
+| [0018](0018-ward-as-hub-with-a-watch.md) | Level One is a hub with a watch in the world's slice; adversaries rise each chapter | accepted |
 
 Template: copy [0000-template.md](0000-template.md).

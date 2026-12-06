@@ -88,6 +88,17 @@ const BANNER_TEXTURE_PATH := "res://assets/sprites/seam_banner.png"
 const MOON_AZIMUTH_DEG := 130.0
 const MOON_ELEVATION_DEG := 34.0
 const AUDIO_DIRECTOR_SCRIPT := preload("res://audio_director.gd")
+## STO-6: the Orrery wakes by stages, one per record read, so the first record
+## visibly does something. Spin and light ramp from asleep to awake; a pulse
+## marks each new record.
+const ORRERY_SPIN_ASLEEP := 0.25
+const ORRERY_SPIN_AWAKE := 1.6
+const ORRERY_PULSE_TIME := 2.5
+const RECORD_REACH := 2.6
+const LATCH_REACH := 1.8
+const SLUICE_REACH := 1.8
+const PROMPT_COLOR := Color("#f0d9a0")
+const PROMPT_FLASH_TIME := 0.25
 const ORRERY_RECORDS := [
 	{
 		"title": "THE SURVEYOR'S FIRST ENTRY",
@@ -128,6 +139,10 @@ const STORY_LINES := {
 		["CLIENT", "That wing isn't on my plans."],
 		["ALIS", "Then your plans are wrong. Somebody built a whole wing and left it off the map."]
 	],
+	# STO-6: the first record read turns the Orrery; Alis notices, nothing more.
+	"p_record": [
+		["ALIS", "It moved. The orrery turned when I read that."]
+	],
 	"p_seals": [
 		["CLIENT", "Both seals. The vault will know them now. Go and take the Heart."],
 		["ALIS", "Know them. You talk about this place as if it's listening."]
@@ -148,12 +163,34 @@ const STORY_LINES := {
 	"p_tide": [
 		["ALIS", "An engine that moves the slices. No wonder the Keep never sits still."]
 	],
+	# Spec 016 L1-7, L1-8: the Ward's beats follow its rooms.
 	"l1_open": [
-		["ALIS", "A whole district, missing from every map. And the walls here are tuned to a bell."],
-		["CLIENT", "Tune the latches. Each one answers with a note. Do not try to hear the fourth."]
+		["ALIS", "Look back. The Keep, from the outside, and the Bell over it. I came out under that."],
+		["CLIENT", "And into a district no map has. Tune its three latches. Each answers with a note. Do not try to hear the fourth."]
+	],
+	"l1_watch": [
+		["ALIS", "A watchman. Lantern lit, rounds kept, for a district nobody remembers."],
+		["CLIENT", "They walk the world's slice. Stay out of it and they walk past you."]
+	],
+	"l1_row": [
+		["ALIS", "Scriveners' Row. Every name on every door, painted out."]
+	],
+	"l1_name": [
+		["ALIS", "Not this one. COXWELL. The paint is still wet."],
+		["CLIENT", "Then the Ward expected you. Keep moving."]
+	],
+	"l1_registry": [
+		["ALIS", "The Registry. The rolls of everyone who lived here, and a well straight down to the sea."]
+	],
+	"l1_belfry": [
+		["ALIS", "Where they cast the Ward's bells. Three notes for one gate. Nobody cast a fourth."]
 	],
 	"l1_latch1": [
 		["ALIS", "One note. Low, patient. Like something clearing its throat."]
+	],
+	"l1_wake": [
+		["ALIS", "The chord. And every door between me and the gate just rang shut."],
+		["CLIENT", "The Ward is waking, and it knows what was taken. Its watch is going to the tower."]
 	],
 	"l1_gate": [
 		["ALIS", "Three notes, and the gate opens. It was written to recognise the person who can finish the chord."],
@@ -348,6 +385,11 @@ var record_body: Label
 var record_footer: Label
 var record_anchor := Vector3.ZERO
 var orrery_awakened := false
+var orrery_spin := 0.0  # accumulated turn, so a change of speed never jumps
+var orrery_pulse := 0.0  # 1 on a new record, fades over ORRERY_PULSE_TIME
+## UX-1: floating key prompts, one per interaction: {"label": Label3D, "text": Callable}.
+## The text is "" when the key would do nothing, so a prompt shows only when it works.
+var world_prompts: Array[Dictionary] = []
 var wing_zones: Array[Dictionary] = []
 var wing_checkpoint_set := false
 var wing_checkpoint_position := Vector3.ZERO
@@ -651,6 +693,7 @@ func _process(delta: float) -> void:
 	_animate_view_model(delta)
 	if campaign_stage == "prologue" and player != null:
 		_update_record_prompts()
+	_update_world_prompts(delta)
 	for ring_node in get_tree().get_nodes_in_group("ward_cross_ring"):
 		var cross_ring := ring_node as Node3D
 		if cross_ring != null:
@@ -713,8 +756,10 @@ func _animate_atmosphere(delta: float) -> void:
 			+ sin(clock * 3.1 + phase * 0.7) * 0.2
 		)
 		light.light_energy = base_energy * (1.0 + wobble * amount)
+	orrery_pulse = maxf(0.0, orrery_pulse - delta / ORRERY_PULSE_TIME)
+	orrery_spin += delta * (lerpf(ORRERY_SPIN_ASLEEP, ORRERY_SPIN_AWAKE, orrery_wake()) + 2.5 * orrery_pulse)
 	for orrery_node in get_tree().get_nodes_in_group("tesseract_orrery"):
-		_update_tesseract(orrery_node as Node3D, clock)
+		_update_tesseract(orrery_node as Node3D)
 	# The armillary's rings drift slowly about different axes
 	for ring_node in get_tree().get_nodes_in_group("armillary_ring"):
 		var ring := ring_node as Node3D
@@ -1441,7 +1486,7 @@ func _add_tide_tower(parent: Node3D, position_3d: Vector3, stone: Material, trim
 ## that exists only in low slices, Level Two's in the sealed cistern (the chart
 ## comes after the drop), Level Three's in a dead-end corner of the last bay.
 const MAP_STATIONS := {
-	"level_one": Vector3(18.0, 1.8, 4.6),
+	"level_one": Vector3(22.5, 1.8, 17.6),
 	"level_two": Vector3(20.2, -2.0, -8.4),
 	"level_three": Vector3(41.8, 0.0, 4.8),
 }
@@ -1756,6 +1801,16 @@ const HUB_WARD_NOTICES := {
 
 ## What opening a ward tells Alis. With the Heart taken before the Orrery is
 ## solved, the sea gate unlatches but the tide engine is still warded (STO-3).
+## STO-5: what the HUD says of the Prologue's exit. In the hub the sea gate
+## lies past the tide engine, so the exit is not open until the Orrery wakes it.
+func prologue_exit_status() -> String:
+	if relics_collected < 3 or not heart_stolen or seals_collected < 2:
+		return "SEALED"
+	if prologue_layout == "hub" and not orrery_awakened:
+		return "WARDED"
+	return "OPEN"
+
+
 func hub_ward_notice(gate: String) -> String:
 	if gate == "heart" and not orrery_awakened:
 		return "The Heart beats once in your hand. The sea gate unlatches, but the tide engine's wards still hold."
@@ -1873,6 +1928,8 @@ func _add_map_station(position_3d: Vector3) -> void:
 	station.position = position_3d
 	station.add_to_group("map_download_station")
 	add_child(station)
+	_add_world_prompt(station, Vector3(0.0, 1.9, 0.0), func() -> String:
+		return "N  DOWNLOAD CHART" if map_station_nearby and not map_chart_downloaded else "")
 
 	var dark_brass := _make_weathered_brass_material()
 	var screen_material := _make_material(Color("#397f87"), 1.0, false)
@@ -2106,17 +2163,21 @@ func _add_record_lectern(parent: Node3D, position_3d: Vector3, record_index: int
 	_add_visual_box(lectern, Vector3(0.0, 0.45, 0.0), Vector3(0.55, 0.9, 0.5), stone)
 	_add_visual_box(lectern, Vector3(0.0, 0.98, 0.0), Vector3(0.74, 0.07, 0.56), brass, Vector3(-0.45, 0.0, 0.0))
 	_add_visual_box(lectern, Vector3(0.0, 1.01, 0.02), Vector3(0.5, 0.02, 0.4), page, Vector3(-0.45, 0.0, 0.0))
-	var prompt := Label3D.new()
-	prompt.name = "Record prompt"
-	prompt.text = "F  READ"
-	prompt.position = Vector3(0.0, 1.6, 0.0)
-	prompt.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	prompt.font_size = 20
-	prompt.pixel_size = 0.004
-	prompt.modulate = Color("#f0d9a0")
-	prompt.outline_size = 6
-	prompt.visible = false
-	lectern.add_child(prompt)
+	# STO-6: a read record keeps its lamp lit, so the dark lecterns are the unread ones.
+	lectern.set_meta("page", page)
+	var lamp := OmniLight3D.new()
+	lamp.name = "Record lamp"
+	lamp.position = Vector3(0.0, 1.4, 0.0)
+	lamp.light_color = Color("#f0d9a0")
+	lamp.light_energy = 0.8
+	lamp.omni_range = 2.6
+	lamp.shadow_enabled = false
+	lamp.visible = false
+	lectern.add_child(lamp)
+	_add_world_prompt(lectern, Vector3(0.0, 1.6, 0.0), func() -> String:
+		if _nearest_record_lectern() != lectern or (record_panel != null and record_panel.visible):
+			return ""
+		return "F  REREAD" if records_read.has(record_index) else "F  READ")
 
 
 func _add_tesseract_orrery(parent: Node3D, position_3d: Vector3, radius: float) -> void:
@@ -2209,16 +2270,26 @@ func _add_tesseract_orrery(parent: Node3D, position_3d: Vector3, radius: float) 
 	_register_flicker(glow, 0.04)
 
 
-func _update_tesseract(orrery: Node3D, clock: float) -> void:
+## STO-6: how awake the Orrery is, 0 (no record read) to 1 (awakened).
+func orrery_wake() -> float:
+	if orrery_awakened:
+		return 1.0
+	return float(records_read.size()) / float(ORRERY_RECORDS.size())
+
+
+func _update_tesseract(orrery: Node3D) -> void:
 	var corners: Array = orrery.get_meta("corners")
 	var edges: Array = orrery.get_meta("edges")
 	var rods: Array = orrery.get_meta("rods")
 	var nodes: Array = orrery.get_meta("nodes")
 	var radius: float = orrery.get_meta("radius", 1.0)
-	var boost := 1.6 if orrery_awakened else 1.0
+	var wake := orrery_wake()
 	var xw_angle := (current_w - 4.0) * 0.5
-	var yz_angle := clock * 0.23 * boost
-	var zw_angle := clock * 0.17 * boost
+	var yz_angle := orrery_spin * 0.23
+	var zw_angle := orrery_spin * 0.17
+	var glow := orrery.get_node_or_null("Orrery glow") as OmniLight3D
+	if glow != null:
+		glow.set_meta("base_energy", lerpf(0.7, 1.8, wake) + 2.5 * orrery_pulse)
 	var projected: Array[Vector3] = []
 	var depths: Array[float] = []
 	for corner in corners:
@@ -2253,37 +2324,86 @@ func _update_tesseract(orrery: Node3D, clock: float) -> void:
 		# Colour encodes the 4th coordinate: teal near, rose far
 		var depth_mix := clampf(((depths[edge.x] + depths[edge.y]) * 0.5 + 2.0) / 4.0, 0.0, 1.0)
 		var tint := Color("#4fd6cf").lerp(Color("#f07a92"), depth_mix)
-		(rod.material_override as StandardMaterial3D).albedo_color = tint * (1.5 if orrery_awakened else 1.15)
+		(rod.material_override as StandardMaterial3D).albedo_color = tint * (lerpf(0.85, 1.5, wake) + 0.8 * orrery_pulse)
 
 
 func _update_record_prompts() -> void:
 	for lectern_node in get_tree().get_nodes_in_group("record_lectern"):
 		var lectern := lectern_node as Node3D
-		var prompt := lectern.get_node_or_null("Record prompt") as Label3D
-		if prompt == null:
-			continue
-		var near := player.global_position.distance_to(lectern.global_position) < 3.0
-		prompt.visible = near and not (record_panel != null and record_panel.visible)
-		if near:
-			var index: int = lectern.get_meta("record_index")
-			prompt.text = "F  REREAD" if records_read.has(index) else "F  READ"
+		_set_lectern_lit(lectern, records_read.has(int(lectern.get_meta("record_index"))))
 	if record_panel != null and record_panel.visible \
 		and player.global_position.distance_to(record_anchor) > 4.5:
 		_close_record()
 
 
-func _try_read_record() -> void:
-	if record_panel != null and record_panel.visible:
-		_close_record()
-		return
+func _nearest_record_lectern() -> Node3D:
 	var nearest: Node3D = null
-	var nearest_distance := 2.6
+	var nearest_distance := RECORD_REACH
 	for lectern_node in get_tree().get_nodes_in_group("record_lectern"):
 		var lectern := lectern_node as Node3D
 		var distance := player.global_position.distance_to(lectern.global_position)
 		if distance < nearest_distance:
 			nearest_distance = distance
 			nearest = lectern
+	return nearest
+
+
+## UX-1: a floating key prompt in the style of the record lecterns'. `text`
+## returns what to show, or "" to hide; it must use the action's own reach test.
+func _add_world_prompt(parent: Node3D, offset: Vector3, text: Callable) -> Label3D:
+	var prompt := Label3D.new()
+	prompt.name = "Key prompt"
+	prompt.position = offset
+	prompt.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	prompt.font_size = 20
+	prompt.pixel_size = 0.004
+	prompt.modulate = PROMPT_COLOR
+	prompt.outline_size = 6
+	prompt.visible = false
+	parent.add_child(prompt)
+	world_prompts.append({"label": prompt, "text": text})
+	return prompt
+
+
+## Shows each prompt whose key would work now. A prompt that appears flashes:
+## it pops from white and slightly larger to its gold over PROMPT_FLASH_TIME.
+func _update_world_prompts(delta: float) -> void:
+	for entry in world_prompts:
+		var prompt := entry["label"] as Label3D
+		if not is_instance_valid(prompt):
+			continue
+		var text: String = "" if won or player == null else (entry["text"] as Callable).call()
+		if text == "":
+			prompt.visible = false
+			prompt.set_meta("flash", 0.0)
+			continue
+		prompt.text = text
+		if not prompt.visible:
+			prompt.visible = true
+			prompt.set_meta("flash", 1.0)
+		var flash := maxf(0.0, float(prompt.get_meta("flash", 0.0)) - delta / PROMPT_FLASH_TIME)
+		prompt.set_meta("flash", flash)
+		prompt.modulate = PROMPT_COLOR.lerp(Color.WHITE, flash)
+		prompt.scale = Vector3.ONE * (1.0 + 0.35 * flash)
+
+
+func _set_lectern_lit(lectern: Node3D, lit: bool) -> void:
+	if lectern.get_meta("lit", false) == lit:
+		return
+	lectern.set_meta("lit", lit)
+	var lamp := lectern.get_node_or_null("Record lamp") as OmniLight3D
+	if lamp != null:
+		lamp.visible = lit
+	var page := lectern.get_meta("page", null) as StandardMaterial3D
+	if page != null:
+		page.emission_energy_multiplier = 2.4 if lit else 0.9
+
+
+func _try_read_record() -> void:
+	if record_panel != null and record_panel.visible:
+		_close_record()
+		return
+	var nearest := _nearest_record_lectern()
 	if nearest == null:
 		return
 	record_anchor = nearest.global_position
@@ -2352,6 +2472,10 @@ func _show_record(index: int) -> void:
 		audio.play("record_open", -4.0)
 	if first_time:
 		_show_notice("RECORD FILED: %s  (%d / %d)" % [record["title"], records_read.size(), ORRERY_RECORDS.size()])
+		# STO-6: the Orrery answers each record, so the first read shows it is listening.
+		orrery_pulse = 1.0
+		if audio != null and records_read.size() < ORRERY_RECORDS.size():
+			audio.note((records_read.size() - 1) % 3, -8.0)
 		if records_read.size() == ORRERY_RECORDS.size():
 			_awaken_orrery()
 
@@ -2392,50 +2516,446 @@ func _update_wing_checkpoint() -> void:
 		return
 
 
+## Level One, the Unwritten Ward (spec 016): a district built from
+## levels/ward_hub.gd. The latch puzzles keep their proven spacing; each group
+## moved whole into its spoke. From the tower east (the Chord Gate, the sweep,
+## the Approach, the exit) nothing moved.
+const WARD_SPAWN := Vector3(6.0, -1.18, -16.5)
+const WARD_REGISTRY_Z := 13.0  # the index steps' row, moved north from z 0
+const WARD_BELFRY_Z := -13.0  # the baffle's row, moved south from z 0
+## L1-6 (the belfry): the perch holds above w 4.85 and the baffle lets her by
+## below 5.35, so she must hold one slice, about w 5.1, the whole way across.
+## The pit's two bells still swing: each one's band swings through that slice
+## (drift) and holds it for about 3 s a swing. They ring in turn: the far
+## bell's windows fall between the near bell's and overlap each end, so the
+## crossing works the same both ways (near, far, near, ...). She waits in the slice and crosses in rhythm: landing, near bell,
+## far bell, perch. Neither bell can be skipped: the far bell is out of a
+## jump's reach from the landing, the perch out of reach from the near bell.
+## Unlike the Approach, nothing rides and nothing needs a mid-air shift.
+const BELFRY_LINE_Z := -15.5
+const BELFRY_SLICE := 5.1
+const BELFRY_BELLS := [
+	# name, centre, phase (the far bell lags the near one by a quarter swing)
+	["Belfry near bell", Vector3(20.1, 0.35, BELFRY_LINE_Z), 0.0],
+	["Belfry far bell", Vector3(24.3, 1.75, BELFRY_LINE_Z), -TAU * 0.25],
+]
+const BELFRY_BELL_HALF_BAND := 0.3
+const BELFRY_SWING := 0.8  # how far each bell's band swings in w
+const BELFRY_SWING_PERIOD := 10.0
+const BELFRY_BAFFLE_X := 25.9  # between the far bell and the perch
+const BELFRY_BAFFLE_W := Vector2(5.7, 7.8)
+const BELFRY_PERCH := Vector3(27.6, 2.65, BELFRY_LINE_Z)
+const BELFRY_PERCH_W := Vector2(5.2, 6.5)
+## L1-6: the Registry's lip over the well, x 17 to 19.5, in high slices only.
+const WARD_ROLLS_LIP_W := Vector2(5.0, 8.0)
+const WARD_ROLLS_SCREEN_W := Vector2(0.0, 4.95)
+## L1-6: the racks across the Familiar latch's alcove. Solid above w 1.3, so
+## a body passes only at w 0.95 or below, inside the watch's slice.
+const WARD_ROW_RACKS_Z := 5.0
+const WARD_ROW_RACKS_W := Vector2(WORLD_BARRIER_W_TOP, 8.0)
+## L1-4: the Night Watch sees the world's slice only (spec 014: w 0 to 1.3).
+## Alis at ALIS_W_FLOOR or above is out of its sight.
+const WATCH_W := Vector2(0.0, WORLD_BARRIER_W_TOP)
+const WATCH_LANTERN := Color("#8fd0c0")  # the first water's tint (015)
+const WATCH_RANGE := 9.0
+const WATCH_ANGLE := 70.0
+## After the watch returns her, it cannot catch her again for this long.
+const WATCH_GRACE := 2.5
+var watch_grace := 0.0
+
+
 func _build_level_one() -> void:
 	exit_position = Vector3(37.4, 3.8, 0.0)
-	_add_block("Ward arrival floor", Vector3(4.0, -0.4, 0.0), Vector3(8.0, 0.8, 11.0),
+	spawn_position = WARD_SPAWN
+	checkpoint_position = spawn_position
+	camera_yaw = PI  # north, up the water stair into the square
+	var shell := HubBuilder.new(self, WardHub.ROOMS, WardHub.LINKS)
+	shell.build_shell()
+	shell.build_foundations()
+	# The tower's floor runs under the Chord Gate to the gate landing.
+	_add_block("Chord Tower floor", Vector3(20.0, -0.4, 0.0), Vector3(8.0, 0.8, 11.0),
 		0.0, 8.0, FLAG_COLOR, flagstone_texture)
-	# The archive keeps its inlay: the Ward's one feature floor (ATM-11).
-	_add_block("Ward archive floor", Vector3(20.5, -0.4, 0.0), Vector3(7.0, 0.8, 11.0),
-		0.0, 8.0, FLOOR_COLOR, mosaic_texture)
 	_add_block("Gate landing floor", Vector3(25.5, -0.4, 0.0), Vector3(3.0, 0.8, 11.0),
 		0.0, 8.0, FLAG_COLOR, flagstone_texture)
 	_add_block("Unwritten exit floor", Vector3(37.4, 2.6, 0.0), Vector3(6.0, 0.8, 11.0),
 		4.5, 8.0, FLAG_COLOR, flagstone_texture)
-	_add_side_rails("Ward arrival", Vector3(4.0, 0.35, 0.0), 8.0)
-	_add_side_rails("Ward archive", Vector3(20.5, 0.35, 0.0), 7.0)
-	_add_side_rails("Gate landing", Vector3(25.5, 0.35, 0.0), 3.0)
 	for side in [-1, 1]:
 		_add_block("Unwritten exit rail %d" % side,
 			Vector3(37.4, 3.35, float(side) * 5.25),
 			Vector3(6.0, 0.7, 0.35), 4.5, 8.0, Color("#334457"), saltstone_texture)
 
-	# The low step sits on the arrival's edge, 7.8 m short of the archive: past a
-	# running jump (spec 014 WS-4), so the world's slice ends here.
-	_add_block("Index step low slice", Vector3(8.3, 0.45, 0.0), Vector3(1.8, 0.5, 2.6),
+	# The Registry: a floor each side of its well; the index steps climb across
+	# it through w, low, middle (its latch), high. The low step meets the west
+	# floor's edge, the high step is a short jump from the east floor.
+	var rz := WARD_REGISTRY_Z
+	_add_block("Registry west floor", Vector3(4.0, -0.4, rz), Vector3(8.0, 0.8, 12.0),
+		0.0, 8.0, FLAG_COLOR, flagstone_texture)
+	# The archive keeps its inlay: the Ward's one feature floor (ATM-11).
+	# L1-6 (the Registry): its lip over the well holds only in high slices, so
+	# the far floor is past a jump from the middle step: the high step is the
+	# way across, not a detour.
+	_add_block("Registry rolls lip", Vector3(18.25, -0.4, rz), Vector3(2.5, 0.8, 12.0),
+		WARD_ROLLS_LIP_W.x, WARD_ROLLS_LIP_W.y, FLOOR_COLOR, mosaic_texture)
+	_add_block("Registry rolls floor", Vector3(22.75, -0.4, rz), Vector3(6.5, 0.8, 12.0),
+		0.0, 8.0, FLOOR_COLOR, mosaic_texture)
+	# A running jump carries about 7.3 m off the middle step, so a gap alone
+	# cannot make the high step needed. The rolls screen stands over the lip
+	# in every slice below the high water: a plain jump meets it; the high
+	# step's slice (or a shift up in the air) passes.
+	_add_block("Registry rolls screen", Vector3(16.85, 2.4, rz), Vector3(0.3, 4.8, 12.0),
+		WARD_ROLLS_SCREEN_W.x, WARD_ROLLS_SCREEN_W.y, Color("#1f4a52"), saltstone_texture)
+	_add_block("Index step low slice", Vector3(8.3, 0.45, rz), Vector3(1.8, 0.5, 2.6),
 		0.2, 2.2, PLATFORM_COLOR, saltstone_texture)
-	_add_block("Index step middle slice", Vector3(12.5, 1.2, 1.0), Vector3(1.8, 0.5, 2.6),
+	_add_block("Index step middle slice", Vector3(12.5, 1.2, rz + 1.0), Vector3(1.8, 0.5, 2.6),
 		3.0, 4.9, PHASE_COLOR, saltstone_texture)
-	_add_block("Index step high slice", Vector3(15.5, 1.5, -0.8), Vector3(1.8, 0.5, 2.6),
+	_add_block("Index step high slice", Vector3(15.5, 1.5, rz - 0.8), Vector3(1.8, 0.5, 2.6),
 		5.5, 7.5, Color("#7389a0"), saltstone_texture)
-	_add_block("Ward phase baffle", Vector3(19.2, 2.1, 0.0), Vector3(0.7, 4.2, 8.5),
-		6.0, 7.8, Color("#a44d62"), vault_texture)
-	_add_block("Convergence perch", Vector3(21.3, 1.25, -3.2), Vector3(2.4, 0.5, 2.4),
-		5.2, 6.5, Color("#8d826c"), saltstone_texture)
-	_build_unwritten_approach()
-	# LD-12: the surveyor's ledge, off the archive's north side, in low slices.
-	_add_block("Surveyor's ledge", Vector3(18.0, 1.6, 4.6), Vector3(2.4, 0.4, 1.8),
+	# LD-12: the surveyor's ledge, on the rolls floor's north side, in low slices.
+	_add_block("Surveyor's ledge", Vector3(22.5, 1.6, rz + 4.6), Vector3(2.4, 0.4, 1.8),
 		0.8, 2.6, Color("#8d826c"), saltstone_texture)
-	_add_echo_latch("Familiar latch", Vector3(4.8, 0.75, 0.0), 0.35, 1.35)
-	_add_echo_latch("Displacement latch", Vector3(12.5, 2.05, 1.0), 3.4, 4.45)
-	_add_echo_latch("Convergence latch", Vector3(21.3, 2.05, -3.2), 6.15, 7.25)
+
+	# The belfry (L1-6): a landing inside its door, then the casting pit. The
+	# bell rides the pit through w; the red baffle and the perch beyond it
+	# agree in one thin slice.
+	var bz := WARD_BELFRY_Z
+	_add_block("Belfry landing", Vector3(17.2, -0.4, bz), Vector3(2.4, 0.8, 10.0),
+		0.0, 8.0, FLAG_COLOR, flagstone_texture)
+	for bell_row: Array in BELFRY_BELLS:
+		var swinging_bell := _add_block(bell_row[0], bell_row[1], Vector3(1.8, 0.5, 2.6),
+			BELFRY_SLICE - BELFRY_BELL_HALF_BAND, BELFRY_SLICE + BELFRY_BELL_HALF_BAND,
+			KEEP_BRASS_COLOR, saltstone_texture)
+		swinging_bell.make_dynamic(Vector3.ZERO, BELFRY_SWING, BELFRY_SWING_PERIOD, bell_row[2])
+		dynamic_blocks.append(swinging_bell)
+	# Wall to wall and into the pit: no channel round it, no jump over it.
+	_add_block("Ward phase baffle", Vector3(BELFRY_BAFFLE_X, 1.6, bz), Vector3(0.7, 6.4, 9.9),
+		BELFRY_BAFFLE_W.x, BELFRY_BAFFLE_W.y, Color("#a44d62"), vault_texture)
+	_add_block("Convergence perch", BELFRY_PERCH, Vector3(2.0, 0.5, 2.4),
+		BELFRY_PERCH_W.x, BELFRY_PERCH_W.y, Color("#8d826c"), saltstone_texture)
+	# The founder's lamp over the perch: from the landing, the perch must be
+	# seen to stand (or not) through the baffle's ghost.
+	var founder_lamp := OmniLight3D.new()
+	founder_lamp.name = "Belfry founder's lamp"
+	founder_lamp.position = BELFRY_PERCH + Vector3(-0.6, 2.2, 0.0)
+	founder_lamp.light_color = Color("#ffb066")
+	founder_lamp.light_energy = 1.6
+	founder_lamp.omni_range = 4.5
+	founder_lamp.shadow_enabled = false
+	add_child(founder_lamp)
+	_register_flicker(founder_lamp, 0.06)
+	_build_unwritten_approach()
+	# L1-5: its band is in the world's slice, so to tune it she stands where
+	# the watch can see her (to reach it from w 1.65 the band would need 1.3+).
+	_add_echo_latch("Familiar latch", Vector3(-3.5, 0.75, 7.0), 0.35, 1.0)
+	# L1-6 (the Row): the latch's alcove is shut by fallen chart racks, solid in
+	# every slice but the world's. She walks in and out where the watch sees,
+	# between his turns. Waiting at the racks in her own slice looks right and
+	# is stopped.
+	_add_block("Row fallen racks", Vector3(-3.5, 1.6, WARD_ROW_RACKS_Z), Vector3(5.0, 3.2, 0.5),
+		WARD_ROW_RACKS_W.x, WARD_ROW_RACKS_W.y, Color("#4a3a2c"), vault_texture)
+	_add_echo_latch("Displacement latch", Vector3(12.5, 2.05, rz + 1.0), 3.4, 4.45)
+	_add_echo_latch("Convergence latch", BELFRY_PERCH + Vector3(0.0, 0.8, 0.0), 6.15, 7.25)
 	_add_latch_gate()
 	_add_ward_sweep()
+	_build_night_watch()
+	_build_ward_skyline()
+	_build_row_doors()
 	_add_relic("The Ward's first voice", Vector3(38.0, 4.25, 2.7),
 		7.0, 7.8, true, "voice")
 	_add_extraction_portal()
-	_dress_keep()
+	# The Ward's misregistered crowns and cross rings: over the square, in the
+	# tower and above the Approach, where the strip's arches stood.
+	var architecture := Node3D.new()
+	architecture.name = "WardArchitecture"
+	add_child(architecture)
+	_dress_unwritten_ward(architecture)
+	_dress_ward_district(architecture)
+	# After the dressing, so the relief works round it (as in the Prologue).
+	shell.build_relief()
+
+
+## L1-9: the Ward's look. The strip's arches return under the fractured
+## crowns (they floated without them); a dry fountain in the square; house
+## fronts on the Row: upper windows, some lit, shutters, eaves and lanterns;
+## the Chord Tower's belfry stage, so it reads as a tower; the Registry's
+## shelves of rolls.
+const WARD_FOUNTAIN := Vector3(6.0, 0.0, -3.0)
+
+
+func _dress_ward_district(parent: Node3D) -> void:
+	var stone := _make_material(Color("#3a4850"), 1.0, true, saltstone_texture)
+	var dark_stone := _make_material(Color("#263139"), 1.0, true, saltstone_texture)
+	var brass := _make_material(KEEP_BRASS_COLOR, 1.0, true)
+	var wood := _make_material(Color("#2d2018"), 1.0, true)
+	var lit := _make_material(Color("#ffc27a"), 1.0, false)
+	var glass := _make_material(Color("#1b2630"), 1.0, true)
+	for arch_x: float in [6.7, 17.7, 28.7]:
+		_add_pointed_arch(parent, Vector3(arch_x, 0.0, 0.0), 10.4, 8.1, 0.52, stone)
+	# The dry fountain: a solid basin, a column, a brass crown that once poured.
+	var f := WARD_FOUNTAIN
+	_add_block("Square fountain basin", f + Vector3(0.0, 0.3, 0.0), Vector3(3.2, 0.6, 3.2),
+		0.0, 8.0, Color("#3a4850"), saltstone_texture)
+	_add_visual_box(parent, f + Vector3(0.0, 0.62, 0.0), Vector3(2.6, 0.06, 2.6), dark_stone)
+	var column := CylinderMesh.new()
+	column.top_radius = 0.22
+	column.bottom_radius = 0.34
+	column.height = 2.4
+	_add_mesh_instance(parent, column, f + Vector3(0.0, 1.8, 0.0), stone)
+	var crown := CylinderMesh.new()
+	crown.top_radius = 0.7
+	crown.bottom_radius = 0.2
+	crown.height = 0.4
+	_add_mesh_instance(parent, crown, f + Vector3(0.0, 3.1, 0.0), brass)
+	# The Row's house fronts: upper windows on both walls, one in three lit.
+	var count := 0
+	for wall_x: float in [-5.95, -1.05]:
+		var facing := 1.0 if wall_x < -3.5 else -1.0
+		for z: float in [-14.0, -11.0, -8.0, -5.0, 1.0, 4.0, 7.5]:
+			if wall_x > -3.5 and z > -6.0 and z < -0.5:
+				continue  # the doorway to the square
+			count += 1
+			var pane := lit if count % 3 == 0 else glass
+			_add_visual_box(parent, Vector3(wall_x + facing * 0.04, 4.6, z), Vector3(0.06, 1.3, 0.8), pane)
+			_add_visual_box(parent, Vector3(wall_x + facing * 0.08, 3.9, z), Vector3(0.14, 0.1, 1.0), stone)
+			for side: float in [-1.0, 1.0]:
+				_add_visual_box(parent, Vector3(wall_x + facing * 0.06, 4.6, z + side * 0.62),
+					Vector3(0.05, 1.4, 0.42), wood)
+		# Eaves along the top of each front.
+		_add_visual_box(parent, Vector3(wall_x + facing * 0.35, 6.6, -3.0), Vector3(0.7, 0.18, 26.0), wood)
+	for lamp_z: float in [-10.0, 2.5]:
+		_add_visual_box(parent, Vector3(-5.75, 3.0, lamp_z), Vector3(0.5, 0.06, 0.06), brass)
+		_add_visual_box(parent, Vector3(-5.5, 2.75, lamp_z), Vector3(0.22, 0.34, 0.22), lit)
+		var lamp := OmniLight3D.new()
+		lamp.name = "Row lantern"
+		lamp.position = Vector3(-5.4, 2.75, lamp_z)
+		lamp.light_color = Color("#ffb066")
+		lamp.light_energy = 0.9
+		lamp.omni_range = 5.0
+		lamp.shadow_enabled = false
+		parent.add_child(lamp)
+		_register_flicker(lamp, 0.08)
+	# The Chord Tower's belfry stage: corner piers over its walls, a roof, a spire,
+	# and the Ward's bell, silent until the chord.
+	var tc := Vector3(21.5, 0.0, 0.0)
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		_add_visual_box(parent, Vector3(tc.x + corner.x * 5.2, 12.0, tc.z + corner.y * 5.2),
+			Vector3(1.0, 6.0, 1.0), stone)
+	_add_visual_box(parent, Vector3(tc.x, 15.2, tc.z), Vector3(11.8, 0.5, 11.8), dark_stone)
+	var tower_spire := CylinderMesh.new()
+	tower_spire.top_radius = 0.0
+	tower_spire.bottom_radius = 6.0
+	tower_spire.height = 7.0
+	tower_spire.radial_segments = 4
+	_add_mesh_instance(parent, tower_spire, Vector3(tc.x, 18.9, tc.z), dark_stone, Vector3(0.0, PI * 0.25, 0.0))
+	var ward_bell := CylinderMesh.new()
+	ward_bell.top_radius = 0.6
+	ward_bell.bottom_radius = 1.3
+	ward_bell.height = 1.8
+	_add_mesh_instance(parent, ward_bell, Vector3(tc.x, 12.6, tc.z), brass)
+	# The water stair: lanterns either side of the door up into the square, the
+	# district's name plaque over it, painted out like the Row's doors, and
+	# mooring posts at the water's edge.
+	var landing_top := -1.2
+	for side: float in [-1.0, 1.0]:
+		var lamp_at := Vector3(6.0 + side * 1.9, landing_top + 2.0, -12.25)
+		_add_visual_box(parent, lamp_at + Vector3(0.0, 0.3, 0.1), Vector3(0.08, 0.08, 0.4), brass)
+		_add_visual_box(parent, lamp_at + Vector3(0.0, 0.0, -0.15), Vector3(0.26, 0.4, 0.26), lit)
+		_add_visual_box(parent, lamp_at + Vector3(0.0, 0.24, -0.15), Vector3(0.34, 0.06, 0.34), brass)
+		var stair_lamp := OmniLight3D.new()
+		stair_lamp.name = "Water stair lantern"
+		stair_lamp.position = lamp_at + Vector3(0.0, 0.0, -0.4)
+		stair_lamp.light_color = Color("#ffb066")
+		stair_lamp.light_energy = 1.3
+		stair_lamp.omni_range = 5.5
+		stair_lamp.shadow_enabled = false
+		parent.add_child(stair_lamp)
+		_register_flicker(stair_lamp, 0.07)
+		var post := CylinderMesh.new()
+		post.top_radius = 0.16
+		post.bottom_radius = 0.2
+		post.height = 1.0
+		_add_mesh_instance(parent, post, Vector3(6.0 + side * 2.4, landing_top + 0.5, -17.6), dark_stone)
+		_add_visual_box(parent, Vector3(6.0 + side * 2.4, landing_top + 1.02, -17.6), Vector3(0.44, 0.06, 0.44), brass)
+	_add_visual_box(parent, Vector3(6.0, 4.3, -12.3), Vector3(2.4, 0.42, 0.06), brass)
+	_add_visual_box(parent, Vector3(6.0, 4.3, -12.34), Vector3(2.2, 0.32, 0.04),
+		_make_material(Color("#0c0f12"), 1.0, true))
+	# The Registry's rolls: shelves on its north wall over both floors.
+	for span: Vector2 in [Vector2(0.6, 7.4), Vector2(20.0, 25.4)]:
+		var middle := (span.x + span.y) * 0.5
+		var length := span.y - span.x
+		for shelf_y: float in [0.9, 1.9, 2.9]:
+			_add_visual_box(parent, Vector3(middle, shelf_y, 18.75), Vector3(length, 0.08, 0.5), wood)
+			_add_visual_box(parent, Vector3(middle, shelf_y + 0.22, 18.8), Vector3(length - 0.2, 0.36, 0.32),
+				_make_material(Color("#c9b98f"), 1.0, true))
+		_add_visual_box(parent, Vector3(middle, 1.9, 18.98), Vector3(length, 3.8, 0.04), wood)
+
+
+## L1-7: the Keep across the water to the south, where the sea gate's fold
+## came from: its body, the Bell tower with the Bell in its open belfry, a
+## spire, and the Fourfold Rose lit on the face toward the Ward. Visual only;
+## seen from the water stair and over the square's south wall.
+const WARD_KEEP_BELL := Vector3(4.0, 54.0, -70.0)
+
+
+func _build_ward_skyline() -> void:
+	var keep := Node3D.new()
+	keep.name = "The Keep on the Ward's skyline"
+	add_child(keep)
+	var stone := _make_material(Color("#1e2b35"), 1.0, true, saltstone_texture)
+	var brass := _make_material(KEEP_BRASS_COLOR, 1.0, true)
+	var lit := _make_material(Color("#ffc27a"), 1.0, false)
+	var rose := _make_material(Color("#e0708a"), 1.0, false)
+	var bell := WARD_KEEP_BELL
+	_add_visual_box(keep, Vector3(bell.x, 8.0, bell.z - 8.0), Vector3(34.0, 44.0, 20.0), stone)
+	_add_visual_box(keep, Vector3(bell.x, 40.0, bell.z), Vector3(9.0, 20.0, 9.0), stone)
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		_add_visual_box(keep, Vector3(bell.x + corner.x * 4.0, 54.0, bell.z + corner.y * 4.0),
+			Vector3(1.0, 8.0, 1.0), stone)
+	var bell_mesh := CylinderMesh.new()
+	bell_mesh.top_radius = 1.1
+	bell_mesh.bottom_radius = 2.4
+	bell_mesh.height = 3.6
+	_add_mesh_instance(keep, bell_mesh, bell, brass)
+	_add_visual_box(keep, Vector3(bell.x, 58.4, bell.z), Vector3(10.0, 0.8, 10.0), stone)
+	var spire := CylinderMesh.new()
+	spire.top_radius = 0.0
+	spire.bottom_radius = 5.0
+	spire.height = 16.0
+	spire.radial_segments = 8
+	_add_mesh_instance(keep, spire, Vector3(bell.x, 66.8, bell.z), stone)
+	var rose_disc := CylinderMesh.new()
+	rose_disc.top_radius = 3.2
+	rose_disc.bottom_radius = 3.2
+	rose_disc.height = 0.2
+	_add_mesh_instance(keep, rose_disc, Vector3(bell.x, 40.0, bell.z + 4.6), rose,
+		Vector3(PI * 0.5, 0.0, 0.0))
+	# A few lit windows on the face toward the Ward: the Keep is awake.
+	for window: Vector2 in [Vector2(-11, 6), Vector2(-5, 14), Vector2(7, 10), Vector2(12, 20), Vector2(-9, 22)]:
+		_add_visual_box(keep, Vector3(bell.x + window.x, window.y, bell.z + 2.05), Vector3(1.2, 2.4, 0.2), lit)
+
+
+## L1-8: Scriveners' Row. Every door's name is painted out, but for one: in
+## the alcove the watch guards, behind the racks, A. COXWELL in fresh paint.
+const WARD_NAME_DOOR := Vector3(-5.95, 0.0, 8.6)
+
+
+func _build_row_doors() -> void:
+	var doors := Node3D.new()
+	doors.name = "Scriveners' Row doors"
+	add_child(doors)
+	var wood := _make_material(Color("#2d2018"), 1.0, true)
+	var brass := _make_material(KEEP_BRASS_COLOR, 1.0, true)
+	var paint := _make_material(Color("#0c0f12"), 1.0, true)
+	for z: float in [-13.0, -9.0, -1.0, 3.0, WARD_NAME_DOOR.z]:
+		_add_visual_box(doors, Vector3(-5.95, 1.2, z), Vector3(0.1, 2.4, 1.2), wood)
+		_add_visual_box(doors, Vector3(-5.9, 2.75, z), Vector3(0.06, 0.32, 1.0), brass)
+		if z != WARD_NAME_DOOR.z:
+			_add_visual_box(doors, Vector3(-5.86, 2.75, z), Vector3(0.03, 0.28, 0.92), paint)
+	var name_plate := Label3D.new()
+	name_plate.name = "Her name on the door"
+	name_plate.text = "A. COXWELL"
+	name_plate.position = Vector3(-5.85, 2.75, WARD_NAME_DOOR.z)
+	name_plate.rotation.y = PI * 0.5
+	name_plate.font_size = 22
+	name_plate.pixel_size = 0.004
+	name_plate.modulate = Color("#1a120c")
+	name_plate.outline_size = 0
+	doors.add_child(name_plate)
+
+
+## L1-4: the Night Watch, folded away with the Ward, still walks its last
+## night's rounds in the world's slice: one round of the square, one up and
+## down the Row to the Familiar latch and back, one across the Chord Tower.
+func _build_night_watch() -> void:
+	_add_index_guard("Square watchman", SQUARE_ROUND,
+		WATCH_W.x, WATCH_W.y, WATCH_RANGE, WATCH_ANGLE, 1.1, WATCH_LANTERN)
+	_add_index_guard("Row watchman",
+		[Vector3(-3.5, 0.0, -5.0), Vector3(-3.5, 0.0, 4.0)],
+		WATCH_W.x, WATCH_W.y, WATCH_RANGE, WATCH_ANGLE, 1.1, WATCH_LANTERN)
+	_add_index_guard("Tower watchman",
+		[Vector3(17.5, 0.0, -3.5), Vector3(17.5, 0.0, 3.5)],
+		WATCH_W.x, WATCH_W.y, WATCH_RANGE, WATCH_ANGLE, 0.8, WATCH_LANTERN)
+
+
+## L1-10: the Ward wakes when the chord rings (the third latch, in any spoke).
+## Chord shutters ring down across both doors into the Chord Tower, solid in
+## every slice but the world's, like the Row's racks; the square watchman
+## leaves his round for a beat across the tower door, and a new watchman walks
+## the Registry's side of the other door. The way to the gate is a crossing
+## in the watch's slice, behind its back, at the door she chooses.
+const CHORD_SHUTTER_W := Vector2(WORLD_BARRIER_W_TOP, 8.0)
+const CHORD_DOORS := ["square|tower", "registry|tower"]
+const SQUARE_DOOR_BEAT: Array[Vector3] = [Vector3(10.5, 0.0, 4.0), Vector3(10.5, 0.0, -4.0)]
+const REGISTRY_DOOR_BEAT: Array[Vector3] = [Vector3(25.0, 0.0, 9.6), Vector3(19.8, 0.0, 9.6)]
+const SQUARE_ROUND: Array[Vector3] = [Vector3(2.5, 0.0, -9.5), Vector3(9.5, 0.0, -9.5),
+	Vector3(9.5, 0.0, 3.5), Vector3(2.5, 0.0, 3.5)]
+var ward_awake := false
+var ward_wake_nodes: Array[Node] = []
+
+
+func _wake_the_ward() -> void:
+	if ward_awake:
+		return
+	ward_awake = true
+	for link: String in CHORD_DOORS:
+		if not hub_door_frames.has(link):
+			continue
+		var frame: Dictionary = hub_door_frames[link]
+		var floors: Vector2 = frame["floors"]
+		var height: float = float(frame["head"]) - floors.x
+		var width: float = frame["width"]
+		var size := Vector3(0.4, height, width) if frame["east_west"] else Vector3(width, height, 0.4)
+		var centre: Vector3 = frame["centre"]
+		ward_wake_nodes.append(_add_block("Chord shutter (%s)" % link.split("|")[0],
+			Vector3(centre.x, floors.x + height * 0.5, centre.z),
+			size, CHORD_SHUTTER_W.x, CHORD_SHUTTER_W.y, Color("#4a3a2c"), vault_texture))
+	for guard: Dictionary in index_guards:
+		if guard["name"] == "Square watchman":
+			guard["route"] = SQUARE_DOOR_BEAT
+			guard["target_index"] = 0
+	_add_index_guard("Registry watchman", REGISTRY_DOOR_BEAT,
+		WATCH_W.x, WATCH_W.y, WATCH_RANGE, WATCH_ANGLE, 1.1, WATCH_LANTERN)
+	ward_wake_nodes.append(index_guards[-1]["root"])
+	_sync_slice_objects()
+
+
+## A restart puts the Ward back to sleep: no shutters, no extra watchman, the
+## square watchman on his old round.
+func _sleep_the_ward() -> void:
+	if not ward_awake:
+		return
+	ward_awake = false
+	for node: Node in ward_wake_nodes:
+		if node is SliceBlock:
+			slice_blocks.erase(node)
+		for i in range(index_guards.size() - 1, -1, -1):
+			if index_guards[i]["root"] == node:
+				index_guards.remove_at(i)
+		node.queue_free()
+	ward_wake_nodes.clear()
+	for guard: Dictionary in index_guards:
+		if guard["name"] == "Square watchman":
+			guard["route"] = SQUARE_ROUND
+
+
+## L1-4: seen by the watch, Alis is folded back to her last tuned latch (the
+## landing before the first), latches kept, in her own slice so the watch
+## cannot take her again where it stands.
+func _return_from_watch(watchman: String) -> void:
+	if audio != null:
+		audio.play("warden_alert", -2.0)
+	current_w = maxf(checkpoint_w, ALIS_W_FLOOR)
+	player.global_position = checkpoint_position
+	player.velocity = Vector3.ZERO
+	watch_grace = WATCH_GRACE
+	_sync_slice_objects()
+	_sync_index_guards()
+	_update_objective_hud()
+	_show_notice("The %s lifts his lantern. The Ward folds you back to your last latch; your tuned latches hold." % watchman.to_lower())
+
+
+## Which of the Ward's rooms holds `at` ("" outside them all).
+func ward_room_at(at: Vector3) -> String:
+	return _room_at(WardHub.ROOMS, at)
 
 
 const UNDERTIDE_LOW_W := Vector2(1.2, 2.6)
@@ -2682,6 +3202,8 @@ func _build_sluice_cistern() -> void:
 	wheel.name = "Sluice wheel"
 	wheel.position = SLUICE_WHEEL_POSITION
 	add_child(wheel)
+	_add_world_prompt(wheel, Vector3(0.0, 0.9, 0.0), func() -> String:
+		return "F  TURN THE SLUICE" if _sluice_in_reach() else "")
 	var ring := TorusMesh.new()
 	ring.inner_radius = 0.4
 	ring.outer_radius = 0.5
@@ -2713,8 +3235,12 @@ func _update_sluice_cistern() -> void:
 ## The sluice floods the cistern and lifts Alis to the tide isle. The wick goes
 ## back to the floor and the surge recharges the Anchor's coil: the cost of a
 ## wrong mark is time, never a dead end.
+func _sluice_in_reach() -> bool:
+	return player.global_position.distance_to(SLUICE_WHEEL_POSITION) <= SLUICE_REACH
+
+
 func _try_turn_sluice() -> void:
-	if player.global_position.distance_to(SLUICE_WHEEL_POSITION) > 1.8:
+	if not _sluice_in_reach():
 		return
 	saltbreak_wick = false
 	saltbreak_wick_secured = false
@@ -3303,6 +3829,11 @@ func _add_echo_latch(latch_name: String, position_3d: Vector3, minimum_w: float,
 	holder.add_child(active_mark)
 	ghost_mark.visible = true
 	holder.add_child(ghost_mark)
+	# UX-1: only where F tunes it: in reach, unlit, and in its slice.
+	_add_world_prompt(holder, Vector3(0.0, 0.9, 0.0), func() -> String:
+		var latch := _nearest_unlit_latch()
+		return "F  TUNE" if not latch.is_empty() and latch["name"] == latch_name \
+			and _w_intersects(minimum_w, maximum_w) else "")
 	echo_latches.append({
 		"name": latch_name,
 		"position": position_3d,
@@ -4645,7 +5176,8 @@ func _add_index_guard(
 	maximum_w: float,
 	view_range: float,
 	view_angle_degrees: float,
-	walk_speed: float = -1.0
+	walk_speed: float = -1.0,
+	lantern: Color = Color("#e49b58")
 ) -> void:
 	var root_node := Node3D.new()
 	root_node.name = guard_name
@@ -4655,12 +5187,12 @@ func _add_index_guard(
 	var active_visual := Node3D.new()
 	active_visual.name = "Resolved w-slice"
 	root_node.add_child(active_visual)
-	_build_warden_figure(active_visual, 1.0)
+	_build_warden_figure(active_visual, 1.0, lantern)
 	var ghost_visual := Node3D.new()
 	ghost_visual.name = "Off-slice w-silhouette"
 	ghost_visual.visible = false
 	root_node.add_child(ghost_visual)
-	_build_warden_figure(ghost_visual, 0.22)
+	_build_warden_figure(ghost_visual, 0.22, lantern)
 
 	var initial_forward := (patrol_route[1] - patrol_route[0]).normalized()
 	index_guards.append({
@@ -4680,30 +5212,25 @@ func _add_index_guard(
 	_sync_index_guards()
 
 
-func _build_warden_figure(parent: Node3D, alpha: float) -> void:
-	var coat := _make_material(Color("#202a35"), alpha, alpha >= 1.0)
-	var hood_material := _make_material(Color("#543e50"), alpha, alpha >= 1.0)
-	var brass := _make_material(KEEP_BRASS_COLOR, alpha, alpha >= 1.0)
-	var lantern_glass := _make_material(Color("#e49b58"), alpha, true)
-	var body := CapsuleMesh.new()
-	body.radius = 0.31
-	body.height = 1.55
-	_add_mesh_instance(parent, body, Vector3(0.0, 0.82, 0.0), coat)
-	var hood := SphereMesh.new()
-	hood.radius = 0.28
-	hood.height = 0.4
-	_add_mesh_instance(parent, hood, Vector3(0.0, 1.7, 0.0), hood_material)
-	var mask := BoxMesh.new()
-	mask.size = Vector3(0.28, 0.12, 0.08)
-	_add_mesh_instance(parent, mask, Vector3(0.0, 1.67, -0.24), brass)
-	var lantern := BoxMesh.new()
-	lantern.size = Vector3(0.22, 0.3, 0.2)
-	_add_mesh_instance(parent, lantern, Vector3(-0.43, 1.12, -0.08), lantern_glass)
+## L1-11: the wardens' and the watch's bodies come from levels/figures.gd
+## (greatcoat, mask, goggles that glow in the lantern's color, a lantern). The
+## Night Watch wears hats and carries pikes; the Index wardens wear helms.
+func _build_warden_figure(parent: Node3D, alpha: float, lantern_color: Color = Color("#e49b58")) -> void:
+	var watchman := lantern_color.is_equal_approx(WATCH_LANTERN)
+	var figure := Figures.build(Figures.Kind.WATCHMAN if watchman else Figures.Kind.WARDEN)
+	var cloth := Color("#1f2830") if watchman else Color("#2c2433")
+	var body := MeshInstance3D.new()
+	body.name = "Figure"
+	body.mesh = (figure["parts"] as Fittings.Parts).commit(Figures.materials(cloth, lantern_color, alpha))
+	if alpha < 1.0:
+		body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(body)
 	if alpha >= 1.0:
 		var lantern_light := OmniLight3D.new()
-		lantern_light.position = Vector3(-0.43, 1.12, -0.08)
-		lantern_light.light_color = Color("#d59458")
-		lantern_light.light_energy = 0.4
+		lantern_light.name = "Lantern"
+		lantern_light.position = figure["lantern"]
+		lantern_light.light_color = lantern_color.darkened(0.1)
+		lantern_light.light_energy = 0.6
 		lantern_light.omni_range = 4.0
 		parent.add_child(lantern_light)
 
@@ -4795,8 +5322,9 @@ func _update_seam_echo(delta: float) -> void:
 
 
 func _update_index_guards(delta: float) -> bool:
-	if campaign_stage != "level_three":
+	if campaign_stage != "level_three" and campaign_stage != "level_one":
 		return false
+	watch_grace = maxf(0.0, watch_grace - delta)
 	for guard in index_guards:
 		var guard_root: Node3D = guard["root"]
 		if _guard_is_distracted(guard):
@@ -4829,7 +5357,7 @@ func _update_index_guards(delta: float) -> bool:
 
 		var facing: Vector3 = guard["forward"]
 		guard_root.rotation.y = atan2(-facing.x, -facing.z)
-		if _guard_can_see_player(guard):
+		if watch_grace <= 0.0 and _guard_can_see_player(guard):
 			_handle_index_guard_spotted(String(guard["name"]))
 			return true
 	return false
@@ -4938,6 +5466,9 @@ func _build_rotor_cradle() -> void:
 	cradle.name = "Rotor cradle"
 	cradle.position = Vector3(ROTOR_PIVOT.x, 0.0, ROTOR_PIVOT.z)
 	add_child(cradle)
+	_add_world_prompt(cradle, Vector3(0.0, 2.2, 0.0), func() -> String:
+		return "Z / K  TURN THE CRADLE" if _rotor_in_reach() and has_tool("rotor") \
+			and not archive_key_taken else "")
 	var brass := _make_material(Color("#927b59"), 1.0, true)
 	brass.metallic = 0.5
 	var iron := _make_material(Color("#28353a"), 1.0, true)
@@ -4995,10 +5526,14 @@ func _sync_rotor_key() -> void:
 
 
 ## Z and K: turn the cradle's offset a quarter in xw or zw.
-func _turn_rotor(plane: String) -> void:
+func _rotor_in_reach() -> bool:
 	var at := player.global_position
-	if campaign_stage != "level_three" or rotor_key_visual == null \
-			or Vector2(at.x - ROTOR_PIVOT.x, at.z - ROTOR_PIVOT.z).length() > ROTOR_REACH:
+	return campaign_stage == "level_three" and rotor_key_visual != null \
+		and Vector2(at.x - ROTOR_PIVOT.x, at.z - ROTOR_PIVOT.z).length() <= ROTOR_REACH
+
+
+func _turn_rotor(plane: String) -> void:
+	if not _rotor_in_reach():
 		_show_notice("ROTOR GAUNTLET: nothing within reach to turn. Stand at a rotor cradle.")
 		return
 	if archive_key_taken:
@@ -5088,6 +5623,9 @@ func _update_lure(delta: float) -> void:
 
 
 func _handle_index_guard_spotted(guard_name: String) -> void:
+	if campaign_stage == "level_one":
+		_return_from_watch(guard_name)
+		return
 	if audio != null:
 		audio.play("warden_alert", -2.0)
 	_reset_demo()
@@ -6420,7 +6958,7 @@ func _update_objective_hud() -> void:
 		) % [relics_collected, key_status, exit_status, echo_status]
 	else:
 		var heart_status := "SECURED" if heart_stolen else "MISSING"
-		var exit_status := "OPEN" if relics_collected == 3 and seals_collected == 2 else "SEALED"
+		var exit_status := prologue_exit_status()
 		var prologue_objective := "PRIMARY  Steal the Heart; recover both resonance seals"
 		if not seen_prologue_calibration_complete:
 			prologue_objective = "CALIBRATION  Find the slice that opens the gallery partition"
@@ -6641,7 +7179,9 @@ func _story_tick(delta: float) -> void:
 		"level_three":
 			key = "l3"
 	# A quick first shift must not outrun the opening (STO-1): it queues first.
-	if story_clock > 3.5 or (campaign_stage == "prologue" and absf(current_w - W_WORLD) > 1.0):
+	# Level One too (spec 016 L1-8): her first move out of the world's slice
+	# must not outrun the opening, or the square's beat waits past the Row.
+	if story_clock > 3.5 or (campaign_stage in ["prologue", "level_one"] and absf(current_w - W_WORLD) > 1.0):
 		_fire_story(key + "_open")
 	var at := player.global_position
 	match campaign_stage:
@@ -6659,6 +7199,8 @@ func _story_tick(delta: float) -> void:
 					_fire_story("p_tide")
 			elif at.z > 20.0:
 				_fire_story("p_wing")
+			if records_read.size() >= 1:
+				_fire_story("p_record")
 			if seals_collected >= 2:
 				_fire_story("p_seals")
 			if heart_stolen:
@@ -6666,9 +7208,20 @@ func _story_tick(delta: float) -> void:
 				if prologue_layout == "hub":
 					_fire_story("p_way_out" if orrery_awakened else "p_way_shut")
 		"level_one":
+			# Room beats wait for the opening, so it is always first (STO-1).
+			if story_seen.has("l1_open"):
+				var ward_room := ward_room_at(at)
+				if ward_room == "square":
+					_fire_story("l1_watch")
+				elif ward_room in ["row", "registry", "belfry"]:
+					_fire_story("l1_" + ward_room)
+				if at.distance_to(WARD_NAME_DOOR) < 4.0:  # inside the alcove only
+					_fire_story("l1_name")
 			if echo_latches_activated >= 1:
 				_fire_story("l1_latch1")
-			if echo_latches_activated >= 3:
+			if ward_awake:
+				_fire_story("l1_wake")
+			if ward_awake and ward_room_at(at) == "tower":
 				_fire_story("l1_gate")
 		"level_two":
 			if saltbreak_checkpoint_activated:
@@ -6686,10 +7239,15 @@ func _story_tick(delta: float) -> void:
 ## The hub room the point stands in, from PrologueHub.ROOMS ("" outside all of
 ## them). Where rooms overlap (a mezzanine over its room), the smaller wins.
 func hub_room_at(at: Vector3) -> String:
+	return _room_at(PrologueHub.ROOMS, at)
+
+
+## The smallest room of `table` that holds `at`.
+func _room_at(table: Dictionary, at: Vector3) -> String:
 	var best := ""
 	var best_area := INF
-	for name: String in PrologueHub.ROOMS:
-		var data: Dictionary = PrologueHub.ROOMS[name]
+	for name: String in table:
+		var data: Dictionary = table[name]
 		var centre: Vector3 = data["centre"]
 		var size: Vector2 = data["size"]
 		var rect := Rect2(centre.x - size.x * 0.5, centre.z - size.y * 0.5, size.x, size.y)
@@ -7314,11 +7872,9 @@ func _sync_echo_latches() -> void:
 		latch["ghost_mark"].visible = not active
 
 
-func _try_activate_echo_latch() -> void:
-	if campaign_stage != "level_one":
-		return
+func _nearest_unlit_latch() -> Dictionary:
 	var nearest: Dictionary = {}
-	var nearest_distance := 1.8
+	var nearest_distance := LATCH_REACH
 	for latch in echo_latches:
 		if latch["activated"]:
 			continue
@@ -7326,6 +7882,13 @@ func _try_activate_echo_latch() -> void:
 		if distance < nearest_distance:
 			nearest = latch
 			nearest_distance = distance
+	return nearest
+
+
+func _try_activate_echo_latch() -> void:
+	if campaign_stage != "level_one":
+		return
+	var nearest := _nearest_unlit_latch()
 	if nearest.is_empty():
 		_show_notice("No unlit Echo Latch is close enough to tune.")
 		return
@@ -7347,7 +7910,11 @@ func _try_activate_echo_latch() -> void:
 		ward_sweep_armed = true
 		ward_sweep_clock = WARD_SWEEP_REST_DURATION
 		_update_ward_sweep(0.0)
-		_show_notice("The Chord Gate dissolves. A measured pulse wakes beyond it: cross during REST. The Seamfinder marks each sweep.")
+		if campaign_stage == "level_one":
+			_wake_the_ward()
+			_show_notice("The chord rings through the Ward. The Chord Gate dissolves, and every door into its tower rings shut.")
+		else:
+			_show_notice("The Chord Gate dissolves. A measured pulse wakes beyond it: cross during REST. The Seamfinder marks each sweep.")
 	else:
 		_show_notice("%s tuned. %d of 3 Echo Latches answer." % [
 			nearest["name"], echo_latches_activated
@@ -7488,19 +8055,21 @@ func _check_level_hints() -> void:
 			_show_notice("THE FOURFOLD HELIX: the bridge folds through several slices. Study the next ghost landing; you may need to change slices in midair.")
 		return
 	if campaign_stage == "level_one":
-		if player.global_position.x > 7.0 and not seen_vault_hint:
+		# The hints follow the Ward's rooms (spec 016), not a corridor's x.
+		var ward_room := ward_room_at(player.global_position)
+		if ward_room == "row" and not seen_vault_hint:
 			seen_vault_hint = true
 			_show_notice("LATCH I / RECOGNITION: the Familiar mark is only an echo. Bring it into your slice, then tune it nearby with F.")
-		elif player.global_position.x > 16.5 and not seen_baffle_hint:
+		elif ward_room == "registry" and not seen_baffle_hint:
 			seen_baffle_hint = true
-			_show_notice("LATCH II / DISPLACEMENT: the stair and the red baffle disagree across slices. Read their ghosts and find a route that fits both.")
-		elif player.global_position.x > 19.8 and not seen_convergence_hint:
+			_show_notice("LATCH II / DISPLACEMENT: the index steps cross the well in three slices. Read their ghosts; the latch waits on the middle one.")
+		elif ward_room == "belfry" and not seen_convergence_hint:
 			seen_convergence_hint = true
-			_show_notice("LATCH III / CONVERGENCE: the perch and mark share only a narrow slice. Search for their overlap; small shifts may matter.")
-		elif player.global_position.x > 22.2 and not seen_latch_hint:
+			_show_notice("LATCH III / CONVERGENCE: the perch and the red baffle agree in one thin slice. The pit's bells still swing through it. The Echo Spool (T) remembers a slice.")
+		elif ward_room == "tower" and not seen_latch_hint:
 			seen_latch_hint = true
 			_show_notice("THE CHORD GATE: three tuned notes answer the lock. The marks are scattered through different slices.")
-		elif player.global_position.x > 27.0 and not seen_bridge_hint:
+		elif ward_room == "approach" and not seen_bridge_hint:
 			seen_bridge_hint = true
 			_show_notice("BELL SWEEP: the pulse alternates between warning and rest. Watch its rhythm, then study the ghost of the far landing before you commit.")
 		return
@@ -7824,6 +8393,7 @@ func _reset_demo() -> void:
 	ward_sweep_armed = false
 	ward_sweep_active = false
 	ward_sweep_clock = 0.0
+	_sleep_the_ward()
 	# The job starts again, and so do the tools' charges: a reset must never
 	# leave a chapter unwinnable (two wasted Lures, a spent coil, chalk left on
 	# the wrong blocks).

@@ -94,6 +94,9 @@ const VIEWPOINTS := [
 		"eye": Vector3(16.6, 9.7, -6.6), "look": Vector3(22.5, 8.6, 0.0), "w": 4.5},
 	{"name": "hub_warden", "scene": "res://main.tscn",
 		"eye": Vector3(28.5, 1.57, -6.5), "look": Vector3(22.5, 1.3, -4.8), "w": 4.5},
+	# L1-11: the Lamplighter close: hood, mask, goggles, the lantern on its pole.
+	{"name": "hub_warden_close", "scene": "res://main.tscn",
+		"eye": Vector3(24.6, 1.75, -6.2), "look": Vector3(22.5, 1.5, -4.8), "w": 4.5},
 	{"name": "hub_warden_ghost", "scene": "res://main.tscn",
 		"eye": Vector3(28.5, 1.57, -6.5), "look": Vector3(22.5, 1.3, -4.8), "w": 6.6},
 	{"name": "hub_vault", "scene": "res://main.tscn",
@@ -111,10 +114,40 @@ const VIEWPOINTS := [
 		"eye": Vector3(22.5, -0.8, -20.0), "look": Vector3(22.5, -2.5, -40.0), "w": 4.5},
 	{"name": "hub_plan", "scene": "res://main.tscn",
 		"eye": Vector3(20.0, 60.0, -2.0), "look": Vector3(20.0, 0.0, -1.0), "w": 4.5},
+	# Spec 016: the Ward as a district. The arrival is the spawn on the water
+	# stair, looking north into the square.
 	{"name": "ward_arrival", "scene": "res://level_one.tscn",
-		"eye": Vector3(1.5, 1.7, 3.0), "look": Vector3(7.0, 0.2, -2.5), "w": 0.5},
+		"eye": Vector3(6.0, 0.44, -16.5), "look": Vector3(6.0, 1.2, -4.0), "w": 0.5},
+	{"name": "ward_square", "scene": "res://level_one.tscn",
+		"eye": Vector3(1.5, 1.7, -10.5), "look": Vector3(10.0, 1.2, 3.0), "w": 0.5},
+	{"name": "ward_row", "scene": "res://level_one.tscn",
+		"eye": Vector3(-3.5, 1.7, -14.5), "look": Vector3(-3.5, 1.2, 8.0), "w": 0.5},
+	{"name": "ward_registry", "scene": "res://level_one.tscn",
+		"eye": Vector3(3.0, 1.7, 9.0), "look": Vector3(16.0, 0.8, 14.0), "w": 4.0},
 	{"name": "ward_archive", "scene": "res://level_one.tscn",
-		"eye": Vector3(14.5, 1.7, 3.5), "look": Vector3(22.0, 0.4, -1.0), "w": 0.5},
+		"eye": Vector3(23.0, 1.7, 9.0), "look": Vector3(13.0, 0.8, 14.0), "w": 0.5},
+	# L1-6: from the landing, in the bell's slice, then in the crossing slice
+	# (the perch solid, the baffle a ghost).
+	{"name": "ward_belfry", "scene": "res://level_one.tscn",
+		"eye": Vector3(17.4, 1.7, -11.0), "look": Vector3(25.0, 1.0, -15.5), "w": 2.0},
+	{"name": "ward_belfry_crossing", "scene": "res://level_one.tscn",
+		"eye": Vector3(17.4, 1.7, -11.0), "look": Vector3(25.0, 1.0, -15.5), "w": 5.1},
+	# L1-11: a Night Watch watchman at the start of his round in the Row.
+	{"name": "ward_watchman", "scene": "res://level_one.tscn",
+		"eye": Vector3(-4.6, 1.55, -2.6), "look": Vector3(-3.5, 1.1, -5.0), "w": 0.5},
+	# L1-10: the Ward awake: the chord shutter in the square's door to the tower.
+	{"name": "ward_shutter", "scene": "res://level_one.tscn", "call": "_wake_the_ward",
+		"eye": Vector3(8.0, 1.62, 3.0), "look": Vector3(14.0, 1.6, 0.0), "w": 2.0},
+	# L1-7: looking back from the water stair: the Keep, the Bell, the Rose.
+	{"name": "ward_keep", "scene": "res://level_one.tscn",
+		"eye": Vector3(6.0, 0.44, -16.5), "look": Vector3(4.0, 22.0, -70.0), "w": 2.0},
+	# L1-8: the alcove behind the racks, her name on the door.
+	{"name": "ward_name_door", "scene": "res://level_one.tscn",
+		"eye": Vector3(-2.2, 1.62, 6.6), "look": Vector3(-5.95, 2.4, 8.6), "w": 0.85},
+	{"name": "ward_belfry_plan", "scene": "res://level_one.tscn",
+		"eye": Vector3(22.5, 16.0, -12.9), "look": Vector3(22.5, 0.0, -13.0), "w": 5.1},
+	{"name": "ward_plan", "scene": "res://level_one.tscn",
+		"eye": Vector3(11.0, 60.0, -1.0), "look": Vector3(11.0, 0.0, 0.0), "w": 0.5},
 	{"name": "saltbreak_causeway", "scene": "res://level_two.tscn"},
 	# GAD-2: Level One's Unwritten Approach from the top of the ink span, with the
 	# true step's slice spooled (amber) and the decoy ahead solid.
@@ -242,6 +275,10 @@ func _capture(viewpoint: Dictionary) -> void:
 	# Let a spawn view play out briefly (patrols move) before freezing it.
 	var warmup_frames := int(float(viewpoint.get("warmup", 0.0)) * 60.0)
 	for frame in warmup_frames:
+		await physics_frame
+	# A view may set up a state first: the scene method it names is called.
+	if viewpoint.has("call") and scene.has_method(viewpoint["call"]):
+		scene.call(viewpoint["call"])
 		await physics_frame
 	if scene.get("player") != null:
 		_pose(scene, viewpoint)

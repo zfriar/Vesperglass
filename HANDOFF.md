@@ -29,7 +29,51 @@ new puzzles yet.
 Each step goes through the spec loop (spec row, change, evidence, record) on
 its own branch and squash-merged PR.
 
-**Now: spec 014, the review pass (2026-12-05).** Four reviewers (art
+**Now: spec 016, the Level One pass (2026-12-05).** The maintainer found
+Level One a letdown after the Prologue: a straight hall, no enemy, little
+story. [Spec 016](specs/016-level-one-pass.md) re-lays it as a district.
+Done: step 1, the shell (L1-1, L1-2): `levels/ward_hub.gd` is built by
+`HubBuilder.build_shell()`, which the Prologue now shares. Step 2, the Night
+Watch (L1-4, L1-5; also 014's WS-6 for Level One): three watchmen in the
+world's slice; the Familiar latch can be tuned only there. The bot takes
+40 s (was 12 s). Step 3 in part (L1-6): the Row's racks (walk in where the
+watch sees) and the Registry's rolls screen (the high step is now needed).
+Still to do in L1-6: the belfry's puzzle and the Echo Spool in a spoke.
+Step 4 (L1-7, L1-8): the Keep across the water from the water stair, room
+beats, and her name on a door behind the racks. Step 5 in part (L1-9): relief,
+arches, fountain, house fronts, the tower's belfry, the Registry's shelves
+(`shots/contact_41_ward_look.jpg`). L1-6 done: the belfry is two bells that swing through one slice and ring in
+turn; she holds that slice (perch above, baffle below) and crosses in rhythm.
+A side review found the first version (a shear ride and a mid-air shift)
+repeated the Approach; the maintainer chose the swinging bells
+(`shots/contact_42_ward_belfry.jpg`). The water stair is lit and dressed.
+Still open: the district is less warm than the strip was, and the chapter is 42 s
+by the bot (51 s now), not longer than the Prologue's 63 s (L1-3).
+L1-10 (the maintainer chose the fourth beat): when the chord rings, the
+Ward wakes. Chord shutters fill both doors into the Chord Tower in every slice
+but the watch's, and the watch gathers at them, so the way to the gate is a
+crossing in the world's slice behind two watchmen's backs. The bot now takes
+56 s (the Prologue: 63 s, with its Orrery). Still open: is the bot's time the
+right measure, or ideas per puzzle and wrong answers?
+Playtest: being seen at the shutter returns her to her last latch, which may
+be the far side of the belfry. Too costly?
+L1-11: the Night Watch, the Index wardens and the Lamplighter have real
+bodies now (`levels/figures.gd`, `shots/contact_45_adversaries.jpg`). They
+still glide: a walk cycle is a look item.
+Note: `tools/capture.gd` prints "4 resources still in use at exit" on every
+run; it was there before this pass.
+Playtest: the belfry's bells hold her slice 3 s a swing and overlap about
+0.5 s at each end. Too tight, or too easy? Tune `BELFRY_SWING` (smaller is
+longer windows) and the far bell's phase.
+- **Playtest question:** is being returned to the last latch (latches kept)
+  the right cost for being seen, or too soft for a chapter after the
+  Lamplighter? Level Three restarts the chapter.
+- **Known: the look went back.** The rooms are bare brick; the strip's glass,
+  vaults and brass did not fit rooms (`shots/contact_39_ward_district.jpg`).
+  The arch crowns float over the square without their arches. L1-9 fixes it.
+- `TRAVERSAL_ONLY=<name>` runs one traversal test, for fast level work.
+
+**Then: spec 014, the review pass (2026-12-05).** Four reviewers (art
 director, level designer, first-time player, narrative designer) played the
 game; their findings, ranked, are the rows of
 [spec 014](specs/014-review-pass.md), and the long-run arc they drafted is
@@ -265,8 +309,12 @@ jump; the Lamplighter wakes at the first seal; the Prologue is a compact hub.
   the first shift skips the entrance, and the seals' and Heart's beats do not
   replay; a retaken Heart gives no direction, as its ward is already open.
   Decide the hub's restart point and what a fall resets.
-- **HUD "EXIT OPEN"** shows once the Heart is taken, even when the Orrery is
-  unsolved and the tide engine is still warded.
+- **The Orrery Wing looks optional but is required** (maintainer, 2026-12-05).
+  The gallery route gives both seals and the Heart without the wing, and only
+  after the Heart does Alis say the dome is the key. STO-5 (the HUD says
+  `EXIT  WARDED`) and STO-6 (the Orrery wakes by stages, lit lecterns) help
+  once she is in the wing. Still open: a pull toward the wing before the
+  Heart, without giving the answer away.
 - **HUD:** the directive panel covers about 15-20% of every hub frame.
 - **HUD shots at 1920x1080:** the reference laptop's screen cannot fit the
   window, so `make shots` takes them at 1850x1040 (`capture.gd` now says so).

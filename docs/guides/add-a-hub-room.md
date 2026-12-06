@@ -3,11 +3,15 @@
 Spec: [009 Level design](../specs/009-level-design.md) · [011 Atmosphere](../specs/011-atmosphere.md) · ADRs: [0005](../adr/0005-prologue-hub.md), [0006](../adr/0006-level-graph-as-data.md), [0007](../adr/0007-orrery-return-fold.md)
 
 ### 1. Put it on paper
-Add the room to `ROOMS` in `levels/prologue_hub.gd`. Give it these keys:
-- `centre` (y is the floor height) and `size` (x by z);
-- `fiction`, the 4D `idea` it teaches, and the landmarks it `sees`;
-- builder keys: `walls` (height; 0 for none), `mezzanine`, `open` sides,
-  `oculus`.
+Add the room to `ROOMS` in the level's table: `levels/prologue_hub.gd` for
+the Prologue, `levels/ward_hub.gd` for Level One (ADR
+[0018](../adr/0018-ward-as-hub-with-a-watch.md)). Give `centre` (y is the
+floor height), `size` (x by z), `fiction`, the 4D `idea` it teaches, and the
+landmarks it `sees`. Builder keys: `walls` (height; 0 for none),
+`mezzanine`, `open` sides, `oculus`, `content: "existing"` (the level lays
+the floors), `well` (walls go down to the sea over a drop) and `light_at`.
+A new level calls `HubBuilder.new(self, ROOMS, LINKS)`, then
+`build_shell()`.
 
 ### 2. Connect it
 Add `LINKS` entries. Set `gate` if something must happen first

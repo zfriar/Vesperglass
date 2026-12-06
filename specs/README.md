@@ -54,4 +54,5 @@ Requirements that need a design decision (not a bug fix) are marked
 | [013-gadgets.md](013-gadgets.md) | Gadgets: the 4D tools Alis earns, one chapter at a time |
 | [014-review-pass.md](014-review-pass.md) | Review pass: the world's slice, the job dossier, the look, ranked |
 | [015-the-arc.md](015-the-arc.md) | The arc (proposed): chapters, the Four Waters, the final lock, the blitz, the bosses |
+| [016-level-one-pass.md](016-level-one-pass.md) | Level One pass: the Unwritten Ward as a district with hub, spokes and the Night Watch |
 | [100-cpp-learning-track.md](100-cpp-learning-track.md) | C++ prototype as a tested learning track |
