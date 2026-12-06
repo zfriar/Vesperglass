@@ -7,9 +7,10 @@ Add or extend a `TRV-` row in `specs/005-traversal.md`, with `tests/traversal_te
 as its evidence and status `proposed`.
 
 ### 2. Check the geometry first
-In `_check_route_geometry`, add the route's surfaces by block name. Gaps must
-stay within 80% of the flat jump reach, and consecutive surfaces must share at
-least 0.4 of `w` (or the crossing is a deliberate mid-air shift that you log).
+In `_check_route_geometry`, add the route's surfaces by block name. Each gap must
+stay within 80% of the flat jump reach. Consecutive surfaces must share at
+least 0.4 of `w`, unless the crossing is a deliberate mid-air shift that you
+log.
 
 ### 3. Drive it with inputs only
 Write `_test_<route>()` using `_walk_to`, `_jump_to` (with `midair_w` for mid-air
@@ -18,8 +19,8 @@ route. Log the time with `_log_time`.
 
 ### 4. Cover falling and shifting
 Add the route's standing points to `_test_shift_sweeps_never_trap` (the hub)
-or `_test_chapter_sweeps_never_trap` (Levels One to Three), and a fall case
-that must return to a checkpoint or restart, never softlock. A standing point's
+or `_test_chapter_sweeps_never_trap` (Levels One to Three). Add a fall case
+too: a fall must return Alis to a checkpoint or restart, and never softlock. A standing point's
 footing must hold in every slice: on a perch with its own band, a sweep drops
 her and rightly cannot shift back.
 
