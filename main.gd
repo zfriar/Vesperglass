@@ -213,6 +213,14 @@ const STORY_LINES := {
 		["ALIS", "The Heart hums every time a beacon catches. That is not a signal for a skiff. It is a tuning fork."],
 		["CLIENT", "Light it anyway."]
 	],
+	# Spec 018 FUL-3: the beacon lit, and the Tide Stair.
+	"l2_lit": [
+		["ALIS", "Four notes, out of a lamp. And the light does not go out to sea. It turns straight down."],
+		["CLIENT", "There is a stair under the tide. At its foot is a door no one has opened since the Curator shut it."]
+	],
+	"l2_seal": [
+		["ALIS", "The door's seal, left at the bottom of a shaft. Someone wanted it found by a thief, not a keeper."]
+	],
 	"l2_kite": [
 		["ALIS", "Wrack kites. The wreckers sounded the slices with those. Still flying, still hunting a light."],
 		["CLIENT", "Then don't be one. A kite's line finds you once, it marks you. Twice, it drags you down."]
@@ -689,6 +697,7 @@ func _physics_process(delta: float) -> void:
 	_update_rotor(delta)
 	_update_ward_gate_checkpoint()
 	_update_lamp_walk_checkpoint()
+	_update_tide_stair()
 	_update_tool_drill()
 	if _update_wrack_kites(delta):
 		return
@@ -3160,7 +3169,9 @@ const UNDERTIDE_PERIOD := 12.0
 
 
 func _build_saltbreak() -> void:
-	exit_position = Vector3(65.15, 5.0, 0.0)  # on the beacon plinth (GAD-3, GAD-5)
+	# FUL-3: the chapter ends at the Index's sea door, down the Tide Stair; the
+	# plinth (GAD-3, GAD-5) now lights the beacon.
+	exit_position = INDEX_EXIT
 	_add_block("Saltbreak departure pier", Vector3(4.0, -0.4, 0.0),
 		Vector3(8.0, 0.8, 10.0), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
 	_add_block("Saltbreak approach step", Vector3(9.0, 0.28, 0.0),
@@ -3223,6 +3234,7 @@ func _build_saltbreak() -> void:
 		0.5, 1.8, true, "folio")
 	_build_sluice_cistern()
 	_build_beacon_gallery()
+	_build_tide_stair()
 	_dress_saltbreak()
 	_build_saltbreak_skyline()
 	_build_wrack_kites()
@@ -3237,7 +3249,7 @@ func _build_saltbreak() -> void:
 ## marked takes her back to her checkpoint, and an unsecured wick with her.
 ## Every sounding is telegraphed for a second; roofs hide her.
 const KITE_MARK_TIME := 10.0
-const KITE_BOUNDS := AABB(Vector3(-2.0, 0.0, -14.0), Vector3(72.0, 12.0, 28.0))
+const KITE_BOUNDS := AABB(Vector3(-2.0, 0.0, -14.0), Vector3(102.0, 12.0, 28.0))
 const KITE_ALTITUDES := [5.5, 7.5, 9.5]
 const KITE_CELL := 2.0
 const KITES := [
@@ -3246,6 +3258,9 @@ const KITES := [
 		[Vector3(15.0, 0.0, -9.0), Vector3(27.0, 0.0, -9.0), Vector3(27.0, 0.0, 6.0), Vector3(15.0, 0.0, 6.0)]],
 	["Helix kite", Vector2(2.0, 4.0), 7.5,
 		[Vector3(28.0, 0.0, -5.0), Vector3(45.0, 0.0, -5.0), Vector3(45.0, 0.0, 5.0), Vector3(28.0, 0.0, 5.0)]],
+	# FUL-3: over the outer stair, sweeping the middle slices.
+	["Stair kite", Vector2(3.0, 6.0), 7.5,
+		[Vector3(84.0, 0.0, -5.0), Vector3(96.0, 0.0, -5.0), Vector3(96.0, 0.0, 5.0), Vector3(84.0, 0.0, 5.0)]],
 ]
 ## The beacon-keeper's shelter on the tide isle: a roof the kites cannot see
 ## through, where a marked thief can wait the mark out.
@@ -3660,7 +3675,7 @@ func _build_beacon_gallery() -> void:
 	for z: float in [-3.2, 3.2]:
 		_add_block("Beacon gallery side wall", Vector3(63.5, 4.1, z), Vector3(5.2, 4.0, 0.4), 0.0, 8.0,
 			wall, saltstone_texture)
-	_add_block("Beacon gallery east wall", Vector3(66.1, 4.1, 0.0), Vector3(0.4, 4.0, 6.8), 0.0, 8.0,
+	beacon_east_wall = _add_block("Beacon gallery east wall", Vector3(66.1, 4.1, 0.0), Vector3(0.4, 4.0, 6.8), 0.0, 8.0,
 		wall, saltstone_texture)
 	for z: float in [-2.2, 2.2]:
 		_add_block("Beacon gallery west wall", Vector3(61.1, 4.1, z), Vector3(0.4, 4.0, 2.0), 0.0, 8.0,
@@ -3701,6 +3716,152 @@ func _build_beacon_stair(wall: Color) -> void:
 		PHASE_COLOR, saltstone_texture)
 	stair_b.make_dynamic(Vector3(0.8, 1.4, 0.0))
 	dynamic_blocks.append(stair_b)
+
+
+## Spec 018 FUL-3: Level Two's third act, the Tide Stair. On the plinth with the
+## wick she lights the beacon (it no longer ends the chapter): its light turns
+## down, and the gallery's east wall stands only in the low and middle slices.
+## Beyond it the stair goes down to the Drowned Index's sea door.
+## - The sluice flight: a chasm too wide to jump. Its plank is solid only in
+##   w 1.0 to 2.0, where the grate at its far end is shut. Chalk it, cross
+##   above the grate's slices. She arrives with both sticks spent (the causeway
+##   and the beacon stair): the test is that lifting a mark gives a stick back.
+## - The tide shelf: beyond the grate, the only ground, and it drifts through
+##   w. The tide seal (the sea door's key) lies at the foot of a shaft south of
+##   it, too deep to climb. Mark the shelf, drop, take the seal, recall. A mark
+##   on the bare shelf returns her to empty air unless the tide has brought the
+##   shelf back to the mark's slice (the cistern's lesson, with the Spool);
+##   chalked, it holds in every slice (the Anchor and the Chalk together).
+## - The outer stair: down in the open under the Stair kite, to the sea door.
+const TIDE_STAIR_TOP := 4.1
+const TIDE_HEAD := Vector3(68.3, 3.75, 0.0)
+const FLIGHT_PLANK := Vector3(74.4, 3.75, 0.0)
+const FLIGHT_PLANK_W := Vector2(1.0, 2.0)
+const FLIGHT_GRATE_X := 78.6
+const FLIGHT_GRATE_W := Vector2(0.6, 2.6)
+const TIDE_SHELF := Vector3(81.4, 3.75, 0.0)
+const TIDE_SHELF_W := Vector2(3.0, 5.0)
+const TIDE_SHELF_DRIFT := 2.0
+const TIDE_SHELF_PERIOD := 10.0
+const SEAL_SHAFT_FLOOR := -2.0
+const TIDE_SEAL := Vector3(81.4, SEAL_SHAFT_FLOOR + 0.6, -4.8)
+const INDEX_DOOR_X := 94.6
+const INDEX_EXIT := Vector3(96.4, 1.4, 0.0)
+var beacon_lit := false
+var tide_seal_taken := false
+var tide_seal_visual: Node3D
+var index_door: SliceBlock
+var beacon_east_wall: SliceBlock
+var beacon_lamp: OmniLight3D
+
+
+func _build_tide_stair() -> void:
+	var wall := Color("#2f3d44")
+	_add_block("Tide stair head", TIDE_HEAD, Vector3(4.0, 0.7, 3.2), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
+	_add_block("Sluice flight plank", FLIGHT_PLANK, Vector3(8.2, 0.7, 2.0),
+		FLIGHT_PLANK_W.x, FLIGHT_PLANK_W.y, PHASE_COLOR, saltstone_texture)
+	# The grate in its frame: pillars to each side past the shelf's edges and a
+	# lintel over it higher than a jump, so the way is through, not round.
+	_add_block("Sluice flight grate", Vector3(FLIGHT_GRATE_X, TIDE_STAIR_TOP + 1.25, 0.0), Vector3(0.3, 2.5, 2.4),
+		FLIGHT_GRATE_W.x, FLIGHT_GRATE_W.y, VAULT_COLOR, vault_texture)
+	for z: float in [-2.0, 2.0]:
+		_add_block("Sluice flight pillar", Vector3(FLIGHT_GRATE_X, 1.6, z), Vector3(0.8, 9.6, 1.6), 0.0, 8.0,
+			wall, saltstone_texture)
+	_add_block("Sluice flight lintel", Vector3(FLIGHT_GRATE_X, TIDE_STAIR_TOP + 3.5, 0.0), Vector3(0.8, 2.0, 2.4),
+		0.0, 8.0, wall, saltstone_texture)
+	var shelf := _add_block("Tide shelf", TIDE_SHELF, Vector3(4.8, 0.7, 5.0),
+		TIDE_SHELF_W.x, TIDE_SHELF_W.y, PLATFORM_COLOR, saltstone_texture)
+	shelf.make_dynamic(Vector3.ZERO, TIDE_SHELF_DRIFT, TIDE_SHELF_PERIOD, 0.0)
+	dynamic_blocks.append(shelf)
+	# The seal shaft, south of the shelf: walls in every slice, too deep to climb.
+	_add_block("Seal shaft floor", Vector3(81.4, SEAL_SHAFT_FLOOR - 0.35, -4.7), Vector3(4.8, 0.7, 4.4), 0.0, 8.0,
+		FLAG_COLOR, flagstone_texture)
+	for x: float in [78.8, 84.0]:
+		_add_block("Seal shaft side wall", Vector3(x, 1.0, -4.7), Vector3(0.4, 6.0, 4.4), 0.0, 8.0,
+			wall, saltstone_texture)
+	_add_block("Seal shaft south wall", Vector3(81.4, 1.0, -7.1), Vector3(5.6, 6.0, 0.4), 0.0, 8.0,
+		wall, saltstone_texture)
+	tide_seal_visual = Node3D.new()
+	tide_seal_visual.name = "Tide seal"
+	tide_seal_visual.position = TIDE_SEAL
+	add_child(tide_seal_visual)
+	var brass := _make_material(KEEP_BRASS_COLOR, 1.0, true)
+	brass.metallic = 0.6
+	_add_visual_box(tide_seal_visual, Vector3.ZERO, Vector3(0.5, 0.5, 0.12), brass)
+	var seal_light := OmniLight3D.new()
+	seal_light.light_color = Color("#8fd0c0")
+	seal_light.light_energy = 0.8
+	seal_light.omni_range = 3.0
+	tide_seal_visual.add_child(seal_light)
+	# The outer stair, down in the open; two arches over it for cover.
+	var tops := [3.4, 2.7, 2.0, 1.3]
+	for i in tops.size():
+		_add_block("Outer stair %d" % (i + 1), Vector3(85.0 + 2.4 * i, float(tops[i]) - 0.35, 0.0),
+			Vector3(2.4, 0.7, 3.2), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
+	_add_block("Sea door landing", Vector3(95.2, 0.25, 0.0), Vector3(3.6, 0.7, 4.0), 0.0, 8.0,
+		FLAG_COLOR, flagstone_texture)
+	for at: Vector3 in [Vector3(89.8, 4.6, 0.0), Vector3(94.2, 3.9, 0.0)]:
+		_add_block("Outer stair arch", at, Vector3(1.6, 0.4, 3.6), 0.0, 8.0, wall, saltstone_texture)
+		for z: float in [-1.7, 1.7]:
+			_add_block("Outer stair arch pier", Vector3(at.x, at.y * 0.5, z), Vector3(0.6, at.y - 0.2, 0.3), 0.0, 8.0,
+				wall, saltstone_texture)
+	# The Index's sea door: shut in every slice until the tide seal opens it.
+	index_door = _add_block("Index sea door", Vector3(INDEX_DOOR_X, 2.1, 0.0), Vector3(0.4, 3.0, 2.8), 0.0, 8.0,
+		VAULT_COLOR, vault_texture)
+	for z: float in [-1.8, 1.8]:
+		_add_block("Index sea door frame", Vector3(INDEX_DOOR_X, 2.6, z), Vector3(0.8, 5.0, 0.8), 0.0, 8.0,
+			wall, saltstone_texture)
+	beacon_lamp = OmniLight3D.new()
+	beacon_lamp.name = "Outer Beacon lamp"
+	beacon_lamp.light_color = Color("#f1c987")
+	beacon_lamp.light_energy = 0.0
+	beacon_lamp.omni_range = 18.0
+	beacon_lamp.position = Vector3(65.15, 6.4, 0.0)
+	add_child(beacon_lamp)
+
+
+## Moves a static block's band (lighting opens the wall; the seal opens the door).
+func _set_block_band(block: SliceBlock, lo: float, hi: float) -> void:
+	block.w_min = lo
+	block.w_max = hi
+	block.base_w_min = lo
+	block.base_w_max = hi
+	block.update_slice(current_w, PLAYER_W_HALF_WIDTH)
+
+
+func _update_tide_stair() -> void:
+	if campaign_stage != "level_two":
+		return
+	if not beacon_lit and saltbreak_wick and player.is_on_floor() \
+			and player.global_position.y > 4.7 and absf(player.global_position.x - 65.15) < 0.9 \
+			and absf(player.global_position.z) < 0.9:
+		beacon_lit = true
+		saltbreak_wick_secured = true
+		beacon_lamp.light_energy = 3.0
+		_set_block_band(beacon_east_wall, 0.0, 6.0)
+		checkpoint_position = player.global_position
+		checkpoint_w = current_w
+		if audio != null:
+			audio.play("bell_toll", -6.0)
+		_fire_story("l2_lit")
+		_update_objective_hud()
+	if beacon_lit and not tide_seal_taken and player.global_position.distance_to(TIDE_SEAL) < 1.3:
+		tide_seal_taken = true
+		tide_seal_visual.visible = false
+		if audio != null:
+			audio.play("chime_checkpoint", -4.0)
+		_show_notice("FOUND: the tide seal. A brass disc, cold, cut with the Index's mark.")
+		_fire_story("l2_seal")
+		_update_objective_hud()
+	if index_door != null and index_door.base_w_max > 0.0 \
+			and absf(player.global_position.x - INDEX_DOOR_X) < 2.2 and absf(player.global_position.z) < 2.0:
+		if tide_seal_taken:
+			_set_block_band(index_door, -2.0, -1.0)  # in no slice: open
+			if audio != null:
+				audio.play("bell_toll", -12.0)
+			_show_notice("The tide seal turns in the door. The Index lets the sea in, and her.")
+		elif notice_timer <= 0.0:
+			_show_notice("The Index's sea door is sealed. The mark on it is cut for a seal.")
 
 
 ## The Sluice Cistern, south of the tide isle. A gangway (every slice) runs out
@@ -7580,11 +7741,19 @@ func _update_objective_hud() -> void:
 		) % [echo_latches_activated, gate_status, pulse_line, specimens_collected]
 	elif campaign_stage == "level_two":
 		var checkpoint_status := "SET" if saltbreak_checkpoint_activated else "AHEAD"
-		objective_label.text = (
-			"PRIMARY  Light the Outer Beacon\n"
-			+ "WICK  %s     TIDE ISLE  %s     OPTIONAL RECORDS  %d / 2%s"
-		) % ["HELD" if saltbreak_wick else "BELOW", checkpoint_status, specimens_collected,
-			"\nMARKED  %d s" % ceili(kite_mark) if kite_mark > 0.0 else ""]
+		if beacon_lit:
+			# FUL-3: the beacon lit, the Tide Stair.
+			objective_label.text = (
+				"PRIMARY  Down the Tide Stair to the Index's sea door\n"
+				+ "TIDE SEAL  %s     OPTIONAL RECORDS  %d / 2%s"
+			) % ["HELD" if tide_seal_taken else "BELOW", specimens_collected,
+				"\nMARKED  %d s" % ceili(kite_mark) if kite_mark > 0.0 else ""]
+		else:
+			objective_label.text = (
+				"PRIMARY  Light the Outer Beacon\n"
+				+ "WICK  %s     TIDE ISLE  %s     OPTIONAL RECORDS  %d / 2%s"
+			) % ["HELD" if saltbreak_wick else "BELOW", checkpoint_status, specimens_collected,
+				"\nMARKED  %d s" % ceili(kite_mark) if kite_mark > 0.0 else ""]
 	elif campaign_stage == "level_three":
 		var echo_status := "ACTIVE" if seam_echo_active else (
 			"READY" if seam_echo_available else "NOT FOUND"
@@ -8045,11 +8214,17 @@ func _sync_slice_objects() -> void:
 
 ## GAD-5: the block under the reticle, solid or ghost, within reach. The
 ## nearest block the view ray meets wins, so a wall hides what is behind it.
+## Spec 018 FUL-3: a mark seen through a ghost can be lifted. If the nearest
+## block on the ray is an unmarked ghost and a chalked block lies behind it in
+## reach, V means the mark (a ghost is see-through). Fresh chalk still takes the
+## nearest block, so the portcullis wrong use (GAD-5) stands.
 func _chalk_target() -> SliceBlock:
 	var from := follow_camera.global_position
 	var direction := -follow_camera.global_basis.z
 	var best: SliceBlock = null
 	var best_distance := CHALK_REACH
+	var marked: SliceBlock = null
+	var marked_distance := CHALK_REACH
 	for block in slice_blocks:
 		if not block.visible or block.spatial_bounds.has_point(from):
 			continue
@@ -8060,6 +8235,11 @@ func _chalk_target() -> SliceBlock:
 		if distance < best_distance:
 			best = block
 			best_distance = distance
+		if block.chalked and distance < marked_distance:
+			marked = block
+			marked_distance = distance
+	if best != null and marked != null and best != marked and not best.chalked and not best.is_active():
+		return marked
 	return best
 
 
@@ -8084,7 +8264,14 @@ func _use_fold_chalk() -> void:
 		return
 	# TRV-6: never make a block solid inside Alis.
 	block.chalked = true
-	var inside := block.overlaps_player_column_at(_player_swept_bounds(_player_bounds(), 1.0 / 60.0),
+	# Standing on a solid block is not standing in it: the feet's contact (and a
+	# frame of gravity on the floor) does not count (spec 018: the tide shelf).
+	# A ghost she is sinking through gets no allowance.
+	var body := _player_bounds()
+	if block.is_active():
+		body.position.y += 0.08
+		body.size.y -= 0.08
+	var inside := block.overlaps_player_column_at(_player_swept_bounds(body, 1.0 / 60.0),
 		current_w, PLAYER_W_HALF_WIDTH)
 	block.chalked = false
 	if inside:
@@ -8840,7 +9027,7 @@ func _check_extraction() -> void:
 		if notice_timer <= 0.0:
 			_show_notice("Extraction locked. Steal the Folded Heart and recover both resonance seals.")
 		return
-	if campaign_stage == "level_two" and not saltbreak_wick:
+	if campaign_stage == "level_two" and not beacon_lit:
 		if notice_timer <= 0.0:
 			_show_notice("The Outer Beacon is dark. Its wick is gone.")
 		return
@@ -8883,10 +9070,11 @@ func _check_extraction() -> void:
 	elif campaign_stage == "level_two":
 		win_label.text = (
 			"CHAPTER TWO COMPLETE / THE SALTBREAK BEACON\n\n"
-			+ "The beacon was never for the skiff. Its light sounds four notes, then turns "
-			+ "straight down, onto a stair below the tide. The Keep, the Ward and the causeway "
-			+ "were never three places. They are one route, and the Curator cut it.\n\n"
-			+ "At the foot of the stair: the Drowned Index.\n\n"
+			+ "The beacon was never for the skiff. Its light sounded four notes and turned "
+			+ "straight down the stair below the tide, to a door cut for a seal left where only a thief "
+			+ "would go. The Keep, the Ward and the causeway were never three places. They are one route, "
+			+ "and the Curator cut it.\n\n"
+			+ "Behind the sea door: the Drowned Index.\n\n"
 			+ "Optional records recovered: %d / 2\n\n"
 			+ "Press Enter to descend into Chapter Three: The Drowned Index."
 		) % specimens_collected
@@ -9081,6 +9269,17 @@ func _reset_demo() -> void:
 	saltbreak_wick_secured = false
 	if saltbreak_wick_visual != null:
 		saltbreak_wick_visual.visible = true
+	# FUL-3: the beacon dark, the seal below, the sea door shut.
+	beacon_lit = false
+	tide_seal_taken = false
+	if tide_seal_visual != null:
+		tide_seal_visual.visible = true
+	if beacon_lamp != null:
+		beacon_lamp.light_energy = 0.0
+	if beacon_east_wall != null:
+		_set_block_band(beacon_east_wall, 0.0, 8.0)
+	if index_door != null:
+		_set_block_band(index_door, 0.0, 8.0)
 	seam_echo_available = false
 	seam_echo_active = false
 	seam_echo_timer = 0.0

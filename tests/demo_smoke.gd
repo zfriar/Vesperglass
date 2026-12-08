@@ -1450,6 +1450,7 @@ func _test_level_two() -> void:
 		and level.notice_text.contains("wick"),
 		"GAD-3: the Outer Beacon should stay dark, and say why, until the wick is recovered.")
 	level.saltbreak_wick = true  # fetched the real way in tests/traversal_test.gd
+	level.beacon_lit = true  # spec 018 FUL-3: lit on the plinth, then down the Tide Stair (traversal)
 	level._sync_slice_objects()
 	_check(level.exit_active_visual.visible,
 		"The Outer Beacon fold should resolve when the player shifts into its high slice.")

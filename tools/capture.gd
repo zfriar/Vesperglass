@@ -192,6 +192,10 @@ const VIEWPOINTS := [
 		"eye": Vector3(42.0, 4.7, -0.6), "look": Vector3(64.0, 3.6, 0.0), "w": 4.6},
 	{"name": "ward_lamp_breach", "scene": "res://level_one.tscn",
 		"eye": Vector3(51.4, 4.7, 0.0), "look": Vector3(62.0, 3.4, -0.4), "w": 3.3},
+	# Spec 018 FUL-3: the Tide Stair from its head: the flight's plank and grate,
+	# the drifting shelf, the outer stair down to the Index's sea door.
+	{"name": "saltbreak_tide_stair", "scene": "res://level_two.tscn",
+		"eye": Vector3(68.8, 5.9, 1.2), "look": Vector3(86.0, 2.0, -1.0), "w": 1.5},
 	# SIX-11: from the pier, looking back west at the Ward and the Keep.
 	{"name": "saltbreak_look_back", "scene": "res://level_two.tscn",
 		"eye": Vector3(6.0, 1.7, 0.0), "look": Vector3(-30.0, 9.0, 0.0), "w": 0.5},

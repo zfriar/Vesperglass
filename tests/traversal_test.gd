@@ -60,6 +60,10 @@ func _run() -> void:
 		_test_unwritten_approach,
 		_test_unwritten_approach_decoy,
 		_test_lamp_walk_gate,
+		_test_tide_stair_lighting,
+		_test_tide_flight,
+		_test_tide_shelf_mark,
+		_test_sea_door,
 		_test_spool_drill,
 		_test_lamp_walk_unwritten,
 		_test_lamp_walk_no_skip,
@@ -1184,7 +1188,198 @@ func _beacon_gallery_route() -> bool:
 	if not await _walk_to(Vector3(61.8, 2.1, 0.0), "beacon: over the chalked causeway to the door", 0.3, 10.0): return false
 	if not await _walk_to(BEACON_INSIDE, "beacon: into the gallery", 0.3): return false
 	if not await _climb_beacon_stair(): return false
-	return _check(demo.won, "GAD-2: the beacon gallery should lead out of the Saltbreak (at %s, w %.2f)" % [_position(), demo.current_w])
+	return _check(demo.beacon_lit, "GAD-2: the beacon gallery should lead to the plinth and light the beacon (at %s, w %.2f)" % [_position(), demo.current_w])
+
+
+## FUL-3: Level Two with the beacon lit (wick on the plinth) and the kites
+## grounded, then Alis put at `at` in slice `w`.
+func _load_tide_stair(at: Vector3, w: float) -> void:
+	await _load_prologue("res://level_two.tscn")
+	for kite in demo.wrack_kites:
+		kite.process_mode = Node.PROCESS_MODE_DISABLED
+	demo.earned_tools.append("chalk")
+	demo.saltbreak_wick = true
+	demo.current_w = 7.2
+	demo.player.global_position = Vector3(65.15, 4.95, 0.0)
+	demo._sync_slice_objects()
+	await _wait_for(func(): return demo.beacon_lit, 1.0, "tide stair: the beacon lit")
+	demo.current_w = w
+	demo.player.global_position = at
+	demo.player.velocity = Vector3.ZERO
+	demo.checkpoint_position = at
+	demo.checkpoint_w = w
+	demo._sync_slice_objects()
+	await _frames(3)
+
+
+## The plinth lights the beacon only with the wick; the east wall stands in
+## every slice until then, and after it only below w 6.
+func _test_tide_stair_lighting() -> void:
+	await _load_prologue("res://level_two.tscn")
+	var wall := _block("Beacon gallery east wall")
+	demo.current_w = 7.2
+	demo.player.global_position = Vector3(65.15, 4.95, 0.0)
+	demo._sync_slice_objects()
+	await _frames(3)
+	_check(not demo.beacon_lit and wall.w_intersects(7.2, 0.35), "FUL-3: without the wick the plinth lights nothing; the wall stands")
+	demo.saltbreak_wick = true
+	await _frames(3)
+	_check(demo.beacon_lit and not wall.w_intersects(7.2, 0.35) and wall.w_intersects(5.0, 0.35),
+		"FUL-3: with the wick the beacon lights and the east wall stands only in lower slices")
+
+
+## The flight: in the plank's slices the grate stops her; above the grate's,
+## the bare plank is not there.
+func _test_tide_flight() -> void:
+	await _load_tide_stair(Vector3(69.6, 4.15, 0.0), 1.5)
+	var furthest := [0.0]
+	frame_probe = func(): furthest[0] = maxf(furthest[0], _position().x)
+	for i in int(2.5 / STEP):
+		_face(Vector3(82.0, 4.1, 0.0))
+		_key(KEY_W, true)
+		await _frames(1)
+	_release_all()
+	frame_probe = Callable()
+	_check(furthest[0] < demo.FLIGHT_GRATE_X - 0.2, "FUL-3: in the plank's slices the grate should stop her (reached x %.2f)" % furthest[0])
+	await _load_tide_stair(Vector3(69.6, 4.15, 0.0), 3.4)
+	var fell := [false]
+	frame_probe = func(): fell[0] = fell[0] or _position().y < 3.0
+	for i in int(1.5 / STEP):
+		_face(Vector3(82.0, 4.1, 0.0))
+		_key(KEY_W, true)
+		await _frames(1)
+	_release_all()
+	frame_probe = Callable()
+	_check(fell[0], "FUL-3: above the grate's slices the unchalked plank should not hold her")
+
+
+## The wrong answer: a mark on the bare shelf. Drop for the seal and recall:
+## with the shelf drifted out of the mark's slice she lands on nothing. The
+## shaft is too deep to climb back.
+func _test_tide_shelf_mark() -> void:
+	await _load_tide_stair(Vector3(81.0, 4.15, -1.6), 4.0)
+	var shelf := _block("Tide shelf")
+	if not await _wait_for(func(): return shelf.is_active(), 12.0, "tide shelf: holding at w 4"): return
+	demo.player.global_position = Vector3(81.0, 4.15, -1.6)
+	await _frames(10)
+	# Standing on a block is not standing in it: chalk takes the shelf under her
+	# even in a landing's frame of downward speed (TRV-6 counts the body, not the feet).
+	demo.player.velocity = Vector3(0.0, -3.0, 0.0)
+	_look_at(Vector3(82.8, 3.75, 0.8))
+	demo._use_fold_chalk()
+	_check(shelf.chalked, "FUL-3: chalk should take the shelf she stands on (%s)" % demo.notice_text)
+	demo._use_fold_chalk()  # lifted again: this test is the bare shelf
+	# The other side of the allowance: a ghost she sinks through is not taken
+	# (it would close round her feet).
+	var sunk: Vector3 = demo.player.global_position
+	demo.player.global_position = Vector3(sunk.x, shelf.spatial_bounds.end.y - 0.05, sunk.z)
+	demo.current_w = 0.5  # out of the shelf's slices: a ghost
+	await _frames(1)  # a drifting block's state moves on the physics step
+	demo.player.global_position = Vector3(sunk.x, shelf.spatial_bounds.end.y - 0.05, sunk.z)
+	_check(not shelf.is_active(), "FUL-3: at w 0.5 the shelf should be a ghost")
+	demo._use_fold_chalk()
+	_check(not shelf.chalked and demo.notice_text.contains("standing where it would be"),
+		"TRV-6: chalk should refuse a ghost she is sinking through (%s)" % demo.notice_text)
+	demo.current_w = 4.0
+	demo.player.global_position = sunk
+	demo.player.velocity = Vector3.ZERO
+	await _frames(2)
+	await _tap(KEY_C)
+	if not await _walk_to(Vector3(81.4, demo.SEAL_SHAFT_FLOOR, -4.4), "tide shelf: down the shaft", 0.4, 6.0): return
+	# Out of the shaft by jumping: no.
+	var highest := [-INF]
+	frame_probe = func(): highest[0] = maxf(highest[0], _position().y)
+	for i in int(1.5 / STEP):
+		_key(KEY_SPACE, demo.player.is_on_floor())
+		await _frames(1)
+	_release_all()
+	frame_probe = Callable()
+	_check(highest[0] < demo.TIDE_STAIR_TOP - 0.5, "FUL-3: the seal shaft should be too deep to climb (reached y %.2f)" % highest[0])
+	if not await _wait_for(func(): return not shelf.w_intersects(demo.phase_anchor_w, 0.35), 12.0, "tide shelf: drifted from the mark"): return
+	await _tap(KEY_X)
+	await _frames(40)
+	_check(_position().y < demo.TIDE_STAIR_TOP - 0.5, "FUL-3: a recall to the bare shelf, drifted away, should not hold her (at %s)" % _position())
+
+
+## The sea door: shut in every slice without the seal; the seal opens it.
+func _test_sea_door() -> void:
+	await _load_tide_stair(Vector3(92.6, 1.35, 0.0), 7.2)
+	var door := _block("Index sea door")
+	for i in int(1.5 / STEP):
+		_face(demo.exit_position)
+		_key(KEY_W, true)
+		await _frames(1)
+	_release_all()
+	_check(_position().x < demo.INDEX_DOOR_X and door.w_intersects(7.2, 0.35) and not demo.won,
+		"FUL-3: without the seal the sea door should stay shut (at %s)" % _position())
+	demo.tide_seal_taken = true
+	for i in int(3.0 / STEP):
+		if demo.won:
+			break
+		_face(demo.exit_position)
+		_key(KEY_W, true)
+		await _frames(1)
+	_release_all()
+	_check(demo.won, "FUL-3: with the seal the sea door should open onto the fold (at %s, floor %.2f, lit %s, wick %s, %s)" % [_position(), demo.exit_floor_y, demo.beacon_lit, demo.saltbreak_wick, demo.notice_text])
+
+
+## Spec 018 FUL-3: the Tide Stair, from the lit plinth. Both sticks are spent
+## (the causeway, stair A): lift A for one. Chalk the flight's plank, cross
+## above the grate's slices, onto the drifting shelf; lift the plank's chalk and
+## chalk the shelf; mark it, drop for the seal, recall; down the outer stair to
+## the sea door and through the fold.
+func _tide_stair_route() -> bool:
+	_check(demo.chalk_sticks_left == 0, "FUL-3: she should reach the plinth with both sticks spent (%d)" % demo.chalk_sticks_left)
+	# From the plinth's west edge, down at A, through stair B's ghost.
+	if not await _walk_to(Vector3(64.55, 4.9, 0.0), "tide stair: the plinth's west edge", 0.15): return false
+	_look_at(_block("Beacon stair A").spatial_bounds.get_center())
+	await _tap(KEY_V)
+	if not _check(demo.chalk_sticks_left == 1, "FUL-3: lifting stair A's mark should give a stick back (%s)" % demo.notice_text): return false
+	if not await _walk_to(Vector3(69.6, 4.1, 0.0), "tide stair: through the lit wall to the stair head", 0.3): return false
+	_look_at(demo.FLIGHT_PLANK + Vector3(-2.5, 0.0, 0.0))
+	await _tap(KEY_V)
+	var plank := _block("Sluice flight plank")
+	if not _check(plank.chalked, "FUL-3: from the stair head V should chalk the plank (%s)" % demo.notice_text): return false
+	# High in the shelf's drift: there its windows are longest (about 4.6 s).
+	if not await _shift_to(5.5, "tide stair: above the grate's slices, high in the shelf's drift"): return false
+	if not await _walk_to(Vector3(77.9, 4.1, 0.0), "tide stair: across the chalked plank", 0.3): return false
+	var shelf := _block("Tide shelf")
+	# Step on at the start of a long window: a player watches the drift; the
+	# bot reads the shelf's band ahead (lift the plank, chalk the shelf: ~3 s).
+	var holds := func() -> bool:
+		for ahead: float in [0.0, 1.0, 2.0, 3.0, 3.5]:
+			var band: Vector2 = shelf.w_range_at(demo.dynamic_clock + ahead)
+			if not (demo.current_w + 0.35 > band.x + 0.1 and demo.current_w - 0.35 < band.y - 0.1):
+				return false
+		return true
+	if not await _wait_for(holds, 12.0, "tide stair: the shelf drifting in for a long window"): return false
+	if not await _walk_to(Vector3(81.0, 4.1, -1.6), "tide stair: onto the shelf", 0.3): return false
+	# The plank's stick back, then the shelf held in every slice.
+	_look_at(demo.FLIGHT_PLANK + Vector3(2.5, 0.0, 0.0))
+	await _tap(KEY_V)
+	_check(not plank.chalked and demo.chalk_sticks_left == 1, "FUL-3: from the shelf V should lift the plank's mark (%s)" % demo.notice_text)
+	_look_at(Vector3(82.8, 3.75, 0.8))
+	await _tap(KEY_V)
+	if not _check(shelf.chalked, "FUL-3: V should chalk the shelf (%s)" % demo.notice_text): return false
+	await _tap(KEY_C)
+	if not _check(demo.phase_anchor_set and demo.phase_anchor_position.distance_to(_position()) < 0.3,
+		"FUL-3: C should mark the chalked shelf"): return false
+	if not await _walk_to(Vector3(81.4, demo.SEAL_SHAFT_FLOOR, -4.4), "tide stair: down the shaft to the seal", 0.4, 6.0): return false
+	if not await _wait_for(func(): return demo.tide_seal_taken, 3.0, "tide stair: the seal"): return false
+	await _tap(KEY_X)
+	await _frames(10)
+	if not _check(_position().y > 4.0 and demo.player.is_on_floor(), "FUL-3: the recall should stand her on the chalked shelf (at %s)" % _position()): return false
+	if not await _shift_to(7.2, "tide stair: the fold's slice, over the kite's band"): return false
+	if not await _walk_to(Vector3(93.2, 0.6, 0.0), "tide stair: down the outer stair to the sea door", 0.3, 8.0): return false
+	for i in int(5.0 / STEP):
+		if demo.won:
+			break
+		_face(demo.exit_position)
+		_key(KEY_W, _flat_distance(demo.exit_position) > 0.3)
+		await _frames(1)
+	_release_all()
+	return _check(demo.won, "FUL-3: through the sea door the fold should take her out of the Saltbreak (at %s, w %.2f, %s)"
+		% [_position(), demo.current_w, demo.notice_text])
 
 
 ## GAD-5, TRV-6: chalk never makes a block solid inside Alis, and stops when
@@ -1376,11 +1571,12 @@ func _climb_beacon_stair() -> bool:
 		return false
 	if not await _jump_to(demo.BEACON_STAIR_SPOT + Vector3(0.0, 0.75, 0.0), "beacon stair: onto A"):
 		return false
+	var plinth := Vector3(65.15, 5.0, 0.0)
 	for i in int(3.0 / STEP):
-		if demo.won:
+		if demo.beacon_lit:
 			break
-		_face(demo.exit_position)
-		_key(KEY_W, true)
+		_face(plinth)
+		_key(KEY_W, _flat_distance(plinth) > 0.3)
 		_key(KEY_SPACE, demo.player.is_on_floor() and _position().x < 64.2)
 		await _frames(1)
 	_release_all()
@@ -1412,7 +1608,7 @@ func _test_beacon_stair_wrong() -> void:
 		_key(KEY_SPACE, demo.player.is_on_floor())
 		await _frames(1)
 	_release_all()
-	_check(not demo.won, "GAD-3: with B chalked the fold should be out of reach")
+	_check(not demo.beacon_lit, "GAD-3: with B chalked the plinth should be out of reach")
 	# Recover: back off, lift B (it sits in the niche), then the right stair.
 	if not await _walk_to(BEACON_INSIDE, "beacon stair: back off", 0.4): return
 	_look_at(stair_b.spatial_bounds.get_center())
@@ -1420,7 +1616,7 @@ func _test_beacon_stair_wrong() -> void:
 	_check(not stair_b.chalked and demo.chalk_sticks_left == demo.CHALK_STICKS_PER_CHAPTER,
 		"GAD-3: V on B in the niche should lift it and return the stick")
 	if not await _climb_beacon_stair(): return
-	_check(demo.won, "GAD-3: after lifting B, stair A should lead to the fold (at %s)" % _position())
+	_check(demo.beacon_lit, "GAD-3: after lifting B, stair A should lead to the plinth (at %s)" % _position())
 
 
 # --- Level Two: the undertide tide walk (spec: LD-11) ---------------------------
@@ -2622,6 +2818,7 @@ func _test_level_two_whole() -> void:
 	await _tap(KEY_V)
 	if not _check(_block("Beacon causeway").chalked, "beacon: the causeway should be chalked"): return
 	if not await _beacon_gallery_route(): return
+	if not await _tide_stair_route(): return
 	_report_decision_gaps(decisions, start, "Level Two")
 
 
