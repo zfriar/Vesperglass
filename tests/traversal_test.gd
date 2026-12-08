@@ -61,6 +61,7 @@ func _run() -> void:
 		_test_unwritten_approach_decoy,
 		_test_lamp_walk_gate,
 		_test_tide_stair_lighting,
+		_test_loft_cover,
 		_test_tide_flight,
 		_test_tide_shelf_mark,
 		_test_sea_door,
@@ -1125,6 +1126,7 @@ func _test_beacon_chalk() -> void:
 	# A test of the chalk, not the watch (SIX-14): the keeper looks away.
 	_post_watchman("Beacon keeper", Vector3(47.5, 2.1, -3.5), Vector3(47.5, 2.1, -6.0))
 	demo.saltbreak_wick = true
+	demo.saltbreak_lens = true  # FUL-3: from the Wreckers' Loft
 	demo.player.global_position = Vector3(51.5, 2.15, 0.0)
 	demo.current_w = 1.6
 	demo._sync_slice_objects()
@@ -1199,6 +1201,7 @@ func _load_tide_stair(at: Vector3, w: float) -> void:
 		kite.process_mode = Node.PROCESS_MODE_DISABLED
 	demo.earned_tools.append("chalk")
 	demo.saltbreak_wick = true
+	demo.saltbreak_lens = true  # FUL-3: from the Wreckers' Loft
 	demo.current_w = 7.2
 	demo.player.global_position = Vector3(65.15, 4.95, 0.0)
 	demo._sync_slice_objects()
@@ -1224,8 +1227,11 @@ func _test_tide_stair_lighting() -> void:
 	_check(not demo.beacon_lit and wall.w_intersects(7.2, 0.35), "FUL-3: without the wick the plinth lights nothing; the wall stands")
 	demo.saltbreak_wick = true
 	await _frames(3)
+	_check(not demo.beacon_lit, "FUL-3: the wick without the lens should light nothing")
+	demo.saltbreak_lens = true
+	await _frames(3)
 	_check(demo.beacon_lit and not wall.w_intersects(7.2, 0.35) and wall.w_intersects(5.0, 0.35),
-		"FUL-3: with the wick the beacon lights and the east wall stands only in lower slices")
+		"FUL-3: with the wick and the lens the beacon lights and the east wall stands only in lower slices")
 
 
 ## The flight: in the plank's slices the grate stops her; above the grate's,
@@ -1321,6 +1327,91 @@ func _test_sea_door() -> void:
 		await _frames(1)
 	_release_all()
 	_check(demo.won, "FUL-3: with the seal the sea door should open onto the fold (at %s, floor %.2f, lit %s, wick %s, %s)" % [_position(), demo.exit_floor_y, demo.beacon_lit, demo.saltbreak_wick, demo.notice_text])
+
+
+## FUL-3, the Wreckers' Loft: under a rack's roof no kite's sight reaches her,
+## from any of its heights or sides; in the open yard it does. And no slice of
+## the yard is out of both kites' sweeps, so cover, not a shift alone, is the
+## answer.
+func _test_loft_cover() -> void:
+	await _load_prologue("res://level_two.tscn")
+	var under := Vector3(24.3, 1.35 + 1.6, 12.0)  # her eye under rack one
+	var open := Vector3(21.0, 1.35 + 1.6, 15.2)  # her eye beside the mooring post
+	var hidden := true
+	var seen := true
+	for altitude: float in demo.KITE_ALTITUDES:
+		for angle in 8:
+			for reach: float in [6.0, 8.5, 11.0]:
+				var dir := Vector3(cos(TAU * angle / 8.0), 0.0, sin(TAU * angle / 8.0))
+				var kite_at := Vector3(under.x, altitude, under.z) + dir * reach
+				hidden = hidden and not demo._kite_can_see(kite_at, under)
+				# A kite near the post (3 m off) has nothing between: open ground.
+				# (Bearing 2, due north, looks over the post, which shadows itself.)
+				if angle != 2:
+					seen = seen and demo._kite_can_see(Vector3(open.x, altitude, open.z) + dir * 3.0, open)
+	_check(hidden, "FUL-3: under a kite rack's roof no kite's sight should reach her")
+	_check(seen, "FUL-3: at the mooring post every kite's sight should reach her")
+	for i in 16:
+		var w := 0.25 + 0.5 * i
+		var swept := false
+		for kite: WrackKite in demo.wrack_kites:
+			if kite.name.begins_with("Loft") and w >= kite.band_lo() - WrackKite.BAND_HALF and w <= kite.band_hi() + WrackKite.BAND_HALF:
+				swept = true
+		_check(swept, "FUL-3: the Loft's kites should sweep every slice (not w %.2f)" % w)
+
+
+## FUL-3: the slice farthest from every hunting kite's own slice.
+func _loft_safe_w() -> float:
+	var best := 0.6
+	var best_gap := -1.0
+	for i in 15:
+		var w := 0.6 + 0.5 * i
+		var gap := INF
+		for kite: WrackKite in demo.wrack_kites:
+			if kite.process_mode != Node.PROCESS_MODE_DISABLED:
+				gap = minf(gap, absf(kite.w - w))
+		if gap > best_gap:
+			best = w
+			best_gap = gap
+	return best
+
+
+## FUL-3: no kite whose slice could reach hers (it moves 0.6 w/s) is near the
+## dash's points. A player reads the lantern band on each kite's body.
+func _kites_clear(points: Array, w: float) -> bool:
+	for kite: WrackKite in demo.wrack_kites:
+		if kite.process_mode == Node.PROCESS_MODE_DISABLED:
+			continue
+		if absf(kite.w - w) > WrackKite.BAND_HALF + 0.35 + 1.2:
+			continue
+		for p: Vector3 in points:
+			if Vector2(kite.position.x - p.x, kite.position.z - p.z).length() < 11.0:
+				return false
+	return true
+
+
+## Under cover at `from`, pick a slice, wait for the search to be elsewhere,
+## and dash through `points`.
+func _loft_dash(points: Array, label: String) -> bool:
+	if not await _shift_to(_loft_safe_w(), "loft: under cover, the slice no kite watches"): return false
+	if not await _wait_for(func(): return _kites_clear(points, demo.current_w), 15.0, "loft: the search elsewhere (%s)" % label): return false
+	for p: Vector3 in points:
+		if not await _walk_to(p, "loft: %s" % label, 0.35): return false
+	return true
+
+
+## The Wreckers' Loft: up the gangway to the first rack, out to the mooring
+## post for the lens and back under the rack, then back down to the isle.
+func _wreckers_loft_route() -> bool:
+	var rack_one := Vector3(24.3, 1.35, 12.0)
+	if not await _walk_to(Vector3(24.6, 1.35, 3.4), "loft: the isle's north edge", 0.4): return false
+	if not await _loft_dash([Vector3(24.6, 1.35, 9.0), rack_one], "up the gangway to the first rack"): return false
+	# Out through the rack's open north side (between its posts) and back.
+	var north_side := Vector3(24.3, 1.35, 14.4)
+	if not await _loft_dash([north_side, Vector3(21.2, 1.35, 15.4), north_side, rack_one], "out to the mooring post and back"): return false
+	if not _check(demo.saltbreak_lens, "FUL-3: the mooring post should give her the lens"): return false
+	if not await _loft_dash([Vector3(24.6, 1.35, 9.0), Vector3(24.3, 1.35, 3.2)], "down the gangway to the isle"): return false
+	return _check(demo.kite_mark == 0.0, "FUL-3: read right, the Loft is crossed unmarked (mark %.1f)" % demo.kite_mark)
 
 
 ## Spec 018 FUL-3: the Tide Stair, from the lit plinth. Both sticks are spent
@@ -1589,6 +1680,7 @@ func _climb_beacon_stair() -> bool:
 func _test_beacon_stair_wrong() -> void:
 	await _load_prologue("res://level_two.tscn")
 	demo.saltbreak_wick = true
+	demo.saltbreak_lens = true  # FUL-3: from the Wreckers' Loft
 	demo.earned_tools.append("chalk")  # the case is proven in _test_beacon_chalk
 	demo.player.global_position = BEACON_INSIDE + Vector3(0.0, 0.05, 0.0)
 	demo.player.velocity = Vector3.ZERO
@@ -2791,6 +2883,8 @@ func _test_level_two_whole() -> void:
 	await _frames(20)
 	if not _check(demo.saltbreak_wick_secured, "saltbreak: out of the cistern with the wick (at %s)" % _position()): return
 	if not await _walk_following(gangway, Vector3(demo.SLUICE_X, 1.35, -3.6), "saltbreak: back onto the isle", 0.3): return
+	# FUL-3: the Wreckers' Loft for the lens, from rack to rack under the kites.
+	if not await _wreckers_loft_route(): return
 	# The Fourfold Helix: five spans, each in its own band.
 	if not await _shift_to(5.5, "helix: span one's slice"): return
 	if not await _walk_to(Vector3(24.4, 1.35, 0.0), "helix: the isle's east edge", 0.2): return
@@ -2810,8 +2904,12 @@ func _test_level_two_whole() -> void:
 	# The chalk case, then the causeway from the deck's edge.
 	if not await _walk_to(Vector3(49.0, 2.1, 1.6), "beacon: the chalk case", 0.3): return
 	# SIX-14: the causeway's slice is the beacon keeper's; go behind his back.
-	if not await _wait_for(func(): return _watch_walking_away("Beacon keeper", 0.5), 40.0,
-		"beacon: the keeper's back turned"): return
+	# The keeper's back, and no kite over the deck that could see the causeway's
+	# slice (FUL-3: the kites' search is read, as in the Loft).
+	var deck_dash := [Vector3(52.4, 2.1, 0.0)]
+	var deck_clear := func(): return _watch_walking_away("Beacon keeper", 0.5) and _watch_from_turn("Beacon keeper") > 2.0 and _kites_clear(deck_dash, 1.6)
+	if not await _wait_for(deck_clear, 40.0,
+		"beacon: the keeper's back turned, the sky clear"): return
 	if not await _shift_to(1.6, "beacon: the causeway's slice"): return
 	if not await _walk_to(Vector3(52.4, 2.1, 0.0), "beacon: the deck's edge", 0.2): return
 	_look_at(Vector3(55.0, 1.9, 0.0))

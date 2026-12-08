@@ -226,7 +226,12 @@ const STORY_LINES := {
 		["CLIENT", "Then don't be one. A kite's line finds you once, it marks you. Twice, it drags you down."]
 	],
 	"l2_isle": [
-		["ALIS", "Solid ground that holds in every slice. Someone wanted travellers to rest here."]
+		["ALIS", "Solid ground that holds in every slice. Someone wanted travellers to rest here."],
+		# Spec 018 FUL-3: the lens, so the Loft is on the way, not a detour.
+		["CLIENT", "The beacon needs its wick and its lens. The wreckers took the lens to their loft, north of the isle, where they moor the kites."]
+	],
+	"l2_loft": [
+		["ALIS", "Their kites never came home to roost. They hang over the yard, still sounding, and the lens is on the post in the middle of it."]
 	],
 	"l2_under": [
 		["ALIS", "A road under the road. Lanterns lit for people who haven't come back yet."]
@@ -698,6 +703,7 @@ func _physics_process(delta: float) -> void:
 	_update_ward_gate_checkpoint()
 	_update_lamp_walk_checkpoint()
 	_update_tide_stair()
+	_update_wreckers_loft()
 	_update_tool_drill()
 	if _update_wrack_kites(delta):
 		return
@@ -3235,6 +3241,7 @@ func _build_saltbreak() -> void:
 	_build_sluice_cistern()
 	_build_beacon_gallery()
 	_build_tide_stair()
+	_build_wreckers_loft()
 	_dress_saltbreak()
 	_build_saltbreak_skyline()
 	_build_wrack_kites()
@@ -3249,7 +3256,7 @@ func _build_saltbreak() -> void:
 ## marked takes her back to her checkpoint, and an unsecured wick with her.
 ## Every sounding is telegraphed for a second; roofs hide her.
 const KITE_MARK_TIME := 10.0
-const KITE_BOUNDS := AABB(Vector3(-2.0, 0.0, -14.0), Vector3(102.0, 12.0, 28.0))
+const KITE_BOUNDS := AABB(Vector3(-2.0, 0.0, -14.0), Vector3(102.0, 12.0, 40.0))
 const KITE_ALTITUDES := [5.5, 7.5, 9.5]
 const KITE_CELL := 2.0
 const KITES := [
@@ -3258,6 +3265,12 @@ const KITES := [
 		[Vector3(15.0, 0.0, -9.0), Vector3(27.0, 0.0, -9.0), Vector3(27.0, 0.0, 6.0), Vector3(15.0, 0.0, 6.0)]],
 	["Helix kite", Vector2(2.0, 4.0), 7.5,
 		[Vector3(28.0, 0.0, -5.0), Vector3(45.0, 0.0, -5.0), Vector3(45.0, 0.0, 5.0), Vector3(28.0, 0.0, 5.0)]],
+	# FUL-3, the Wreckers' Loft: two kites moored over the yard, one low and one
+	# high; between them their sweeps cover every slice the yard holds.
+	["Loft kite low", Vector2(1.5, 3.5), 7.5,
+		[Vector3(14.0, 0.0, 11.0), Vector3(28.0, 0.0, 11.0), Vector3(28.0, 0.0, 21.0), Vector3(14.0, 0.0, 21.0)]],
+	["Loft kite high", Vector2(4.5, 6.5), 9.5,
+		[Vector3(28.0, 0.0, 21.0), Vector3(14.0, 0.0, 21.0), Vector3(14.0, 0.0, 11.0), Vector3(28.0, 0.0, 11.0)]],
 	# FUL-3: over the outer stair, sweeping the middle slices.
 	["Stair kite", Vector2(3.0, 6.0), 7.5,
 		[Vector3(84.0, 0.0, -5.0), Vector3(96.0, 0.0, -5.0), Vector3(96.0, 0.0, 5.0), Vector3(84.0, 0.0, 5.0)]],
@@ -3280,7 +3293,10 @@ var kite_took_her := false
 
 func _build_wrack_kites() -> void:
 	# The shelter: a roof on posts, solid in every slice.
-	for shelter: Array in [["Beacon-keeper's shelter", ISLE_SHELTER, 1.35], ["Keeper's lean-to", DECK_SHELTER, 2.1]]:
+	var shelters: Array = [["Beacon-keeper's shelter", ISLE_SHELTER, 1.35], ["Keeper's lean-to", DECK_SHELTER, 2.1]]
+	for i in LOFT_RACKS.size():
+		shelters.append(["Kite rack %d" % (i + 1), LOFT_RACKS[i], LOFT_FLOOR_TOP])
+	for shelter: Array in shelters:
 		var roof: AABB = shelter[1]
 		var floor_y: float = shelter[2]
 		_add_block(shelter[0] + " roof", roof.get_center(), roof.size, 0.0, 8.0, Color("#3b3029"), vault_texture)
@@ -3718,6 +3734,66 @@ func _build_beacon_stair(wall: Color) -> void:
 	dynamic_blocks.append(stair_b)
 
 
+## Spec 018 FUL-3: the Wreckers' Loft, north of the tide isle, where the
+## wreckers moored their sounding kites. The beacon's lens hangs on the mooring
+## post in the open middle of the yard; the plinth lights only with the wick
+## and the lens. Two kites hunt the yard, one sweeping the low slices and one
+## the high: no slice is safe for long. A kite sees about one slice (its w,
+## +-0.5), so she shifts out of the slice a near kite watches, or waits under a
+## kite rack's roof (its edge meets the sight ray from any kite's height) and
+## crosses while the search is elsewhere.
+const LOFT_FLOOR_TOP := 1.35
+const LOFT_YARD := Vector3(21.0, 1.0, 16.0)
+const LOFT_GANGWAY := Vector3(24.6, 1.0, 7.0)  # east of the Farshore memory plinth (x to 23.7)
+const LOFT_LENS := Vector3(21.0, 2.1, 16.0)
+## Roofs (y 3.3 to 3.55, head room as the isle shelter), 3.6 m square, over the
+## racks. From the lowest kite (5.5 m) 11 m off, the ray to her eye falls 0.23 m
+## a metre; to pass under a roof edge 1.8 m away it would need under 0.19
+## (`_test_loft_cover`).
+const LOFT_RACKS := [
+	AABB(Vector3(22.5, 3.3, 10.2), Vector3(3.6, 0.25, 3.6)),
+	AABB(Vector3(14.8, 3.3, 12.3), Vector3(3.6, 0.25, 3.6)),
+	AABB(Vector3(24.6, 3.3, 17.4), Vector3(3.6, 0.25, 3.6)),
+	AABB(Vector3(15.4, 3.3, 18.0), Vector3(3.6, 0.25, 3.6)),
+]
+var saltbreak_lens := false
+var loft_lens_visual: Node3D
+
+
+func _build_wreckers_loft() -> void:
+	_add_block("Loft gangway", LOFT_GANGWAY, Vector3(2.0, 0.7, 6.0), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
+	_add_block("Loft yard", LOFT_YARD, Vector3(16.0, 0.7, 12.0), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
+	for side: Array in [[Vector3(21.0, 1.9, 22.2), Vector3(16.4, 1.1, 0.4)],
+			[Vector3(12.8, 1.9, 16.0), Vector3(0.4, 1.1, 12.4)], [Vector3(29.2, 1.9, 16.0), Vector3(0.4, 1.1, 12.4)]]:
+		_add_block("Loft parapet", side[0], side[1], 0.0, 8.0, Color("#3e4c5c"), saltstone_texture)
+	_add_block("Loft mooring post", Vector3(21.0, 2.6, 16.0), Vector3(0.4, 2.5, 0.4), 0.0, 8.0,
+		Color("#3b3029"), vault_texture)
+	loft_lens_visual = Node3D.new()
+	loft_lens_visual.name = "Beacon lens"
+	loft_lens_visual.position = LOFT_LENS + Vector3(0.0, 0.0, -0.3)
+	add_child(loft_lens_visual)
+	var glass := _make_material(Color("#c2fff0"), 0.55, true)
+	_add_visual_box(loft_lens_visual, Vector3.ZERO, Vector3(0.6, 0.6, 0.1), glass)
+	var brass := _make_material(KEEP_BRASS_COLOR, 1.0, true)
+	_add_visual_box(loft_lens_visual, Vector3(0.0, 0.33, 0.0), Vector3(0.7, 0.06, 0.14), brass)
+
+
+func _update_wreckers_loft() -> void:
+	if campaign_stage != "level_two" or saltbreak_lens or loft_lens_visual == null:
+		return
+	var at := player.global_position
+	if at.z > 10.0 and absf(at.y - LOFT_FLOOR_TOP) < 0.5:
+		_fire_story("l2_loft")
+	if Vector2(at.x - LOFT_LENS.x, at.z - LOFT_LENS.z).length() > 1.0 or absf(at.y - LOFT_FLOOR_TOP) > 0.5:
+		return
+	saltbreak_lens = true
+	loft_lens_visual.visible = false
+	if audio != null:
+		audio.play("chime_checkpoint", -4.0)
+	_show_notice("FOUND: the Outer Beacon's lens, cut for four notes. The wick and the lens: now it can be lit.")
+	_update_objective_hud()
+
+
 ## Spec 018 FUL-3: Level Two's third act, the Tide Stair. On the plinth with the
 ## wick she lights the beacon (it no longer ends the chapter): its light turns
 ## down, and the gallery's east wall stands only in the low and middle slices.
@@ -3832,7 +3908,7 @@ func _set_block_band(block: SliceBlock, lo: float, hi: float) -> void:
 func _update_tide_stair() -> void:
 	if campaign_stage != "level_two":
 		return
-	if not beacon_lit and saltbreak_wick and player.is_on_floor() \
+	if not beacon_lit and saltbreak_wick and saltbreak_lens and player.is_on_floor() \
 			and player.global_position.y > 4.7 and absf(player.global_position.x - 65.15) < 0.9 \
 			and absf(player.global_position.z) < 0.9:
 		beacon_lit = true
@@ -7751,8 +7827,9 @@ func _update_objective_hud() -> void:
 		else:
 			objective_label.text = (
 				"PRIMARY  Light the Outer Beacon\n"
-				+ "WICK  %s     TIDE ISLE  %s     OPTIONAL RECORDS  %d / 2%s"
-			) % ["HELD" if saltbreak_wick else "BELOW", checkpoint_status, specimens_collected,
+				+ "WICK  %s     LENS  %s     TIDE ISLE  %s\nOPTIONAL RECORDS  %d / 2%s"
+			) % ["HELD" if saltbreak_wick else "BELOW", "HELD" if saltbreak_lens else "IN THE LOFT",
+				checkpoint_status, specimens_collected,
 				"\nMARKED  %d s" % ceili(kite_mark) if kite_mark > 0.0 else ""]
 	elif campaign_stage == "level_three":
 		var echo_status := "ACTIVE" if seam_echo_active else (
@@ -9272,6 +9349,9 @@ func _reset_demo() -> void:
 	# FUL-3: the beacon dark, the seal below, the sea door shut.
 	beacon_lit = false
 	tide_seal_taken = false
+	saltbreak_lens = false
+	if loft_lens_visual != null:
+		loft_lens_visual.visible = true
 	if tide_seal_visual != null:
 		tide_seal_visual.visible = true
 	if beacon_lamp != null:
