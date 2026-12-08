@@ -70,6 +70,7 @@ func _run() -> void:
 		_test_drift_locks,
 		_test_fold_cradle,
 		_test_index_heart,
+		_test_every_tool_has_a_drill,
 		_test_tide_flight,
 		_test_tide_shelf_mark,
 		_test_sea_door,
@@ -3517,6 +3518,35 @@ func _test_fold_cradle() -> void:
 	var ledge_top := _block("Fold ledge").spatial_bounds.end.y
 	_check(not (_position().y > ledge_top - 0.1 and _position().x > demo.FOLD_LEDGE_X),
 		"FUL-4: the fold ledge should be out of a jump from the floor (at %s)" % _position())
+
+
+## FUL-6: every tool a chapter hands her has a first-use drill: the Prism in
+## the Prologue, the Spool in Level One, the Anchor and (from its case) the
+## Chalk in Level Two, the Lure and the Rotor in Level Three. And the Prism's
+## drill can be done: pulse, then shift to a tagged ghost's slice.
+func _test_every_tool_has_a_drill() -> void:
+	var drilled: Array[String] = []
+	for scene in ["res://main.tscn", "res://level_one.tscn", "res://level_two.tscn", "res://level_three.tscn"]:
+		await _load_prologue(scene)
+		if scene == "res://level_two.tscn":
+			_place(demo.CHALK_CASE_POSITION + Vector3(0.0, -0.45, 0.0), 2.95)
+			await _frames(3)
+		if demo.tool_drill != "":
+			drilled.append(demo.tool_drill)
+		for queued: Array in demo.tool_drill_queue:
+			drilled.append(queued[0])
+		if scene == "res://main.tscn":
+			await _tap(KEY_G)
+			await _frames(2)
+			var tagged: Array = demo.prism_drill_tagged
+			_check(not tagged.is_empty(), "FUL-6: the Prism's pulse at the start should tag a ghost")
+			if not tagged.is_empty():
+				var b: SliceBlock = tagged[0]
+				await _shift_to((b.base_w_min + b.base_w_max) * 0.5, "prism drill: the tagged ghost's slice", 0.1, 6.0)
+				await _frames(3)
+				_check("prism" in demo.tool_drills_done, "FUL-6: shifting to a tagged ghost's slice should finish the Prism's drill (%s)" % demo.tool_drill_text())
+	for tool: String in ["prism", "spool", "anchor", "chalk", "lure", "rotor"]:
+		_check(tool in drilled, "FUL-6: %s should have a first-use drill (drills: %s)" % [tool, drilled])
 
 
 ## FUL-4, the heart: no mark holds by the fold; the stones are unwritten and

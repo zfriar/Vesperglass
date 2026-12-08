@@ -1574,6 +1574,7 @@ func _build_level() -> void:
 
 	if prologue_layout == "hub":
 		_build_prologue_hub()
+		_build_prism_drill()
 		return
 	_build_calibration_gallery()
 	_add_block("Vault floor", Vector3(17.5, -0.4, 0), Vector3(6, 0.8, 11),
@@ -3575,6 +3576,20 @@ func _build_spool_drill() -> void:
 			func(): return echo_spool_set and stone.w_intersects(echo_spool_w, PLAYER_W_HALF_WIDTH)],
 		["Shift back down (Q). The stone stays, in amber.", func(): return stone.spool_highlighted],
 	], "ECHO SPOOL: one slice kept in view while you stand in another. T again keeps a new one.")
+
+
+## FUL-6, the Parallax Prism: the Prologue's first tool, on arrival. Pulse,
+## read a ghost's tag, shift to its slice and it turns solid.
+var prism_drill_tagged: Array[SliceBlock] = []
+
+
+func _build_prism_drill() -> void:
+	_start_tool_drill("prism", [
+		["Press G. The Parallax Prism tags the ghosts near you with their slice (W) and bearing.",
+			func(): return not prism_drill_tagged.is_empty()],
+		["Read a tag, then shift (E up, Q down) to that slice. The ghost turns solid.",
+			func(): return prism_drill_tagged.any(func(b: SliceBlock): return b.is_active())],
+	], "PARALLAX PRISM: a pulse lasts a moment; G again for another. Ghosts are the world in other slices.")
 
 
 ## FUL-6, the Phase Anchor: on the Saltbreak pier, where the chapter starts.
@@ -9140,6 +9155,10 @@ func _pulse_parallax_prism() -> void:
 	prism_refresh_timer = 0.0
 	_hand_gesture("prism")
 	_update_parallax_prism(0.0)
+	if tool_drill == "prism" and prism_drill_tagged.is_empty():
+		for block in slice_blocks:
+			if block.prism_highlighted and not block.is_active():
+				prism_drill_tagged.append(block)
 	_show_notice("PARALLAX PRISM: nearby ghost structures are tagged with their w-band and bearing.")
 
 
