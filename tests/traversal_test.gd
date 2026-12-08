@@ -60,6 +60,7 @@ func _run() -> void:
 		_test_unwritten_approach,
 		_test_unwritten_approach_decoy,
 		_test_lamp_walk_gate,
+		_test_spool_drill,
 		_test_lamp_walk_unwritten,
 		_test_lamp_walk_no_skip,
 		_test_lamp_walk_coping_watched,
@@ -2270,6 +2271,8 @@ func _test_level_one_whole() -> void:
 	# Out of the watch's slice first (L1-4), then up the water stair into the
 	# square and west into Scriveners' Row.
 	if not await _shift_to(2.0, "ward: out of the watch's slice"): return
+	# FUL-6: the Spool's drill on the landing, where she earns it.
+	if not await _spool_drill_route(): return
 	if not await _walk_to(Vector3(6.0, 0.0, -10.0), "ward: up the water stair into the square", 0.4): return
 	if not await _walk_to(Vector3(2.0, 0.0, -3.0), "ward: across the square, west of the fountain", 0.4): return
 	if not await _walk_to(Vector3(-3.5, 0.0, -3.0), "ward: into the Row", 0.4): return
@@ -2386,6 +2389,34 @@ func _watch_walking_away(name: String, clear: float) -> bool:
 
 
 # --- Level One, Act III: the Lamp-walk (spec 018, FUL-2) ---------------------
+
+## Spec 018 FUL-6: the Spool's first-use drill on the landing. Each step's
+## prompt shows until its step is done, in order; then the line clears.
+func _test_spool_drill() -> void:
+	await _load_prologue("res://level_one.tscn")
+	_check(demo.tool_drill == "spool" and demo.objective_label.text.contains("TRY IT  Shift (E) until the ink stone"),
+		"FUL-6: Level One should open with the Spool's drill on the panel")
+	# Pressing T first, out of the stone's slice, does not skip the step.
+	await _tap(KEY_T)
+	await _frames(2)
+	_check(demo.tool_drill_step == 0, "FUL-6: the drill's steps should go in order")
+	if not await _spool_drill_route(): return
+	_check(demo.tool_drill == "" and "spool" in demo.tool_drills_done and not demo.objective_label.text.contains("TRY IT"),
+		"FUL-6: the Spool's drill should end and its line clear")
+
+
+## The drill as a player does it: up to the stone's slice, T, back down.
+func _spool_drill_route() -> bool:
+	if not await _shift_to(3.6, "drill: the ink stone's slice"): return false
+	await _frames(2)
+	_check(demo.tool_drill_step == 1 and demo.tool_drill_text().contains("Press T"),
+		"FUL-6: with the stone solid, the drill should ask for T")
+	await _tap(KEY_T)
+	await _frames(2)
+	if not await _shift_to(1.8, "drill: back down, the stone in amber"): return false
+	await _frames(2)
+	return _check(demo.tool_drill == "", "FUL-6: back down with the stone in amber, the drill should be done")
+
 
 ## On the Lamp-walk at `at` in slice `w`, the watchman posted at the walk's
 ## east end looking out to sea, unless a test posts him again.

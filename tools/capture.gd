@@ -185,6 +185,9 @@ const VIEWPOINTS := [
 	# Spec 018 FUL-2: the Lamp-walk, from the gate's west side, out along the
 	# wall to the breach and the lit post; and from the walk's end in bracket
 	# one's slice, where bracket two shows nothing.
+	# FUL-6: the Spool's drill, as she arrives: the ink stone's ghost ahead.
+	{"name": "ward_spool_drill", "scene": "res://level_one.tscn",
+		"eye": Vector3(6.0, 0.5, -16.5), "look": Vector3(4.6, -1.2, -13.6), "w": 0.5},
 	{"name": "ward_lamp_walk", "scene": "res://level_one.tscn",
 		"eye": Vector3(42.0, 4.7, -0.6), "look": Vector3(64.0, 3.6, 0.0), "w": 4.6},
 	{"name": "ward_lamp_breach", "scene": "res://level_one.tscn",

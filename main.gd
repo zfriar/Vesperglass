@@ -689,6 +689,7 @@ func _physics_process(delta: float) -> void:
 	_update_rotor(delta)
 	_update_ward_gate_checkpoint()
 	_update_lamp_walk_checkpoint()
+	_update_tool_drill()
 	if _update_wrack_kites(delta):
 		return
 	if _update_index_guards(delta):
@@ -2688,6 +2689,7 @@ func _build_level_one() -> void:
 	_register_flicker(founder_lamp, 0.06)
 	_build_unwritten_approach()
 	_build_lamp_walk()
+	_build_spool_drill()
 	# L1-5: its band is in the world's slice, so to tune it she stands where
 	# the watch can see her (to reach it from w 1.65 the band would need 1.3+).
 	# SIX-9: a return to this latch puts her on the Row side of the racks, not
@@ -3442,6 +3444,68 @@ func _build_unwritten_approach() -> void:
 	# 2.36 m + edge slack), so a jump straight up and a shift does not clear it.
 	_add_block("Unwritten margin", UNWRITTEN_MARGIN_CENTER, UNWRITTEN_MARGIN_SIZE,
 		0.0, UNWRITTEN_MARGIN_W_TOP, Color("#3a4a52"), vault_texture)
+
+
+## Spec 018 FUL-6: a first-use drill for each tool (maintainer: "if we rely on
+## the tool there should be a quick use example when you get it to make sure
+## they understand"). Where she earns a tool, an object at hand shows what it
+## does; the objective panel's TRY IT line gives one step at a time and stays
+## until she has done it. Nothing there can hurt her, and it bars no way.
+var tool_drill := ""
+var tool_drill_steps: Array = []  # [text, Callable -> bool] per step
+var tool_drill_step := 0
+var tool_drill_done_text := ""
+var tool_drills_done: Array[String] = []
+
+
+func _start_tool_drill(tool: String, steps: Array, done_text: String) -> void:
+	if tool in tool_drills_done:
+		return
+	tool_drill = tool
+	tool_drill_steps = steps
+	tool_drill_step = 0
+	tool_drill_done_text = done_text
+	_update_objective_hud()
+
+
+func _update_tool_drill() -> void:
+	if tool_drill == "":
+		return
+	var step: Array = tool_drill_steps[tool_drill_step]
+	if not (step[1] as Callable).call():
+		return
+	tool_drill_step += 1
+	if audio != null:
+		audio.play("chime_checkpoint", -14.0)
+	if tool_drill_step >= tool_drill_steps.size():
+		tool_drills_done.append(tool_drill)
+		tool_drill = ""
+		_show_notice(tool_drill_done_text)
+	_update_objective_hud()
+
+
+## The current TRY IT line ("" when no drill runs).
+func tool_drill_text() -> String:
+	if tool_drill == "":
+		return ""
+	return "TRY IT  %s" % tool_drill_steps[tool_drill_step][0]
+
+
+## FUL-6, the Echo Spool: an ink stone set in the landing's paving, solid only
+## in w 3.2 to 4.0. A slab 0.15 m high, so it is no step out of the landing.
+const INK_STONE := Vector3(4.6, -1.125, -14.0)
+const INK_STONE_W := Vector2(3.2, 4.0)
+
+
+func _build_spool_drill() -> void:
+	var stone := _add_block("Ink stone", INK_STONE, Vector3(1.2, 0.15, 1.2),
+		INK_STONE_W.x, INK_STONE_W.y, Color("#7fa6c9"), saltstone_texture)
+	_start_tool_drill("spool", [
+		["Shift (E) until the ink stone in the paving turns solid.", func(): return stone.is_active()],
+		["Press T. The Echo Spool keeps this slice.",
+			func(): return echo_spool_set and stone.w_intersects(echo_spool_w, PLAYER_W_HALF_WIDTH)],
+		["Shift back down (Q). The stone stays, in amber.", func(): return stone.spool_highlighted],
+	], "ECHO SPOOL: one slice kept in view while you stand in another. T again keeps a new one.")
 
 
 ## Spec 018 FUL-2: Level One's third act, the Lamp-walk. The Approach's exit
@@ -7544,6 +7608,9 @@ func _update_objective_hud() -> void:
 			+ "SEALS  %d / 2     HEART  %s     EXIT  %s\n"
 			+ "OPTIONAL  Curator specimen  %d / 1"
 		) % [seals_collected, heart_status, exit_status, specimens_collected]
+	# FUL-6: a tool's first-use drill, one step at a time, until it is done.
+	if tool_drill != "":
+		objective_label.text += "\n" + tool_drill_text()
 
 	slice_label.text = "W  %.2f" % current_w
 	if campaign_stage == "level_three":
