@@ -196,6 +196,16 @@ const VIEWPOINTS := [
 	# the drifting shelf, the outer stair down to the Index's sea door.
 	{"name": "saltbreak_tide_stair", "scene": "res://level_two.tscn",
 		"eye": Vector3(68.8, 5.9, 1.2), "look": Vector3(86.0, 2.0, -1.0), "w": 1.5},
+	# FUL-3: the Wreckers' Loft from the gangway; the surge's floats from the
+	# sea door; the stacks from float five; the reading room from its floor.
+	{"name": "saltbreak_wreckers_loft", "scene": "res://level_two.tscn",
+		"eye": Vector3(24.6, 3.2, 6.0), "look": Vector3(19.0, 2.0, 17.0), "w": 2.5},
+	{"name": "index_surge", "scene": "res://level_two.tscn",
+		"eye": Vector3(96.8, 2.2, 0.0), "look": Vector3(108.0, 2.0, 0.0), "w": 3.0},
+	{"name": "index_stacks", "scene": "res://level_two.tscn",
+		"eye": Vector3(112.4, 4.2, 0.0), "look": Vector3(122.0, 3.2, 0.5), "w": 7.0},
+	{"name": "index_reading_room", "scene": "res://level_two.tscn",
+		"eye": Vector3(126.0, 5.6, -1.6), "look": Vector3(140.0, 4.6, 0.5), "w": 3.9},
 	# SIX-11: from the pier, looking back west at the Ward and the Keep.
 	{"name": "saltbreak_look_back", "scene": "res://level_two.tscn",
 		"eye": Vector3(6.0, 1.7, 0.0), "look": Vector3(-30.0, 9.0, 0.0), "w": 0.5},

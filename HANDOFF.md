@@ -52,11 +52,18 @@ Spec 018 (full-length chapters, branch `feat/full-length-chapters`): each
 chapter gets a third act after its tool's safe room. Level One's is the
 Lamp-walk: the Ward's sea wall, a gate open only in the watch's slice, and two
 unwritten brackets over a breach (the Spool shows the swinging one). Bot: Level
-One 73 s (was 56) over the Prologue's 63 s. Next: Level Two's act (FUL-3),
-Level Three's (FUL-4), first-use drills for every tool (FUL-6, the
-maintainer's ask).
+One 73 s (was 56) over the Prologue's 63 s. Level Two's act (FUL-3): the
+Tide Stair, the Wreckers' Loft (the lens, under two kites), then into the
+Index: the surge (a climb through w ahead of the rising water, and a tether
+pin), the flooded stacks (chalk a shelf in drowned slices; carry a stick in)
+and the reading room (bookcases each in their own slice, the archivist in
+all). Bot: Level Two 92 s (was 28). Drills (FUL-6): Spool, Anchor, Chalk.
+Next: Level Three's act (FUL-4), the Lure and Rotor drills.
 Playtest: the Lamp-walk gate's wait, and whether players find bracket two
-without the Spool hint. Playtest: the kites' one-second warning, the 10 s mark, and two kites. Fair?
+without the Spool hint. Playtest: the surge's rate (0.35 w a second); do
+players see they must carry a chalk stick into the Index, and is the
+return-to-the-door fair when they did not? Can players read which bookcase
+is in which slice? Playtest: the kites' one-second warning, the 10 s mark, and two kites. Fair?
 Do players find the shelters without a hint?
 Playtest: the watch's notice time (0.45 s at the lantern's reach, a fifth of
 that at arm's length, three times faster while she shifts in sight). Too

@@ -63,6 +63,8 @@ func _run() -> void:
 		_test_tide_stair_lighting,
 		_test_loft_cover,
 		_test_surge,
+		_test_stacks_no_skip,
+		_test_reading_room,
 		_test_tide_flight,
 		_test_tide_shelf_mark,
 		_test_sea_door,
@@ -842,6 +844,9 @@ func _test_treasury_wrong_answers() -> void:
 ## Starts Level Two at the tide isle, as its checkpoint restore would.
 func _load_saltbreak_at_isle() -> void:
 	await _load_prologue("res://level_two.tscn")
+	# Past the pier: the Anchor's drill (and its free recall) is behind her.
+	demo.tool_drill = ""
+	demo.tool_drills_done.append("anchor")
 	demo.saltbreak_checkpoint_activated = true
 	demo.checkpoint_position = Vector3(21.8, 1.37, 0.0)
 	demo.checkpoint_w = 0.5
@@ -1355,6 +1360,61 @@ func _test_surge() -> void:
 			"FUL-3: %s should be out of %s's slices" % [floats[i][0], floats[i - 2][0]])
 
 
+## FUL-3, the stacks: from shelf A the reading floor is out of a jump; only
+## the chalked shelf B gets her up.
+func _test_stacks_no_skip() -> void:
+	await _load_tide_stair(Vector3(117.0, 2.95, -1.8), 7.0)
+	await _frames(10)
+	var floor_box := _block("Index reading floor").spatial_bounds
+	var target := Vector3(floor_box.position.x + 0.8, floor_box.end.y, -1.0)
+	var left_ground := false
+	for i in int(2.0 / STEP):
+		_face(target)
+		_key(KEY_W, true)
+		_key(KEY_SPACE, not left_ground and _flat_distance(Vector3(117.1, 0.0, -1.8)) > 0.0)
+		left_ground = left_ground or not demo.player.is_on_floor()
+		await _frames(1)
+	_release_all()
+	_check(left_ground, "FUL-3: the stacks test should have jumped")
+	_check(not (_position().y > floor_box.end.y - 0.1 and _position().x > floor_box.position.x),
+		"FUL-3: shelf A to the reading floor should be out of a jump (at %s)" % _position())
+
+
+## FUL-3, the reading room: from anywhere on his round within range, the
+## archivist cannot see her behind a case in its slice; in another slice
+## (the case a ghost) he can.
+func _test_reading_room() -> void:
+	await _load_tide_stair(Vector3(125.6, 3.85, -1.1), 7.0)
+	var guard: Dictionary = {}
+	for g: Dictionary in demo.index_guards:
+		if g["name"] == "Index archivist":
+			guard = g
+	var root := guard["root"] as Node3D
+	root.process_mode = Node.PROCESS_MODE_DISABLED
+	var hidden := true
+	var seen_any := false
+	for case: Array in demo.READING_CASES:
+		var band: Vector2 = case[2]
+		var behind := Vector3(float(case[1]), 3.85, -1.1)
+		for in_band: bool in [true, false]:
+			_place(behind, (band.x + band.y) * 0.5 if in_band else fposmod(band.y + 1.6, 8.0))
+			await _frames(2)
+			for step in 13:
+				var gx := 129.5 + 1.25 * step
+				root.position = Vector3(gx, 3.8, 2.6)
+				var to_her := behind - root.position
+				to_her.y = 0.0
+				guard["forward"] = to_her.normalized()
+				var sees: bool = demo._guard_can_see_player(guard)
+				if in_band and sees:
+					hidden = false
+					print("seen behind %s from x %.2f" % [case[0], gx])
+				if not in_band and sees:
+					seen_any = true
+	_check(hidden, "FUL-3: behind a reading case, in its slice, the archivist should not see her")
+	_check(seen_any, "FUL-3: out of a case's slice the archivist should see her through its ghost")
+
+
 ## FUL-3, the Wreckers' Loft: under a rack's roof no kite's sight reaches her,
 ## from any of its heights or sides; in the open yard it does. And no slice of
 ## the yard is out of both kites' sweeps, so cover, not a shift alone, is the
@@ -1487,6 +1547,12 @@ func _tide_stair_route() -> bool:
 	await _frames(10)
 	if not _check(_position().y > 4.0 and demo.player.is_on_floor(), "FUL-3: the recall should stand her on the chalked shelf (at %s)" % _position()): return false
 	if not await _shift_to(7.2, "tide stair: the fold's slice, over the kite's band"): return false
+	# FUL-3: both sticks are spent; the stacks need one. Off the shelf, lift
+	# its mark and carry the stick into the Index.
+	if not await _walk_to(Vector3(85.6, 3.4, 0.0), "tide stair: onto the outer stair's head", 0.3, 8.0): return false
+	_look_at(_block("Tide shelf").spatial_bounds.get_center())
+	await _tap(KEY_V)
+	if not _check(demo.chalk_sticks_left == 1, "FUL-3: lifting the tide shelf's mark should give a stick back (%s)" % demo.notice_text): return false
 	if not await _walk_to(Vector3(93.2, 0.6, 0.0), "tide stair: down the outer stair to the sea door", 0.3, 8.0): return false
 	return await _surge_route()
 
@@ -1504,7 +1570,17 @@ func _surge_route() -> bool:
 	if not await _jump_to(Vector3(105.4, 1.8, -1.4), "surge: to float three, shifting up", 5.0): return false
 	if not await _jump_to(Vector3(108.4, 2.4, 1.0), "surge: to float four, shifting up", 7.0): return false
 	if not await _wait_for(func(): return demo.surge_gate.base_w_max < 0.0, 20.0, "surge: the gate's lock floating free"): return false
-	# Through the open gate: float five, and the fold just beyond it.
+	# Through the open gate; the water drops into the stacks and climbs again.
+	if not await _jump_to(Vector3(112.4, 2.4, 0.0), "surge: through the gate to float five"): return false
+	if not await _jump_to(Vector3(116.0, 2.85, -1.8), "stacks: onto shelf A"): return false
+	var shelf_b := _block("Stack shelf B")
+	_look_at(shelf_b.spatial_bounds.get_center())
+	await _tap(KEY_V)
+	if not _check(shelf_b.chalked, "stacks: shelf B should be chalked from shelf A (%s)" % demo.notice_text): return false
+	if not await _jump_to(Vector3(120.0, 3.25, 1.4), "stacks: onto the chalked shelf B"): return false
+	if not await _jump_to(Vector3(125.6, 3.8, -1.1), "stacks: up onto the reading floor"): return false
+	if not _check(demo.surge_done, "FUL-3: the reading floor should be above the water"): return false
+	if not await _reading_room_route(): return false
 	for i in int(5.0 / STEP):
 		if demo.won:
 			break
@@ -2875,7 +2951,7 @@ func _test_lamp_walk_coping_watched() -> void:
 ## Spec 018 FUL-1: each chapter's whole run takes the bot longer than the one
 ## before, by FUL_MARGIN. A chapter joins FUL_CHAPTERS when its third act
 ## lands (the build order in the spec), so the list only grows.
-const FUL_CHAPTERS := ["the hub path", "Level One"]
+const FUL_CHAPTERS := ["the hub path", "Level One", "Level Two"]
 const FUL_MARGIN := 5.0
 
 
@@ -2908,6 +2984,7 @@ func _test_level_two_whole() -> void:
 	await _load_prologue("res://level_two.tscn")
 	var start := frames
 	var decisions := _start_decision_log()
+	if not await _anchor_drill_route(): return
 	# Pier, approach step (low), west span (middle), the tide isle.
 	if not await _shift_to(1.2, "saltbreak: the approach step's slice"): return
 	if not await _jump_to(Vector3(7.8, 0.55, 0.0), "saltbreak: onto the approach step"): return
@@ -2947,6 +3024,8 @@ func _test_level_two_whole() -> void:
 	if not await _jump_to(Vector3(48.4, 2.1, 0.0), "helix: onto the beacon deck"): return
 	# The chalk case, then the causeway from the deck's edge.
 	if not await _walk_to(Vector3(49.0, 2.1, 1.6), "beacon: the chalk case", 0.3): return
+	if not await _chalk_drill_route(): return
+	if not await _walk_to(Vector3(49.0, 2.1, 1.6), "beacon: back by the case, off the keeper's round", 0.3): return
 	# SIX-14: the causeway's slice is the beacon keeper's; go behind his back.
 	# The keeper's back, and no kite over the deck that could see the causeway's
 	# slice (FUL-3: the kites' search is read, as in the Loft).
@@ -2962,6 +3041,76 @@ func _test_level_two_whole() -> void:
 	if not await _beacon_gallery_route(): return
 	if not await _tide_stair_route(): return
 	_report_decision_gaps(decisions, start, "Level Two")
+
+
+## FUL-3: true while the archivist cannot turn on `at` for a while: out of
+## his range, or his back to it with 3 m or more before his turn.
+func _archivist_clear(at: Vector3) -> bool:
+	for guard: Dictionary in demo.index_guards:
+		if guard["name"] != "Index archivist":
+			continue
+		var pos := (guard["root"] as Node3D).position
+		if pos.distance_to(at) > demo.WATCH_RANGE + 1.5:
+			return true
+		var route: Array = guard["route"]
+		var next: Vector3 = route[int(guard["target_index"])]
+		var heading := (next - pos)
+		heading.y = 0.0
+		var to_her := at - pos
+		to_her.y = 0.0
+		return heading.dot(to_her) < 0.0 and pos.distance_to(next) > 3.0
+	return true
+
+
+## FUL-3, the reading room: case to case, each in its own slice, shifting
+## only behind the archivist's back.
+func _reading_room_route() -> bool:
+	for case: Array in demo.READING_CASES:
+		var band: Vector2 = case[2]
+		var behind := Vector3(float(case[1]), 3.8, -1.1)
+		var from := _position()
+		if not await _wait_for(func(): return _archivist_clear(from) and _archivist_clear(behind), 30.0,
+			"reading room: the archivist's back, for %s" % case[0]): return false
+		if not await _shift_to((band.x + band.y) * 0.5, "reading room: %s's slice" % case[0]): return false
+		if not await _walk_to(behind, "reading room: behind %s" % case[0], 0.3): return false
+	if not await _wait_for(func(): return _archivist_clear(_position()) and _archivist_clear(demo.exit_position), 30.0,
+		"reading room: the archivist's back, for the door"): return false
+	return await _shift_to(7.2, "reading room: the fold's slice")
+
+
+## FUL-6: the Anchor's drill on the pier (mark, walk, recall; given back).
+func _anchor_drill_route() -> bool:
+	if not _check(demo.tool_drill == "anchor", "FUL-6: Level Two should open with the Anchor's drill"): return false
+	var mark := _position()
+	await _tap(KEY_C)
+	if not await _walk_to(mark + Vector3(0.0, 0.0, 4.5), "anchor drill: away from the mark", 0.3): return false
+	await _tap(KEY_X)
+	await _frames(3)
+	return _check(demo.tool_drill == "" and "anchor" in demo.tool_drills_done
+		and demo.anchor_recalls_left == demo.ANCHOR_RECALLS_PER_CHAPTER and _flat_distance(mark) < 0.3,
+		"FUL-6: the Anchor's drill should end with her at the mark, the recall given back (%s, %d left)"
+		% [demo.tool_drill_text(), demo.anchor_recalls_left])
+
+
+## FUL-6: the Chalk's drill beside its case (mark the ghost slab, stand on it,
+## lift the mark).
+func _chalk_drill_route() -> bool:
+	if not _check(demo.tool_drill == "chalk", "FUL-6: the chalk case should start the Chalk's drill"): return false
+	var slab := _block("Chalk drill slab")
+	var top := slab.spatial_bounds.end.y
+	# Out of the helix kite's slices (2 to 4) while she lingers on the deck.
+	if not await _shift_to(5.2, "chalk drill: above the helix kite's slices"): return false
+	if not await _walk_to(Vector3(48.2, 2.1, -1.4), "chalk drill: before the slab", 0.3): return false
+	_look_at(Vector3(48.2, top - 0.2, -2.8))
+	await _tap(KEY_V)
+	if not _check(slab.chalked, "FUL-6: V on the drill slab should chalk it (%s)" % demo.notice_text): return false
+	if not await _jump_to(Vector3(48.2, top, -2.8), "chalk drill: up onto the slab"): return false
+	if not await _walk_to(Vector3(48.2, 2.1, -1.2), "chalk drill: off the slab", 0.3): return false
+	_look_at(Vector3(48.2, top - 0.2, -2.8))
+	await _tap(KEY_V)
+	await _frames(2)
+	return _check(demo.tool_drill == "" and not slab.chalked and demo.chalk_sticks_left == demo.CHALK_STICKS_PER_CHAPTER,
+		"FUL-6: the Chalk's drill should end with the mark lifted and both sticks (%s)" % demo.tool_drill_text())
 
 
 # --- Level Two: the Wrack Kites (spec 017, SIX-13) -------------------------------

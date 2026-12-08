@@ -222,6 +222,14 @@ const STORY_LINES := {
 		["ALIS", "The sea came in with me. Not up the walls: up through the slices. Every water under it is drowned."],
 		["CLIENT", "Then climb. The Index's inner gate floats on that tide."]
 	],
+	"l2_stacks": [
+		["ALIS", "Shelves in every slice but mine. The one I need is in the water's."],
+		["CLIENT", "The Index chalks its own ledgers. So can you."]
+	],
+	"l2_reading": [
+		["ALIS", "Dry floor. And someone reading by lantern, in every slice at once."],
+		["CLIENT", "The archivist. Use his own shelves; they keep to their slices."]
+	],
 	"l2_seal": [
 		["ALIS", "The door's seal, left at the bottom of a shaft. Someone wanted it found by a thief, not a keeper."]
 	],
@@ -3183,6 +3191,9 @@ func _build_saltbreak() -> void:
 	# FUL-3: the chapter ends at the Index's sea door, down the Tide Stair; the
 	# plinth (GAD-3, GAD-5) now lights the beacon.
 	exit_position = INDEX_EXIT
+	chalk_drill_slab = _add_block("Chalk drill slab", CHALK_DRILL_SLAB, Vector3(1.6, 0.5, 1.6), 6.6, 7.4,
+		Color("#c9c2b0"), saltstone_texture)
+	_build_anchor_drill()
 	_add_block("Saltbreak departure pier", Vector3(4.0, -0.4, 0.0),
 		Vector3(8.0, 0.8, 10.0), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
 	_add_block("Saltbreak approach step", Vector3(9.0, 0.28, 0.0),
@@ -3545,6 +3556,51 @@ func _build_spool_drill() -> void:
 	], "ECHO SPOOL: one slice kept in view while you stand in another. T again keeps a new one.")
 
 
+## FUL-6, the Phase Anchor: on the Saltbreak pier, where the chapter starts.
+## Mark, walk away, recall. This first recall is given back.
+func _build_anchor_drill() -> void:
+	_start_tool_drill("anchor", [
+		["Press C on the pier. The Phase Anchor marks where you stand, and your slice.",
+			func(): return phase_anchor_set],
+		["Walk away from the mark, 4 m or more.",
+			func(): return player.global_position.distance_to(phase_anchor_position) > 4.0],
+		["Press X. The anchor pulls you back to the mark, in its slice.", _anchor_drill_recalled],
+	], "PHASE ANCHOR: C marks, X recalls. That one was free: %d recalls this chapter. A mark on ground that drifts away recalls you to empty air." % ANCHOR_RECALLS_PER_CHAPTER)
+
+
+func _anchor_drill_recalled() -> bool:
+	if anchor_recalls_left >= ANCHOR_RECALLS_PER_CHAPTER:
+		return false
+	anchor_recalls_left = ANCHOR_RECALLS_PER_CHAPTER  # the drill's recall is free
+	_update_goggle_tool_readouts()
+	return true
+
+
+## FUL-6, the Fold Chalk: beside its case, a slab that is solid only in w 6.6
+## to 7.4. Chalk it, stand on it in this slice, lift the mark for the stick.
+const CHALK_DRILL_SLAB := Vector3(48.2, 2.35, -2.8)
+var chalk_drill_slab: SliceBlock
+
+
+func _on_chalk_drill_slab() -> bool:
+	var top := chalk_drill_slab.spatial_bounds.end.y
+	var at := player.global_position
+	return player.is_on_floor() and at.y > top - 0.1 and chalk_drill_slab.spatial_bounds.grow(0.1).has_point(at - Vector3(0.0, 0.1, 0.0))
+
+
+func _start_chalk_drill() -> void:
+	var slab := chalk_drill_slab
+	if slab == null:
+		return
+	_start_tool_drill("chalk", [
+		["Look at the ghost slab by the case and press V. Chalk makes it solid in every slice.",
+			func(): return slab.chalked],
+		["Step up onto it, in your own slice.", _on_chalk_drill_slab],
+		["Step off, look at it and press V again: the mark lifts and the stick comes back.",
+			func(): return not slab.chalked],
+	], "FOLD CHALK: two sticks. A mark stays until you lift it, so spend them where they count.")
+
+
 ## Spec 018 FUL-2: Level One's third act, the Lamp-walk. The Approach's exit
 ## floor runs out onto the Ward's sea wall, the watch's lamp-walk, toward the
 ## stair down to the Saltbreak pier.
@@ -3665,6 +3721,7 @@ func _update_chalk_case() -> void:
 	chalk_case_visual.visible = false
 	chalk_sticks_left = CHALK_STICKS_PER_CHAPTER
 	_rebuild_controls_text()
+	_start_chalk_drill()
 	if audio != null:
 		audio.play("chime_checkpoint", -4.0)
 	_show_notice("FOUND: Fold Chalk, two sticks. V marks the block you look at, solid or ghost, solid in every slice; V on it again lifts the mark.")
@@ -3828,7 +3885,7 @@ const TIDE_SHELF_PERIOD := 10.0
 const SEAL_SHAFT_FLOOR := -2.0
 const TIDE_SEAL := Vector3(81.4, SEAL_SHAFT_FLOOR + 0.6, -4.8)
 const INDEX_DOOR_X := 94.6
-const INDEX_EXIT := Vector3(113.2, 3.2, 0.0)  # FUL-3: past the surge gate
+const INDEX_EXIT := Vector3(146.4, 4.6, 0.0)  # FUL-3: across the reading room
 var beacon_lit := false
 var tide_seal_taken := false
 var tide_seal_visual: Node3D
@@ -3926,7 +3983,32 @@ const SURGE_FLOATS := [
 	["Surge float five", Vector3(112.4, 2.25, 0.0), Vector2(6.4, 8.0)],
 ]
 const SURGE_GATE_X := 110.4
-const SURGE_EXIT := Vector3(113.2, 3.2, 0.0)
+## Stage two, the flooded stacks: the gate lets the water down into the
+## stacks, and it rises again from w 2 (`SURGE_AFTER_GATE_W`). Shelf A, then
+## shelf B, which stands only in w 1.6 to 2.6: slices already under the water,
+## so she cannot shift to it; she chalks it from shelf A. Then the reading
+## floor. Shelf A to the floor is 7.3 m and a rise (no skip).
+const SURGE_AFTER_GATE_W := 2.0
+const STACK_SHELVES := [
+	["Stack shelf A", Vector3(116.0, 2.7, -1.8), Vector2(6.0, 8.0)],
+	["Stack shelf B", Vector3(120.0, 3.1, 1.4), Vector2(1.6, 2.6)],
+]
+const READING_FLOOR := Vector3(126.0, 3.6, 0.0)
+## Stage three, the reading room: above the water. The archivist walks its
+## north side in every slice; four bookcases screen the south walk, each in
+## its own band, so a case hides her only in its slice, and a shift between
+## cases drops her cover: she shifts behind his back. Range 9 m keeps his ray
+## across a case near her (`_test_reading_room`).
+const READING_HALL := Vector3(137.25, 3.6, 0.0)  # floor centre, 19.5 m long
+const READING_CASES := [
+	["Reading case one", 131.2, Vector2(0.4, 2.2)],
+	["Reading case two", 135.4, Vector2(3.0, 4.8)],
+	["Reading case three", 139.6, Vector2(5.6, 7.4)],
+	["Reading case four", 143.8, Vector2(3.0, 4.8)],
+]
+const READING_CASE_Z := -0.5
+const ARCHIVIST_ROUND: Array[Vector3] = [Vector3(145.0, 3.8, 2.6), Vector3(129.5, 3.8, 2.6)]
+var surge_done := false
 var surge_w := -1.0  # below zero: the surge is not running
 var surge_gate: SliceBlock
 var surge_pin_pulled := false
@@ -3941,9 +4023,23 @@ func _build_tide_surge() -> void:
 		var band: Vector2 = f[2]
 		_add_block(f[0], f[1], Vector3(2.4, 0.3, 2.4), band.x, band.y, PLATFORM_COLOR, saltstone_texture)
 	for z: float in [-3.4, 3.4]:
-		_add_block("Antechamber wall", Vector3(105.6, 2.5, z), Vector3(17.0, 9.0, 0.4), 0.0, 8.0,
+		_add_block("Antechamber wall", Vector3(112.8, 2.5, z), Vector3(31.4, 9.0, 0.4), 0.0, 8.0,
 			wall, saltstone_texture)
-	_add_block("Antechamber end wall", Vector3(114.3, 2.5, 0.0), Vector3(0.4, 9.0, 7.2), 0.0, 8.0,
+	for shelf: Array in STACK_SHELVES:
+		var shelf_band: Vector2 = shelf[2]
+		_add_block(shelf[0], shelf[1], Vector3(2.4, 0.3, 2.0), shelf_band.x, shelf_band.y,
+			Color("#6b5040"), saltstone_texture)
+	_add_block("Index reading floor", READING_FLOOR, Vector3(3.0, 0.4, 6.4), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
+	_add_block("Index reading hall", READING_HALL, Vector3(19.5, 0.4, 6.4), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
+	for z: float in [-3.4, 3.4]:
+		_add_block("Reading hall wall", Vector3(138.0, 6.0, z), Vector3(19.0, 5.0, 0.4), 0.0, 8.0,
+			wall, saltstone_texture)
+	for case: Array in READING_CASES:
+		var case_band: Vector2 = case[2]
+		_add_block(case[0], Vector3(case[1], 5.1, READING_CASE_Z), Vector3(3.2, 2.6, 0.4),
+			case_band.x, case_band.y, Color("#5a4234"), saltstone_texture)
+	_add_index_guard("Index archivist", ARCHIVIST_ROUND, 0.0, 8.0, WATCH_RANGE, 90.0, 1.1, WATCH_LANTERN)
+	_add_block("Antechamber end wall", Vector3(147.6, 2.5, 0.0), Vector3(0.4, 9.0, 7.2), 0.0, 8.0,
 		wall, saltstone_texture)
 	surge_gate = _add_block("Surge gate", Vector3(SURGE_GATE_X, 2.25, 0.0), Vector3(0.4, 8.5, 6.4), 0.0, 8.0,
 		VAULT_COLOR, vault_texture)
@@ -3955,17 +4051,26 @@ func _build_tide_surge() -> void:
 	surge_water = MeshInstance3D.new()
 	surge_water.name = "Surge water"
 	var plane := BoxMesh.new()
-	plane.size = Vector3(17.0, 0.05, 6.4)
+	plane.size = Vector3(31.0, 0.05, 6.4)
 	surge_water.mesh = plane
 	surge_water.material_override = _make_material(Color("#24535b"), 0.7, true)
-	surge_water.position = Vector3(105.6, -1.0, 0.0)
+	surge_water.position = Vector3(112.8, -1.0, 0.0)
 	add_child(surge_water)
 
 
 func _update_tide_surge(delta: float) -> void:
-	if campaign_stage != "level_two" or surge_gate == null:
+	if campaign_stage != "level_two" or surge_gate == null or surge_done:
 		return
 	var at := player.global_position
+	if surge_w >= 0.0 and at.x > 124.8 and at.y > 3.7 and player.is_on_floor():
+		surge_done = true  # above the water: the reading room
+		surge_band.visible = false
+		checkpoint_position = at
+		checkpoint_w = current_w
+		if audio != null:
+			audio.play("chime_checkpoint", -10.0)
+		_fire_story("l2_reading")
+		return
 	var inside := at.x > INDEX_DOOR_X + 0.6 and absf(at.z) < 3.4
 	if surge_w < 0.0:
 		if inside and at.x > SURGE_START_X and tide_seal_taken:
@@ -3990,7 +4095,9 @@ func _update_tide_surge(delta: float) -> void:
 		_set_block_band(surge_gate, -2.0, -1.0)  # the lock floats free
 		if audio != null:
 			audio.play("bell_toll", -10.0)
-		_show_notice("The water lifts the gate's float. The lock lets go.")
+		surge_w = SURGE_AFTER_GATE_W  # the water pours down into the stacks
+		_fire_story("l2_stacks")
+		_show_notice("The lock lets go. The water pours through into the stacks below, and starts to climb again.")
 	if inside and current_w - PLAYER_W_HALF_WIDTH < surge_w:
 		_surge_reset()
 		current_w = 7.2
@@ -9482,6 +9589,7 @@ func _reset_demo() -> void:
 	if loft_lens_visual != null:
 		loft_lens_visual.visible = true
 	_surge_reset()
+	surge_done = false
 	if tide_seal_visual != null:
 		tide_seal_visual.visible = true
 	if beacon_lamp != null:
