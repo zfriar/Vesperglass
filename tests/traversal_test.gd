@@ -67,6 +67,7 @@ func _run() -> void:
 		_test_reading_room,
 		_test_turning_gallery,
 		_test_sounding_choir,
+		_test_drift_locks,
 		_test_tide_flight,
 		_test_tide_shelf_mark,
 		_test_sea_door,
@@ -3438,8 +3439,90 @@ func _sounding_choir_route() -> bool:
 	if not await _wait_for(func(): return (frames - thrown) * STEP > 4.2, 5.0, "choir: the low warden turning to the lure"): return false
 	if not await _shift_to(3.5, "choir: screen B's gap"): return false
 	if not await _walk_to(Vector3(92.0, 0.0, 1.2), "choir: through screen B", 0.3): return false
-	if not await _shift_to(7.2, "choir: the fold's slice, out of the low warden's"): return false
-	return not demo.notice_text.contains("spotted you")
+	if not await _shift_to(6.8, "choir: out of the low warden's slice"): return false
+	if demo.notice_text.contains("spotted you"): return false
+	return await _drift_locks_route()
+
+
+## FUL-4, the Drift Locks: no slice is open through a whole period (no
+## standing answer); each lock holds some slice out of the warden's band open
+## for 0.6 s or more (a way through); and no lock is open at w 8 or w 0 for
+## free (its stone reaches past both ends).
+func _test_drift_locks() -> void:
+	await _load_prologue("res://level_three.tscn")
+	for lock: Array in demo.LOCKS:
+		var low := _block(lock[0] + " (low)")
+		var high := _block(lock[0] + " (high)")
+		var period: float = lock[4]
+		var always_open := false
+		var way := false
+		for i in 81:
+			var w := 0.1 * i
+			var open_all := true
+			var run := 0.0
+			var best := 0.0
+			var t := 0.0
+			while t < period * 2.0:
+				var is_open := low.w_range_at(t).y <= w - 0.37 and high.w_range_at(t).x >= w + 0.37
+				open_all = open_all and is_open
+				run = run + 0.05 if is_open else 0.0
+				best = maxf(best, run)
+				t += 0.05
+			always_open = always_open or open_all
+			if best >= 0.6 and (w + 0.35 < demo.LOCK_WARDEN_W.x or w - 0.35 > demo.LOCK_WARDEN_W.y):
+				way = true
+		_check(not always_open, "FUL-4: %s should be open in no slice all the time" % lock[0])
+		_check(way, "FUL-4: %s should open long enough in some slice out of the warden's band" % lock[0])
+
+
+## True while `name` (a walking warden) cannot turn on `at` for a while: out
+## of range, or its back to it with 3 m or more before its turn.
+func _warden_clear(name: String, at: Vector3) -> bool:
+	var guard := _index_guard(name)
+	var pos := (guard["root"] as Node3D).position
+	if pos.distance_to(at) > float(guard["view_range"]) + 1.5:
+		return true
+	var route: Array = guard["route"]
+	var next: Vector3 = route[int(guard["target_index"])]
+	var heading := next - pos
+	heading.y = 0.0
+	var to_her := at - pos
+	to_her.y = 0.0
+	return heading.dot(to_her) < 0.0 and pos.distance_to(next) > 3.0
+
+
+## True if the lock's window holds slice `w` now and for `hold` seconds.
+func _lock_open_for(lock_name: String, w: float, hold: float) -> bool:
+	var low := _block(lock_name + " (low)")
+	var high := _block(lock_name + " (high)")
+	var t := 0.0
+	while t <= hold:
+		var clock: float = demo.dynamic_clock + t
+		if low.w_range_at(clock).y > w - 0.37 or high.w_range_at(clock).x < w + 0.37:
+			return false
+		t += 0.1
+	return true
+
+
+## FUL-4, the Drift Locks: a slice out of the warden's band at each lock, the
+## shift between locks behind his back, through on the window.
+func _drift_locks_route() -> bool:
+	var plan := [["Drift lock one", 1.6, 104.5], ["Drift lock two", 7.4, 110.5], ["Drift lock three", 1.1, 116.5]]
+	for step: Array in plan:
+		var lock := _block(step[0] + " (low)")
+		var before := Vector3(lock.spatial_bounds.get_center().x - 1.2, 0.0, -2.0)
+		var after := Vector3(float(step[2]), 0.0, -2.0)
+		if not await _walk_to(before, "locks: before %s" % step[0], 0.3): return false
+		if absf(demo.current_w - float(step[1])) > 0.1:
+			if not await _wait_for(func(): return _warden_clear("Lock Index Warden", _position()), 30.0,
+				"locks: the warden's back, to shift for %s" % step[0]): return false
+			if not await _shift_to(step[1], "locks: %s's crossing slice" % step[0]): return false
+		if not await _wait_for(func(): return _lock_open_for(step[0], step[1], 0.6), 20.0,
+			"locks: %s's window over her slice" % step[0]): return false
+		if not await _walk_to(after, "locks: through %s" % step[0], 0.3): return false
+	if not await _wait_for(func(): return _warden_clear("Lock Index Warden", _position()), 30.0,
+		"locks: the warden's back, for the fold"): return false
+	return await _shift_to(7.2, "locks: the fold's slice")
 
 
 ## Walk the points; stop (false, no failure) if a warden sees her: the wrong

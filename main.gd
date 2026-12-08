@@ -4745,6 +4745,7 @@ func _build_level_three() -> void:
 	_build_rotor_cradle()
 	_build_turning_gallery()
 	_build_sounding_choir()
+	_build_drift_locks()
 	_build_lure_drill()
 	_build_rotor_drill()
 	_add_extraction_portal()
@@ -4752,7 +4753,7 @@ func _build_level_three() -> void:
 
 
 ## Spec 018 FUL-4, Level Three's third act, beyond the east door.
-const INDEX_THREE_EXIT := Vector3(96.6, 0.0, 0.0)
+const INDEX_THREE_EXIT := Vector3(119.0, 0.0, 0.0)
 var index_east_door: SliceBlock
 var index_act_three := false  # past the east door: a fall or a warden returns her there
 const INDEX_EAST_CHECKPOINT := Vector3(53.8, 0.0, -3.8)
@@ -4821,8 +4822,9 @@ func _build_sounding_choir() -> void:
 	for z: float in [-1.0, 1.0]:
 		_add_block("Sounding choir parapet", Vector3(87.3, 1.8, 6.05 * z), Vector3(21.8, 3.6, 0.45), 0.0, 8.0,
 			stone, saltstone_texture)
-	_add_block("Sounding choir end wall", Vector3(98.4, 1.8, 0.0), Vector3(0.45, 3.6, 12.0), 0.0, 8.0,
-		stone, saltstone_texture)
+	for z: float in [-1.0, 1.0]:
+		_add_block("Sounding choir end wall", Vector3(98.4, 1.8, 3.6 * z), Vector3(0.45, 3.6, 4.8), 0.0, 8.0,
+			stone, saltstone_texture)
 	for screen: Array in [["A", CHOIR_SCREEN_A_X, CHOIR_SCREEN_A_OPEN], ["B", CHOIR_SCREEN_B_X, CHOIR_SCREEN_B_OPEN]]:
 		var open: Vector2 = screen[2]
 		_add_block("Choir screen %s (low)" % screen[0], Vector3(screen[1], 1.8, 0.0), Vector3(0.4, 3.6, 11.65),
@@ -4833,6 +4835,47 @@ func _build_sounding_choir() -> void:
 		CHOIR_HIGH_W.x, CHOIR_HIGH_W.y, 9.0, 70.0, 0.0)
 	_add_index_guard("Low Choir Warden", [Vector3(94.6, 0.0, -2.6), Vector3(90.6, 0.0, -2.6)],
 		CHOIR_LOW_W.x, CHOIR_LOW_W.y, 9.0, 70.0, 0.0)
+
+
+## The Drift Locks: three lock walls across the hall, each open only in a
+## window 1.4 w wide that drifts through w (each its own period). A warden
+## walks the bays in the middle slices, so the slice she waits in at each lock
+## is out of his band, and a shift between locks crosses it: behind his back,
+## or with a lock's stone between them. The Spool keeps a window's slice in
+## amber while she waits in another.
+const LOCKS := [
+	# name, x, window centre, drift amplitude, period, phase
+	["Drift lock one", 102.0, 4.0, 2.5, 7.0, 0.0],
+	["Drift lock two", 108.0, 4.5, 3.0, 9.0, 1.3],
+	["Drift lock three", 114.0, 3.5, 2.5, 6.0, 2.6],
+]
+const LOCK_WINDOW_HALF := 0.7
+const LOCK_WARDEN_W := Vector2(4.0, 5.4)
+
+
+func _build_drift_locks() -> void:
+	var stone := Color("#41545c")
+	_add_block("Drift lock floor", Vector3(109.5, -0.4, 0.0), Vector3(21.8, 0.8, 12.0), 0.0, 8.0,
+		FLAG_COLOR, flagstone_texture)
+	for z: float in [-1.0, 1.0]:
+		_add_block("Drift lock parapet", Vector3(109.5, 1.8, 6.05 * z), Vector3(21.8, 3.6, 0.45), 0.0, 8.0,
+			stone, saltstone_texture)
+	_add_block("Drift lock end wall", Vector3(120.6, 1.8, 0.0), Vector3(0.45, 3.6, 12.0), 0.0, 8.0,
+		stone, saltstone_texture)
+	for lock: Array in LOCKS:
+		var centre: float = lock[2]
+		var amplitude: float = lock[3]
+		# Stone below and above the window, drifting together; their far ends
+		# reach past 0 and 8 by the amplitude, so only the window ever opens.
+		var low := _add_block(lock[0] + " (low)", Vector3(lock[1], 1.8, 0.0), Vector3(0.5, 3.6, 11.65),
+			-amplitude - 1.0, centre - LOCK_WINDOW_HALF, VAULT_COLOR, vault_texture)
+		var high := _add_block(lock[0] + " (high)", Vector3(lock[1], 1.8, 0.0), Vector3(0.5, 3.6, 11.65),
+			centre + LOCK_WINDOW_HALF, 8.0 + amplitude + 1.0, VAULT_COLOR, vault_texture)
+		for block: SliceBlock in [low, high]:
+			block.make_dynamic(Vector3.ZERO, amplitude, lock[4], lock[5])
+			dynamic_blocks.append(block)
+	_add_index_guard("Lock Index Warden", [Vector3(117.5, 0.0, 3.0), Vector3(99.5, 0.0, 3.0)],
+		LOCK_WARDEN_W.x, LOCK_WARDEN_W.y, 9.0, 70.0, 1.2)
 
 
 func _update_index_act_three() -> void:
