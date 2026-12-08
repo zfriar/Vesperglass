@@ -182,6 +182,12 @@ const VIEWPOINTS := [
 	{"name": "hands_lure_throw", "scene": "res://level_one.tscn", "eye": Vector3(20.0, 1.62, 1.5), "look": Vector3(26.0, 1.2, 1.5), "w": 1.6, "hands": {"gesture": "lure", "t": 0.3}},
 	{"name": "hands_lens_up", "scene": "res://level_one.tscn", "eye": Vector3(20.0, 1.62, 1.5), "look": Vector3(26.0, 1.2, 1.5), "w": 1.6, "hands": {"shift": 1.0}},
 	# LD-11: the undertide from walk one at w 1.9: low walks solid, high ghosts.
+	# SIX-11: from the pier, looking back west at the Ward and the Keep.
+	{"name": "saltbreak_look_back", "scene": "res://level_two.tscn",
+		"eye": Vector3(6.0, 1.7, 0.0), "look": Vector3(-30.0, 9.0, 0.0), "w": 0.5},
+	# SIX-13: a Wrack Kite over the helix, from the tide isle's east edge.
+	{"name": "saltbreak_kite", "scene": "res://level_two.tscn",
+		"eye": Vector3(24.0, 1.9, -1.0), "look": Vector3(30.0, 7.0, -2.5), "w": 3.0},
 	{"name": "saltbreak_undertide", "scene": "res://level_two.tscn",
 		"eye": Vector3(28.6, -0.08, 0.0), "look": Vector3(38.0, -3.4, 0.0), "w": 1.9},
 	# LD-12: the field chart, redrawn as a surveyor's chart (vellum, iron and

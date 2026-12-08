@@ -40,9 +40,16 @@ mid-air shift (the margin); the Registry crossing is required (latch on the
 high step, the tower door barred from the tower side); a Well watchman and a
 shorter Row round put the watch inside the puzzles; one respawn for falls and
 catches; the world-reach test uses the real jump. The story is one route
-from the Keep to the Index. Next: Level Two (SIX-13, SIX-14: the Wrack Kites,
-flying lantern kites that search with A* over x, y, z and w), then the look
+from the Keep to the Index (PR #52). Level Two (branch
+`feat/level-two-wrack-kites`, ADR 0019): the Wrack Kites, flying lantern kites
+that plan with A* over x, y, z and w toward a belief; the maintainer chose
+"mark, then catch". A beacon keeper walks the deck; cover (the isle's
+shelter, the deck's lean-to) is the chapter's new verb; the Ward and the Keep
+stand on its skyline. Still open: Level Two is harder but not longer (bot
+28 s against Level One's 56 s), a level-design pass (SIX-14); then the look
 (SIX-15 to SIX-17).
+Playtest: the kites' one-second warning, the 10 s mark, and two kites. Fair?
+Do players find the shelters without a hint?
 Playtest: the watch's notice time (0.45 s at the lantern's reach, a fifth of
 that at arm's length, three times faster while she shifts in sight). Too
 quick to read, or too slow to fear?

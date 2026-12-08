@@ -153,5 +153,6 @@ nav:
           - "0016 Renderer spike": adr/0016-renderer-spike-keep-compatibility.md
           - "0017 Alis Coxwell": adr/0017-protagonist-alis-coxwell.md
           - "0018 The Ward as a hub": adr/0018-ward-as-hub-with-a-watch.md
+          - "0019 The Wrack Kites": adr/0019-wrack-kites-search-in-four-dimensions.md
           - Template: adr/0000-template.md
       - License: LICENSE.md

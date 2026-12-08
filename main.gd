@@ -208,6 +208,10 @@ const STORY_LINES := {
 		["ALIS", "The Heart hums every time a beacon catches. That is not a signal for a skiff. It is a tuning fork."],
 		["CLIENT", "Light it anyway."]
 	],
+	"l2_kite": [
+		["ALIS", "Wrack kites. The wreckers sounded the slices with those. Still flying, still hunting a light."],
+		["CLIENT", "Then don't be one. A kite's line finds you once, it marks you. Twice, it drags you down."]
+	],
 	"l2_isle": [
 		["ALIS", "Solid ground that holds in every slice. Someone wanted travellers to rest here."]
 	],
@@ -679,6 +683,8 @@ func _physics_process(delta: float) -> void:
 	_update_lure(delta)
 	_update_rotor(delta)
 	_update_ward_gate_checkpoint()
+	if _update_wrack_kites(delta):
+		return
 	if _update_index_guards(delta):
 		return
 
@@ -2837,11 +2843,56 @@ func _build_ward_skyline() -> void:
 	var keep := Node3D.new()
 	keep.name = "The Keep on the Ward's skyline"
 	add_child(keep)
+	_build_far_keep(keep, WARD_KEEP_BELL)
+
+
+## Spec 017 SIX-11: Level Two looks back west along the causeway at where she
+## came from: the Ward's sea wall, its roofs and the Chord Tower, and the Keep
+## with its Bell behind them. Visual only. Built in a frame turned so its +z
+## (the Keep's lit face) looks east, down the causeway.
+func _build_saltbreak_skyline() -> void:
+	var view := Node3D.new()
+	view.name = "The Ward and the Keep behind the causeway"
+	view.rotation.y = PI * 0.5  # local +z is world +x; local z -d is d meters west
+	add_child(view)
+	var stone := _make_material(Color("#1b252e"), 1.0, true, saltstone_texture)
+	var roof := _make_material(Color("#141a20"), 1.0, true)
+	var lit := _make_material(Color("#ffc27a"), 1.0, false)
+	var teal := _make_material(WATCH_LANTERN, 1.0, false)
+	# The Ward's sea wall, where the gate opened, and its roofs behind it.
+	_add_visual_box(view, Vector3(0.0, 0.5, -34.0), Vector3(70.0, 5.0, 3.0), stone)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2026
+	for i in 14:
+		var x := -30.0 + i * 4.6
+		var tall := rng.randf_range(7.0, 12.0)
+		_add_visual_box(view, Vector3(x, tall * 0.5, -40.0 - rng.randf_range(0.0, 6.0)),
+			Vector3(4.0, tall, 5.0), stone)
+		_add_visual_box(view, Vector3(x, tall + 0.4, -40.0), Vector3(4.4, 0.8, 5.4), roof)
+		if rng.randf() < 0.4:
+			_add_visual_box(view, Vector3(x + 0.6, tall - 2.5, -37.4), Vector3(0.8, 1.2, 0.2), lit)
+	# The Chord Tower over the roofs, its belfry stage lit in the watch's teal:
+	# the Ward is awake behind her.
+	_add_visual_box(view, Vector3(-4.0, 11.0, -46.0), Vector3(6.0, 22.0, 6.0), stone)
+	_add_visual_box(view, Vector3(-4.0, 23.0, -46.0), Vector3(4.0, 2.4, 4.0), teal)
+	var spire := CylinderMesh.new()
+	spire.top_radius = 0.0
+	spire.bottom_radius = 3.4
+	spire.height = 9.0
+	spire.radial_segments = 8
+	_add_mesh_instance(view, spire, Vector3(-4.0, 28.7, -46.0), roof)
+	# And the Keep beyond the Ward, the Bell in its tower.
+	_build_far_keep(view, Vector3(6.0, 54.0, -120.0))
+
+
+## The Keep far off: body, Bell tower, the Bell, a spire, the Rose and lit
+## windows, its lit face toward +z of `parent`.
+func _build_far_keep(keep: Node3D, bell_at: Vector3) -> void:
 	var stone := _make_material(Color("#1e2b35"), 1.0, true, saltstone_texture)
 	var brass := _make_material(KEEP_BRASS_COLOR, 1.0, true)
 	var lit := _make_material(Color("#ffc27a"), 1.0, false)
 	var rose := _make_material(Color("#e0708a"), 1.0, false)
-	var bell := WARD_KEEP_BELL
+	var bell := bell_at
 	_add_visual_box(keep, Vector3(bell.x, 8.0, bell.z - 8.0), Vector3(34.0, 44.0, 20.0), stone)
 	_add_visual_box(keep, Vector3(bell.x, 40.0, bell.z), Vector3(9.0, 20.0, 9.0), stone)
 	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
@@ -3163,7 +3214,184 @@ func _build_saltbreak() -> void:
 	_build_sluice_cistern()
 	_build_beacon_gallery()
 	_dress_saltbreak()
+	_build_saltbreak_skyline()
+	_build_wrack_kites()
 	_add_extraction_portal()
+
+
+## Spec 017 SIX-13: the Wrack Kites. Two kites hunt the causeway from above,
+## each in its own home band of w, planning with A* over x, y, z and w
+## (agents/flight_graph.gd) toward the peak of a belief (agents/belief.gd).
+## The maintainer chose "mark, then catch": a kite's first hit marks her for
+## KITE_MARK_TIME and calls the causeway's watch; a second hit while she is
+## marked takes her back to her checkpoint, and an unsecured wick with her.
+## Every sounding is telegraphed for a second; roofs hide her.
+const KITE_MARK_TIME := 10.0
+const KITE_BOUNDS := AABB(Vector3(-2.0, 0.0, -14.0), Vector3(72.0, 12.0, 28.0))
+const KITE_ALTITUDES := [5.5, 7.5, 9.5]
+const KITE_CELL := 2.0
+const KITES := [
+	# name, home band, altitude, patrol (x, z corners)
+	["Isle kite", Vector2(4.5, 6.5), 7.5,
+		[Vector3(15.0, 0.0, -9.0), Vector3(27.0, 0.0, -9.0), Vector3(27.0, 0.0, 6.0), Vector3(15.0, 0.0, 6.0)]],
+	["Helix kite", Vector2(2.0, 4.0), 7.5,
+		[Vector3(28.0, 0.0, -5.0), Vector3(45.0, 0.0, -5.0), Vector3(45.0, 0.0, 5.0), Vector3(28.0, 0.0, 5.0)]],
+]
+## The beacon-keeper's shelter on the tide isle: a roof the kites cannot see
+## through, where a marked thief can wait the mark out.
+## On the isle's north side, clear of the way to the sluice cistern (south).
+const ISLE_SHELTER := AABB(Vector3(19.4, 3.3, 1.0), Vector3(3.2, 0.25, 2.8))
+## The keeper's lean-to over the chalk case: where she waits for his back
+## without a kite overhead seeing her.
+const DECK_SHELTER := AABB(Vector3(47.9, 4.4, 0.8), Vector3(2.6, 0.25, 2.4))
+## He walks out to the causeway's end and back: the causeway is chalked in the
+## world's slice, so she does it while he walks west.
+const BEACON_KEEPER_ROUND: Array[Vector3] = [Vector3(47.5, 2.1, -0.6), Vector3(52.0, 2.1, -0.6)]
+var wrack_kites: Array[WrackKite] = []
+var flight_graph: FlightGraph
+var kite_mark := 0.0
+var kite_took_her := false
+
+
+func _build_wrack_kites() -> void:
+	# The shelter: a roof on posts, solid in every slice.
+	for shelter: Array in [["Beacon-keeper's shelter", ISLE_SHELTER, 1.35], ["Keeper's lean-to", DECK_SHELTER, 2.1]]:
+		var roof: AABB = shelter[1]
+		var floor_y: float = shelter[2]
+		_add_block(shelter[0] + " roof", roof.get_center(), roof.size, 0.0, 8.0, Color("#3b3029"), vault_texture)
+		var tall := roof.position.y - floor_y
+		for corner in [Vector2(0.1, 0.1), Vector2(roof.size.x - 0.1, 0.1),
+				Vector2(0.1, roof.size.z - 0.1), Vector2(roof.size.x - 0.1, roof.size.z - 0.1)]:
+			_add_block(shelter[0] + " post",
+				Vector3(roof.position.x + corner.x, floor_y + tall * 0.5, roof.position.z + corner.y),
+				Vector3(0.14, tall, 0.14), 0.0, 8.0, Color("#3b3029"), vault_texture)
+	# The flight grid sees only what stands tall enough to meet a kite.
+	var tall: Array[SliceBlock] = []
+	for block in slice_blocks:
+		if block.spatial_bounds.end.y > KITE_ALTITUDES[0] - 1.5:
+			tall.append(block)
+	flight_graph = FlightGraph.new()
+	var ws := PackedFloat32Array([0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5])
+	flight_graph.build(KITE_BOUNDS, KITE_CELL, PackedFloat32Array(KITE_ALTITUDES), ws,
+		func(at: Vector3, w: float) -> bool:
+			for block in tall:
+				if block.spatial_bounds.grow(1.2).has_point(at) and block.w_intersects(w, 0.5):
+					return true
+			return false)
+	var area := [Rect2(KITE_BOUNDS.position.x, KITE_BOUNDS.position.z, KITE_BOUNDS.size.x, KITE_BOUNDS.size.z)]
+	for i in KITES.size():
+		var spec: Array = KITES[i]
+		var kite := WrackKite.new()
+		kite.name = spec[0]
+		add_child(kite)
+		var route: Array[Vector3] = []
+		route.assign(spec[3])
+		kite.configure(flight_graph, ParticleBelief.new(area, ["causeway"], 300, 17 + i), spec[1], spec[2],
+			route, _kite_can_see)
+		kite.build_body(_kite_material(Color("#2a2622"), 0.85), _kite_material(Color("#a07a3c"), 0.45),
+			_kite_lens_material(), _kite_ghost_material())
+		kite.telegraphed.connect(_on_kite_telegraphed)
+		kite.sounded.connect(_on_kite_sounded)
+		wrack_kites.append(kite)
+	# The causeway's watch: a beacon-keeper on the deck, in the world's slice.
+	_add_index_guard("Beacon keeper", BEACON_KEEPER_ROUND,
+		WATCH_W.x, WATCH_W.y, WATCH_RANGE, WATCH_ANGLE, 1.0, WATCH_LANTERN)
+
+
+## A kite's sight is a ray: walls, roofs and decks hide her.
+func _kite_can_see(from: Vector3, to: Vector3) -> bool:
+	var query := PhysicsRayQueryParameters3D.create(from, to)
+	query.exclude = [player.get_rid()]
+	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+
+
+func _kite_material(color: Color, roughness: float) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = roughness
+	material.metallic = 0.6 if roughness < 0.6 else 0.0
+	return material
+
+
+func _kite_lens_material() -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color("#f0a040")
+	material.emission_enabled = true
+	material.emission = Color("#f0a040")
+	material.emission_energy_multiplier = 2.0
+	return material
+
+
+func _kite_ghost_material() -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_color = Color(0.37, 0.83, 0.82, 0.16)
+	return material
+
+
+## True if a kite took her this frame.
+func _update_wrack_kites(delta: float) -> bool:
+	if campaign_stage != "level_two" or wrack_kites.is_empty():
+		return false
+	var was_marked := kite_mark > 0.0
+	kite_mark = maxf(0.0, kite_mark - delta)
+	kite_took_her = false
+	var at := player.global_position
+	for kite in wrack_kites:
+		kite.tick(delta, at, current_w, PLAYER_W_HALF_WIDTH)
+		if kite_took_her:
+			return true
+		if kite.position.distance_to(at) < 14.0 and kite.in_band(current_w, PLAYER_W_HALF_WIDTH):
+			_fire_story("l2_kite")
+	if was_marked:
+		_update_objective_hud()
+	return false
+
+
+func _on_kite_telegraphed(at: Vector3) -> void:
+	if audio != null:
+		audio.play("bell_toll", -16.0, 2.2)
+
+
+func _on_kite_sounded(at: Vector3, hit: bool) -> void:
+	if not hit or watch_grace > 0.0:
+		if audio != null:
+			audio.play("prism_ping", -14.0, 0.6)
+		return
+	if kite_mark > 0.0:
+		kite_took_her = true
+		_saltbreak_taken("A Wrack Kite's line finds you a second time and drags you off the road.")
+		return
+	kite_mark = KITE_MARK_TIME
+	if audio != null:
+		audio.play("warden_alert", -8.0, 1.2)
+	_show_notice("MARKED. A kite's line has found you. Break its sight before it sounds again.")
+	for guard: Dictionary in index_guards:
+		guard["called_to"] = player.global_position
+		guard["call_timer"] = WATCH_CALL_TIME * 2.0
+	_update_objective_hud()
+
+
+## Level Two's cost of being taken: back to the checkpoint, as a fall, and an
+## unsecured wick goes back to the cistern.
+func _saltbreak_taken(reason: String) -> void:
+	kite_mark = 0.0
+	if audio != null:
+		audio.play("warden_alert", -2.0)
+	var lost_wick := saltbreak_wick and not saltbreak_wick_secured
+	if lost_wick:
+		saltbreak_wick = false
+		saltbreak_wick_visual.visible = true
+		_update_exit_visual()
+	current_w = checkpoint_w
+	player.global_position = checkpoint_position
+	player.velocity = Vector3.ZERO
+	watch_grace = WATCH_GRACE
+	_sync_slice_objects()
+	_sync_index_guards()
+	_update_objective_hud()
+	_show_notice(reason + (" The wick is gone with it." if lost_wick else ""))
 
 
 ## GAD-2/GAD-3 (Level One): the Unwritten Approach, the Echo Spool's room.
@@ -5477,7 +5705,7 @@ func _update_seam_echo(delta: float) -> void:
 
 
 func _update_index_guards(delta: float) -> bool:
-	if campaign_stage != "level_three" and campaign_stage != "level_one":
+	if campaign_stage != "level_three" and campaign_stage != "level_one" and campaign_stage != "level_two":
 		return false
 	watch_grace = maxf(0.0, watch_grace - delta)
 	var shifting := absf(current_w - watch_last_w) > 0.0005
@@ -5843,6 +6071,9 @@ func _update_lure(delta: float) -> void:
 func _handle_index_guard_spotted(guard_name: String) -> void:
 	if campaign_stage == "level_one":
 		_return_from_watch(guard_name)
+		return
+	if campaign_stage == "level_two":
+		_saltbreak_taken("The %s lifts his lantern." % guard_name.to_lower())
 		return
 	if audio != null:
 		audio.play("warden_alert", -2.0)
@@ -7174,8 +7405,9 @@ func _update_objective_hud() -> void:
 		var checkpoint_status := "SET" if saltbreak_checkpoint_activated else "AHEAD"
 		objective_label.text = (
 			"PRIMARY  Light the Outer Beacon\n"
-			+ "WICK  %s     TIDE ISLE  %s     OPTIONAL RECORDS  %d / 2"
-		) % ["HELD" if saltbreak_wick else "BELOW", checkpoint_status, specimens_collected]
+			+ "WICK  %s     TIDE ISLE  %s     OPTIONAL RECORDS  %d / 2%s"
+		) % ["HELD" if saltbreak_wick else "BELOW", checkpoint_status, specimens_collected,
+			"\nMARKED  %d s" % ceili(kite_mark) if kite_mark > 0.0 else ""]
 	elif campaign_stage == "level_three":
 		var echo_status := "ACTIVE" if seam_echo_active else (
 			"READY" if seam_echo_available else "NOT FOUND"
@@ -8646,6 +8878,9 @@ func _reset_demo() -> void:
 	ward_sweep_clock = 0.0
 	_sleep_the_ward()
 	_set_registry_bar(false)
+	kite_mark = 0.0
+	for kite in wrack_kites:
+		kite.reset()
 	ward_gate_checkpoint = false
 	for guard: Dictionary in index_guards:
 		guard["suspicion"] = 0.0
