@@ -230,6 +230,10 @@ const STORY_LINES := {
 		["ALIS", "Dry floor. And someone reading by lantern, in every slice at once."],
 		["CLIENT", "The archivist. Use his own shelves; they keep to their slices."]
 	],
+	"l3_gallery": [
+		["ALIS", "A bridge in a cradle, hung somewhere I can't stand. And a warden on the far side, in its slice."],
+		["CLIENT", "Read the plate before you turn anything. Then think about whose slice you cross in."]
+	],
 	"l2_seal": [
 		["ALIS", "The door's seal, left at the bottom of a shaft. Someone wanted it found by a thief, not a keeper."]
 	],
@@ -717,6 +721,7 @@ func _physics_process(delta: float) -> void:
 	_update_tide_stair()
 	_update_wreckers_loft()
 	_update_tide_surge(delta)
+	_update_index_act_three()
 	_update_tool_drill()
 	if _update_wrack_kites(delta):
 		return
@@ -3504,10 +3509,14 @@ var tool_drill_steps: Array = []  # [text, Callable -> bool] per step
 var tool_drill_step := 0
 var tool_drill_done_text := ""
 var tool_drills_done: Array[String] = []
+var tool_drill_queue: Array = []  # [tool, steps, done_text], started in turn
 
 
 func _start_tool_drill(tool: String, steps: Array, done_text: String) -> void:
 	if tool in tool_drills_done:
+		return
+	if tool_drill != "" and tool_drill != tool:
+		tool_drill_queue.append([tool, steps, done_text])
 		return
 	tool_drill = tool
 	tool_drill_steps = steps
@@ -3529,6 +3538,9 @@ func _update_tool_drill() -> void:
 		tool_drills_done.append(tool_drill)
 		tool_drill = ""
 		_show_notice(tool_drill_done_text)
+		if not tool_drill_queue.is_empty():
+			var next: Array = tool_drill_queue.pop_front()
+			_start_tool_drill(next[0], next[1], next[2])
 	_update_objective_hud()
 
 
@@ -3599,6 +3611,49 @@ func _start_chalk_drill() -> void:
 		["Step off, look at it and press V again: the mark lifts and the stick comes back.",
 			func(): return not slab.chalked],
 	], "FOLD CHALK: two sticks. A mark stays until you lift it, so spend them where they count.")
+
+
+## FUL-6, the Hypersphere Lure: at the Index's arrival. Throw it, watch it
+## sink out of her slice, follow it down. The drill's lure is given back.
+func _build_lure_drill() -> void:
+	_start_tool_drill("lure", [
+		["Press B. The Hypersphere Lure falls ahead of you: a bead in four dimensions.",
+			func(): return lure_active],
+		["Watch it. It sinks through w, so in your slice it shrinks away.",
+			func(): return lure_active and lure_w < current_w - 0.9],
+		["Shift down (Q) after it. In its own slice it is whole again.", _lure_drill_followed],
+	], "HYPERSPHERE LURE: wardens in the slices it reaches turn to it while it sinks. That one was free: %d this chapter." % LURES_PER_CHAPTER)
+
+
+func _lure_drill_followed() -> bool:
+	if not (lure_active and absf(current_w - lure_w) < 0.45):
+		return false
+	lures_left = LURES_PER_CHAPTER
+	return true
+
+
+## FUL-6, the Rotor Gauntlet: a practice cradle in the arrival's south-west
+## corner (out of the North warden's view behind partition one), carrying a
+## brass marker 1.5 east of its pivot.
+const PRACTICE_CRADLE := Vector3(1.6, 0.0, -3.4)
+const PRACTICE_PIVOT := Vector4(3.0, 0.05, -4.6, 2.2)
+var practice_cradle: Dictionary = {}
+
+
+func _build_rotor_drill() -> void:
+	var marker := _add_block("Practice marker", Vector3(PRACTICE_PIVOT.x, PRACTICE_PIVOT.y, PRACTICE_PIVOT.z),
+		Vector3(0.6, 0.1, 0.6), 0.0, 1.0, Color("#d8b15a"), vault_texture)
+	practice_cradle = _add_block_cradle("Practice cradle", PRACTICE_CRADLE, PRACTICE_PIVOT,
+		Vector4(1.5, 0.0, 0.0, 0.0), marker, 0.3,
+		"THE MARKER HANGS 1.5 EAST\nZ TURNS  EAST > FAR > WEST > NEAR\nK TURNS  NORTH > FAR > SOUTH > NEAR")
+	_start_tool_drill("rotor", [
+		["At the practice cradle, press Z. The brass marker turns a quarter, from east into far.",
+			func(): return int(practice_cradle["turns"]) >= 1],
+		["It left your slice: it is 1.5 far now. Shift up (E) until you see it.",
+			func(): return (practice_cradle["block"] as SliceBlock).is_active()],
+		["Press Z three more times. Four quarter turns bring a thing home.",
+			func(): return int(practice_cradle["turns"]) >= 4 and practice_cradle["offset"] == practice_cradle["start"]],
+	], "ROTOR GAUNTLET: Z turns in east and far, K in north and far. Read a cradle's plate, then turn.")
 
 
 ## Spec 018 FUL-2: Level One's third act, the Lamp-walk. The Approach's exit
@@ -4626,7 +4681,7 @@ func _add_saltbreak_lantern(parent: Node3D, position_3d: Vector3) -> void:
 
 
 func _build_level_three() -> void:
-	exit_position = Vector3(50.0, 0.0, -3.8)
+	exit_position = INDEX_THREE_EXIT
 	_add_block("Drowned Index floor", Vector3(26.0, -0.4, 0.0),
 		Vector3(52.0, 0.8, 12.0), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
 	_add_block("Drowned Index north parapet", Vector3(26.0, 1.8, 6.05),
@@ -4635,8 +4690,13 @@ func _build_level_three() -> void:
 		Vector3(52.0, 3.6, 0.45), 0.0, 8.0, Color("#41545c"), saltstone_texture)
 	_add_block("Drowned Index west seal", Vector3(-0.2, 1.8, 0.0),
 		Vector3(0.45, 3.6, 12.0), 0.0, 8.0, Color("#41545c"), saltstone_texture)
-	_add_block("Drowned Index east seal", Vector3(52.2, 1.8, 0.0),
-		Vector3(0.45, 3.6, 12.0), 0.0, 8.0, Color("#41545c"), saltstone_texture)
+	# FUL-4: the east seal has a door now; the archive key opens it.
+	_add_block("Drowned Index east seal", Vector3(52.2, 1.8, 1.7),
+		Vector3(0.45, 3.6, 8.6), 0.0, 8.0, Color("#41545c"), saltstone_texture)
+	_add_block("Drowned Index east seal (south)", Vector3(52.2, 1.8, -5.5),
+		Vector3(0.45, 3.6, 1.0), 0.0, 8.0, Color("#41545c"), saltstone_texture)
+	index_east_door = _add_block("Index east door", Vector3(52.2, 1.8, -3.8),
+		Vector3(0.45, 3.6, 2.4), 0.0, 8.0, VAULT_COLOR, vault_texture)
 
 	for partition_index in range(6):
 		var x := 8.0 + float(partition_index) * 7.0
@@ -4683,8 +4743,84 @@ func _build_level_three() -> void:
 		8.5, 58.0, 0.0)
 	_build_lure_bay()
 	_build_rotor_cradle()
+	_build_turning_gallery()
+	_build_lure_drill()
+	_build_rotor_drill()
 	_add_extraction_portal()
 	_dress_drowned_index()
+
+
+## Spec 018 FUL-4, Level Three's third act, beyond the east door.
+const INDEX_THREE_EXIT := Vector3(74.5, 0.0, 0.0)
+var index_east_door: SliceBlock
+var index_act_three := false  # past the east door: a fall or a warden returns her there
+const INDEX_EAST_CHECKPOINT := Vector3(53.8, 0.0, -3.8)
+## The Turning Gallery: a chasm (x 59.6 to 68.4) too wide to jump, and a
+## bridge on a cradle. The pivot is the chasm's near edge on the crossing line,
+## at w 4; the bridge hangs 5 south of it. Only K then Z sets it across (5
+## east, w 4): K alone leaves it at the near edge below w 0, Z alone does
+## nothing, and K, Z, Z leaves it at the near edge past w 8, each out of every
+## slice she can reach (a band 1 w wide; `_test_turning_gallery`). The warden
+## at the far side watches the bridge's slice: she chalks it, and crosses in
+## another.
+const GALLERY_PIVOT := Vector4(59.0, -0.2, 0.0, 4.0)
+const GALLERY_START := Vector4(0.0, 0.0, -5.0, 0.0)
+const GALLERY_BRIDGE_HALF_W := 0.5
+const GALLERY_WARDEN_W := Vector2(3.3, 4.7)
+var gallery_cradle: Dictionary = {}
+
+
+func _build_turning_gallery() -> void:
+	var stone := Color("#41545c")
+	_add_block("Turning gallery near floor", Vector3(56.0, -0.4, 0.0), Vector3(7.2, 0.8, 12.0), 0.0, 8.0,
+		FLAG_COLOR, flagstone_texture)
+	_add_block("Turning gallery far floor", Vector3(72.2, -0.4, 0.0), Vector3(7.6, 0.8, 12.0), 0.0, 8.0,
+		FLAG_COLOR, flagstone_texture)
+	for z: float in [-1.0, 1.0]:
+		_add_block("Turning gallery parapet", Vector3(64.2, 1.8, 6.05 * z), Vector3(23.6, 3.6, 0.45), 0.0, 8.0,
+			stone, saltstone_texture)
+		_add_block("Turning gallery chasm wall", Vector3(64.0, -1.2, 4.475 * z), Vector3(8.8, 9.6, 3.15), 0.0, 8.0,
+			stone, saltstone_texture)
+	_add_block("Turning gallery end wall", Vector3(76.2, 1.8, 0.0), Vector3(0.45, 3.6, 12.0), 0.0, 8.0,
+		stone, saltstone_texture)
+	var bridge := _add_block("Turning bridge", Vector3(GALLERY_PIVOT.x, GALLERY_PIVOT.y, GALLERY_PIVOT.z),
+		Vector3(9.6, 0.4, 2.4), 0.0, 1.0, Color("#8a7350"), vault_texture)
+	gallery_cradle = _add_block_cradle("Turning gallery cradle", Vector3(57.4, 0.0, 1.9), GALLERY_PIVOT, GALLERY_START,
+		bridge, GALLERY_BRIDGE_HALF_W,
+		"PIVOT: THE CHASM'S NEAR EDGE, ON THE CROSSING LINE, W 4\n"
+		+ "THE BRIDGE HANGS 5 SOUTH OF IT; THE CROSSING WANTS IT 5 EAST\n"
+		+ "Z TURNS  EAST > FAR > WEST > NEAR\n"
+		+ "K TURNS  NORTH > FAR > SOUTH > NEAR")
+	# At its post on the far side, facing the bridge, in the bridge's slice.
+	_add_index_guard("Gallery Index Warden",
+		[Vector3(70.6, 0.0, 1.6), Vector3(66.6, 0.0, 1.6)], GALLERY_WARDEN_W.x, GALLERY_WARDEN_W.y,
+		11.0, 70.0, 0.0)
+
+
+func _update_index_act_three() -> void:
+	if campaign_stage != "level_three" or index_east_door == null:
+		return
+	if archive_key_taken and index_east_door.base_w_max > 0.0:
+		_set_block_band(index_east_door, -2.0, -1.0)
+		if audio != null:
+			audio.play("bell_toll", -10.0)
+	if not index_act_three and player.global_position.x > 53.2:
+		index_act_three = true
+		checkpoint_position = INDEX_EAST_CHECKPOINT
+		checkpoint_w = current_w
+		if audio != null:
+			audio.play("chime_checkpoint", -10.0)
+		_fire_story("l3_gallery")
+
+
+## In Act III a fall or a warden's lantern returns her to the east door, with
+## all she has taken; the act's cradles and marks stay as she left them.
+func _index_act_three_return(text: String) -> void:
+	current_w = checkpoint_w
+	player.global_position = checkpoint_position
+	player.velocity = Vector3.ZERO
+	_sync_slice_objects()
+	_show_notice(text)
 
 
 const INDEX_NORTH_W := Vector2(3.0, 4.2)
@@ -6611,6 +6747,88 @@ func _sync_rotor_key() -> void:
 	rotor_key_visual.visible = not archive_key_taken and absf(key.w - current_w) < PLAYER_W_HALF_WIDTH * 2.0
 
 
+## Spec 018 FUL-4: cradles that carry a block, not a key. Each holds its
+## block at pivot + offset (x, y, z; w the band's centre); Z and K turn the
+## offset a quarter, as at the archive cradle. A turn that would set the block
+## solid inside Alis is refused (TRV-6).
+var rotor_cradles: Array[Dictionary] = []
+
+
+func _add_block_cradle(cradle_name: String, control: Vector3, pivot: Vector4, start: Vector4,
+		block: SliceBlock, half_w: float, plate_text: String) -> Dictionary:
+	var cradle := {"name": cradle_name, "control": control, "pivot": pivot, "start": start,
+		"offset": start, "block": block, "half_w": half_w, "turns": 0}
+	rotor_cradles.append(cradle)
+	_place_cradle_block(cradle)
+	var post := Node3D.new()
+	post.name = cradle_name
+	post.position = control
+	add_child(post)
+	var iron := _make_material(Color("#28353a"), 1.0, true)
+	var brass := _make_material(Color("#927b59"), 1.0, true)
+	brass.metallic = 0.5
+	_add_visual_box(post, Vector3(0.0, 0.45, 0.0), Vector3(0.5, 0.9, 0.5), iron)
+	for plane_axis: Vector3 in [Vector3(1.0, 0.0, 0.0), Vector3(0.0, 0.0, 1.0)]:
+		var ring := MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.5
+		torus.outer_radius = 0.58
+		ring.mesh = torus
+		ring.material_override = brass
+		ring.position = Vector3(0.0, 1.35, 0.0)
+		ring.rotation = Vector3(0.0, 0.0, PI * 0.5) if plane_axis.x > 0.0 else Vector3(PI * 0.5, 0.0, 0.0)
+		post.add_child(ring)
+	var plate := Label3D.new()
+	plate.name = cradle_name + " plate"
+	plate.text = plate_text
+	plate.font_size = 26
+	plate.pixel_size = 0.0025
+	plate.modulate = Color("#e0c58a")
+	plate.outline_modulate = Color("#1b1712")
+	plate.position = Vector3(0.0, 2.1, 0.0)
+	plate.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	post.add_child(plate)
+	_add_world_prompt(post, Vector3(0.0, 2.6, 0.0), func() -> String:
+		return "Z / K  TURN THE CRADLE" if _block_cradle_in_reach() == cradle else "")
+	return cradle
+
+
+func _place_cradle_block(cradle: Dictionary) -> void:
+	var pivot: Vector4 = cradle["pivot"]
+	var offset: Vector4 = cradle["offset"]
+	var block: SliceBlock = cradle["block"]
+	var at := pivot + offset
+	block.move_to(Vector3(at.x, at.y, at.z))
+	_set_block_band(block, at.w - float(cradle["half_w"]), at.w + float(cradle["half_w"]))
+
+
+func _block_cradle_in_reach() -> Dictionary:
+	var at := player.global_position
+	for cradle: Dictionary in rotor_cradles:
+		var control: Vector3 = cradle["control"]
+		if Vector2(at.x - control.x, at.z - control.z).length() <= ROTOR_REACH:
+			return cradle
+	return {}
+
+
+func _turn_block_cradle(cradle: Dictionary, plane: String) -> void:
+	var before: Vector4 = cradle["offset"]
+	cradle["offset"] = Rotor.quarter(before, plane)
+	_place_cradle_block(cradle)
+	var block: SliceBlock = cradle["block"]
+	if block.overlaps_player_column_at(_player_bounds(), current_w, PLAYER_W_HALF_WIDTH):
+		cradle["offset"] = before
+		_place_cradle_block(cradle)
+		_show_notice("ROTOR GAUNTLET: the cradle will not set it down where you stand.")
+		return
+	cradle["turns"] = int(cradle["turns"]) + 1
+	_hand_gesture("rotor")
+	_sync_slice_objects()
+	if audio != null:
+		audio.play("prism_ping", -6.0)
+	_show_notice("ROTOR GAUNTLET: a quarter turn in %s. The plate says which way it carries." % plane)
+
+
 ## Z and K: turn the cradle's offset a quarter in xw or zw.
 func _rotor_in_reach() -> bool:
 	var at := player.global_position
@@ -6619,6 +6837,10 @@ func _rotor_in_reach() -> bool:
 
 
 func _turn_rotor(plane: String) -> void:
+	var block_cradle := _block_cradle_in_reach()
+	if not block_cradle.is_empty():
+		_turn_block_cradle(block_cradle, plane)
+		return
 	if not _rotor_in_reach():
 		_show_notice("ROTOR GAUNTLET: nothing within reach to turn. Stand at a rotor cradle.")
 		return
@@ -6717,6 +6939,9 @@ func _handle_index_guard_spotted(guard_name: String) -> void:
 		return
 	if audio != null:
 		audio.play("warden_alert", -2.0)
+	if campaign_stage == "level_three" and index_act_three:
+		_index_act_three_return("The %s's lantern finds you. The Index folds you back to its east door." % guard_name.to_lower())
+		return
 	_reset_demo()
 	_show_notice("%s spotted Alis. The Index resets; the job starts again at the drowned threshold." % guard_name)
 
@@ -9412,6 +9637,9 @@ func _handle_fall_death() -> bool:
 		audio.play("fall_splash", -3.0)
 	if campaign_stage == "level_two":
 		_surge_reset()  # FUL-3: a fall in the antechamber starts the surge again from the door
+	if campaign_stage == "level_three" and index_act_three:
+		_index_act_three_return("The Index's water returns you to its east door.")
+		return true
 	var lost_wick := campaign_stage == "level_two" and saltbreak_wick and not saltbreak_wick_secured
 	if lost_wick:
 		saltbreak_wick = false
@@ -9516,6 +9744,13 @@ func _reset_demo() -> void:
 		block.set_prism_highlight(false)
 	archive_key_taken = false
 	rotor_offset = ROTOR_START_OFFSET
+	index_act_three = false
+	if index_east_door != null:
+		_set_block_band(index_east_door, 0.0, 8.0)
+	for cradle: Dictionary in rotor_cradles:
+		cradle["offset"] = cradle["start"]
+		cradle["turns"] = 0
+		_place_cradle_block(cradle)
 	rotor_turns = 0
 	relics_collected = 0
 	seals_collected = 0

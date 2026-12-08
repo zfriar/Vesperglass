@@ -65,6 +65,7 @@ func _run() -> void:
 		_test_surge,
 		_test_stacks_no_skip,
 		_test_reading_room,
+		_test_turning_gallery,
 		_test_tide_flight,
 		_test_tide_shelf_mark,
 		_test_sea_door,
@@ -1663,16 +1664,21 @@ func _load_index_at_lure_bay(w: float) -> void:
 func _run_the_lure_bay() -> bool:
 	if not await _shift_to(3.6, "lure bay: the screen's gap"):
 		return false
-	# Walk to the fold, then shift up to its slice (out of the warden's band).
+	# Walk to the bay's far corner by the east door (the fold stood there
+	# before spec 018), then shift up out of the warden's band.
 	for i in int(5.0 / STEP):
-		if demo.won or _position().x < 40.0:
+		if _flat_distance(LURE_BAY_OUT) < 0.4 or _position().x < 40.0:
 			break
-		_face(demo.exit_position)
-		_key(KEY_W, _flat_distance(demo.exit_position) > 0.4)
-		_key(KEY_E, _flat_distance(demo.exit_position) < 1.2 and demo.current_w < 7.2)
+		_face(LURE_BAY_OUT)
+		_key(KEY_W, _flat_distance(LURE_BAY_OUT) > 0.4)
+		_key(KEY_E, _flat_distance(LURE_BAY_OUT) < 1.2 and demo.current_w < 7.2)
 		await _frames(1)
 	_release_all()
-	return demo.won
+	await _frames(int(0.5 / STEP))
+	return _flat_distance(LURE_BAY_OUT) < 0.6 and not demo.notice_text.contains("spotted")
+
+
+const LURE_BAY_OUT := Vector3(50.0, 0.0, -3.8)
 
 
 func _throw_lure_from(w: float) -> void:
@@ -1752,16 +1758,11 @@ func _test_rotor_cradle() -> void:
 	if not await _walk_to(Vector3(key.x, 0.0, key.z), "rotor: to the key", 0.6): return
 	await _frames(3)
 	_check(demo.archive_key_taken, "GAD-7: walking to the key in its slice should take it")
-	# Out through the fold.
-	for i in int(6.0 / STEP):
-		if demo.won:
-			break
-		_face(demo.exit_position)
-		_key(KEY_W, _flat_distance(demo.exit_position) > 0.4)
-		_key(KEY_E, _flat_distance(demo.exit_position) < 1.2 and demo.current_w < 7.2)
-		await _frames(1)
-	_release_all()
-	_check(demo.won, "GAD-7: with the key the fold should open (at %s, w %.2f, %s)" % [_position(), demo.current_w, demo.notice_text])
+	# FUL-4: the key opens the east door (the fold is beyond Act III now),
+	# in every slice; she keeps the key's, under the sluice warden's band.
+	_check(await _walk_path([Vector3(51.0, 0.0, -3.8), Vector3(54.0, 0.0, -3.8)], "rotor: through the east door")
+		and demo.index_act_three,
+		"GAD-7: with the key the east door should open (at %s, w %.2f, %s)" % [_position(), demo.current_w, demo.notice_text])
 
 
 # --- Level Two: the beacon stair (spec: GAD-3, Fold Chalk) -------------------------
@@ -3210,6 +3211,7 @@ func _test_level_three_whole() -> void:
 	var start := frames
 	var decisions := _start_decision_log()
 	if not await _shift_to(2.2, "index: a slice no warden sees"): return
+	if not await _index_drills_route(): return
 	# The North folio, in the West warden's slice: wait for its back.
 	var west := _index_guard("West Index Warden")
 	if not await _walk_to(Vector3(3.2, 0.0, -1.6), "index: beside the North folio", 0.2): return
@@ -3267,6 +3269,8 @@ func _test_level_three_whole() -> void:
 	if not await _walk_to(Vector3(key.x, 0.0, key.z), "rotor: to the key", 0.6): return
 	await _frames(3)
 	if not _check(demo.archive_key_taken, "rotor: the key should be taken"): return
+	# FUL-4: the key opens the east door; the Index's third act.
+	if not await _index_act_three_route(): return
 	for i in int(6.0 / STEP):
 		if demo.won:
 			break
@@ -3277,6 +3281,92 @@ func _test_level_three_whole() -> void:
 	_release_all()
 	if not _check(demo.won, "index: out through the fold (at %s, w %.2f, %s)" % [_position(), demo.current_w, demo.notice_text]): return
 	_report_decision_gaps(decisions, start, "Level Three")
+
+
+## FUL-6: the Lure's and the Rotor's drills at the Index's arrival.
+func _index_drills_route() -> bool:
+	if not _check(demo.tool_drill == "lure", "FUL-6: Level Three should open with the Lure's drill"): return false
+	_look_at(Vector3(1.0, 0.5, -6.0))
+	await _tap(KEY_B)
+	if not await _wait_for(func(): return demo.lure_w < demo.current_w - 0.9, 4.0, "lure drill: the bead sinking"): return false
+	if not await _wait_for(func(): return demo.tool_drill == "lure" and demo.tool_drill_step == 2, 1.0, "lure drill: the follow step"): return false
+	var follow_to: float = demo.lure_w
+	if not await _shift_to(follow_to, "lure drill: after the bead", 0.2): return false
+	if not await _wait_for(func(): return demo.tool_drill == "rotor", 2.0, "lure drill: done"): return false
+	if not _check(demo.lures_left == demo.LURES_PER_CHAPTER, "FUL-6: the drill's lure should be given back"): return false
+	if not await _shift_to(2.2, "rotor drill: back to the unseen slice"): return false
+	if not await _walk_to(Vector3(1.6, 0.0, -2.6), "rotor drill: to the practice cradle", 0.3): return false
+	await _tap(KEY_Z)
+	if not await _shift_to(3.7, "rotor drill: up after the marker"): return false
+	for i in 3:
+		await _tap(KEY_Z)
+	if not _check(demo.tool_drill == "" and "rotor" in demo.tool_drills_done,
+		"FUL-6: the Rotor's drill should be done (%s)" % demo.tool_drill_text()): return false
+	return await _shift_to(2.2, "index: back to the unseen slice")
+
+
+## FUL-4, the Turning Gallery: of every order of up to three turns, only
+## those that end as K then Z does set the bridge where she can use it; every
+## other leaves it out of every slice she reaches, or out of the gallery. And
+## on the bridge, in its slice, the warden sees her.
+func _test_turning_gallery() -> void:
+	await _load_prologue("res://level_three.tscn")
+	_place(Vector3(57.2, 0.0, 1.2), 5.5)
+	await _frames(3)
+	var cradle: Dictionary = demo.gallery_cradle
+	var bridge := _block("Turning bridge")
+	var orders: Array[String] = []
+	for n in [1, 2, 3]:
+		for code in int(pow(2, n)):
+			var order := ""
+			for i in n:
+				order += "K" if (code >> i) & 1 else "Z"
+			orders.append(order)
+	var right := 0
+	for order in orders:
+		cradle["offset"] = cradle["start"]
+		demo._place_cradle_block(cradle)
+		for turn in order:
+			demo._turn_block_cradle(cradle, "zw" if turn == "K" else "xw")
+		var centre := bridge.spatial_bounds.get_center()
+		var reachable := bridge.base_w_max > 0.0 - 0.35 and bridge.base_w_min < 8.0 + 0.35 and absf(centre.z) < 2.7
+		var across := absf(centre.x - 64.0) < 0.05 and absf(centre.z) < 0.05
+		if reachable and across:
+			right += 1
+		_check(not reachable or across, "FUL-4: the order %s should leave the bridge out of reach (at %s, w %.2f to %.2f)"
+			% [order, centre, bridge.base_w_min, bridge.base_w_max])
+	_check(right >= 1, "FUL-4: some order should set the bridge across")
+	cradle["offset"] = cradle["start"]
+	demo._place_cradle_block(cradle)
+	demo._turn_block_cradle(cradle, "zw")
+	demo._turn_block_cradle(cradle, "xw")
+	_place(Vector3(64.0, 0.1, 0.0), 4.0)
+	await _frames(3)
+	_check(demo._guard_can_see_player(_index_guard("Gallery Index Warden")),
+		"FUL-4: on the bridge in its slice the gallery warden should see her")
+
+
+## FUL-4: through the east door to the Turning Gallery: K then Z sets the
+## bridge across in the warden's slice; chalk it; cross in another slice.
+func _index_act_three_route() -> bool:
+	# The door opens in every slice: through it in the key's slice, under the
+	# sluice warden's band, and shift up only behind the seal.
+	if not await _walk_path([Vector3(51.0, 0.0, -3.8), Vector3(54.0, 0.0, -3.8)], "act three: through the east door"): return false
+	if not await _shift_to(5.5, "act three: up, behind the seal"): return false
+	if not _check(demo.index_act_three, "FUL-4: past the east door is Act III's checkpoint"): return false
+	if not await _walk_to(Vector3(57.2, 0.0, 1.2), "gallery: to the cradle", 0.3): return false
+	await _tap(KEY_K)
+	await _tap(KEY_Z)
+	var bridge := _block("Turning bridge")
+	var centre := bridge.spatial_bounds.get_center()
+	if not _check(absf(centre.x - 64.0) < 0.05 and absf(centre.z) < 0.05 and absf((bridge.base_w_min + bridge.base_w_max) * 0.5 - 4.0) < 0.05,
+		"FUL-4: K then Z should set the bridge across, in w 4 (at %s, w %.2f to %.2f)" % [centre, bridge.base_w_min, bridge.base_w_max]): return false
+	if not await _walk_to(Vector3(59.0, 0.0, 0.0), "gallery: the chasm's edge", 0.3): return false
+	_look_at(centre + Vector3(-2.0, 0.0, 0.0))
+	await _tap(KEY_V)
+	if not _check(bridge.chalked, "gallery: the bridge should be chalked (%s)" % demo.notice_text): return false
+	if not await _walk_to(Vector3(70.0, 0.0, -1.2), "gallery: across the chalked bridge, out of the warden's slice", 0.3): return false
+	return await _shift_to(7.2, "gallery: the fold's slice")
 
 
 ## Walk the points; stop (false, no failure) if a warden sees her: the wrong
@@ -3672,8 +3762,7 @@ func _test_key_prompts() -> void:
 	await _load_index_at_rotor()
 	var cradle: Node3D = null
 	for entry: Dictionary in demo.world_prompts:
-		if String((entry["label"] as Label3D).get_parent().name).contains("cradle") \
-				or String((entry["label"] as Label3D).get_parent().name).contains("Cradle"):
+		if String((entry["label"] as Label3D).get_parent().name) == "Rotor cradle":
 			cradle = (entry["label"] as Label3D).get_parent()
 	_check(cradle != null and demo.has_tool("rotor"), "UX-1: Level Three has the rotor and its cradle prompt")
 	if cradle != null:

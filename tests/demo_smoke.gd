@@ -1544,7 +1544,9 @@ func _test_level_three() -> void:
 		"GAD-5: a chalked screen should hide Alis from the warden, and close the gap to her")
 	bay_screen.set_chalked(false)
 	level._sync_slice_objects()
-	_check(level.index_guards.size() == 4 and level.relics.size() == 3,
+	# The maze's wardens (west of the east door); Act III has its own (spec 018).
+	var maze_wardens: Array = level.index_guards.filter(func(g): return (g["root"] as Node3D).position.x < 52.2)
+	_check(maze_wardens.size() == 4 and level.relics.size() == 3,
 		"The Drowned Index should have three patrols, the Lure bay's sluice warden (GAD-6) and three required folios.")
 	_check(level.get_node_or_null("DrownedIndexArchitecture") != null
 		and _find_block(level, "Index maze partition 6") != null

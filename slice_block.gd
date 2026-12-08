@@ -137,6 +137,14 @@ func is_dynamic() -> bool:
 	return shear != Vector3.ZERO or drift_amplitude != 0.0
 
 
+## Spec 018 FUL-4: a rotor cradle carries a block through 4D; this sets it
+## down with its centre at `center` (its band is set by the caller).
+func move_to(center: Vector3) -> void:
+	_offset = center - _base_bounds.get_center()
+	position = _offset
+	spatial_bounds = AABB(_base_bounds.position + _offset, _base_bounds.size)
+
+
 func is_active() -> bool:
 	return _active
 
