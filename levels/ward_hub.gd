@@ -34,14 +34,14 @@ const ROOMS := {
 		"content": "existing", "well": true,
 		# The landing is 2.4 m wide: the light stands at its far end, clear of the door.
 		"light_at": Vector3(17.0, 0.0, -17.2),
-		"fiction": "the tuning loft, where the Ward's bells were cast", "idea": "shear + mid-air shift + spool",
+		"fiction": "the tuning loft, where the Ward's bells were cast", "idea": "slice + timing (swinging bells)",
 		"sees": ["bell", "chord_tower"]},
 	"tower": {"centre": Vector3(21.5, 0.0, 0.0), "size": Vector2(11.0, 11.0), "walls": 9.0,
 		"content": "existing", "open": ["east"],
 		"fiction": "the Chord Tower, behind the Chord Gate", "idea": "three notes",
 		"sees": ["bell", "chord_tower"]},
 	"approach": {"centre": Vector3(33.5, 0.0, 0.0), "size": Vector2(13.0, 11.0), "built_by": "existing",
-		"fiction": "the Unwritten Approach and the fold beneath the Ward", "idea": "spool + shear",
+		"fiction": "the Unwritten Approach and the fold to the sea wall", "idea": "spool + shear",
 		"sees": ["bell"]},
 }
 
@@ -52,14 +52,16 @@ const LINKS := [
 	{"from": "square", "to": "registry", "kind": "walk"},
 	{"from": "square", "to": "belfry", "kind": "walk"},
 	{"from": "square", "to": "tower", "kind": "walk"},
-	{"from": "registry", "to": "tower", "kind": "walk"},
+	# Spec 017 SIX-7: barred on the tower side until she lifts it from the
+	# Registry, after the crossing.
+	{"from": "registry", "to": "tower", "kind": "walk", "gate": "registry_bar"},
 	{"from": "tower", "to": "approach", "kind": "door", "gate": "latches_3"},
 ]
 
 # What each room grants when Alis solves it.
 const GRANTS := {
 	"row": ["latch_familiar"],
-	"registry": ["latch_displacement"],
+	"registry": ["latch_displacement", "registry_bar"],
 	"belfry": ["latch_convergence"],
 }
 const LATCH_GRANTS := ["latch_familiar", "latch_displacement", "latch_convergence"]

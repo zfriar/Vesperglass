@@ -221,7 +221,7 @@ decoy. The true step is a ghost whose slice meets the exit's; spooled, it shows
 in amber from the span.
 
 An optional voice ledger addresses Alis by name and says the Folded Heart has
-"returned." The ending reveals a route beneath the Ward and a second answering
+"returned." The ending opens the gate on the sea wall and a causeway of dead beacons, and a second answering
 bell, while leaving the client's motive unresolved. Decorative cross-sections
 of the Ward's architecture move slowly and never collide; they should read as
 misregistered structural echoes, not isolated sky ornaments.

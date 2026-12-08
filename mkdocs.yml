@@ -126,6 +126,7 @@ nav:
       - Review pass: specs/014-review-pass.md
       - The arc (proposed): specs/015-the-arc.md
       - Level One pass: specs/016-level-one-pass.md
+      - Six-lens review: specs/017-six-lens-review.md
       - C++ learning track: specs/100-cpp-learning-track.md
   - Reference:
       - reference/index.md

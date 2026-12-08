@@ -6,14 +6,19 @@ extends RefCounted
 ## on a grid, link floors by a walk step or by the real jump arc (JUMP_SPEED,
 ## GRAVITY, MOVE_SPEED), check each link for walls with rays, and flood-fill
 ## from a start point. Deliberately generous: ceilings never cut a jump short,
-## and the reach adds the capsule's radius at both ends, so a "can't reach" is
-## a real barrier.
+## the reach adds the capsule's radius at both ends, the 60 Hz apex and the
+## foot's edge slack, so a "can't reach" is a real barrier.
 
 const CELL := 0.5
 const STEP_UP := 0.3          # what the capsule walks up without jumping
 const BODY_HEIGHT := 1.75
 const BODY_RADIUS := 0.34
 const DIRECTIONS := 16
+## Spec 017 SIX-10: the game's real reach. At a fixed 60 Hz the jump frame has
+## no gravity, so the apex is about v / 120 higher than v^2 / 2g; the 88 degree
+## floor angle lets the round foot catch an edge up to about 0.3 m higher.
+const PHYSICS_HZ := 60.0
+const EDGE_SLACK := 0.3
 
 var space: PhysicsDirectSpaceState3D
 var mask: int
@@ -40,7 +45,7 @@ func _init(space_state: PhysicsDirectSpaceState3D, collision_mask: int, scan_bou
 
 ## The highest a jump lands, and how far it carries to land dh above take-off.
 func max_rise() -> float:
-	return jump_speed * jump_speed / (2.0 * gravity) - 0.07
+	return jump_speed * jump_speed / (2.0 * gravity) + jump_speed / (2.0 * PHYSICS_HZ) + EDGE_SLACK
 
 
 func reach(dh: float) -> float:
@@ -152,7 +157,8 @@ func _walk_target(cell: Vector2i, y: float) -> int:
 
 
 func _jumps(node: Vector3i, from: Vector3, queue: Array[Vector3i]) -> void:
-	var longest := reach(0.0) + 0.6
+	# A drop carries further than a level jump (SIX-10): scan to the longest.
+	var longest := reach(-bounds.size.y) + 0.6
 	for d in DIRECTIONS:
 		var angle := TAU * d / DIRECTIONS
 		var dir := Vector2(cos(angle), sin(angle))
@@ -172,7 +178,7 @@ func _jumps(node: Vector3i, from: Vector3, queue: Array[Vector3i]) -> void:
 				if parent.has(next):
 					break
 				var flat := Vector2(from.x, from.z).distance_to(Vector2(point(next).x, point(next).z))
-				if flat > reach(maxf(dh, 0.0)):
+				if flat > reach(dh):
 					break
 				if _clear(from, point(next)):
 					parent[next] = node
