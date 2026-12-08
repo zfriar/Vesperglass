@@ -50,6 +50,7 @@ Ranked: tier 1 first. Each row is closed by its evidence.
 | **Tier 2: Level Two has an adversary that flies** | | | |
 | SIX-13 | The Wrack Kites: flying lantern kites that search in four dimensions. They plan with A* over a coarse grid in x, y, z and w (`FlightGraph`, from `AStar3D`), toward the most likely place in a shared belief. Each kite has a home band and shifts slower than Alis. A sounding is telegraphed for 1 s before it tests a disc below the kite; roofs hide her. A kite marks her; it does not take her. A mark calls the causeway's watch. | unit: the path prefers xz detours to large w moves; traversal: a shift during the telegraph avoids the mark; cover hides her; the bot plays Level Two whole | verified (ADR 0019): `agents/flight_graph.gd` (A* over x, y, z and w; w costs 3 a unit) and `agents/wrack_kite.gd` (belief, sight in its band, roofs hide her, a sweep in w on patrol, 4.5 m/s, 0.6 w/s). Two kites over the isle and the helix. The maintainer chose mark, then catch: the first hit marks her 10 s and calls the watch; a second takes her to her checkpoint with an unsecured wick. Unit: `_test_flight_graph_4d` (fails with free w moves), `_test_belief_disc_and_peak`. Traversal: `_test_wrack_kites` (telegraph then mark; second hit takes her; a 0.4 s reaction and a real shift dodge it, fails with no telegraph; the shelter hides her). The bot plays Level Two whole with both kites live |
 | SIX-14 | Level Two is harder and longer than Level One: the watch on the causeway, two kites, and fewer hints. | bot time and decisions logged; more than Level One's | partial: a beacon keeper walks the deck in the world's slice, and the causeway is chalked in his slice behind his back; a kite's mark calls him. The isle's shelter and the deck's lean-to make cover a verb. Notice 0.4 s. The bot takes 28 s (was 25), not longer than Level One's 56 s: the chapter needs more places that hold her under the kites (a level-design pass), not padding |
+| SIX-18 | Each chapter beats the one before on the bot's whole-run time and on required content (the yardstick above): Level One over 63 s, Level Two over Level One, with new required rooms or beats, not waits. | `_report_decision_gaps` times; a test that each chapter's bot time exceeds the last | proposed |
 | **Tier 3: the look** | | | |
 | SIX-15 | The Ward is lit like the Keep: lower moonlight, no teal fill, warm gas lamps as the main light in the streets. | before/after capture | proposed |
 | SIX-16 | One ghost language: a ghost keeps its own color, desaturated, with a teal rim, and fades with w distance; strong color only for a blocker. | before/after capture | proposed |
@@ -67,6 +68,12 @@ Ranked: tier 1 first. Each row is closed by its evidence.
   2.5 s; the notice time, the call and the new exposures change the feel
   first. The ward sweep's 71% open time stays: the Approach's challenge is
   now the margin and the Spool.
+- **The yardstick (maintainer, 2026-12-07):** "each level longer than the
+  last" is measured by both the bot's whole-run time and the required content
+  (ideas per puzzle, wrong answers that look right, threats). Each chapter
+  beats the one before on both, with new required rooms or beats, not waits.
+  By that measure Level One (56 s against 63 s) and Level Two (28 s) still
+  owe length (SIX-18).
 - **Deferred to the look pass (SIX-15 to SIX-17):** the plague-doctor read of
   the watch's hats, a warm lantern with a teal lens, footsteps and a drawn
   cone, the Keep's skyline silhouette, the archive's mosaic floor.
