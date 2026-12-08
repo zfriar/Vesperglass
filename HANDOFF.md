@@ -48,7 +48,15 @@ shelter, the deck's lean-to) is the chapter's new verb; the Ward and the Keep
 stand on its skyline. Still open: Level Two is harder but not longer (bot
 28 s against Level One's 56 s), a level-design pass (SIX-14); then the look
 (SIX-15 to SIX-17).
-Playtest: the kites' one-second warning, the 10 s mark, and two kites. Fair?
+Spec 018 (full-length chapters, branch `feat/full-length-chapters`): each
+chapter gets a third act after its tool's safe room. Level One's is the
+Lamp-walk: the Ward's sea wall, a gate open only in the watch's slice, and two
+unwritten brackets over a breach (the Spool shows the swinging one). Bot: Level
+One 73 s (was 56) over the Prologue's 63 s. Next: Level Two's act (FUL-3),
+Level Three's (FUL-4), first-use drills for every tool (FUL-6, the
+maintainer's ask).
+Playtest: the Lamp-walk gate's wait, and whether players find bracket two
+without the Spool hint. Playtest: the kites' one-second warning, the 10 s mark, and two kites. Fair?
 Do players find the shelters without a hint?
 Playtest: the watch's notice time (0.45 s at the lantern's reach, a fifth of
 that at arm's length, three times faster while she shifts in sight). Too

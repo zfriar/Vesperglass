@@ -20,6 +20,8 @@ var overlap_violations := 0
 var frames := 0
 var frame_probe := Callable()  # optional per-frame observer
 var route_log: Array[String] = []
+## Spec 018 FUL-1: each whole run's bot time, by route name.
+var chapter_times := {}
 var decision_probe := Callable()  # LD-9: logs decision events, apart from frame_probe
 var bot_step := ""  # the bot's current step, so a gap can say where it was
 
@@ -57,6 +59,10 @@ func _run() -> void:
 		_test_sluice_wheel,
 		_test_unwritten_approach,
 		_test_unwritten_approach_decoy,
+		_test_lamp_walk_gate,
+		_test_lamp_walk_unwritten,
+		_test_lamp_walk_no_skip,
+		_test_lamp_walk_coping_watched,
 		_test_unwritten_decoy_midair_shift,
 		_test_beacon_chalk,
 		_test_chalk_guards,
@@ -82,6 +88,7 @@ func _run() -> void:
 		_test_belfry_wrong_answers,
 		_test_ward_wakes,
 		_test_ward_sees_the_keep,
+		_test_chapters_grow_longer,  # last: it reads the whole runs' times
 	]
 	for test in tests:
 		if only == "" or test.get_method().contains(only):
@@ -987,7 +994,33 @@ func _unwritten_approach_route() -> bool:
 	if not await _jump_to(demo.UNWRITTEN_STEP + Vector3(0.0, 0.25, 0.0), "ward: at the amber ghost, shifting up", 4.2): return false
 	if not await _shift_to(4.65, "ward: the exit floor's slice, still on the step"): return false
 	if not await _jump_to(Vector3(35.4, 3.0, -3.2), "ward: up onto the exit floor"): return false
-	if not await _shift_to(7.2, "ward: the exit fold's slice"): return false
+	return await _lamp_walk_route()
+
+
+## Spec 018 FUL-2: the Lamp-walk. Through the gate in the watch's slice behind
+## the watchman's back; at the walk's end find bracket two's slice and spool
+## it, find bracket one's; across the breach with a shift in the air; the post.
+func _lamp_walk_route() -> bool:
+	if not await _walk_to(Vector3(44.8, 3.0, 0.0), "lamp-walk: at the gate"): return false
+	# His back, with time before his turn: about 2.5 s to pass and shift out.
+	var his_back := func(): return _watch_walking_away("Lamp-walk watchman", 0.3) and _watch_from_turn("Lamp-walk watchman") > 2.8
+	if not await _wait_for(his_back, 12.0, "lamp-walk: the watchman's back"): return false
+	if not await _shift_to(0.6, "lamp-walk: the gate's slice, the watch's"): return false
+	if not await _walk_to(Vector3(47.4, 3.0, 0.0), "lamp-walk: through the gate"): return false
+	if not await _shift_to(4.0, "lamp-walk: out of the watch's slice"): return false
+	if not await _walk_to(Vector3(51.6, 3.0, 0.0), "lamp-walk: the walk's end", 0.2): return false
+	# Bracket two swings through w: wait in the low end of its swing for it.
+	var two := _block("Lamp bracket two")
+	if not await _shift_to(5.9, "lamp-walk: the low end of bracket two's swing"): return false
+	if not await _wait_for(func(): return two.is_active(), 10.0, "lamp-walk: bracket two swinging into her slice"): return false
+	await _tap(KEY_T)
+	if not await _shift_to(3.3, "lamp-walk: bracket one's slice"): return false
+	if not await _jump_to(demo.LAMP_BRACKET_ONE + Vector3(0.0, 0.15, 0.0), "lamp-walk: onto bracket one"): return false
+	# From bracket one: the amber glow says bracket two is in the spooled slice.
+	if not await _wait_for(func(): return two.spool_highlighted, 10.0, "lamp-walk: bracket two glowing amber"): return false
+	if not await _jump_to(two.spatial_bounds.get_center() + Vector3(0.0, 0.15, 0.0), "lamp-walk: to bracket two, shifting up", 5.9): return false
+	if not await _jump_to(Vector3(65.4, 3.0, -0.2), "lamp-walk: onto the post"): return false
+	if not await _shift_to(7.2, "lamp-walk: the fold's slice"): return false
 	for i in int(6.0 / STEP):
 		if demo.won:
 			break
@@ -995,7 +1028,7 @@ func _unwritten_approach_route() -> bool:
 		_key(KEY_W, true)
 		await _frames(1)
 	_release_all()
-	return _check(demo.won, "GAD-2: the Unwritten Approach should lead out of the Ward (at %s, w %.2f)" % [_position(), demo.current_w])
+	return _check(demo.won, "FUL-2: the Lamp-walk should lead out of the Ward (at %s, w %.2f)" % [_position(), demo.current_w])
 
 
 ## The wrong answer that looks right: the slab ahead is solid at the top of the
@@ -1555,6 +1588,7 @@ func _report_decision_gaps(events: Array, start: int, route := "the hub path") -
 	for i in range(1, marks.size()):
 		gaps.append([float(marks[i][0] - marks[i - 1][0]) * STEP, marks[i - 1], marks[i]])
 	gaps.sort_custom(func(a, b): return a[0] > b[0])
+	chapter_times[route] = float(frames - start) * STEP
 	route_log.append("LD-9: %d decisions and beats on %s in %.0f s; longest gaps:" % [events.size(), route,
 		float(frames - start) * STEP])
 	var kinds := {}
@@ -2302,10 +2336,10 @@ func _test_level_one_whole() -> void:
 	# L1-8: the beats follow the rooms on the bot's route.
 	var fired: Array = demo.story_seen.keys()
 	print("Level One beats: %s" % [fired])
-	for beat: String in ["l1_open", "l1_watch", "l1_row", "l1_name", "l1_latch1", "l1_registry", "l1_belfry", "l1_wake", "l1_gate"]:
+	for beat: String in ["l1_open", "l1_watch", "l1_row", "l1_name", "l1_latch1", "l1_registry", "l1_belfry", "l1_wake", "l1_gate", "l1_lampwalk"]:
 		_check(fired.has(beat), "L1-8: the beat %s should fire on the bot's route (got %s)" % [beat, fired])
 	_check(fired.size() > 0 and fired[0] == "l1_open", "L1-8: the opening is the first beat (got %s)" % [fired])
-	var expected := ["l1_open", "l1_watch", "l1_row", "l1_name", "l1_latch1", "l1_registry", "l1_belfry", "l1_wake", "l1_gate"]
+	var expected := ["l1_open", "l1_watch", "l1_row", "l1_name", "l1_latch1", "l1_registry", "l1_belfry", "l1_wake", "l1_gate", "l1_lampwalk"]
 	_check(fired == expected, "L1-8: the Ward's beats fire in room order (got %s)" % [fired])
 
 
@@ -2349,6 +2383,158 @@ func _watch_walking_away(name: String, clear: float) -> bool:
 		return int(guard["target_index"]) == 0 \
 			and (guard["root"] as Node3D).position.distance_to(turn) > clear
 	return false
+
+
+# --- Level One, Act III: the Lamp-walk (spec 018, FUL-2) ---------------------
+
+## On the Lamp-walk at `at` in slice `w`, the watchman posted at the walk's
+## east end looking out to sea, unless a test posts him again.
+func _load_ward_at_lamp_walk(at: Vector3, w: float) -> void:
+	await _load_ward_at_gate()
+	_post_watchman("Lamp-walk watchman", Vector3(51.5, 3.0, 0.0), Vector3(60.0, 3.0, 0.0))
+	demo.checkpoint_position = at
+	demo.checkpoint_w = w
+	demo.current_w = w
+	demo.player.global_position = at
+	demo._sync_slice_objects()
+	await _frames(5)
+
+
+## The gate bars every water but the world's: in her own slice neither a walk
+## nor a jump passes it; in the watch's slice she walks through.
+func _test_lamp_walk_gate() -> void:
+	await _load_ward_at_lamp_walk(Vector3(44.6, 3.02, 0.0), 1.7)  # ALIS_W_FLOOR
+	var furthest := [0.0]
+	frame_probe = func(): furthest[0] = maxf(furthest[0], _position().x)
+	for i in int(2.0 / STEP):
+		_face(Vector3(50.0, 3.0, 0.0))
+		_key(KEY_W, true)
+		_key(KEY_SPACE, i % 40 == 10)
+		await _frames(1)
+	_release_all()
+	frame_probe = Callable()
+	_check(furthest[0] < demo.LAMP_GATE_X, "FUL-2: in her own slice the lamp-walk gate should stop a walk and a jump (reached x %.2f)" % furthest[0])
+	if not await _shift_to(0.6, "lamp-walk: the gate's slice"): return
+	_check(await _walk_to(Vector3(47.4, 3.0, 0.0), "lamp-walk: through the gate in the watch's slice"),
+		"FUL-2: in the watch's slice she should walk through the gate")
+
+
+## The brackets are unwritten: out of its slice a bracket shows nothing, unless
+## the Spool holds its slice or a Prism pulse is on.
+func _test_lamp_walk_unwritten() -> void:
+	await _load_ward_at_lamp_walk(Vector3(51.6, 3.02, 0.0), 3.3)
+	var one := _block("Lamp bracket one")
+	var two := _block("Lamp bracket two")
+	_check(one.is_active() and not two.is_active() and not two._ghost_shown(),
+		"FUL-2: in bracket one's slice, bracket two should show no ghost")
+	if not await _shift_to(5.9, "lamp-walk: bracket two's slice"): return
+	if not await _wait_for(func(): return two.is_active(), 10.0, "lamp-walk: bracket two in her slice"): return
+	_check(not one._ghost_shown(), "FUL-2: in bracket two's slice, bracket one should show no ghost")
+	await _tap(KEY_T)
+	if not await _shift_to(3.3, "lamp-walk: back to bracket one's slice"): return
+	# It swings: dark out of the spooled slice, amber when it passes through.
+	var dark := [false]
+	var glowed := [false]
+	for i in int(8.5 / STEP):
+		dark[0] = dark[0] or not two._ghost_shown()
+		glowed[0] = glowed[0] or (two._ghost_shown() and two.spool_highlighted)
+		await _frames(1)
+	_check(dark[0] and glowed[0], "FUL-2: spooled, bracket two should glow amber only as its swing passes the slice (dark %s, glowed %s)" % [dark[0], glowed[0]])
+	await _wait_for(func(): return two._ghost_shown(), 10.0, "lamp-walk: bracket two glowing")
+	demo._clear_echo_spool()
+	_check(not two._ghost_shown(), "FUL-2: with the Spool cleared, bracket two should hide again")
+	demo._pulse_parallax_prism()
+	await _frames(2)
+	_check(two._ghost_shown(), "FUL-2: a Prism pulse should show bracket two")
+	_check(not _block("Lamp-walk fallen coping").unwritten and _block("Lamp-walk fallen coping")._ghost_shown(),
+		"FUL-2: the fallen coping is written: it should show as a ghost")
+
+
+## From `at` in slice `w`: a running jump toward the named block, shifting
+## toward `air_w` in the air. True if she lands on its top. A moving target is
+## first waited for until it is solid at `air_w` (its best moment).
+func _try_jump(at: Vector3, w: float, target_name: String, air_w: float) -> bool:
+	await _load_ward_at_lamp_walk(at, w)
+	var target_block := _block(target_name)
+	if target_block.is_dynamic():
+		await _wait_for(func(): return target_block.w_intersects(air_w, 0.35), 10.0, "lamp-walk: the target's window")
+	var top_of: AABB = target_block.spatial_bounds
+	var target := Vector3(top_of.get_center().x, top_of.end.y, top_of.get_center().z)
+	var landed := [false]
+	frame_probe = func():
+		landed[0] = landed[0] or (demo.player.is_on_floor() and absf(_position().x - target.x) < 0.9
+			and absf(_position().y - target.y) < 0.3)
+	_face(target)
+	_key(KEY_W, true)
+	await _frames(4)
+	_key(KEY_SPACE, true)
+	await _frames(1)
+	_key(KEY_SPACE, false)
+	for i in int(1.6 / STEP):
+		_face(target)
+		_key(KEY_E, demo.current_w < air_w - 0.05)
+		_key(KEY_Q, demo.current_w > air_w + 0.05)
+		await _frames(1)
+		if landed[0]:
+			break
+	_release_all()
+	frame_probe = Callable()
+	return landed[0]
+
+
+## Each bracket is needed: no jump skips one. The answer next to it, one
+## bracket at a time, does land (so the probe can land).
+func _test_lamp_walk_no_skip() -> void:
+	var two_top := "Lamp bracket two"
+	_check(not await _try_jump(Vector3(50.6, 3.02, -0.3), 5.9, two_top, 5.9),
+		"FUL-2: from the walk's end a jump should not reach bracket two")
+	_check(not await _try_jump(Vector3(54.6, 3.32, 0.6), 3.3, "Lamp-walk post", 6.0),
+		"FUL-2: from bracket one a jump should not reach the post")
+	_check(await _try_jump(Vector3(54.6, 3.32, 0.6), 3.3, two_top, 5.9),
+		"FUL-2: from bracket one, a jump with a shift up should reach bracket two")
+	# The wrong answer: the fallen coping is in reach, bracket two's slice is not.
+	_check(not await _try_jump(Vector3(54.4, 3.02, -1.0), 0.6, two_top, 5.9),
+		"FUL-2: from the fallen coping, bracket two's slice should be out of a jump's reach")
+
+
+## The fallen coping is the world's slice, in the watchman's view.
+func _test_lamp_walk_coping_watched() -> void:
+	await _load_ward_at_lamp_walk(Vector3(51.6, 3.02, 0.0), 4.0)
+	_post_watchman("Lamp-walk watchman", Vector3(50.5, 3.0, 0.0), Vector3(58.0, 3.0, 0.0))
+	# It holds her in the watch's slice (so a catch is the watch, not the sea).
+	var coping := _block("Lamp-walk fallen coping")
+	_check(coping.w_intersects(0.6, 0.35) and coping.w_max <= demo.WATCH_W.y,
+		"FUL-2: the fallen coping should hold her only in the watch's slice")
+	_check(await _watched(demo.LAMP_COPING + Vector3(0.0, 0.17, 0.0), 0.6),
+		"FUL-2: on the fallen coping the lamp-walk watchman should take her")
+
+
+## Spec 018 FUL-1: each chapter's whole run takes the bot longer than the one
+## before, by FUL_MARGIN. A chapter joins FUL_CHAPTERS when its third act
+## lands (the build order in the spec), so the list only grows.
+const FUL_CHAPTERS := ["the hub path", "Level One"]
+const FUL_MARGIN := 5.0
+
+
+func _test_chapters_grow_longer() -> void:
+	for route: String in FUL_CHAPTERS:
+		if not chapter_times.has(route):
+			return  # a filtered run (TRAVERSAL_ONLY) did not play every chapter
+	for i in range(1, FUL_CHAPTERS.size()):
+		var before: float = chapter_times[FUL_CHAPTERS[i - 1]]
+		var now: float = chapter_times[FUL_CHAPTERS[i]]
+		_check(now >= before + FUL_MARGIN, "FUL-1: %s (%.0f s) should take at least %.0f s longer than %s (%.0f s)"
+			% [FUL_CHAPTERS[i], now, FUL_MARGIN, FUL_CHAPTERS[i - 1], before])
+	route_log.append("FUL-1: %s" % ", ".join(FUL_CHAPTERS.map(func(r): return "%s %.0f s" % [r, chapter_times[r]])))
+
+
+## How far a watchman still has to walk before he turns at the far end of his
+## round (route[0]), where he faces back.
+func _watch_from_turn(name: String) -> float:
+	for guard: Dictionary in demo.index_guards:
+		if guard["name"] == name:
+			return (guard["root"] as Node3D).position.distance_to(guard["route"][0])
+	return 0.0
 
 
 ## LD-11: the whole of Level Two, spawn to exit: the pier and the west span to

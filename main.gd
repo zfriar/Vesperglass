@@ -199,6 +199,11 @@ const STORY_LINES := {
 		["ALIS", "Three notes, and the gate opens. It was written to recognise the person who can finish the chord."],
 		["CLIENT", "Keep moving."]
 	],
+	# Spec 018 FUL-2: past the lamp-walk gate, the route on to Level Two.
+	"l1_lampwalk": [
+		["ALIS", "The watch's lamp-walk. Every lamp is out but the one on the post, and the sea took the wall between."],
+		["CLIENT", "The stair under that lamp goes down to the Saltbreak pier. The causeway's beacons start there."]
+	],
 	"l2_open": [
 		["CLIENT", "Light the Outer Beacon. It is the only light my skiff can see from open water."],
 		["ALIS", "The Ward behind me, the Keep behind that. And a road of dead beacons that leans into w."]
@@ -683,6 +688,7 @@ func _physics_process(delta: float) -> void:
 	_update_lure(delta)
 	_update_rotor(delta)
 	_update_ward_gate_checkpoint()
+	_update_lamp_walk_checkpoint()
 	if _update_wrack_kites(delta):
 		return
 	if _update_index_guards(delta):
@@ -2599,7 +2605,8 @@ var watch_last_w := W_WORLD
 
 
 func _build_level_one() -> void:
-	exit_position = Vector3(37.4, 3.8, 0.0)
+	# FUL-2: the chapter ends on the Lamp-walk post, over the stair to the pier.
+	exit_position = Vector3(68.4, 3.8, 0.0)
 	spawn_position = WARD_SPAWN
 	checkpoint_position = spawn_position
 	camera_yaw = PI  # north, up the water stair into the square
@@ -2680,6 +2687,7 @@ func _build_level_one() -> void:
 	add_child(founder_lamp)
 	_register_flicker(founder_lamp, 0.06)
 	_build_unwritten_approach()
+	_build_lamp_walk()
 	# L1-5: its band is in the world's slice, so to tune it she stands where
 	# the watch can see her (to reach it from w 1.65 the band would need 1.3+).
 	# SIX-9: a return to this latch puts her on the Row side of the racks, not
@@ -3434,6 +3442,111 @@ func _build_unwritten_approach() -> void:
 	# 2.36 m + edge slack), so a jump straight up and a shift does not clear it.
 	_add_block("Unwritten margin", UNWRITTEN_MARGIN_CENTER, UNWRITTEN_MARGIN_SIZE,
 		0.0, UNWRITTEN_MARGIN_W_TOP, Color("#3a4a52"), vault_texture)
+
+
+## Spec 018 FUL-2: Level One's third act, the Lamp-walk. The Approach's exit
+## floor runs out onto the Ward's sea wall, the watch's lamp-walk, toward the
+## stair down to the Saltbreak pier.
+## - The gate bars the walk in every water but the world's (w 1.3 and up), so
+##   she passes it only in the watch's slice, behind the watchman's back.
+## - Beyond it the sea took the wall. Two lamp brackets cross the breach, each
+##   in its own band, and both are unwritten: out of its slice a bracket shows
+##   no ghost. From the walk's end she finds each by its slice. The Spool holds
+##   one in amber; the other she reads on the w gauge. A Prism pulse shows both
+##   for a moment.
+## - Bracket two swings through w: the Spool's amber says when to jump.
+##   The fallen coping beside the first bracket is written and in the world's
+##   slice: the answer that looks right, in the watchman's view. From it the
+##   second bracket's band is too far to reach in a jump (4.1 w in 0.85 s).
+## Reach (spec 017 physics, 7 m/s, 0.91 s in the air on the flat, 6.4 m): each
+## hop is 2.2 to 3.6 m; each skip (walk to bracket two, bracket one to the
+## post) is 7.2 m or more.
+const LAMP_WALK_TOP := 3.0
+const LAMP_WALK_END_X := 52.0
+const LAMP_GATE_X := 46.0
+const LAMP_GATE_W := Vector2(WORLD_BARRIER_W_TOP, 8.0)
+const LAMP_BRACKET_ONE := Vector3(55.0, 3.15, 0.6)
+const LAMP_BRACKET_ONE_W := Vector2(3.0, 3.6)
+const LAMP_BRACKET_TWO := Vector3(60.0, 3.45, -0.6)
+## Bracket two drifts through w (a lamp swinging on its chain). The Spool holds
+## one slice, so in amber it shows only as the swing passes that slice: from
+## bracket one she jumps as it glows. At the bottom of its swing it is 1.4 w
+## from bracket one's top (0.33 s); from the coping it is never nearer than 4.1 w.
+const LAMP_BRACKET_TWO_W := Vector2(6.6, 7.2)
+const LAMP_BRACKET_TWO_DRIFT := 0.9
+const LAMP_BRACKET_TWO_PERIOD := 8.0
+const LAMP_COPING := Vector3(54.8, 2.85, -1.0)
+const LAMP_POST := Vector3(67.2, 2.6, 0.0)
+const LAMP_POST_W := Vector2(4.6, 8.0)
+## East end first: walking toward it, his back is to the gate.
+const LAMP_WATCH_ROUND: Array[Vector3] = [Vector3(51.5, LAMP_WALK_TOP, 0.0), Vector3(47.5, LAMP_WALK_TOP, 0.0)]
+## FUL-2: past the gate, the walk is her checkpoint (a fall from a bracket does
+## not send her back through the Approach).
+var lamp_walk_checkpoint := false
+
+
+func _build_lamp_walk() -> void:
+	var wall_color := Color("#3e4c5c")
+	var walk_length := LAMP_WALK_END_X - 40.4
+	_add_block("Lamp-walk", Vector3(40.4 + walk_length * 0.5, LAMP_WALK_TOP - 0.4, 0.0),
+		Vector3(walk_length, 0.8, 3.2), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
+	# The wall itself, down to the sea, in every water.
+	_add_block("Sea wall", Vector3(40.4 + walk_length * 0.5, -0.8, 0.0),
+		Vector3(walk_length, 6.0, 3.0), 0.0, 8.0, wall_color, saltstone_texture)
+	for side in [-1, 1]:
+		_add_block("Lamp-walk parapet %d" % side,
+			Vector3(40.4 + (walk_length - 0.5) * 0.5, LAMP_WALK_TOP + 0.35, float(side) * 1.75),
+			Vector3(walk_length - 0.5, 0.7, 0.3), 0.0, 8.0, wall_color, saltstone_texture)
+	# The gate: a tower across the walk, wider than the wall, so no jump goes
+	# round its ends over the sea, and higher than a jump.
+	_add_block("Lamp-walk gate", Vector3(LAMP_GATE_X, LAMP_WALK_TOP + 1.75, 0.0), Vector3(0.5, 3.5, 6.0),
+		LAMP_GATE_W.x, LAMP_GATE_W.y, Color("#2b2620"), vault_texture)
+	for side in [-1, 1]:
+		_add_block("Lamp-walk gate pier %d" % side,
+			Vector3(LAMP_GATE_X, LAMP_WALK_TOP + 1.2, float(side) * 2.6), Vector3(1.2, 6.0, 0.8),
+			0.0, 8.0, wall_color, saltstone_texture)
+	var one := _add_block("Lamp bracket one", LAMP_BRACKET_ONE, Vector3(1.6, 0.3, 1.6),
+		LAMP_BRACKET_ONE_W.x, LAMP_BRACKET_ONE_W.y, KEEP_BRASS_COLOR, saltstone_texture)
+	one.set_unwritten(true)
+	var two := _add_block("Lamp bracket two", LAMP_BRACKET_TWO, Vector3(1.6, 0.3, 1.6),
+		LAMP_BRACKET_TWO_W.x, LAMP_BRACKET_TWO_W.y, KEEP_BRASS_COLOR, saltstone_texture)
+	two.set_unwritten(true)
+	two.make_dynamic(Vector3.ZERO, LAMP_BRACKET_TWO_DRIFT, LAMP_BRACKET_TWO_PERIOD, 0.0)
+	dynamic_blocks.append(two)
+	_add_block("Lamp-walk fallen coping", LAMP_COPING, Vector3(1.8, 0.3, 1.4),
+		0.0, 0.9, wall_color, saltstone_texture)
+	_add_block("Lamp-walk post", LAMP_POST, Vector3(5.6, 0.8, 5.0),
+		LAMP_POST_W.x, LAMP_POST_W.y, FLAG_COLOR, flagstone_texture)
+	_add_block("Lamp-walk post wall", Vector3(LAMP_POST.x, -1.0, 0.0), Vector3(5.6, 6.4, 5.0),
+		0.0, 8.0, wall_color, saltstone_texture)
+	# The watch's lamp, lit, on the post; the walk's lamps are out.
+	var lamp := OmniLight3D.new()
+	lamp.name = "Lamp-walk post lamp"
+	lamp.light_color = Color("#f1c987")
+	lamp.light_energy = 1.6
+	lamp.omni_range = 9.0
+	lamp.position = LAMP_POST + Vector3(1.8, 2.6, 2.0)
+	add_child(lamp)
+	_register_flicker(lamp, 0.08)
+	_add_index_guard("Lamp-walk watchman", LAMP_WATCH_ROUND,
+		WATCH_W.x, WATCH_W.y, WATCH_RANGE, WATCH_ANGLE, 1.1, WATCH_LANTERN)
+
+
+func _update_lamp_walk_checkpoint() -> void:
+	if campaign_stage != "level_one" or lamp_walk_checkpoint or not player.is_on_floor():
+		return
+	var at := player.global_position
+	if at.x < LAMP_GATE_X + 0.8 or at.x > LAMP_WALK_END_X or absf(at.z) > 1.6:
+		return
+	for guard: Dictionary in index_guards:
+		if _guard_can_see_player(guard):
+			return
+	lamp_walk_checkpoint = true
+	checkpoint_position = at
+	checkpoint_w = current_w
+	if audio != null:
+		audio.play("chime_checkpoint", -10.0)
+	_fire_story("l1_lampwalk")
 
 
 ## GAD-5: Fold Chalk is found on the beacon deck, after every other Level Two

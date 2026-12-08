@@ -182,6 +182,13 @@ const VIEWPOINTS := [
 	{"name": "hands_lure_throw", "scene": "res://level_one.tscn", "eye": Vector3(20.0, 1.62, 1.5), "look": Vector3(26.0, 1.2, 1.5), "w": 1.6, "hands": {"gesture": "lure", "t": 0.3}},
 	{"name": "hands_lens_up", "scene": "res://level_one.tscn", "eye": Vector3(20.0, 1.62, 1.5), "look": Vector3(26.0, 1.2, 1.5), "w": 1.6, "hands": {"shift": 1.0}},
 	# LD-11: the undertide from walk one at w 1.9: low walks solid, high ghosts.
+	# Spec 018 FUL-2: the Lamp-walk, from the gate's west side, out along the
+	# wall to the breach and the lit post; and from the walk's end in bracket
+	# one's slice, where bracket two shows nothing.
+	{"name": "ward_lamp_walk", "scene": "res://level_one.tscn",
+		"eye": Vector3(42.0, 4.7, -0.6), "look": Vector3(64.0, 3.6, 0.0), "w": 4.6},
+	{"name": "ward_lamp_breach", "scene": "res://level_one.tscn",
+		"eye": Vector3(51.4, 4.7, 0.0), "look": Vector3(62.0, 3.4, -0.4), "w": 3.3},
 	# SIX-11: from the pier, looking back west at the Ward and the Keep.
 	{"name": "saltbreak_look_back", "scene": "res://level_two.tscn",
 		"eye": Vector3(6.0, 1.7, 0.0), "look": Vector3(-30.0, 9.0, 0.0), "w": 0.5},

@@ -43,6 +43,9 @@ var _ghost_base_color := Color.WHITE
 var _active := false
 var prism_highlighted := false
 var spool_highlighted := false
+## Spec 018 FUL-2: an unwritten block shows no ghost out of its slice. Only the
+## Echo Spool (holding its slice) or a Prism pulse draws it.
+var unwritten := false
 ## GAD-5: Fold Chalk holds a block solid in every slice until it is lifted.
 var chalked := false
 var _chalk_mark: MeshInstance3D
@@ -169,7 +172,7 @@ func update_slice(w_center: float, w_half_width: float, blocked: bool = false) -
 		return
 	_active = active
 	_body.visible = active
-	_ghost.visible = not active
+	_ghost.visible = _ghost_shown()
 	_collision.set_deferred("disabled", not active)
 
 
@@ -215,7 +218,21 @@ func set_spool_highlight(enabled: bool) -> void:
 	_refresh_ghost_tint()
 
 
+func set_unwritten(enabled: bool) -> void:
+	unwritten = enabled
+	_ghost.visible = _ghost_shown()
+
+
+## Whether the ghost shows: out of the slice, and, for an unwritten block, only
+## while the Spool or the Prism draws it.
+func _ghost_shown() -> bool:
+	if _active:
+		return false
+	return not unwritten or spool_highlighted or prism_highlighted
+
+
 func _refresh_ghost_tint() -> void:
+	_ghost.visible = _ghost_shown()
 	if prism_highlighted:
 		_ghost_material.set_shader_parameter("tint", Color("#c2fff0", 0.58))
 	elif spool_highlighted:
