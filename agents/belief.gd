@@ -102,6 +102,36 @@ func observe_unseen_cone(origin: Vector2, facing: Vector2, half_angle: float, re
 			weight[i] *= 0.05
 
 
+## Negative sounding (spec 017, SIX-13): a Wrack Kite tested this disc in this
+## band of w and found nothing. Guesses inside it lose most of their weight.
+func observe_unseen_disc(center: Vector2, radius: float, w_lo: float, w_hi: float) -> void:
+	var r2 := radius * radius
+	for i in count:
+		if pw[i] < w_lo or pw[i] > w_hi:
+			continue
+		if Vector2(px[i], pz[i]).distance_squared_to(center) <= r2:
+			weight[i] *= 0.05
+
+
+## Where the belief is densest: the weighted mean of the guesses within
+## `radius` of the heaviest one, as (x, z, w). A mean of the whole belief can
+## fall between two places she might be; the peak is one of them.
+func peak(radius: float) -> Vector3:
+	var best := 0
+	for i in count:
+		if weight[i] > weight[best]:
+			best = i
+	var center := Vector2(px[best], pz[best])
+	var r2 := radius * radius
+	var total := 0.0
+	var sum := Vector3.ZERO
+	for i in count:
+		if Vector2(px[i], pz[i]).distance_squared_to(center) <= r2:
+			total += weight[i]
+			sum += Vector3(px[i], pz[i], pw[i]) * weight[i]
+	return sum / total if total > 0.0 else Vector3(center.x, center.y, pw[best])
+
+
 ## Hearing: the Seamfinder's hum carries its pitch (w) and its loudness (distance).
 ## Heard: reweight by the noisy distance and w. Not heard: Alis is not within `radius`.
 func observe_hum(origin: Vector2, heard: bool, distance_heard: float, w_heard: float,

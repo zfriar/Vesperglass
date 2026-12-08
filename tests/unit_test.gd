@@ -21,6 +21,8 @@ func _run() -> void:
 	_test_fittings()
 	_test_hands()
 	_test_notices_never_say_where()
+	_test_flight_graph_4d()
+	_test_belief_disc_and_peak()
 	if failures == 0:
 		print("Unit tests passed.")
 	quit(1 if failures else 0)
@@ -417,3 +419,57 @@ func _test_notices_never_say_where() -> void:
 	]:
 		_check(not source.contains(forbidden),
 			"SIX-2: a notice still says where or contradicts the route: '%s'." % forbidden)
+
+
+## spec: SIX-13. A* over x, y, z and w: a wall solid below w 6 stands across
+## x = 5 except for a gap at the far z edge. A kite at w 1 goes round by the
+## gap (about 16 m more) rather than through w (2 x 5 w at 3 each = 30). With
+## the gap shut, the only way is through the high slices.
+func _test_flight_graph_4d() -> void:
+	var bounds := AABB(Vector3(0.0, 0.0, 0.0), Vector3(10.0, 4.0, 10.0))
+	var ws := PackedFloat32Array([1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0])
+	var wall := func(gap: bool) -> Callable:
+		return func(at: Vector3, w: float) -> bool:
+			return absf(at.x - 5.0) < 0.6 and w < 6.0 and not (gap and at.z > 8.0)
+	var graph := FlightGraph.new()
+	graph.build(bounds, 1.0, PackedFloat32Array([2.0]), ws, wall.call(true))
+	var path := graph.path4(Vector3(1.5, 2.0, 1.5), 1.0, Vector3(8.5, 2.0, 1.5), 1.0)
+	var highest := 0.0
+	var furthest_z := 0.0
+	for p: Vector4 in path:
+		highest = maxf(highest, p.w)
+		furthest_z = maxf(furthest_z, p.z)
+	_check(not path.is_empty() and highest < 1.5 and furthest_z > 8.0,
+		"SIX-13: with a gap, the kite should fly round in its own slice (max w %.1f, max z %.1f)" % [highest, furthest_z])
+	graph.build(bounds, 1.0, PackedFloat32Array([2.0]), ws, wall.call(false))
+	path = graph.path4(Vector3(1.5, 2.0, 1.5), 1.0, Vector3(8.5, 2.0, 1.5), 1.0)
+	highest = 0.0
+	for p: Vector4 in path:
+		highest = maxf(highest, p.w)
+	_check(not path.is_empty() and highest >= 6.0,
+		"SIX-13: with no gap, the kite should shift through the high slices (max w %.1f)" % highest)
+	_check(path.is_empty() or path[-1].distance_to(Vector4(8.5, 2.0, 1.5, 1.0)) < 0.01,
+		"SIX-13: the path should end at the goal in its slice")
+
+
+## spec: SIX-13. An empty sounding drains the belief inside its disc and band;
+## the peak follows a sighting.
+func _test_belief_disc_and_peak() -> void:
+	var belief := ParticleBelief.new([Rect2(0.0, 0.0, 20.0, 20.0)], ["deck"], 2000, 7)
+	var inside := func() -> float:
+		var mass := 0.0
+		for i in belief.count:
+			if Vector2(belief.px[i], belief.pz[i]).distance_to(Vector2(5.0, 5.0)) <= 3.0 \
+					and belief.pw[i] >= 2.0 and belief.pw[i] <= 4.0:
+				mass += belief.weight[i]
+		return mass
+	var before: float = inside.call()
+	belief.observe_unseen_disc(Vector2(5.0, 5.0), 3.0, 2.0, 4.0)
+	belief.normalize()
+	_check(inside.call() < before * 0.2,
+		"SIX-13: an empty sounding should drain its disc (%.3f -> %.3f)" % [before, inside.call()])
+	belief.observe_seen(Vector2(15.0, 12.0), 6.0)
+	belief.normalize()
+	var peak := belief.peak(3.0)
+	_check(Vector2(peak.x, peak.y).distance_to(Vector2(15.0, 12.0)) < 1.5 and absf(peak.z - 6.0) < 1.0,
+		"SIX-13: the peak should follow a sighting (peak %s)" % peak)

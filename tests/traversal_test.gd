@@ -68,6 +68,7 @@ func _run() -> void:
 		_test_rotor_cradle,
 		_test_level_one_whole,
 		_test_level_two_whole,
+		_test_wrack_kites,
 		_test_level_three_whole,
 		_test_index_gaps_wrong,
 		_test_lure_bay_shadow,
@@ -1083,6 +1084,8 @@ func _look_at(target: Vector3) -> void:
 ## the wick (the cistern test proves the wick; the deck is the level's route).
 func _test_beacon_chalk() -> void:
 	await _load_prologue("res://level_two.tscn")
+	# A test of the chalk, not the watch (SIX-14): the keeper looks away.
+	_post_watchman("Beacon keeper", Vector3(47.5, 2.1, -3.5), Vector3(47.5, 2.1, -6.0))
 	demo.saltbreak_wick = true
 	demo.player.global_position = Vector3(51.5, 2.15, 0.0)
 	demo.current_w = 1.6
@@ -2393,6 +2396,9 @@ func _test_level_two_whole() -> void:
 	if not await _jump_to(Vector3(48.4, 2.1, 0.0), "helix: onto the beacon deck"): return
 	# The chalk case, then the causeway from the deck's edge.
 	if not await _walk_to(Vector3(49.0, 2.1, 1.6), "beacon: the chalk case", 0.3): return
+	# SIX-14: the causeway's slice is the beacon keeper's; go behind his back.
+	if not await _wait_for(func(): return _watch_walking_away("Beacon keeper", 0.5), 40.0,
+		"beacon: the keeper's back turned"): return
 	if not await _shift_to(1.6, "beacon: the causeway's slice"): return
 	if not await _walk_to(Vector3(52.4, 2.1, 0.0), "beacon: the deck's edge", 0.2): return
 	_look_at(Vector3(55.0, 1.9, 0.0))
@@ -2400,6 +2406,77 @@ func _test_level_two_whole() -> void:
 	if not _check(_block("Beacon causeway").chalked, "beacon: the causeway should be chalked"): return
 	if not await _beacon_gallery_route(): return
 	_report_decision_gaps(decisions, start, "Level Two")
+
+
+# --- Level Two: the Wrack Kites (spec 017, SIX-13) -------------------------------
+
+## One kite, posted over `at` in slice `w`, hunting; the other grounded.
+func _stage_kite(at: Vector3, w: float) -> WrackKite:
+	await _load_prologue("res://level_two.tscn")
+	var kite: WrackKite = demo.wrack_kites[0]
+	for other in demo.wrack_kites.slice(1):
+		other.process_mode = Node.PROCESS_MODE_DISABLED
+	demo.wrack_kites = [kite] as Array[WrackKite]
+	demo.watch_grace = 0.0
+	kite.position = Vector3(at.x, kite.cruise_y, at.z)
+	kite.w = w
+	kite.home = Vector2(w - 0.5, w + 0.5)
+	_place(at, w)
+	demo.checkpoint_position = Vector3(21.8, 1.37, 0.0)
+	demo.checkpoint_w = 3.0
+	return kite
+
+
+## Waits for the kite to finish a sounding; true if it telegraphed first.
+func _until_sounded(kite: WrackKite, seconds: float) -> Array:
+	var result := [false, false]  # telegraphed, sounded
+	var on_telegraph := func(_at: Vector3): result[0] = true
+	var on_sound := func(_at: Vector3, _hit: bool): result[1] = true
+	kite.telegraphed.connect(on_telegraph)
+	kite.sounded.connect(on_sound)
+	for i in int(seconds / STEP):
+		await _frames(1)
+		if result[1]:
+			break
+	kite.telegraphed.disconnect(on_telegraph)
+	kite.sounded.disconnect(on_sound)
+	return result
+
+
+func _test_wrack_kites() -> void:
+	var open := Vector3(21.8, 1.37, -2.5)
+	# Standing in its band under it: a telegraph, then a mark (not a catch).
+	var kite := await _stage_kite(open, 3.0)
+	var sounding := await _until_sounded(kite, 10.0)
+	_check(sounding[0] and sounding[1], "SIX-13: a kite telegraphs before it sounds (%s; state %d, timer %.2f, kites %d, at %s, kite %s w %.2f, grace %.2f)"
+		% [sounding, kite.state, kite.state_timer, demo.wrack_kites.size(), _position(), kite.position, kite.w, demo.watch_grace])
+	_check(demo.kite_mark > 0.0 and _position().distance_to(open) < 1.0,
+		"SIX-13: the first hit marks her, it does not take her (mark %.1f, at %s)" % [demo.kite_mark, _position()])
+	# Marked, and found again: taken back to her checkpoint.
+	await _until_sounded(kite, 10.0)
+	_check(demo.kite_mark == 0.0 and _position().distance_to(demo.checkpoint_position) < 1.0,
+		"SIX-13: a second hit while marked takes her (at %s)" % _position())
+	# The telegraph is the warning: shift out of its band during it, and it misses.
+	kite = await _stage_kite(open, 3.0)
+	var told := [false]
+	kite.telegraphed.connect(func(_at: Vector3): told[0] = true)
+	for i in int(10.0 / STEP):
+		await _frames(1)
+		if told[0]:
+			break
+	_check(told[0], "SIX-13: the kite should telegraph over her")
+	# A player's reaction (0.4 s), then a real shift out of its band.
+	await _frames(int(0.4 / STEP))
+	await _shift_to(4.6, "kite: out of its band during the telegraph", 0.1)
+	await _frames(int(1.0 / STEP))
+	_check(demo.kite_mark == 0.0, "SIX-13: a shift out of its band during the telegraph avoids the mark")
+	# Under a roof it cannot see her at all.
+	var sheltered: Vector3 = demo.ISLE_SHELTER.get_center()
+	sheltered.y = 1.37
+	kite = await _stage_kite(sheltered, 3.0)
+	await _frames(int(5.0 / STEP))
+	_check(demo.kite_mark == 0.0 and kite.since_seen > 1.0,
+		"SIX-13: under the shelter the kite does not see her (seen %.1f s ago)" % kite.since_seen)
 
 
 func _index_guard(guard_name: String) -> Dictionary:
