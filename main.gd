@@ -234,6 +234,14 @@ const STORY_LINES := {
 		["ALIS", "A bridge in a cradle, hung somewhere I can't stand. And a warden on the far side, in its slice."],
 		["CLIENT", "Read the plate before you turn anything. Then think about whose slice you cross in."]
 	],
+	"l3_heart": [
+		["ALIS", "Got it. And the room knows. The door's gone and the water's coming up through every slice."],
+		["CLIENT", "You marked your way out before you went in. Didn't you?"]
+	],
+	"l3_fold": [
+		["ALIS", "The fold, up on a ledge I can't reach. The cradle turns only one way."],
+		["CLIENT", "Then remember what the practice cradle taught you."]
+	],
 	"l2_seal": [
 		["ALIS", "The door's seal, left at the bottom of a shaft. Someone wanted it found by a thief, not a keeper."]
 	],
@@ -722,6 +730,7 @@ func _physics_process(delta: float) -> void:
 	_update_wreckers_loft()
 	_update_tide_surge(delta)
 	_update_index_act_three()
+	_update_index_heart(delta)
 	_update_tool_drill()
 	if _update_wrack_kites(delta):
 		return
@@ -4746,6 +4755,8 @@ func _build_level_three() -> void:
 	_build_turning_gallery()
 	_build_sounding_choir()
 	_build_drift_locks()
+	_build_fold_cradle()
+	_build_index_heart()
 	_build_lure_drill()
 	_build_rotor_drill()
 	_add_extraction_portal()
@@ -4753,7 +4764,7 @@ func _build_level_three() -> void:
 
 
 ## Spec 018 FUL-4, Level Three's third act, beyond the east door.
-const INDEX_THREE_EXIT := Vector3(119.0, 0.0, 0.0)
+const INDEX_THREE_EXIT := Vector3(135.0, 3.0, 0.0)  # on the fold ledge
 var index_east_door: SliceBlock
 var index_act_three := false  # past the east door: a fall or a warden returns her there
 const INDEX_EAST_CHECKPOINT := Vector3(53.8, 0.0, -3.8)
@@ -4837,7 +4848,7 @@ func _build_sounding_choir() -> void:
 		CHOIR_LOW_W.x, CHOIR_LOW_W.y, 9.0, 70.0, 0.0)
 
 
-## The Drift Locks: three lock walls across the hall, each open only in a
+## The Drift Locks: four lock walls across the hall, each open only in a
 ## window 1.4 w wide that drifts through w (each its own period). A warden
 ## walks the bays in the middle slices, so the slice she waits in at each lock
 ## is out of his band, and a shift between locks crosses it: behind his back,
@@ -4847,7 +4858,8 @@ const LOCKS := [
 	# name, x, window centre, drift amplitude, period, phase
 	["Drift lock one", 102.0, 4.0, 2.5, 7.0, 0.0],
 	["Drift lock two", 108.0, 4.5, 3.0, 9.0, 1.3],
-	["Drift lock three", 114.0, 3.5, 2.5, 6.0, 2.6],
+	["Drift lock three", 113.0, 3.5, 2.5, 6.0, 2.6],
+	["Drift lock four", 117.6, 5.0, 2.0, 8.0, 4.0],
 ]
 const LOCK_WINDOW_HALF := 0.7
 const LOCK_WARDEN_W := Vector2(4.0, 5.4)
@@ -4860,8 +4872,9 @@ func _build_drift_locks() -> void:
 	for z: float in [-1.0, 1.0]:
 		_add_block("Drift lock parapet", Vector3(109.5, 1.8, 6.05 * z), Vector3(21.8, 3.6, 0.45), 0.0, 8.0,
 			stone, saltstone_texture)
-	_add_block("Drift lock end wall", Vector3(120.6, 1.8, 0.0), Vector3(0.45, 3.6, 12.0), 0.0, 8.0,
-		stone, saltstone_texture)
+	for z: float in [-1.0, 1.0]:
+		_add_block("Drift lock end wall", Vector3(120.6, 1.8, 3.6 * z), Vector3(0.45, 3.6, 4.8), 0.0, 8.0,
+			stone, saltstone_texture)
 	for lock: Array in LOCKS:
 		var centre: float = lock[2]
 		var amplitude: float = lock[3]
@@ -4878,6 +4891,187 @@ func _build_drift_locks() -> void:
 		LOCK_WARDEN_W.x, LOCK_WARDEN_W.y, 9.0, 70.0, 1.2)
 
 
+## The Fold Cradle, the chapter's last room: the fold stands on a ledge 3 m
+## high, out of a jump. A cradle carries a step 1.5 m high; set flush to the
+## ledge, it is the way up. The plate gives the step's offset and the turn it
+## needs: one quarter turn *back* in xw, which the cradle cannot make. Three
+## turns forward are one back (the Rotor's drill: four bring a thing home).
+## No single turn, no pair and no other order of three sets it there
+## (`_test_fold_cradle`). The step lands in the warden's slice: she climbs
+## behind its back, or chalks the step, or lures it.
+const FOLD_LEDGE_X := 132.5
+const FOLD_ANCHOR_CLEAR := 4.0  # no Phase Anchor mark holds this near the fold
+const FOLD_PIVOT := Vector4(126.0, 0.75, -4.0, 1.0)
+const FOLD_START := Vector4(-2.0, 0.0, 4.0, 5.0)
+const FOLD_STEP_HALF_W := 0.5
+const FOLD_WARDEN_W := Vector2(2.4, 3.6)
+var fold_cradle: Dictionary = {}
+
+
+func _build_fold_cradle() -> void:
+	var stone := Color("#41545c")
+	_add_block("Fold cradle floor", Vector3(126.65, -0.4, 0.0), Vector3(11.7, 0.8, 12.0), 0.0, 8.0,
+		FLAG_COLOR, flagstone_texture)
+	_add_block("Fold ledge", Vector3(134.25, 1.5, 0.0), Vector3(3.5, 3.0, 12.0), 0.0, 8.0,
+		stone, saltstone_texture)
+	for z: float in [-1.0, 1.0]:
+		_add_block("Fold cradle parapet", Vector3(128.4, 3.0, 6.05 * z), Vector3(15.2, 6.0, 0.45), 0.0, 8.0,
+			stone, saltstone_texture)
+	for z: float in [-1.0, 1.0]:
+		_add_block("Fold cradle end wall", Vector3(136.2, 3.0, 3.6 * z), Vector3(0.45, 6.0, 4.8), 0.0, 8.0,
+			stone, saltstone_texture)
+	# The heart's door, in the end wall's gap: open until the catalogue is lifted.
+	heart_door = _add_block("Heart door", Vector3(136.2, 4.5, 0.0), Vector3(0.45, 3.0, 2.4), -2.0, -1.0,
+		VAULT_COLOR, vault_texture)
+	var step := _add_block("Fold step", Vector3(FOLD_PIVOT.x, FOLD_PIVOT.y, FOLD_PIVOT.z),
+		Vector3(2.0, 1.5, 2.4), 0.0, 1.0, Color("#8a7350"), vault_texture)
+	fold_cradle = _add_block_cradle("Fold cradle", Vector3(123.0, 0.0, -4.4), FOLD_PIVOT, FOLD_START,
+		step, FOLD_STEP_HALF_W,
+		"PIVOT: 4 SOUTH OF THE MIDDLE, 6.5 WEST OF THE LEDGE, W 1\n"
+		+ "THE STEP HANGS 2 WEST, 4 NORTH, 5 FAR OF IT\n"
+		+ "THE LEDGE WANTS IT 5 EAST, 4 NORTH\n"
+		+ "Z TURNS  EAST > FAR > WEST > NEAR\n"
+		+ "K TURNS  NORTH > FAR > SOUTH > NEAR")
+	_add_index_guard("Fold Index Warden", [Vector3(122.0, 0.0, 3.4), Vector3(131.0, 0.0, 3.4)],
+		FOLD_WARDEN_W.x, FOLD_WARDEN_W.y, 9.0, 70.0, 1.1)
+
+
+## The Index's heart, the chapter's climax, past the fold ledge: the
+## catalogue on a lectern in a reliquary. The reliquary's west wall opens only
+## in a window drifting through w (extremes w 1 and w 7). A keeper at its post
+## faces the reliquary in the high slices, so only the low end will do; a
+## warden paces the room in the low end's slices, so she goes in behind its
+## back, when the window and the back come together. Lifting the
+## catalogue wakes the reliquary: the heart's door seals in every slice and the
+## water climbs through w from 0 (`HEART_FLOOD_RATE`), and the window will not
+## come back before it reaches her. The way out is a Phase Anchor mark set
+## before she went in: mark, take, recall. Drowned, she returns to the fold
+## ledge and the catalogue to its lectern.
+const HEART_FLOOR_TOP := 3.0
+const CATALOGUE_AT := Vector3(164.0, 3.0, 0.0)
+## The Unwritten Way across the heart's pit (x 139 to 155.8): three stones,
+## each unwritten (no ghost out of its slice), the first two drifting. Each
+## hop is 3 m; each skip (to the stone after next) 7.6 m, out of a jump. The
+## Spool keeps a stone's slice in amber; the last stone is in the pacing
+## warden's slices.
+const HEART_STONES := [
+	# name, x, band, drift amplitude, period
+	["Heart stone one", 142.8, Vector2(2.0, 2.8), 0.8, 5.0],
+	["Heart stone two", 147.4, Vector2(5.0, 5.8), 1.0, 7.0],
+	["Heart stone three", 152.0, Vector2(2.2, 3.0), 0.0, 1.0],
+]
+## Its 4.5 s period is shorter than his back is turned (about 5 s of his
+## 10.7 s round), so every time he walks away the window's low end comes
+## round once: a wait of one round at most, not a lottery.
+const RELIQUARY_WINDOW := [4.0, 3.0, 4.5, 0.0]  # centre, amplitude, period, phase
+const RELIQUARY_WINDOW_HALF := 1.0  # wider than a lock's: it holds a slice twice as long
+const HEART_WARDEN_W := Vector2(1.0, 2.8)
+const RELIQUARY_KEEPER_W := Vector2(5.6, 8.0)
+const HEART_FLOOD_RATE := 0.6
+var catalogue_taken := false
+var catalogue_visual: Node3D
+var heart_door: SliceBlock
+var heart_flood_w := -1.0
+var fold_ledge_checkpoint := false
+
+
+func _build_index_heart() -> void:
+	var stone := Color("#41545c")
+	_add_block("Heart landing", Vector3(137.7, HEART_FLOOR_TOP - 0.4, 0.0), Vector3(2.6, 0.8, 12.0), 0.0, 8.0,
+		FLAG_COLOR, flagstone_texture)
+	_add_block("Heart floor", Vector3(162.9, HEART_FLOOR_TOP - 0.4, 0.0), Vector3(14.2, 0.8, 12.0), 0.0, 8.0,
+		FLAG_COLOR, flagstone_texture)
+	for stone_def: Array in HEART_STONES:
+		var band: Vector2 = stone_def[2]
+		var heart_stone := _add_block(stone_def[0], Vector3(stone_def[1], HEART_FLOOR_TOP - 0.15, 0.0),
+			Vector3(1.6, 0.3, 1.6), band.x, band.y, Color("#8a7350"), vault_texture)
+		heart_stone.set_unwritten(true)
+		if float(stone_def[3]) > 0.0:
+			heart_stone.make_dynamic(Vector3.ZERO, stone_def[3], stone_def[4], 0.0)
+			dynamic_blocks.append(heart_stone)
+	for z: float in [-1.0, 1.0]:
+		_add_block("Heart parapet", Vector3(153.3, HEART_FLOOR_TOP + 1.8, 6.05 * z), Vector3(33.8, 3.6, 0.45), 0.0, 8.0,
+			stone, saltstone_texture)
+		_add_block("Reliquary side", Vector3(164.0, HEART_FLOOR_TOP + 1.5, 1.5 * z), Vector3(3.0, 3.0, 0.3), 0.0, 8.0,
+			VAULT_COLOR, vault_texture)
+	_add_block("Heart end wall", Vector3(170.2, HEART_FLOOR_TOP + 1.8, 0.0), Vector3(0.45, 3.6, 12.0), 0.0, 8.0,
+		stone, saltstone_texture)
+	_add_block("Reliquary back", Vector3(165.35, HEART_FLOOR_TOP + 1.5, 0.0), Vector3(0.3, 3.0, 2.7), 0.0, 8.0,
+		VAULT_COLOR, vault_texture)
+	_add_block("Reliquary roof", Vector3(164.0, HEART_FLOOR_TOP + 3.15, 0.0), Vector3(3.0, 0.3, 3.3), 0.0, 8.0,
+		VAULT_COLOR, vault_texture)
+	var centre: float = RELIQUARY_WINDOW[0]
+	var amplitude: float = RELIQUARY_WINDOW[1]
+	var low := _add_block("Reliquary lock (low)", Vector3(162.65, HEART_FLOOR_TOP + 1.5, 0.0), Vector3(0.3, 3.0, 2.7),
+		-amplitude - 1.0, centre - RELIQUARY_WINDOW_HALF, VAULT_COLOR, vault_texture)
+	var high := _add_block("Reliquary lock (high)", Vector3(162.65, HEART_FLOOR_TOP + 1.5, 0.0), Vector3(0.3, 3.0, 2.7),
+		centre + RELIQUARY_WINDOW_HALF, 8.0 + amplitude + 1.0, VAULT_COLOR, vault_texture)
+	for block: SliceBlock in [low, high]:
+		block.make_dynamic(Vector3.ZERO, amplitude, RELIQUARY_WINDOW[2], RELIQUARY_WINDOW[3])
+		dynamic_blocks.append(block)
+	catalogue_visual = Node3D.new()
+	catalogue_visual.name = "Index catalogue"
+	catalogue_visual.position = CATALOGUE_AT + Vector3(0.0, 1.0, 0.0)
+	add_child(catalogue_visual)
+	var vellum := _make_material(Color("#d9c9a3"), 1.0, true)
+	vellum.emission_enabled = true
+	vellum.emission = Color("#6a5a34")
+	_add_visual_box(catalogue_visual, Vector3.ZERO, Vector3(0.5, 0.12, 0.36), vellum)
+	_add_visual_box(self, CATALOGUE_AT + Vector3(0.0, 0.45, 0.0), Vector3(0.4, 0.9, 0.4),
+		_make_material(Color("#28353a"), 1.0, true))
+	_add_index_guard("Heart Index Warden", [Vector3(153.8, HEART_FLOOR_TOP, -3.2), Vector3(160.8, HEART_FLOOR_TOP, -3.2)],
+		HEART_WARDEN_W.x, HEART_WARDEN_W.y, 9.0, 70.0, 1.3)
+	_add_index_guard("Reliquary keeper", [Vector3(159.2, HEART_FLOOR_TOP, 3.0), Vector3(163.2, HEART_FLOOR_TOP, 3.0)],
+		RELIQUARY_KEEPER_W.x, RELIQUARY_KEEPER_W.y, 9.0, 70.0, 0.0)
+
+
+func _update_index_heart(delta: float) -> void:
+	if campaign_stage != "level_three" or catalogue_visual == null:
+		return
+	var at := player.global_position
+	if not fold_ledge_checkpoint and at.x > FOLD_LEDGE_X + 0.3 and at.y > HEART_FLOOR_TOP - 0.1 and player.is_on_floor():
+		fold_ledge_checkpoint = true
+		checkpoint_position = at
+		checkpoint_w = current_w
+		if audio != null:
+			audio.play("chime_checkpoint", -10.0)
+	if not catalogue_taken and Vector2(at.x - CATALOGUE_AT.x, at.z - CATALOGUE_AT.z).length() < 0.9 \
+			and at.y > HEART_FLOOR_TOP - 0.2:
+		catalogue_taken = true
+		catalogue_visual.visible = false
+		_set_block_band(heart_door, 0.0, 8.0)
+		heart_flood_w = 0.0
+		_hand_gesture("pickup")
+		if audio != null:
+			audio.play("warden_alert", -6.0)
+		_fire_story("l3_heart")
+		_show_notice("The catalogue. The reliquary wakes: the door seals, and the water climbs through the slices.")
+		_update_objective_hud()
+	if heart_flood_w < 0.0:
+		return
+	heart_flood_w = minf(W_MAX + 1.0, heart_flood_w + HEART_FLOOD_RATE * delta)
+	if surge_band != null:
+		surge_band.visible = true
+		surge_band.anchor_right = minf(heart_flood_w, W_MAX) / slice_bar.max_value
+	var in_heart := at.x > 136.5 and absf(at.z) < 6.0 and at.y > HEART_FLOOR_TOP - 1.0
+	if not in_heart:
+		_heart_quiet()  # out of the heart (the recall): the water stays behind the door
+		return
+	if current_w - PLAYER_W_HALF_WIDTH < heart_flood_w:
+		catalogue_taken = false
+		catalogue_visual.visible = true
+		_heart_quiet()
+		_set_block_band(heart_door, -2.0, -1.0)
+		_index_act_three_return("The heart floods your slice. The Index takes back its catalogue.")
+		_update_objective_hud()
+
+
+func _heart_quiet() -> void:
+	heart_flood_w = -1.0
+	if surge_band != null:
+		surge_band.visible = false
+
+
 func _update_index_act_three() -> void:
 	if campaign_stage != "level_three" or index_east_door == null:
 		return
@@ -4885,6 +5079,8 @@ func _update_index_act_three() -> void:
 		_set_block_band(index_east_door, -2.0, -1.0)
 		if audio != null:
 			audio.play("bell_toll", -10.0)
+	if index_act_three and player.global_position.x > 121.0:
+		_fire_story("l3_fold")
 	if not index_act_three and player.global_position.x > 53.2:
 		index_act_three = true
 		checkpoint_position = INDEX_EAST_CHECKPOINT
@@ -8376,13 +8572,14 @@ func _update_objective_hud() -> void:
 			"READY" if seam_echo_available else "NOT FOUND"
 		)
 		# The fold needs the folios and the archive key (GAD-7).
-		var exit_status := "OPEN" if relics_collected == 3 and archive_key_taken else "SEALED"
+		var exit_status := "OPEN" if relics_collected == 3 and archive_key_taken and catalogue_taken else "SEALED"
 		var key_status := "HELD" if archive_key_taken else "IN THE CRADLE"
+		var catalogue_status := "HELD" if catalogue_taken else ("IN THE HEART" if index_act_three else "BEYOND THE EAST DOOR")
 		objective_label.text = (
-			"PRIMARY  Recover the Index folios and the archive key; reach the lower archive\n"
-			+ "FOLIOS  %d / 3     KEY  %s     EXIT  %s\n"
-			+ "SEAM ECHO  %s     WARDENS  evade or shift out of their slice"
-		) % [relics_collected, key_status, exit_status, echo_status]
+			"PRIMARY  The folios, the archive key, and the Index's catalogue from its heart\n"
+			+ "FOLIOS  %d / 3     KEY  %s     CATALOGUE  %s\n"
+			+ "EXIT  %s     SEAM ECHO  %s"
+		) % [relics_collected, key_status, catalogue_status, exit_status, echo_status]
 	else:
 		var heart_status := "SECURED" if heart_stolen else "MISSING"
 		var exit_status := prologue_exit_status()
@@ -9105,6 +9302,11 @@ func _place_phase_anchor() -> void:
 	if not player.is_on_floor():
 		_show_notice("PHASE ANCHOR: stable footing required. Find a solid surface before marking it.")
 		return
+	# FUL-4: the Index's fold bends a mark set near it, so the heart's way
+	# out is a mark below the fold ledge, and the climb again.
+	if campaign_stage == "level_three" and player.global_position.distance_to(exit_position) < FOLD_ANCHOR_CLEAR:
+		_show_notice("PHASE ANCHOR: the fold's pull bends the mark. Set it farther from the fold.")
+		return
 
 	phase_anchor_position = player.global_position
 	phase_anchor_w = current_w
@@ -9656,6 +9858,10 @@ func _check_extraction() -> void:
 		if notice_timer <= 0.0:
 			_show_notice("The fold is locked. Its key is held in the rotor cradle, somewhere in four dimensions.")
 		return
+	if campaign_stage == "level_three" and not catalogue_taken:
+		if notice_timer <= 0.0:
+			_show_notice("The job is the catalogue. It lies in the Index's heart, past the fold.")
+		return
 	if not _w_intersects(EXIT_W_MIN, EXIT_W_MAX):
 		if notice_timer <= 0.0:
 			_show_notice("The fold is open, but not in this slice.")
@@ -9826,6 +10032,13 @@ func _reset_demo() -> void:
 	archive_key_taken = false
 	rotor_offset = ROTOR_START_OFFSET
 	index_act_three = false
+	catalogue_taken = false
+	fold_ledge_checkpoint = false
+	heart_flood_w = -1.0
+	if catalogue_visual != null:
+		catalogue_visual.visible = true
+	if heart_door != null:
+		_set_block_band(heart_door, -2.0, -1.0)
 	if index_east_door != null:
 		_set_block_band(index_east_door, 0.0, 8.0)
 	for cradle: Dictionary in rotor_cradles:

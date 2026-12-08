@@ -68,6 +68,8 @@ func _run() -> void:
 		_test_turning_gallery,
 		_test_sounding_choir,
 		_test_drift_locks,
+		_test_fold_cradle,
+		_test_index_heart,
 		_test_tide_flight,
 		_test_tide_shelf_mark,
 		_test_sea_door,
@@ -2954,7 +2956,7 @@ func _test_lamp_walk_coping_watched() -> void:
 ## Spec 018 FUL-1: each chapter's whole run takes the bot longer than the one
 ## before, by FUL_MARGIN. A chapter joins FUL_CHAPTERS when its third act
 ## lands (the build order in the spec), so the list only grows.
-const FUL_CHAPTERS := ["the hub path", "Level One", "Level Two"]
+const FUL_CHAPTERS := ["the hub path", "Level One", "Level Two", "Level Three"]
 const FUL_MARGIN := 5.0
 
 
@@ -3475,9 +3477,90 @@ func _test_drift_locks() -> void:
 		_check(way, "FUL-4: %s should open long enough in some slice out of the warden's band" % lock[0])
 
 
+## FUL-4, the Fold Cradle: of every order of up to three turns, only Z, Z, Z
+## sets the step where it helps (in a slice she reaches, in the room, its east
+## face within 3 m of the ledge); the ledge is out of a jump from the floor.
+func _test_fold_cradle() -> void:
+	await _load_prologue("res://level_three.tscn")
+	demo.tool_drill = ""
+	demo.tool_drill_queue.clear()
+	_place(Vector3(123.4, 0.0, -3.6), 7.2)
+	await _frames(3)
+	var cradle: Dictionary = demo.fold_cradle
+	var step := _block("Fold step")
+	var helps: Array[String] = []
+	for n in [1, 2, 3]:
+		for code in int(pow(2, n)):
+			var order := ""
+			for i in n:
+				order += "K" if (code >> i) & 1 else "Z"
+			cradle["offset"] = cradle["start"]
+			demo._place_cradle_block(cradle)
+			for turn in order:
+				demo._turn_block_cradle(cradle, "zw" if turn == "K" else "xw")
+			var c := step.spatial_bounds.get_center()
+			if step.base_w_max > -0.35 and step.base_w_min < 8.35 and absf(c.z) < 5.4 and c.x > 121.8 \
+					and c.x + 1.0 >= demo.FOLD_LEDGE_X - 3.0 and c.x - 1.0 <= demo.FOLD_LEDGE_X:
+				helps.append(order)
+	_check(helps == ["ZZZ"], "FUL-4: only Z, Z, Z should set the fold step where it helps (%s)" % [helps])
+	# The ledge from the floor: out of a jump.
+	cradle["offset"] = cradle["start"]
+	demo._place_cradle_block(cradle)
+	_place(Vector3(130.8, 0.0, 2.0), 7.2)
+	await _frames(10)
+	for i in int(1.5 / STEP):
+		_face(Vector3(134.0, 3.0, 2.0))
+		_key(KEY_W, true)
+		_key(KEY_SPACE, demo.player.is_on_floor() and i < 20)
+		await _frames(1)
+	_release_all()
+	var ledge_top := _block("Fold ledge").spatial_bounds.end.y
+	_check(not (_position().y > ledge_top - 0.1 and _position().x > demo.FOLD_LEDGE_X),
+		"FUL-4: the fold ledge should be out of a jump from the floor (at %s)" % _position())
+
+
+## FUL-4, the heart: no mark holds by the fold; the stones are unwritten and
+## each out of a jump from the one two before (landing and floor included);
+## the catalogue floods the heart, and the water takes it back from her; the
+## fold opens only with it.
+func _test_index_heart() -> void:
+	await _load_prologue("res://level_three.tscn")
+	demo.tool_drill = ""
+	demo.tool_drill_queue.clear()
+	demo.index_act_three = true
+	demo.relics_collected = 3
+	demo.archive_key_taken = true
+	_place(Vector3(134.4, 3.0, 0.0), 7.2)
+	await _frames(3)
+	await _tap(KEY_C)
+	_check(not demo.phase_anchor_set, "FUL-4: no Phase Anchor mark should hold by the fold (%s)" % demo.notice_text)
+	_check(not demo.won, "FUL-4: the fold should not open without the catalogue")
+	var edges: Array = [[136.4, _block("Heart landing").spatial_bounds.end.x]]
+	for stone_def: Array in demo.HEART_STONES:
+		var stone := _block(stone_def[0])
+		_check(stone.unwritten, "FUL-4: %s should be unwritten" % stone_def[0])
+		edges.append([stone.spatial_bounds.position.x, stone.spatial_bounds.end.x])
+	edges.append([_block("Heart floor").spatial_bounds.position.x, 170.0])
+	for i in range(2, edges.size()):
+		_check(float(edges[i][0]) - float(edges[i - 2][1]) > 7.2,
+			"FUL-4: the heart's way %d should be out of a jump from way %d (%.1f m)" % [i, i - 2, float(edges[i][0]) - float(edges[i - 2][1])])
+	# The catalogue, then the water reaches her slice: back to the ledge, the
+	# catalogue back on its lectern.
+	demo.checkpoint_position = Vector3(134.0, 3.0, 0.0)
+	demo.checkpoint_w = 7.2
+	_place(Vector3(164.0, 3.0, 0.0), 1.3)
+	await _frames(3)
+	_check(demo.catalogue_taken and demo.heart_flood_w >= 0.0 and demo.heart_door.base_w_max > 0.0,
+		"FUL-4: lifting the catalogue should seal the heart and start the water")
+	demo.heart_flood_w = 1.2
+	await _frames(int(0.5 / STEP))
+	_check(not demo.catalogue_taken and _position().x < 136.0,
+		"FUL-4: the water in her slice should take the catalogue back and return her (at %s)" % _position())
+
+
 ## True while `name` (a walking warden) cannot turn on `at` for a while: out
 ## of range, or its back to it with 3 m or more before its turn.
-func _warden_clear(name: String, at: Vector3) -> bool:
+func _warden_clear(name: String, at: Vector3, margin := 3.0) -> bool:
 	var guard := _index_guard(name)
 	var pos := (guard["root"] as Node3D).position
 	if pos.distance_to(at) > float(guard["view_range"]) + 1.5:
@@ -3488,7 +3571,7 @@ func _warden_clear(name: String, at: Vector3) -> bool:
 	heading.y = 0.0
 	var to_her := at - pos
 	to_her.y = 0.0
-	return heading.dot(to_her) < 0.0 and pos.distance_to(next) > 3.0
+	return heading.dot(to_her) < 0.0 and pos.distance_to(next) > margin
 
 
 ## True if the lock's window holds slice `w` now and for `hold` seconds.
@@ -3507,7 +3590,8 @@ func _lock_open_for(lock_name: String, w: float, hold: float) -> bool:
 ## FUL-4, the Drift Locks: a slice out of the warden's band at each lock, the
 ## shift between locks behind his back, through on the window.
 func _drift_locks_route() -> bool:
-	var plan := [["Drift lock one", 1.6, 104.5], ["Drift lock two", 7.4, 110.5], ["Drift lock three", 1.1, 116.5]]
+	var plan := [["Drift lock one", 1.6, 104.5], ["Drift lock two", 7.4, 110.5], ["Drift lock three", 1.1, 115.2],
+		["Drift lock four", 3.1, 119.6]]
 	for step: Array in plan:
 		var lock := _block(step[0] + " (low)")
 		var before := Vector3(lock.spatial_bounds.get_center().x - 1.2, 0.0, -2.0)
@@ -3522,7 +3606,90 @@ func _drift_locks_route() -> bool:
 		if not await _walk_to(after, "locks: through %s" % step[0], 0.3): return false
 	if not await _wait_for(func(): return _warden_clear("Lock Index Warden", _position()), 30.0,
 		"locks: the warden's back, for the fold"): return false
-	return await _shift_to(7.2, "locks: the fold's slice")
+	if not await _shift_to(7.2, "locks: above the wardens' slices"): return false
+	return await _fold_cradle_route()
+
+
+## FUL-4, the Fold Cradle: Z three times (one turn back), then up the step in
+## the warden's slice behind its back, onto the ledge, the fold's slice.
+func _fold_cradle_route() -> bool:
+	if not await _walk_path([Vector3(119.5, 0.0, 0.0), Vector3(123.4, 0.0, -3.6)], "fold: to the cradle"): return false
+	for i in 3:
+		await _tap(KEY_Z)
+	var step := _block("Fold step")
+	var top := step.spatial_bounds.end.y
+	var centre := step.spatial_bounds.get_center()
+	if not _check(absf(centre.z) < 0.05 and centre.x > 130.0 and step.base_w_min < 3.0 and step.base_w_max > 3.0,
+		"FUL-4: Z three times should set the step flush to the ledge (at %s, w %.2f to %.2f)" % [centre, step.base_w_min, step.base_w_max]): return false
+	var foot := Vector3(centre.x - 2.6, 0.0, -0.6)
+	if not await _walk_to(foot, "fold: before the step", 0.3): return false
+	# The heart's way out: a mark here, below the ledge (none holds by the fold).
+	await _tap(KEY_C)
+	if not _check(demo.phase_anchor_set, "fold: the mark below the ledge (%s)" % demo.notice_text): return false
+	return await _climb_to_fold(foot, centre, top) and await _index_heart_route() \
+		and await _climb_to_fold(foot, centre, top)
+
+
+## Up the fold step in the warden's slice behind its back, onto the ledge,
+## then the fold's slice.
+func _climb_to_fold(foot: Vector3, centre: Vector3, top: float) -> bool:
+	if not await _wait_for(func(): return _warden_clear("Fold Index Warden", _position()) and _warden_clear("Fold Index Warden", Vector3(centre.x, top, 0.0)), 30.0,
+		"fold: the warden's back"): return false
+	if not await _shift_to(3.0, "fold: the step's slice"): return false
+	if not await _jump_to(Vector3(centre.x, top, -0.4), "fold: onto the step"): return false
+	if not await _jump_to(Vector3(133.6, 3.0, -0.4), "fold: onto the ledge"): return false
+	return await _shift_to(7.2, "fold: the fold's slice")
+
+
+## FUL-4, the heart: over the Unwritten Way, in through the reliquary's window at its
+## low end, the catalogue, recall to the mark below the ledge ahead of the water.
+func _index_heart_route() -> bool:
+	if not await _walk_to(Vector3(134.4, 3.0, 0.0), "heart: by the fold", 0.3): return false
+	# Down out of the keeper's slices on the ledge, behind his back; to the
+	# reliquary in a slice neither watches; in at the window's low end, in the
+	# pacing warden's slice, behind its back.
+	if not await _walk_to(Vector3(138.8, 3.0, 0.0), "heart: the landing's edge", 0.2): return false
+	# Stone one drifts: shift with it as she jumps, to where it will be.
+	var one := _block("Heart stone one")
+	var one_at := one.w_range_at(demo.dynamic_clock + 0.55)
+	if not await _jump_to(Vector3(142.8, 3.0, 0.0), "heart: onto stone one, with its drift", (one_at.x + one_at.y) * 0.5): return false
+	if not await _shift_to((one.w_min + one.w_max) * 0.5, "heart: on stone one, with its drift", 0.15): return false
+	var two := _block("Heart stone two")
+	if not await _walk_to(Vector3(143.4, 3.0, 0.0), "heart: stone one's east edge", 0.2): return false
+	var two_w := func(): return (two.w_min + two.w_max) * 0.5
+	# Wait on stone one (stone two drifts): for the pacing warden to turn
+	# away with time to spare, and stone two to be near the top of its drift.
+	var on_one := func():
+		var mid := (one.w_min + one.w_max) * 0.5
+		_key(KEY_E, demo.current_w < mid - 0.12)
+		_key(KEY_Q, demo.current_w > mid + 0.12)
+		return _warden_clear("Heart Index Warden", Vector3(152.0, 3.0, 0.0), 4.0)
+	if not await _wait_for(on_one, 30.0, "heart: the pacing warden's back, keeping to stone one"): return false
+	_key(KEY_E, false)
+	_key(KEY_Q, false)
+	# Aim the shift at where stone two's band will be on landing.
+	var landing := two.w_range_at(demo.dynamic_clock + 0.5)
+	if not await _jump_to(Vector3(147.4, 3.0, 0.0), "heart: to stone two, shifting up", (landing.x + landing.y) * 0.5): return false
+	if not await _shift_to(two_w.call(), "heart: on stone two, with its drift", 0.15): return false
+	if not await _walk_to(Vector3(148.0, 3.0, 0.0), "heart: stone two's east edge", 0.25): return false
+	if not await _jump_to(Vector3(152.0, 3.0, 0.0), "heart: to stone three, shifting down", 2.6): return false
+	if not await _walk_to(Vector3(152.6, 3.0, 0.0), "heart: stone three's east edge", 0.2): return false
+	if not await _jump_to(Vector3(156.4, 3.0, 0.0), "heart: onto the heart's floor, shifting up", 4.0): return false
+	if not await _shift_to(4.0, "heart: a slice neither heart warden watches"): return false
+	var before := Vector3(161.9, 3.0, 0.0)
+	if not await _walk_to(before, "heart: to the reliquary", 0.3): return false
+	# In his slices for about 0.55 s (the shift down and the step in): 0.9 m
+	# of his walk before he turns is enough.
+	if not await _wait_for(func(): return _lock_open_for("Reliquary lock", 1.3, 0.6) and _warden_clear("Heart Index Warden", _position(), 0.9), 30.0,
+		"heart: the window's low end and the warden's back"): return false
+	if not await _shift_to(1.3, "heart: the window's slice"): return false
+	if not await _walk_to(Vector3(164.0, 3.0, 0.0), "heart: into the reliquary", 0.3): return false
+	if not _check(demo.catalogue_taken and demo.heart_flood_w >= 0.0, "FUL-4: the catalogue should be taken and the heart flood"): return false
+	await _frames(int(0.6 / STEP))
+	await _tap(KEY_X)
+	await _frames(3)
+	if not _check(demo.catalogue_taken and _position().x < 136.0, "FUL-4: the recall should take her out with the catalogue (at %s, %s)" % [_position(), demo.notice_text]): return false
+	return true
 
 
 ## Walk the points; stop (false, no failure) if a warden sees her: the wrong

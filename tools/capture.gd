@@ -206,6 +206,17 @@ const VIEWPOINTS := [
 		"eye": Vector3(112.4, 4.2, 0.0), "look": Vector3(122.0, 3.2, 0.5), "w": 7.0},
 	{"name": "index_reading_room", "scene": "res://level_two.tscn",
 		"eye": Vector3(126.0, 5.6, -1.6), "look": Vector3(140.0, 4.6, 0.5), "w": 3.9},
+	# FUL-4: Level Three's third act, room by room.
+	{"name": "index_turning_gallery", "scene": "res://level_three.tscn",
+		"eye": Vector3(55.0, 2.2, 2.6), "look": Vector3(66.0, 0.0, 0.0), "w": 4.0},
+	{"name": "index_sounding_choir", "scene": "res://level_three.tscn",
+		"eye": Vector3(78.0, 2.0, -2.0), "look": Vector3(90.0, 1.0, 1.0), "w": 6.7},
+	{"name": "index_drift_locks", "scene": "res://level_three.tscn",
+		"eye": Vector3(99.5, 2.0, -4.0), "look": Vector3(110.0, 1.2, 1.0), "w": 1.6},
+	{"name": "index_fold_cradle", "scene": "res://level_three.tscn",
+		"eye": Vector3(121.5, 2.4, -4.5), "look": Vector3(133.0, 2.0, 1.0), "w": 3.0},
+	{"name": "index_heart", "scene": "res://level_three.tscn",
+		"eye": Vector3(136.0, 5.0, -1.0), "look": Vector3(160.0, 3.0, 0.5), "w": 2.4},
 	# SIX-11: from the pier, looking back west at the Ward and the Keep.
 	{"name": "saltbreak_look_back", "scene": "res://level_two.tscn",
 		"eye": Vector3(6.0, 1.7, 0.0), "look": Vector3(-30.0, 9.0, 0.0), "w": 0.5},

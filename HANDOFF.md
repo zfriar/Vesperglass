@@ -58,12 +58,23 @@ Index: the surge (a climb through w ahead of the rising water, and a tether
 pin), the flooded stacks (chalk a shelf in drowned slices; carry a stick in)
 and the reading room (bookcases each in their own slice, the archivist in
 all). Bot: Level Two 92 s (was 28). Drills (FUL-6): Spool, Anchor, Chalk.
-Next: Level Three's act (FUL-4), the Lure and Rotor drills.
+Level Three's act (FUL-4): the archive key opens the east door; the
+Turning Gallery (a 4D cradle sets a bridge: K then Z; chalk it past the
+warden), the Sounding Choir (one lure sinks through two wardens' slices in
+turn), the Drift Locks (four windows drifting through w), the Fold Cradle (Z
+three times: one turn back), and the heart (the Unwritten Way; the
+reliquary's window; mark, take the catalogue, recall ahead of the water). Bot:
+Level Three 98 s (was 26). All six tools have first-use drills. Prologue 63,
+Level One 73, Level Two 92, Level Three 98 (FUL-1 checks all four).
 Playtest: the Lamp-walk gate's wait, and whether players find bracket two
 without the Spool hint. Playtest: the surge's rate (0.35 w a second); do
 players see they must carry a chalk stick into the Index, and is the
 return-to-the-door fair when they did not? Can players read which bookcase
-is in which slice? Playtest: the kites' one-second warning, the 10 s mark, and two kites. Fair?
+is in which slice? Level Three: is K-then-Z (gallery) and Z-three-times
+(fold) readable from the plates alone? Is the choir's lure timing (shift
+between screens 4 to 6 s after the throw) fair on a first try? Do players
+think to mark before lifting the catalogue (the client's line is the only
+hint)? Playtest: the kites' one-second warning, the 10 s mark, and two kites. Fair?
 Do players find the shelters without a hint?
 Playtest: the watch's notice time (0.45 s at the lantern's reach, a fifth of
 that at arm's length, three times faster while she shifts in sight). Too

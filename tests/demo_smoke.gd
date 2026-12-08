@@ -1516,8 +1516,13 @@ func _test_level_three() -> void:
 		"GAD-7: with the folios but not the key the lens should say the exit is sealed (%s)" % level.objective_label.text)
 	level.archive_key_taken = true
 	level._update_objective_hud()
-	_check(level.objective_label.text.contains("KEY  HELD") and level.objective_label.text.contains("EXIT  OPEN"),
-		"GAD-7: with the folios and the key the exit should read open (%s)" % level.objective_label.text)
+	_check(level.objective_label.text.contains("KEY  HELD") and level.objective_label.text.contains("EXIT  SEALED"),
+		"FUL-4: with the folios and the key, but not the catalogue, the exit should read sealed (%s)" % level.objective_label.text)
+	level.catalogue_taken = true
+	level._update_objective_hud()
+	_check(level.objective_label.text.contains("CATALOGUE  HELD") and level.objective_label.text.contains("EXIT  OPEN"),
+		"FUL-4: with the folios, the key and the catalogue the exit should read open (%s)" % level.objective_label.text)
+	level.catalogue_taken = false
 	level.archive_key_taken = false
 	level.relics_collected = 0
 	level._update_objective_hud()
@@ -1690,6 +1695,7 @@ func _test_level_three() -> void:
 	_check(plaque_text.contains("4 EAST, 4 SOUTH, 2 NEAR") and level.ROTOR_START_OFFSET == Vector4(4, 0, -4, -2),
 		"GAD-7: the plaque should give the key's true starting offset.")
 	level.archive_key_taken = true  # the cradle is proven in tests/traversal_test.gd
+	level.catalogue_taken = true  # the heart is proven there too (spec 018)
 	level._check_extraction()
 	_check(level.won and level.win_label.text.contains("THE INDEX REMEMBERS"),
 		"Reaching the resolved exit with every folio should complete Level Three.")
