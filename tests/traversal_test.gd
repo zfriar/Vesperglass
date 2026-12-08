@@ -62,6 +62,7 @@ func _run() -> void:
 		_test_lamp_walk_gate,
 		_test_tide_stair_lighting,
 		_test_loft_cover,
+		_test_surge,
 		_test_tide_flight,
 		_test_tide_shelf_mark,
 		_test_sea_door,
@@ -1319,14 +1320,39 @@ func _test_sea_door() -> void:
 	_check(_position().x < demo.INDEX_DOOR_X and door.w_intersects(7.2, 0.35) and not demo.won,
 		"FUL-3: without the seal the sea door should stay shut (at %s)" % _position())
 	demo.tide_seal_taken = true
-	for i in int(3.0 / STEP):
-		if demo.won:
-			break
-		_face(demo.exit_position)
-		_key(KEY_W, true)
-		await _frames(1)
-	_release_all()
-	_check(demo.won, "FUL-3: with the seal the sea door should open onto the fold (at %s, floor %.2f, lit %s, wick %s, %s)" % [_position(), demo.exit_floor_y, demo.beacon_lit, demo.saltbreak_wick, demo.notice_text])
+	_check(await _walk_to(Vector3(96.6, 0.6, 0.0), "sea door: through, with the seal", 0.3),
+		"FUL-3: with the seal the sea door should open (at %s, %s)" % [_position(), demo.notice_text])
+
+
+## FUL-3, the surge: it starts on the first float; a slice under the water
+## throws her back to the door; the gate holds without the pin, even with the
+## water at the lock; and no float is a jump from the one two before it
+## without a shift (each float's band is clear of that one's).
+func _test_surge() -> void:
+	await _load_tide_stair(Vector3(96.6, 0.65, 0.0), 1.8)
+	demo.tide_seal_taken = true
+	demo.player.global_position = Vector3(99.4, 0.65, 0.0)
+	await _frames(3)
+	_check(demo.surge_w >= 0.0, "FUL-3: the surge should start on float one")
+	demo.surge_w = 2.0  # over her slice (1.8)
+	await _frames(2)
+	_check(_position().x < demo.INDEX_DOOR_X + 0.6 and demo.surge_w < 0.0,
+		"FUL-3: the surge over her slice should throw her back to the door (at %s)" % _position())
+	demo.player.global_position = Vector3(99.4, 0.65, 0.0)
+	await _frames(3)
+	demo.current_w = 7.6
+	demo.surge_w = demo.SURGE_LOCK_W + 0.2
+	await _frames(3)
+	_check(demo.surge_gate.base_w_max > 0.0, "FUL-3: without the pin the gate should hold at any water")
+	demo.surge_pin_pulled = true
+	await _frames(2)
+	_check(demo.surge_gate.base_w_max < 0.0, "FUL-3: with the pin pulled the water should free the gate")
+	var floats: Array = demo.SURGE_FLOATS
+	for i in range(2, floats.size()):
+		var lo: Vector2 = floats[i - 2][2]
+		var hi: Vector2 = floats[i][2]
+		_check(hi.x > lo.y,
+			"FUL-3: %s should be out of %s's slices" % [floats[i][0], floats[i - 2][0]])
 
 
 ## FUL-3, the Wreckers' Loft: under a rack's roof no kite's sight reaches her,
@@ -1462,15 +1488,33 @@ func _tide_stair_route() -> bool:
 	if not _check(_position().y > 4.0 and demo.player.is_on_floor(), "FUL-3: the recall should stand her on the chalked shelf (at %s)" % _position()): return false
 	if not await _shift_to(7.2, "tide stair: the fold's slice, over the kite's band"): return false
 	if not await _walk_to(Vector3(93.2, 0.6, 0.0), "tide stair: down the outer stair to the sea door", 0.3, 8.0): return false
+	return await _surge_route()
+
+
+## FUL-3, the surge: float to float up through w ahead of the tide, wait on
+## float four above it for the gate's lock to float free, then out.
+func _surge_route() -> bool:
+	if not await _walk_to(Vector3(96.6, 0.6, 0.0), "surge: through the sea door", 0.3): return false
+	if not await _shift_to(1.8, "surge: float one's slice"): return false
+	if not await _jump_to(Vector3(99.4, 0.6, 0.0), "surge: onto float one"): return false
+	if not _check(demo.surge_w >= 0.0, "FUL-3: the surge should rise once she is on the first float"): return false
+	if not await _jump_to(Vector3(102.4, 1.2, 1.4), "surge: to float two, shifting up", 3.4): return false
+	if not await _jump_to(Vector3(102.4, 1.6, -2.2), "surge: to the tether ledge", 4.0): return false
+	if not _check(demo.surge_pin_pulled, "FUL-3: on the tether ledge she should pull the pin"): return false
+	if not await _jump_to(Vector3(105.4, 1.8, -1.4), "surge: to float three, shifting up", 5.0): return false
+	if not await _jump_to(Vector3(108.4, 2.4, 1.0), "surge: to float four, shifting up", 7.0): return false
+	if not await _wait_for(func(): return demo.surge_gate.base_w_max < 0.0, 20.0, "surge: the gate's lock floating free"): return false
+	# Through the open gate: float five, and the fold just beyond it.
 	for i in int(5.0 / STEP):
 		if demo.won:
 			break
 		_face(demo.exit_position)
 		_key(KEY_W, _flat_distance(demo.exit_position) > 0.3)
+		_key(KEY_SPACE, i < 3)
 		await _frames(1)
 	_release_all()
-	return _check(demo.won, "FUL-3: through the sea door the fold should take her out of the Saltbreak (at %s, w %.2f, %s)"
-		% [_position(), demo.current_w, demo.notice_text])
+	return _check(demo.won, "FUL-3: past the surge gate the fold should take her out of the Saltbreak (at %s, w %.2f, surge %.2f, %s)"
+		% [_position(), demo.current_w, demo.surge_w, demo.notice_text])
 
 
 ## GAD-5, TRV-6: chalk never makes a block solid inside Alis, and stops when

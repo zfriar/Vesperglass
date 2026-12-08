@@ -218,6 +218,10 @@ const STORY_LINES := {
 		["ALIS", "Four notes, out of a lamp. And the light does not go out to sea. It turns straight down."],
 		["CLIENT", "There is a stair under the tide. At its foot is a door no one has opened since the Curator shut it."]
 	],
+	"l2_surge": [
+		["ALIS", "The sea came in with me. Not up the walls: up through the slices. Every water under it is drowned."],
+		["CLIENT", "Then climb. The Index's inner gate floats on that tide."]
+	],
 	"l2_seal": [
 		["ALIS", "The door's seal, left at the bottom of a shaft. Someone wanted it found by a thief, not a keeper."]
 	],
@@ -704,6 +708,7 @@ func _physics_process(delta: float) -> void:
 	_update_lamp_walk_checkpoint()
 	_update_tide_stair()
 	_update_wreckers_loft()
+	_update_tide_surge(delta)
 	_update_tool_drill()
 	if _update_wrack_kites(delta):
 		return
@@ -3241,6 +3246,7 @@ func _build_saltbreak() -> void:
 	_build_sluice_cistern()
 	_build_beacon_gallery()
 	_build_tide_stair()
+	_build_tide_surge()
 	_build_wreckers_loft()
 	_dress_saltbreak()
 	_build_saltbreak_skyline()
@@ -3822,7 +3828,7 @@ const TIDE_SHELF_PERIOD := 10.0
 const SEAL_SHAFT_FLOOR := -2.0
 const TIDE_SEAL := Vector3(81.4, SEAL_SHAFT_FLOOR + 0.6, -4.8)
 const INDEX_DOOR_X := 94.6
-const INDEX_EXIT := Vector3(96.4, 1.4, 0.0)
+const INDEX_EXIT := Vector3(113.2, 3.2, 0.0)  # FUL-3: past the surge gate
 var beacon_lit := false
 var tide_seal_taken := false
 var tide_seal_visual: Node3D
@@ -3896,6 +3902,117 @@ func _build_tide_stair() -> void:
 	add_child(beacon_lamp)
 
 
+## Spec 018 FUL-3, the chapter's climax: the surge. The sea door lets the sea
+## into the Index's antechamber, and the tide (Level Two's enemy, spec 015)
+## rises through w: from the first float on, every slice below `surge_w` is
+## flooded, and the surge returns her to the door. Floats climb through w
+## across the antechamber, a shift in the air on each hop. The inner gate's
+## lock floats free when the water reaches it (SURGE_LOCK_W): she waits on the
+## highest float, above a tide that keeps coming, then crosses before it
+## reaches her. The slice gauge shows the flooded slices.
+const SURGE_RATE := 0.35  # w a second: 0 to the lock in about 14 s
+## The lock is also tethered: a pin on a side ledge off float two, in the
+## slices just above float two's, so the detour costs time against the tide.
+const SURGE_PIN := Vector3(102.4, 1.95, -2.2)
+const SURGE_PIN_LEDGE_BAND := Vector2(3.0, 5.0)
+const SURGE_LOCK_W := 5.0
+const SURGE_START_X := 98.0
+const SURGE_FLOATS := [
+	# name, centre, band
+	["Surge float one", Vector3(99.4, 0.45, 0.0), Vector2(0.6, 2.6)],
+	["Surge float two", Vector3(102.4, 1.05, 1.4), Vector2(2.2, 4.2)],
+	["Surge float three", Vector3(105.4, 1.65, -1.4), Vector2(3.8, 5.8)],
+	["Surge float four", Vector3(108.4, 2.25, 1.0), Vector2(5.0, 7.4)],
+	["Surge float five", Vector3(112.4, 2.25, 0.0), Vector2(6.4, 8.0)],
+]
+const SURGE_GATE_X := 110.4
+const SURGE_EXIT := Vector3(113.2, 3.2, 0.0)
+var surge_w := -1.0  # below zero: the surge is not running
+var surge_gate: SliceBlock
+var surge_pin_pulled := false
+var surge_pin_visual: Node3D
+var surge_band: ColorRect
+var surge_water: MeshInstance3D
+
+
+func _build_tide_surge() -> void:
+	var wall := Color("#2f3d44")
+	for f: Array in SURGE_FLOATS:
+		var band: Vector2 = f[2]
+		_add_block(f[0], f[1], Vector3(2.4, 0.3, 2.4), band.x, band.y, PLATFORM_COLOR, saltstone_texture)
+	for z: float in [-3.4, 3.4]:
+		_add_block("Antechamber wall", Vector3(105.6, 2.5, z), Vector3(17.0, 9.0, 0.4), 0.0, 8.0,
+			wall, saltstone_texture)
+	_add_block("Antechamber end wall", Vector3(114.3, 2.5, 0.0), Vector3(0.4, 9.0, 7.2), 0.0, 8.0,
+		wall, saltstone_texture)
+	surge_gate = _add_block("Surge gate", Vector3(SURGE_GATE_X, 2.25, 0.0), Vector3(0.4, 8.5, 6.4), 0.0, 8.0,
+		VAULT_COLOR, vault_texture)
+	_add_block("Tether ledge", Vector3(102.4, 1.45, -2.2), Vector3(1.8, 0.3, 1.6),
+		SURGE_PIN_LEDGE_BAND.x, SURGE_PIN_LEDGE_BAND.y, PLATFORM_COLOR, saltstone_texture)
+	surge_pin_visual = _add_visual_box(self, SURGE_PIN + Vector3(0.0, 0.2, 0.0), Vector3(0.12, 0.6, 0.12),
+		_make_material(Color("#b08d57"), 1.0, true))
+	surge_pin_visual.name = "Tether pin"
+	surge_water = MeshInstance3D.new()
+	surge_water.name = "Surge water"
+	var plane := BoxMesh.new()
+	plane.size = Vector3(17.0, 0.05, 6.4)
+	surge_water.mesh = plane
+	surge_water.material_override = _make_material(Color("#24535b"), 0.7, true)
+	surge_water.position = Vector3(105.6, -1.0, 0.0)
+	add_child(surge_water)
+
+
+func _update_tide_surge(delta: float) -> void:
+	if campaign_stage != "level_two" or surge_gate == null:
+		return
+	var at := player.global_position
+	var inside := at.x > INDEX_DOOR_X + 0.6 and absf(at.z) < 3.4
+	if surge_w < 0.0:
+		if inside and at.x > SURGE_START_X and tide_seal_taken:
+			surge_w = 0.0
+			if audio != null:
+				audio.play("fall_splash", -2.0)
+			_fire_story("l2_surge")
+		return
+	surge_w = minf(W_MAX, surge_w + SURGE_RATE * delta)
+	surge_water.position.y = -1.0 + surge_w * 0.35
+	if surge_band != null:
+		surge_band.visible = true
+		surge_band.anchor_right = surge_w / slice_bar.max_value
+	if not surge_pin_pulled and at.distance_to(SURGE_PIN) < 1.1 \
+			and absf(current_w - (SURGE_PIN_LEDGE_BAND.x + SURGE_PIN_LEDGE_BAND.y) * 0.5) < 1.0 + PLAYER_W_HALF_WIDTH:
+		surge_pin_pulled = true
+		surge_pin_visual.visible = false
+		if audio != null:
+			audio.play("pickup", -6.0)
+		_show_notice("You pull the tether pin. Only the water holds the gate now.")
+	if surge_gate.base_w_max > 0.0 and surge_w >= SURGE_LOCK_W and surge_pin_pulled:
+		_set_block_band(surge_gate, -2.0, -1.0)  # the lock floats free
+		if audio != null:
+			audio.play("bell_toll", -10.0)
+		_show_notice("The water lifts the gate's float. The lock lets go.")
+	if inside and current_w - PLAYER_W_HALF_WIDTH < surge_w:
+		_surge_reset()
+		current_w = 7.2
+		player.global_position = Vector3(93.9, 0.65, 0.0)
+		player.velocity = Vector3.ZERO
+		_sync_slice_objects()
+		_show_notice("The surge fills your slice and throws you back through the sea door.")
+
+
+func _surge_reset() -> void:
+	surge_w = -1.0
+	surge_pin_pulled = false
+	if surge_pin_visual != null:
+		surge_pin_visual.visible = true
+	if surge_gate != null:
+		_set_block_band(surge_gate, 0.0, 8.0)
+	if surge_water != null:
+		surge_water.position.y = -1.0
+	if surge_band != null:
+		surge_band.visible = false
+
+
 ## Moves a static block's band (lighting opens the wall; the seal opens the door).
 func _set_block_band(block: SliceBlock, lo: float, hi: float) -> void:
 	block.w_min = lo
@@ -3933,6 +4050,8 @@ func _update_tide_stair() -> void:
 			and absf(player.global_position.x - INDEX_DOOR_X) < 2.2 and absf(player.global_position.z) < 2.0:
 		if tide_seal_taken:
 			_set_block_band(index_door, -2.0, -1.0)  # in no slice: open
+			checkpoint_position = Vector3(93.9, 0.65, 0.0)
+			checkpoint_w = current_w
 			if audio != null:
 				audio.play("bell_toll", -12.0)
 			_show_notice("The tide seal turns in the door. The Index lets the sea in, and her.")
@@ -7388,6 +7507,14 @@ func _build_hud() -> void:
 	slice_watch_band.anchor_bottom = 1.0
 	slice_watch_band.visible = campaign_stage == "level_one" or campaign_stage == "level_two"
 	slice_bar.add_child(slice_watch_band)
+	# FUL-3: the surge's flooded slices, rising from w 0 while it runs.
+	surge_band = ColorRect.new()
+	surge_band.name = "Surge band"
+	surge_band.color = Color(0.14, 0.33, 0.36, 0.85)
+	surge_band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	surge_band.anchor_bottom = 1.0
+	surge_band.visible = false
+	slice_bar.add_child(surge_band)
 
 	var gauge_scale := HBoxContainer.new()
 	var low_mark := Label.new()
@@ -9176,6 +9303,8 @@ func _handle_fall_death() -> bool:
 		return false
 	if audio != null:
 		audio.play("fall_splash", -3.0)
+	if campaign_stage == "level_two":
+		_surge_reset()  # FUL-3: a fall in the antechamber starts the surge again from the door
 	var lost_wick := campaign_stage == "level_two" and saltbreak_wick and not saltbreak_wick_secured
 	if lost_wick:
 		saltbreak_wick = false
@@ -9352,6 +9481,7 @@ func _reset_demo() -> void:
 	saltbreak_lens = false
 	if loft_lens_visual != null:
 		loft_lens_visual.visible = true
+	_surge_reset()
 	if tide_seal_visual != null:
 		tide_seal_visual.visible = true
 	if beacon_lamp != null:
