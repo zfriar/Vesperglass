@@ -29,7 +29,27 @@ new puzzles yet.
 Each step goes through the spec loop (spec row, change, evidence, record) on
 its own branch and squash-merged PR.
 
-**Now: spec 016, the Level One pass (2026-12-05).** The maintainer found
+**Now: spec 017, the six-lens review (2026-12-07).** Six reviewers (art,
+level design, story, challenge, physics, gameplay) read Level One through one
+lens each; [spec 017](specs/017-six-lens-review.md) ranks what they found.
+Done in Level One: the reticle gives no numbers after the Prologue (the Prism
+does); no notice says where; the watch notices before it takes her (faster
+when near or when she shifts in sight), calls the watchmen near it, and is
+marked on the slice gauge; the Approach's decoys cannot be beaten by a
+mid-air shift (the margin); the Registry crossing is required (latch on the
+high step, the tower door barred from the tower side); a Well watchman and a
+shorter Row round put the watch inside the puzzles; one respawn for falls and
+catches; the world-reach test uses the real jump. The story is one route
+from the Keep to the Index. Next: Level Two (SIX-13, SIX-14: the Wrack Kites,
+flying lantern kites that search with A* over x, y, z and w), then the look
+(SIX-15 to SIX-17).
+Playtest: the watch's notice time (0.45 s at the lantern's reach, a fifth of
+that at arm's length, three times faster while she shifts in sight). Too
+quick to read, or too slow to fear?
+Playtest: the Row watchman's back is turned about 4.5 s, the Well
+watchman's about 4.5 s. Too tight with the shift in and out?
+
+**Before: spec 016, the Level One pass (2026-12-05).** The maintainer found
 Level One a letdown after the Prologue: a straight hall, no enemy, little
 story. [Spec 016](specs/016-level-one-pass.md) re-lays it as a district.
 Done: step 1, the shell (L1-1, L1-2): `levels/ward_hub.gd` is built by

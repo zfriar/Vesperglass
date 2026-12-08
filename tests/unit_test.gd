@@ -20,6 +20,7 @@ func _run() -> void:
 	_test_stone_upgrade()
 	_test_fittings()
 	_test_hands()
+	_test_notices_never_say_where()
 	if failures == 0:
 		print("Unit tests passed.")
 	quit(1 if failures else 0)
@@ -398,3 +399,21 @@ func _test_fittings() -> void:
 	_check(is_equal_approx(Fittings.ceiling_above(room, Vector3(5.0, 6.0, 0.0), skip, 6.0, 1.8), 1.8),
 		"a chain does not hang from glass")
 	room.free()
+
+
+## spec: SIX-2, SIX-11. No line the player reads gives a w value, picks the step,
+## says where a thing lies, or sends her to a route "beneath the Ward".
+func _test_notices_never_say_where() -> void:
+	# Only what the player reads: comment lines are skipped.
+	var source := ""
+	for line in FileAccess.get_file_as_string("res://main.gd").split("\n"):
+		if not line.strip_edges().begins_with("#"):
+			source += line + "\n"
+	_check(not source.is_empty(), "SIX-2: main.gd should be readable.")
+	for forbidden: String in [
+		"toward w=", "the middle one", "wick lies in", "wick is in the",
+		"Land there", "beneath the Ward", "below the Ward", "never held it",
+		"Optional memories", "descend into Level One",
+	]:
+		_check(not source.contains(forbidden),
+			"SIX-2: a notice still says where or contradicts the route: '%s'." % forbidden)

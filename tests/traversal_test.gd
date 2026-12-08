@@ -57,6 +57,7 @@ func _run() -> void:
 		_test_sluice_wheel,
 		_test_unwritten_approach,
 		_test_unwritten_approach_decoy,
+		_test_unwritten_decoy_midair_shift,
 		_test_beacon_chalk,
 		_test_chalk_guards,
 		_test_beacon_stair_wrong,
@@ -73,7 +74,10 @@ func _run() -> void:
 		_test_world_slice_is_shut,
 		_test_key_prompts,
 		_test_night_watch,
+		_test_watch_notices,
 		_test_registry_no_shortcut,
+		_test_registry_bar,
+		_test_well_watch,
 		_test_belfry_wrong_answers,
 		_test_ward_wakes,
 		_test_ward_sees_the_keep,
@@ -1005,9 +1009,12 @@ func _test_unwritten_approach_decoy() -> void:
 	# What a player tries next: the exit's slice, then a jump for the exit floor.
 	var fell := [false]
 	var reached_exit := [false]
+	var returned := [false]
 	frame_probe = func():
 		fell[0] = fell[0] or _position().y < 0.0
 		reached_exit[0] = reached_exit[0] or (_position().y > 2.9 and _position().x > 34.4)
+		# The return may land while the shift is still held (SIX-9's one respawn).
+		returned[0] = returned[0] or (fell[0] and _position().distance_to(demo.checkpoint_position) < 0.5)
 	for i in int(1.5 / STEP):
 		_key(KEY_E, demo.current_w < 4.65)
 		await _frames(1)
@@ -1025,9 +1032,39 @@ func _test_unwritten_approach_decoy() -> void:
 	_release_all()
 	frame_probe = Callable()
 	await _frames(5)
-	_check(fell[0] and not reached_exit[0] and _position().distance_to(demo.checkpoint_position) < 0.5,
+	_check(fell[0] and not reached_exit[0] and returned[0],
 		"GAD-3: from the decoy the exit's slice should drop Alis, not reach the exit; the Ward returns her to the last latch (fell %s, reached exit %s, at %s)"
 			% [fell[0], reached_exit[0], _position()])
+
+
+## Spec 017 SIX-6: from each decoy, a jump and then a shift up in the air (as a
+## player would try once the exit's slice is known) meets the margin and falls.
+func _test_unwritten_decoy_midair_shift() -> void:
+	for name: String in ["Unwritten decoy 1", "Unwritten decoy 2"]:
+		await _load_ward_at_gate()
+		var decoy := _block(name)
+		var top := decoy.spatial_bounds.get_center() + Vector3(0.5, 0.27, 0.0)
+		# The worst case: the top of the decoy's band, where she still stands on it.
+		_place(top, decoy.w_max + 0.3)
+		await _frames(10)
+		var reached_exit := [false]
+		frame_probe = func():
+			reached_exit[0] = reached_exit[0] or (_position().y > 2.9 and _position().x > 34.4)
+		var ahead := Vector3(37.0, 3.0, top.z)
+		_face(ahead)
+		_key(KEY_W, true)
+		_key(KEY_SPACE, true)
+		await _frames(1)
+		_key(KEY_SPACE, false)
+		for i in int(2.0 / STEP):
+			_face(ahead)
+			_key(KEY_E, demo.current_w < 7.9)
+			await _frames(1)
+		_release_all()
+		frame_probe = Callable()
+		_check(not reached_exit[0],
+			"SIX-6: from %s a jump and a shift in the air should not reach the exit (at %s, w %.2f)"
+				% [name, _position(), demo.current_w])
 
 
 # --- Level Two: the beacon gallery (spec: GAD-2, GAD-5) --------------------------
@@ -2217,18 +2254,27 @@ func _test_level_one_whole() -> void:
 	if not await _walk_to(Vector3(-3.5, 0.0, -3.0), "ward: back down the Row", 0.4): return
 	if not await _walk_to(Vector3(2.0, 0.0, -3.0), "ward: back to the square", 0.4): return
 	if not await _walk_to(Vector3(6.0, 0.0, 9.0), "ward: past the fountain into the Registry", 0.4): return
-	if not await _shift_to(1.8, "ward: the low step's slice"): return
+	# SIX-8: the low step is in the watch's slice; wait for the Well
+	# watchman's back, step down, jump, and shift out in the air.
 	if not await _walk_to(Vector3(6.2, 0.0, rz), "ward: run-up to the low step", 0.2): return
+	if not await _wait_for(func(): return _watch_walking_away("Well watchman", 0.5), 40.0,
+		"ward: the Well watchman's back turned"): return
+	if not await _shift_to(1.2, "ward: the low step's slice, the watch's"): return
 	if not await _jump_to(Vector3(8.3, 0.7, rz), "ward: onto the low step"): return
-	if not await _shift_to(2.1, "ward: top of the low step's band"): return
 	if not await _jump_to(Vector3(12.5, 1.45, rz + 1.0), "ward: to the middle step, shifting up", 3.9): return
-	await _tap(KEY_F)
-	if not _check(demo.echo_latches_activated == 2, "ward: the Displacement latch should tune"): return
 	if not await _shift_to(4.8, "ward: top of the middle step's band"): return
 	if not await _jump_to(Vector3(15.5, 1.75, rz - 0.8), "ward: to the high step, shifting up", 5.8): return
+	# SIX-7: the latch is on the high step, past the screen's wrong answer.
+	await _frames(10)
+	await _tap(KEY_F)
+	if not _check(demo.echo_latches_activated == 2, "ward: the Displacement latch should tune on the high step (at %s, w %.2f)"
+		% [_position(), demo.current_w]): return
 	if not await _walk_to(Vector3(18.5, 0.0, rz - 0.8), "ward: down onto the rolls floor", 0.4): return
-	# Out through the Chord Tower and back across the square to the belfry.
+	# Out through the Chord Tower, lifting its bar from this side, and back
+	# across the square to the belfry.
 	if not await _walk_to(Vector3(20.0, 0.0, 8.5), "ward: to the Registry's tower door", 0.4): return
+	await _tap(KEY_F)
+	if not _check(demo.registry_bar_lifted, "SIX-7: from the Registry she lifts the tower door's bar (at %s)" % _position()): return
 	if not await _walk_to(Vector3(20.0, 0.0, 2.0), "ward: into the Chord Tower", 0.4): return
 	if not await _walk_to(Vector3(17.0, 0.0, 0.0), "ward: the tower's west side", 0.4): return
 	if not await _walk_to(Vector3(10.0, 0.0, 0.0), "ward: back into the square", 0.4): return
@@ -2865,6 +2911,8 @@ func _post_watchman(name: String, at: Vector3, toward: Vector3) -> void:
 			guard["target_index"] = 1
 			guard["speed"] = 0.0
 			guard["forward"] = (toward - at).normalized()
+			guard["call_timer"] = 0.0  # a post overrides a lantern call (SIX-4)
+			guard["suspicion"] = 0.0
 			(guard["root"] as Node3D).position = at
 
 
@@ -2873,8 +2921,10 @@ func _watched(at: Vector3, w: float) -> bool:
 	demo.watch_grace = 0.0
 	_place(at, w)
 	demo.watch_grace = 0.0
-	await _frames(4)
-	return _position().distance_to(at) > 1.0
+	await _frames(40)  # past the notice time (SIX-3)
+	# Taken means moved across the map; a settle or a short drop is not.
+	var moved := _position() - at
+	return Vector2(moved.x, moved.z).length() > 1.0
 
 
 ## At `at` in her own slice, holds Q down to the latch's slice, then F.
@@ -2890,6 +2940,65 @@ func _tune_from_above(at: Vector3) -> void:
 	_key(KEY_Q, false)
 	await _tap(KEY_F)
 	await _frames(4)
+
+
+## Spec 017 SIX-3, SIX-4, SIX-9: the watch notices before it takes her, its
+## lantern calls the others, and a latch will not tune in the air or in view.
+func _test_watch_notices() -> void:
+	await _load_prologue("res://level_one.tscn")
+	_post_watchman("Row watchman", Vector3(-3.5, 0.0, -10.0), Vector3(-3.5, 0.0, -14.0))
+	_post_watchman("Tower watchman", Vector3(18.0, 0.0, 4.0), Vector3(18.0, 0.0, 5.0))
+	_post_watchman("Square watchman", Vector3(3.0, 0.0, -3.0), Vector3(9.0, 0.0, -3.0))
+	# At the edge of the lantern's reach, where the notice is slowest.
+	var ahead := Vector3(11.0, 0.0, -3.0)
+	# A glimpse shorter than the notice time, then gone: not taken.
+	demo.watch_grace = 0.0
+	_place(ahead, demo.W_WORLD)
+	demo.watch_grace = 0.0
+	await _frames(int(demo.WATCH_NOTICE_TIME["level_one"] * 60.0 * 0.3))
+	var square: Dictionary = {}
+	for guard: Dictionary in demo.index_guards:
+		if guard["name"] == "Square watchman":
+			square = guard
+	_check(float(square.get("suspicion", 0.0)) > 0.0, "SIX-3: a glimpse raises the watchman's suspicion")
+	demo.current_w = 2.0
+	demo._sync_slice_objects()
+	await _frames(4)
+	_check(_position().distance_to(ahead) < 1.0, "SIX-3: a glimpse shorter than the notice time does not take her")
+	await _frames(60)
+	_check(float(square.get("suspicion", 1.0)) == 0.0, "SIX-3: suspicion drains once she is gone")
+	# SIX-4: the lantern call. A second watchman 8 m away turns to her point.
+	_post_watchman("Tower watchman", Vector3(3.0, 0.0, 5.0), Vector3(3.0, 0.0, 9.0))
+	var tower: Dictionary = {}
+	for guard: Dictionary in demo.index_guards:
+		if guard["name"] == "Tower watchman":
+			tower = guard
+	tower["speed"] = 1.1
+	_place(ahead, demo.W_WORLD)
+	demo.watch_grace = 0.0
+	await _frames(int(demo.WATCH_NOTICE_TIME["level_one"] * 60.0 * 0.6))
+	_check(float(tower.get("call_timer", 0.0)) > 0.0, "SIX-4: past half suspicion, the lantern calls the watchman nearby")
+	demo.current_w = 2.0
+	demo._sync_slice_objects()
+	await _frames(20)
+	var to_point: Vector3 = ahead - (tower["root"] as Node3D).position
+	to_point.y = 0.0
+	_check((tower["forward"] as Vector3).dot(to_point.normalized()) > 0.9,
+		"SIX-4: the called watchman faces where she was seen")
+	# SIX-9: no tuning in the air.
+	await _load_prologue("res://level_one.tscn")
+	var familiar: Dictionary = demo.echo_latches[0]
+	_post_watchman("Row watchman", Vector3(-3.5, 0.0, -10.0), Vector3(-3.5, 0.0, -14.0))
+	_place(familiar["position"] + Vector3(0.0, 0.25, -1.2), 0.7)
+	demo.player.velocity = Vector3(0.0, 4.0, 0.0)
+	await _frames(2)
+	demo._try_activate_echo_latch()
+	_check(not familiar["activated"], "SIX-9: a latch does not tune while she is in the air")
+	await _frames(60)
+	demo._try_activate_echo_latch()
+	_check(familiar["activated"], "SIX-9: standing, in its slice, unseen, she tunes it")
+	_check(demo.checkpoint_position.z < demo.WARD_ROW_RACKS_Z,
+		"SIX-9: the Familiar latch returns her to the Row side of the racks (z %.2f)" % demo.checkpoint_position.z)
 
 
 func _test_night_watch() -> void:
@@ -2910,7 +3019,7 @@ func _test_night_watch() -> void:
 	_check(not await _watched(ahead, demo.ALIS_W_FLOOR), "L1-4: not seen one band up, at w %.2f" % demo.ALIS_W_FLOOR)
 	_check(not await _watched(Vector3(1.0, 0.0, -3.0), demo.W_WORLD), "L1-4: not seen behind the watchman")
 	_check(not await _watched(Vector3(3.0 + demo.WATCH_RANGE + 1.0, 0.0, -3.0), demo.W_WORLD),
-		"L1-4: not seen beyond the lantern's reach")
+		"L1-4: not seen beyond the lantern's reach (%s)" % demo.notice_text)
 	# L1-5: the Familiar latch. In plain view the watch takes her; behind his back she tunes it.
 	_post_watchman("Square watchman", Vector3(10.0, 0.0, -10.0), Vector3(10.0, 0.0, -11.0))
 	var familiar: Dictionary = demo.echo_latches[0]
@@ -2921,7 +3030,7 @@ func _test_night_watch() -> void:
 	# As a player does it: at the latch out of sight, shift down, then F.
 	_post_watchman("Row watchman", Vector3(-3.5, 0.0, 0.0), Vector3(-3.5, 0.0, 4.0))
 	await _tune_from_above(at_latch)
-	_check(not familiar["activated"], "L1-5: the Familiar latch cannot be tuned in the watchman's view")
+	_check(not familiar["activated"], "L1-5: the Familiar latch cannot be tuned in the watchman's view (%s)" % demo.notice_text)
 	_post_watchman("Row watchman", Vector3(-3.5, 0.0, 0.0), Vector3(-3.5, 0.0, -4.0))
 	await _tune_from_above(at_latch)
 	_check(familiar["activated"] and _position().distance_to(at_latch) < 1.0,
@@ -2940,6 +3049,46 @@ func _test_night_watch() -> void:
 
 ## L1-6 (the Registry): from the middle step, running east and jumping at the
 ## latch's slice, Alis never stands on the far floor: the high step is needed.
+## Spec 017 SIX-8: the Registry's low step holds only in the watch's slice.
+## Standing on it while the Well watchman walks east, she is taken; behind his
+## back she is not. One band up the step is not there.
+func _test_well_watch() -> void:
+	await _load_prologue("res://level_one.tscn")
+	var rz: float = demo.WARD_REGISTRY_Z
+	var step := _block("Index step low slice")
+	var on_step := step.spatial_bounds.get_center() + Vector3(0.0, 0.27, 0.0)
+	_check(not step.w_intersects(demo.ALIS_W_FLOOR, demo.PLAYER_W_HALF_WIDTH),
+		"SIX-8: the low step should not hold in her own slice (w %.2f)" % demo.ALIS_W_FLOOR)
+	_post_watchman("Well watchman", Vector3(1.5, 0.0, rz - 4.0), Vector3(6.5, 0.0, rz - 4.0))
+	_check(await _watched(on_step, 1.0), "SIX-8: on the low step in the Well watchman's sight, she is taken")
+	_post_watchman("Well watchman", Vector3(6.5, 0.0, rz - 4.0), Vector3(1.5, 0.0, rz - 4.0))
+	_check(not await _watched(on_step, 1.0), "SIX-8: behind the Well watchman's back, she stands on the low step")
+
+
+## Spec 017 SIX-7: from the tower the Registry door is barred, and F there
+## does not lift it; from the Registry side it does.
+func _test_registry_bar() -> void:
+	await _load_prologue("res://level_one.tscn")
+	_check(demo.registry_bar != null and demo.registry_bar.is_active(),
+		"SIX-7: the Registry's tower door starts barred")
+	var tower_side := Vector3(20.0, 0.0, 2.0)
+	_place(tower_side, 2.0)
+	await _frames(4)
+	var stopped := await _walk_into(tower_side, Vector3(20.0, 0.0, 8.5), 2.0, 2.0)
+	var door: Vector3 = demo.hub_door_points["registry|tower"]
+	_check(stopped.z < door.z, "SIX-7: from the tower the bar stops her (at %s)" % stopped)
+	demo._try_lift_registry_bar()
+	_check(not demo.registry_bar_lifted, "SIX-7: the bar does not lift from the tower side")
+	_place(door + Vector3(0.0, 0.0, 2.0), 2.0)
+	await _frames(4)
+	demo._try_lift_registry_bar()
+	_check(demo.registry_bar_lifted and not demo.registry_bar.is_active(),
+		"SIX-7: from the Registry side she lifts it")
+	demo._reset_demo()
+	await _frames(2)
+	_check(not demo.registry_bar_lifted and demo.registry_bar.is_active(), "SIX-7: a restart bars the door again")
+
+
 func _test_registry_no_shortcut() -> void:
 	await _load_prologue("res://level_one.tscn")
 	var rz: float = demo.WARD_REGISTRY_Z
@@ -3029,6 +3178,13 @@ func _test_belfry_wrong_answers() -> void:
 	await _catch_bell("Belfry far bell", "wrong answers: the far bell")
 	_check(not await _belfry_jump(landing, far_top - Vector3(0.0, 0.02, 0.0)),
 		"L1-6 belfry: the far bell should be out of reach from the landing")
+	# 1b. Spec 017 (physics review): the same, from the landing's very edge.
+	await _load_prologue("res://level_one.tscn")
+	var edge := landing + Vector3(0.95, 0.0, 0.0)
+	_place(edge, demo.BELFRY_SLICE)
+	await _catch_bell("Belfry far bell", "wrong answers: the far bell, from the edge")
+	_check(not await _belfry_jump(edge, far_top - Vector3(0.0, 0.02, 0.0)),
+		"L1-6 belfry: the far bell should be out of reach from the landing's edge")
 	# 2. Skip the far bell: from the near bell straight at the perch.
 	await _load_prologue("res://level_one.tscn")
 	near = _block("Belfry near bell")

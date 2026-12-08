@@ -17,7 +17,9 @@ const W_MAX := 7.65
 ## ALIS_W_FLOOR or above.
 const W_WORLD := 0.5
 const WORLD_BARRIER_W_TOP := 1.3
-const ALIS_W_FLOOR := 1.65
+## 1.7, not 1.65: at 1.65 her edge (1.3) touched the watch band only by float
+## rounding (spec 017, physics review).
+const ALIS_W_FLOOR := 1.7
 const FALL_DEATH_Y := -12.0
 const CAMERA_PITCH_MIN := -1.25
 const CAMERA_PITCH_MAX := 1.25
@@ -176,29 +178,35 @@ const STORY_LINES := {
 		["ALIS", "Scriveners' Row. Every name on every door, painted out."]
 	],
 	"l1_name": [
-		["ALIS", "Not this one. COXWELL. The paint is still wet."],
+		["ALIS", "Not this one. COXWELL. The brass is new."],
 		["CLIENT", "Then the Ward expected you. Keep moving."]
 	],
 	"l1_registry": [
-		["ALIS", "The Registry. The rolls of everyone who lived here, and a well straight down to the sea."]
+		["ALIS", "The rolls. Every name struck through in the same hand. 'Removed by order of the Curator.'"],
+		["CLIENT", "It folded a whole district out of the world to keep one Bell from ringing. Remember that."]
 	],
 	"l1_belfry": [
-		["ALIS", "Where they cast the Ward's bells. Three notes for one gate. Nobody cast a fourth."]
+		["ALIS", "Where they cast the Ward's bells. Three notes: D, F, A. The mould for a fourth is cracked in half."]
 	],
 	"l1_latch1": [
-		["ALIS", "One note. Low, patient. Like something clearing its throat."]
+		["ALIS", "One note. Low, patient. And the Heart hums back at it."]
 	],
 	"l1_wake": [
 		["ALIS", "The chord. And every door between me and the gate just rang shut."],
-		["CLIENT", "The Ward is waking, and it knows what was taken. Its watch is going to the tower."]
+		["CLIENT", "The Ward is waking. It knows what was taken, and who took it."]
 	],
 	"l1_gate": [
 		["ALIS", "Three notes, and the gate opens. It was written to recognise the person who can finish the chord."],
 		["CLIENT", "Keep moving."]
 	],
 	"l2_open": [
-		["CLIENT", "The beacons mark the road. The stones that stay still are the lies."],
-		["ALIS", "Everything out here is leaning. The whole causeway is tilted into w."]
+		["CLIENT", "Light the Outer Beacon. It is the only light my skiff can see from open water."],
+		["ALIS", "The Ward behind me, the Keep behind that. And a road of dead beacons that leans into w."]
+	],
+	# Spec 017 SIX-11: the wick makes the Heart answer, so the client's reason sounds thin.
+	"l2_beacon": [
+		["ALIS", "The Heart hums every time a beacon catches. That is not a signal for a skiff. It is a tuning fork."],
+		["CLIENT", "Light it anyway."]
 	],
 	"l2_isle": [
 		["ALIS", "Solid ground that holds in every slice. Someone wanted travellers to rest here."]
@@ -276,7 +284,7 @@ const OPENING_BRIEFING := (
 const HUB_ARRIVAL := "VESPERGLASS KEEP  /  THE CLERESTORY ROOF\nThe Folded Heart is somewhere below you."
 const HUB_HATCH_HINT := "That pane of tide-glass is solid only in your slice.\nE shifts you sideways in w.  Q shifts back."
 const LEVEL_ONE_BRIEFING := (
-	"LEVEL ONE: THE UNWRITTEN WARD. The Heart has opened a passage to the district "
+	"CHAPTER ONE: THE UNWRITTEN WARD. The sea gate's fold has set you down in the district "
 	+ "the Curator folded out of ordinary space. Three Echo Latches keep its exit sealed. "
 	+ "The Ward's routes do not agree with its maps; read the architecture and decide "
 	+ "which slice to trust. It remembers more than the plans admit. "
@@ -284,14 +292,14 @@ const LEVEL_ONE_BRIEFING := (
 	+ "shows in amber. Backspace forgets it."
 )
 const SALTBREAK_BRIEFING := (
-	"LEVEL TWO: THE SALTBREAK CAUSEWAY. The Ward opens onto a broken causeway above "
-	+ "the black tide. Reach the Outer Beacon, but do not assume the visible bridge is "
-	+ "the only road. The tide isle ahead is a safe place to gather your bearings. "
+	"CHAPTER TWO: THE SALTBREAK CAUSEWAY. The Ward's gate opens on its sea wall, and a "
+	+ "causeway of dead beacons runs out from it over the black tide. Light the Outer "
+	+ "Beacon at its end. Do not assume the visible bridge is the only road. "
 	+ "NEW: the Phase Anchor. C marks the safe ground you stand on, the lens points "
 	+ "back to it, and X recalls you there, three times a chapter."
 )
 const LEVEL_THREE_BRIEFING := (
-	"LEVEL THREE: THE DROWNED INDEX. The route below the Ward is a maze of catalogue walls "
+	"CHAPTER THREE: THE DROWNED INDEX. Under the Outer Beacon, a stair goes down below the tide into a maze of catalogue walls "
 	+ "and tide-glass aisles. Recover three missing folios and reach the lower archive. "
 	+ "The Index Wardens patrol fixed w-slices. Being seen resets the descent, so study "
 	+ "their rhythms and the maze before committing. No weapons—only the Seamfinder, "
@@ -418,6 +426,7 @@ var stage_label: Label
 var slice_label: Label
 var slice_status_label: Label
 var slice_bar: ProgressBar
+var slice_watch_band: ColorRect
 var prism_status_label: Label
 var prism_readout_label: Label
 var spool_status_label: Label
@@ -669,6 +678,7 @@ func _physics_process(delta: float) -> void:
 	_update_seam_echo_pickup()
 	_update_lure(delta)
 	_update_rotor(delta)
+	_update_ward_gate_checkpoint()
 	if _update_index_guards(delta):
 		return
 
@@ -843,7 +853,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif event.keycode == KEY_R:
 		_reset_demo()
 	elif event.keycode == KEY_F and campaign_stage == "level_one" and not won:
-		_try_activate_echo_latch()
+		if not _try_lift_registry_bar():
+			_try_activate_echo_latch()
 	elif event.keycode == KEY_F and campaign_stage == "level_two" and not won:
 		_try_turn_sluice()
 	elif event.keycode == KEY_F and campaign_stage == "level_three" and not won:
@@ -2537,7 +2548,9 @@ const BELFRY_SLICE := 5.1
 const BELFRY_BELLS := [
 	# name, centre, phase (the far bell lags the near one by a quarter swing)
 	["Belfry near bell", Vector3(20.1, 0.35, BELFRY_LINE_Z), 0.0],
-	["Belfry far bell", Vector3(24.3, 1.75, BELFRY_LINE_Z), -TAU * 0.25],
+	# Spec 017: 0.3 m higher. From the landing's edge (with the foot's edge
+	# slack) a jump caught the far bell at 2.0 and skipped the near one.
+	["Belfry far bell", Vector3(24.3, 2.05, BELFRY_LINE_Z), -TAU * 0.25],
 ]
 const BELFRY_BELL_HALF_BAND := 0.3
 const BELFRY_SWING := 0.8  # how far each bell's band swings in w
@@ -2562,6 +2575,21 @@ const WATCH_ANGLE := 70.0
 ## After the watch returns her, it cannot catch her again for this long.
 const WATCH_GRACE := 2.5
 var watch_grace := 0.0
+## Spec 017 SIX-3: a watchman notices before he takes her. Suspicion fills over
+## the notice time while he sees her (faster when she is near) and drains at
+## half that rate when he does
+## not; his lantern warms to amber as it fills. Level Three's wardens are
+## quicker, as the curve climbs.
+const WATCH_NOTICE_TIME := {"level_one": 0.45, "level_two": 0.4, "level_three": 0.3}
+const WATCH_SUSPICIOUS := Color("#f0a040")
+## SIX-4: past half suspicion his lantern calls: every watchman within the
+## radius walks toward where she was seen, eyes open, for a few seconds.
+const WATCH_CALL_RADIUS := 14.0
+const WATCH_CALL_TIME := 3.5
+## A shift in view is a flash: suspicion fills this much faster while she
+## shifts in a watcher's sight (as the Prologue's Lamplighter hears a shift).
+const WATCH_SHIFT_FLASH := 3.0
+var watch_last_w := W_WORLD
 
 
 func _build_level_one() -> void:
@@ -2604,8 +2632,10 @@ func _build_level_one() -> void:
 	# step's slice (or a shift up in the air) passes.
 	_add_block("Registry rolls screen", Vector3(16.85, 2.4, rz), Vector3(0.3, 4.8, 12.0),
 		WARD_ROLLS_SCREEN_W.x, WARD_ROLLS_SCREEN_W.y, Color("#1f4a52"), saltstone_texture)
+	# SIX-8: the low step holds only in the watch's slice (to w 1.2): she stands
+	# on it where the Well watchman can see, and shifts out in the air.
 	_add_block("Index step low slice", Vector3(8.3, 0.45, rz), Vector3(1.8, 0.5, 2.6),
-		0.2, 2.2, PLATFORM_COLOR, saltstone_texture)
+		0.2, 1.2, PLATFORM_COLOR, saltstone_texture)
 	_add_block("Index step middle slice", Vector3(12.5, 1.2, rz + 1.0), Vector3(1.8, 0.5, 2.6),
 		3.0, 4.9, PHASE_COLOR, saltstone_texture)
 	_add_block("Index step high slice", Vector3(15.5, 1.5, rz - 0.8), Vector3(1.8, 0.5, 2.6),
@@ -2627,7 +2657,8 @@ func _build_level_one() -> void:
 		swinging_bell.make_dynamic(Vector3.ZERO, BELFRY_SWING, BELFRY_SWING_PERIOD, bell_row[2])
 		dynamic_blocks.append(swinging_bell)
 	# Wall to wall and into the pit: no channel round it, no jump over it.
-	_add_block("Ward phase baffle", Vector3(BELFRY_BAFFLE_X, 1.6, bz), Vector3(0.7, 6.4, 9.9),
+	# Top at 5.4: above a jump from the far bell (2.3 + 2.36 + edge slack).
+	_add_block("Ward phase baffle", Vector3(BELFRY_BAFFLE_X, 1.9, bz), Vector3(0.7, 7.0, 9.9),
 		BELFRY_BAFFLE_W.x, BELFRY_BAFFLE_W.y, Color("#a44d62"), vault_texture)
 	_add_block("Convergence perch", BELFRY_PERCH, Vector3(2.0, 0.5, 2.4),
 		BELFRY_PERCH_W.x, BELFRY_PERCH_W.y, Color("#8d826c"), saltstone_texture)
@@ -2645,21 +2676,27 @@ func _build_level_one() -> void:
 	_build_unwritten_approach()
 	# L1-5: its band is in the world's slice, so to tune it she stands where
 	# the watch can see her (to reach it from w 1.65 the band would need 1.3+).
-	_add_echo_latch("Familiar latch", Vector3(-3.5, 0.75, 7.0), 0.35, 1.0)
+	# SIX-9: a return to this latch puts her on the Row side of the racks, not
+	# shut in the alcove behind them.
+	_add_echo_latch("Familiar latch", Vector3(-3.5, 0.75, 7.0), 0.35, 1.0,
+		Vector3(-3.5, 0.02, WARD_ROW_RACKS_Z - 1.6))
 	# L1-6 (the Row): the latch's alcove is shut by fallen chart racks, solid in
 	# every slice but the world's. She walks in and out where the watch sees,
 	# between his turns. Waiting at the racks in her own slice looks right and
 	# is stopped.
 	_add_block("Row fallen racks", Vector3(-3.5, 1.6, WARD_ROW_RACKS_Z), Vector3(5.0, 3.2, 0.5),
 		WARD_ROW_RACKS_W.x, WARD_ROW_RACKS_W.y, Color("#4a3a2c"), vault_texture)
-	_add_echo_latch("Displacement latch", Vector3(12.5, 2.05, rz + 1.0), 3.4, 4.45)
+	# Spec 017 SIX-7: on the high step, so the crossing (screen, lip, high
+	# step) is the puzzle, not a detour after the latch.
+	_add_echo_latch("Displacement latch", Vector3(15.5, 2.35, rz - 0.8), 5.6, 7.0)
 	_add_echo_latch("Convergence latch", BELFRY_PERCH + Vector3(0.0, 0.8, 0.0), 6.15, 7.25)
 	_add_latch_gate()
 	_add_ward_sweep()
 	_build_night_watch()
+	_build_registry_bar()
 	_build_ward_skyline()
 	_build_row_doors()
-	_add_relic("The Ward's first voice", Vector3(38.0, 4.25, 2.7),
+	_add_relic("The Ward's voice", Vector3(38.0, 4.25, 2.7),
 		7.0, 7.8, true, "voice")
 	_add_extraction_portal()
 	# The Ward's misregistered crowns and cross rings: over the square, in the
@@ -2868,12 +2905,69 @@ func _build_row_doors() -> void:
 func _build_night_watch() -> void:
 	_add_index_guard("Square watchman", SQUARE_ROUND,
 		WATCH_W.x, WATCH_W.y, WATCH_RANGE, WATCH_ANGLE, 1.1, WATCH_LANTERN)
+	# Spec 017 SIX-8: a shorter round, so his back is turned about 4.5 s, not 11.
 	_add_index_guard("Row watchman",
-		[Vector3(-3.5, 0.0, -5.0), Vector3(-3.5, 0.0, 4.0)],
+		[Vector3(-3.5, 0.0, -1.0), Vector3(-3.5, 0.0, 4.0)],
 		WATCH_W.x, WATCH_W.y, WATCH_RANGE, WATCH_ANGLE, 1.1, WATCH_LANTERN)
 	_add_index_guard("Tower watchman",
 		[Vector3(17.5, 0.0, -3.5), Vector3(17.5, 0.0, 3.5)],
 		WATCH_W.x, WATCH_W.y, WATCH_RANGE, WATCH_ANGLE, 0.8, WATCH_LANTERN)
+	# SIX-8: the Registry's west floor. Walking east he looks at the low step,
+	# which now holds only in the watch's slice; walking west, his back.
+	_add_index_guard("Well watchman", WELL_ROUND,
+		WATCH_W.x, WATCH_W.y, WATCH_RANGE, WATCH_ANGLE, 1.1, WATCH_LANTERN)
+
+
+## Spec 017 SIX-7: the Registry's door to the Chord Tower is barred on the
+## tower side. She lifts the bar from the Registry, after the crossing, so the
+## door is a shortcut she earns and the tower is no back way to the rolls.
+const REGISTRY_BAR_LINK := "registry|tower"
+const REGISTRY_BAR_REACH := 3.0
+var registry_bar: SliceBlock
+var registry_bar_lifted := false
+
+
+func _build_registry_bar() -> void:
+	if not hub_door_frames.has(REGISTRY_BAR_LINK):
+		return
+	var frame: Dictionary = hub_door_frames[REGISTRY_BAR_LINK]
+	var floors: Vector2 = frame["floors"]
+	var height: float = float(frame["head"]) - floors.x
+	var width: float = frame["width"]
+	var size := Vector3(0.3, height, width) if frame["east_west"] else Vector3(width, height, 0.3)
+	var centre: Vector3 = frame["centre"]
+	registry_bar = _add_block("Registry door bar", Vector3(centre.x, floors.x + height * 0.5, centre.z),
+		size, 0.0, 8.0, Color("#3b3029"), vault_texture)
+
+
+## True when F was spent on the bar (lifted, or refused from the wrong side).
+func _try_lift_registry_bar() -> bool:
+	if registry_bar == null or registry_bar_lifted:
+		return false
+	var to_bar := registry_bar.spatial_bounds.get_center() - player.global_position
+	to_bar.y = 0.0
+	if to_bar.length() > REGISTRY_BAR_REACH:
+		return false
+	if ward_room_at(player.global_position) != "registry":
+		_show_notice("Barred from the other side.")
+		return true
+	_set_registry_bar(true)
+	if audio != null:
+		audio.play("land_thud", -4.0)
+	_show_notice("You lift the bar. The Registry's door to the tower swings free.")
+	return true
+
+
+func _set_registry_bar(lifted: bool) -> void:
+	if registry_bar == null:
+		return
+	registry_bar_lifted = lifted
+	registry_bar.base_w_min = -20.0 if lifted else 0.0
+	registry_bar.base_w_max = -19.0 if lifted else 8.0
+	registry_bar.w_min = registry_bar.base_w_min
+	registry_bar.w_max = registry_bar.base_w_max
+	registry_bar.update_slice(current_w, PLAYER_W_HALF_WIDTH)
+	registry_bar.visible = not lifted
 
 
 ## L1-10: the Ward wakes when the chord rings (the third latch, in any spoke).
@@ -2882,6 +2976,8 @@ func _build_night_watch() -> void:
 ## leaves his round for a beat across the tower door, and a new watchman walks
 ## the Registry's side of the other door. The way to the gate is a crossing
 ## in the watch's slice, behind its back, at the door she chooses.
+const WELL_ROUND: Array[Vector3] = [Vector3(1.5, 0.0, WARD_REGISTRY_Z - 4.0),
+	Vector3(6.5, 0.0, WARD_REGISTRY_Z - 4.0)]
 const CHORD_SHUTTER_W := Vector2(WORLD_BARRIER_W_TOP, 8.0)
 const CHORD_DOORS := ["square|tower", "registry|tower"]
 const SQUARE_DOOR_BEAT: Array[Vector3] = [Vector3(10.5, 0.0, 4.0), Vector3(10.5, 0.0, -4.0)]
@@ -2943,14 +3039,52 @@ func _sleep_the_ward() -> void:
 func _return_from_watch(watchman: String) -> void:
 	if audio != null:
 		audio.play("warden_alert", -2.0)
-	current_w = maxf(checkpoint_w, ALIS_W_FLOOR)
+	_ward_respawn()
+	_sync_index_guards()
+	_update_objective_hud()
+	_show_notice("The %s lifts his lantern. The Ward folds you back to your last latch; your tuned latches hold." % watchman.to_lower())
+
+
+## Spec 017 SIX-9: one respawn for a fall and a catch. Her own slice (never the
+## watch's), the lowest one where nothing solid stands at the checkpoint
+## (TRV-6), and a short grace.
+func _ward_respawn() -> void:
+	var at := AABB(checkpoint_position + Vector3(-0.35, 0.04, -0.35), Vector3(0.7, 1.72, 0.7))
+	var w := maxf(checkpoint_w, ALIS_W_FLOOR)
+	while w < W_MAX:
+		var clear := true
+		for block in slice_blocks:
+			if block.overlaps_player_column_at(at, w, PLAYER_W_HALF_WIDTH):
+				clear = false
+				break
+		if clear:
+			break
+		w += 0.1
+	current_w = minf(w, W_MAX)
 	player.global_position = checkpoint_position
 	player.velocity = Vector3.ZERO
 	watch_grace = WATCH_GRACE
 	_sync_slice_objects()
-	_sync_index_guards()
-	_update_objective_hud()
-	_show_notice("The %s lifts his lantern. The Ward folds you back to your last latch; your tuned latches hold." % watchman.to_lower())
+
+
+## SIX-9: once she stands in the tower with the Ward awake, the tower is her
+## checkpoint, so a fall on the Approach does not send her back through it all.
+var ward_gate_checkpoint := false
+
+
+func _update_ward_gate_checkpoint() -> void:
+	if campaign_stage != "level_one" or ward_gate_checkpoint or not ward_awake:
+		return
+	if not player.is_on_floor() or ward_room_at(player.global_position) != "tower":
+		return
+	for guard: Dictionary in index_guards:
+		if _guard_can_see_player(guard):
+			return
+	ward_gate_checkpoint = true
+	checkpoint_position = player.global_position
+	checkpoint_w = current_w
+	if audio != null:
+		audio.play("chime_checkpoint", -10.0)
 
 
 ## Which of the Ward's rooms holds `at` ("" outside them all).
@@ -3041,6 +3175,12 @@ func _build_saltbreak() -> void:
 ## step and exit solid together and spool that slice; on the span it shows in
 ## amber. Jump toward the amber ghost and shift up in the air.
 const UNWRITTEN_STEP := Vector3(33.3, 1.6, -3.2)
+const UNWRITTEN_MARGIN_CENTER := Vector3(34.3, 3.45, 1.35)
+const UNWRITTEN_MARGIN_SIZE := Vector3(0.16, 3.2, 6.5)
+## Solid to w 7.0: she presses on it while she shifts (TRV-6 keeps it solid
+## until her band leaves it). From the top of decoy 1's band (w 3.75) to 7.35
+## takes 0.86 s, longer than the 0.78 s a jump to the exit floor is in the air.
+const UNWRITTEN_MARGIN_W_TOP := 7.0
 const UNWRITTEN_DECOYS := [
 	[Vector3(33.3, 1.6, 0.0), 2.2, 3.4],
 	[Vector3(33.3, 1.6, 3.2), 1.0, 2.0],
@@ -3058,6 +3198,14 @@ func _build_unwritten_approach() -> void:
 		var decoy: Array = UNWRITTEN_DECOYS[i]
 		_add_block("Unwritten decoy %d" % (i + 1), decoy[0], Vector3(1.8, 0.5, 2.4), decoy[1], decoy[2],
 			PHASE_COLOR, saltstone_texture)
+	# Spec 017 SIX-6: the margin. From a decoy, a jump and a shift up in the air
+	# reached the exit floor without the true step. A page of the Ward's
+	# unwritten margin hangs between the decoys and the exit, solid up to the
+	# exit's high slices, over the decoys' lane only: the true step's lane
+	# (z -4.4 to -2.0) stays clear. It rises past a jump from a decoy (1.85 +
+	# 2.36 m + edge slack), so a jump straight up and a shift does not clear it.
+	_add_block("Unwritten margin", UNWRITTEN_MARGIN_CENTER, UNWRITTEN_MARGIN_SIZE,
+		0.0, UNWRITTEN_MARGIN_W_TOP, Color("#3a4a52"), vault_texture)
 
 
 ## GAD-5: Fold Chalk is found on the beacon deck, after every other Level Two
@@ -3222,6 +3370,7 @@ func _update_sluice_cistern() -> void:
 	if not saltbreak_wick and at.distance_to(WICK_POSITION) < 1.2:
 		saltbreak_wick = true
 		saltbreak_wick_visual.visible = false
+		_fire_story("l2_beacon")
 		_hand_gesture("pickup")
 		if audio != null:
 			audio.play("chime_checkpoint", -4.0)
@@ -3810,7 +3959,8 @@ func _add_side_rails(section_name: String, center: Vector3, length: float) -> vo
 			Vector3(length, 0.7, 0.35), 0.0, 8.0, Color("#334457"), saltstone_texture)
 
 
-func _add_echo_latch(latch_name: String, position_3d: Vector3, minimum_w: float, maximum_w: float) -> void:
+func _add_echo_latch(latch_name: String, position_3d: Vector3, minimum_w: float, maximum_w: float,
+		return_point: Vector3 = Vector3.INF) -> void:
 	var holder := Node3D.new()
 	holder.name = latch_name
 	holder.position = position_3d
@@ -3841,7 +3991,8 @@ func _add_echo_latch(latch_name: String, position_3d: Vector3, minimum_w: float,
 		"w_max": maximum_w,
 		"activated": false,
 		"active_mark": active_mark,
-		"ghost_mark": ghost_mark
+		"ghost_mark": ghost_mark,
+		"return_point": return_point,
 	})
 
 
@@ -5207,7 +5358,11 @@ func _add_index_guard(
 		"w_max": maximum_w,
 		"view_range": view_range,
 		"view_angle": view_angle_degrees,
-		"speed": walk_speed if walk_speed >= 0.0 else 1.1
+		"speed": walk_speed if walk_speed >= 0.0 else 1.1,
+		"lantern": lantern,
+		"suspicion": 0.0,
+		"called_to": Vector3.INF,
+		"call_timer": 0.0,
 	})
 	_sync_index_guards()
 
@@ -5325,9 +5480,22 @@ func _update_index_guards(delta: float) -> bool:
 	if campaign_stage != "level_three" and campaign_stage != "level_one":
 		return false
 	watch_grace = maxf(0.0, watch_grace - delta)
+	var shifting := absf(current_w - watch_last_w) > 0.0005
+	watch_last_w = current_w
 	for guard in index_guards:
 		var guard_root: Node3D = guard["root"]
-		if _guard_is_distracted(guard):
+		guard["call_timer"] = maxf(0.0, float(guard.get("call_timer", 0.0)) - delta)
+		var called: bool = float(guard["call_timer"]) > 0.0 and not _guard_is_distracted(guard)
+		if called:
+			# SIX-4: answer a lantern call: walk toward the point, looking.
+			var to_call: Vector3 = guard["called_to"] - guard_root.position
+			to_call.y = 0.0
+			if to_call.length() > 1.5:
+				guard["forward"] = to_call.normalized()
+				guard_root.position += to_call.normalized() * float(guard["speed"]) * delta
+			elif to_call.length_squared() > 0.01:
+				guard["forward"] = to_call.normalized()
+		elif _guard_is_distracted(guard):
 			var echo_direction: Vector3 = _guard_distraction(guard) - guard_root.global_position
 			echo_direction.y = 0.0
 			if echo_direction.length_squared() > 0.01:
@@ -5357,10 +5525,60 @@ func _update_index_guards(delta: float) -> bool:
 
 		var facing: Vector3 = guard["forward"]
 		guard_root.rotation.y = atan2(-facing.x, -facing.z)
-		if watch_grace <= 0.0 and _guard_can_see_player(guard):
+		if _update_suspicion(guard, delta, shifting):
 			_handle_index_guard_spotted(String(guard["name"]))
 			return true
 	return false
+
+
+## SIX-3: true when this guard's suspicion is full and it takes her.
+func _update_suspicion(guard: Dictionary, delta: float, shifting := false) -> bool:
+	var notice: float = WATCH_NOTICE_TIME.get(campaign_stage, 0.4)
+	var before: float = guard.get("suspicion", 0.0)
+	var seen := watch_grace <= 0.0 and _guard_can_see_player(guard)
+	# Nearer is quicker: the full notice time at the lantern's reach, a fifth
+	# of it at arm's length, so a dash across his face is not a crossing.
+	var near := 1.0
+	if seen:
+		var reach := float(guard["view_range"])
+		var d := (guard["root"] as Node3D).global_position.distance_to(player.global_position)
+		near = 1.0 + 4.0 * clampf(1.0 - d / reach, 0.0, 1.0)
+		if shifting:
+			near *= WATCH_SHIFT_FLASH
+	var after := clampf(before + (delta * near / notice if seen else -delta / (notice * 2.0)), 0.0, 1.0)
+	guard["suspicion"] = after
+	if seen and before <= 0.0 and audio != null:
+		audio.play("warden_alert", -14.0, 1.45)
+	if seen and before < 0.5 and after >= 0.5:
+		_lantern_call(guard)
+	_tint_lantern(guard, after)
+	if after >= 1.0:
+		for other: Dictionary in index_guards:
+			other["suspicion"] = 0.0
+			_tint_lantern(other, 0.0)
+		return true
+	return false
+
+
+## SIX-4: the lantern call. Watchmen near the one who saw her come looking.
+func _lantern_call(caller: Dictionary) -> void:
+	var from: Vector3 = (caller["root"] as Node3D).global_position
+	for guard: Dictionary in index_guards:
+		if guard == caller:
+			continue
+		if (guard["root"] as Node3D).global_position.distance_to(from) > WATCH_CALL_RADIUS:
+			continue
+		guard["called_to"] = player.global_position
+		guard["call_timer"] = WATCH_CALL_TIME
+
+
+func _tint_lantern(guard: Dictionary, amount: float) -> void:
+	var light := (guard["root"] as Node3D).get_node_or_null("Resolved w-slice/Lantern") as OmniLight3D
+	if light == null:
+		return
+	var base: Color = guard.get("lantern", WATCH_LANTERN)
+	light.light_color = base.darkened(0.1).lerp(WATCH_SUSPICIOUS, amount)
+	light.light_energy = 0.6 + 1.4 * amount
 
 
 func _guard_can_see_player(guard: Dictionary) -> bool:
@@ -6516,6 +6734,15 @@ func _build_hud() -> void:
 	slice_bar.add_theme_stylebox_override("fill",
 		_make_gauge_style(Color("#47b9b0"), Color("#9be8d5")))
 	content.add_child(slice_bar)
+	# Spec 017 SIX-5: the band the watch walks, marked on the gauge where it has one.
+	slice_watch_band = ColorRect.new()
+	slice_watch_band.name = "Watch band"
+	slice_watch_band.color = Color(0.94, 0.63, 0.25, 0.32)
+	slice_watch_band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slice_watch_band.anchor_right = WATCH_W.y / slice_bar.max_value
+	slice_watch_band.anchor_bottom = 1.0
+	slice_watch_band.visible = campaign_stage == "level_one" or campaign_stage == "level_two"
+	slice_bar.add_child(slice_watch_band)
 
 	var gauge_scale := HBoxContainer.new()
 	var low_mark := Label.new()
@@ -6880,6 +7107,10 @@ func _update_reticle() -> void:
 	else:
 		shift_needed = current_w - (best.w_max - PLAYER_W_HALF_WIDTH) + 0.05
 		arrow = "<  Q"
+	# spec: SIX-1. After the Prologue the numbers are the Prism's to give.
+	if campaign_stage != "prologue" and prism_pulse_timer <= 0.0:
+		_set_reticle_state(Color("#f1c987"), "OFF-SLICE\nSHIFT  %s" % arrow)
+		return
 	_set_reticle_state(
 		Color("#f1c987"),
 		"OFF-SLICE  w %.1f to %.1f\nSHIFT  %s  %.1f" % [best.w_min, best.w_max, arrow, shift_needed]
@@ -6930,18 +7161,19 @@ func _update_objective_hud() -> void:
 		return
 	if campaign_stage == "level_one":
 		var gate_status := "OPEN" if echo_latches_activated == 3 else "SEALED"
-		var sweep_status := "DORMANT"
+		# Spec 017 SIX-12: the gate's pulse is not the Bell; it shows once it runs.
+		var pulse_line := ""
 		if ward_sweep_armed:
-			sweep_status = "SWEEP" if ward_sweep_active else "REST"
+			pulse_line = "GATE PULSE  %s     " % ("SWEEP" if ward_sweep_active else "REST")
 		objective_label.text = (
 			"PRIMARY  Tune the Echo Latches; reach the Ward's exit\n"
 			+ "LATCHES  %d / 3     CHORD GATE  %s\n"
-			+ "BELL  %s     OPTIONAL  Ward voice  %d / 1"
-		) % [echo_latches_activated, gate_status, sweep_status, specimens_collected]
+			+ "%sOPTIONAL  The Ward's voice  %d / 1"
+		) % [echo_latches_activated, gate_status, pulse_line, specimens_collected]
 	elif campaign_stage == "level_two":
 		var checkpoint_status := "SET" if saltbreak_checkpoint_activated else "AHEAD"
 		objective_label.text = (
-			"PRIMARY  Light the Outer Beacon: its wick is in the sluice cistern\n"
+			"PRIMARY  Light the Outer Beacon\n"
 			+ "WICK  %s     TIDE ISLE  %s     OPTIONAL RECORDS  %d / 2"
 		) % ["HELD" if saltbreak_wick else "BELOW", checkpoint_status, specimens_collected]
 	elif campaign_stage == "level_three":
@@ -6989,6 +7221,9 @@ func _update_objective_hud() -> void:
 		slice_status_label.text = "MID / BELL BAND"
 	else:
 		slice_status_label.text = "HIGH / EXIT"
+	if slice_watch_band != null and slice_watch_band.visible \
+			and _w_intersects(WATCH_W.x, WATCH_W.y):
+		slice_status_label.text = "WORLD / WATCHED"
 	slice_bar.value = current_w
 
 
@@ -7895,6 +8130,16 @@ func _try_activate_echo_latch() -> void:
 	if not _w_intersects(nearest["w_min"], nearest["w_max"]):
 		_show_notice("The latch is only a ghost here. Shift until its mark resolves, then press F.")
 		return
+	# Spec 017 SIX-9: a latch is tuned standing, so its checkpoint is ground.
+	if not player.is_on_floor():
+		_show_notice("A latch tunes to stone. Your feet are not on any.")
+		return
+	# SIX-3: with a notice window she could tune in plain view before the
+	# catch lands; the latch will not answer while a lantern is on her.
+	for guard: Dictionary in index_guards:
+		if _guard_can_see_player(guard):
+			_show_notice("The note dies in the lantern's light.")
+			return
 
 	nearest["activated"] = true
 	echo_latches_activated += 1
@@ -7902,6 +8147,8 @@ func _try_activate_echo_latch() -> void:
 		audio.note(echo_latches_activated - 1)
 		audio.play("chime_checkpoint", -6.0)
 	checkpoint_position = player.global_position
+	if nearest.get("return_point", Vector3.INF) != Vector3.INF:
+		checkpoint_position = nearest["return_point"]
 	checkpoint_w = current_w
 	_sync_echo_latches()
 	if echo_latches_activated == 3:
@@ -7912,7 +8159,7 @@ func _try_activate_echo_latch() -> void:
 		_update_ward_sweep(0.0)
 		if campaign_stage == "level_one":
 			_wake_the_ward()
-			_show_notice("The chord rings through the Ward. The Chord Gate dissolves, and every door into its tower rings shut.")
+			_show_notice("The chord rings through the Ward. The Chord Gate dissolves, and the tower's doors shut against everyone but its own watch.")
 		else:
 			_show_notice("The Chord Gate dissolves. A measured pulse wakes beyond it: cross during REST. The Seamfinder marks each sweep.")
 	else:
@@ -7990,7 +8237,7 @@ func _update_relics() -> void:
 		if relic["optional"]:
 			specimens_collected += 1
 			if campaign_stage == "level_one":
-				_show_notice("Ledger playback: \"Alis Coxwell. If you have the Heart again, the Ward is still waiting.\" You have never held it before.")
+				_show_notice("A voice in the brass: \"Alis Coxwell. If you have the Heart again, the Ward is still waiting.\" She does not remember holding it before.")
 			elif campaign_stage == "level_two":
 				if relic["name"] == "Undertide tally":
 					_show_notice("Undertide tally recovered: the piers record a road beneath the causeway, kept above the tide for the returning cartographers.")
@@ -8047,7 +8294,7 @@ func _check_level_hints() -> void:
 			_show_notice("THE SALTBREAK SPAN: each ghost deck is a real bridge section in another slice. Shift while moving, and aim for the beacon-lit landings.")
 		elif player.global_position.x > 18.5 and not seen_saltbreak_checkpoint_hint:
 			seen_saltbreak_checkpoint_hint = true
-			_show_notice("TIDE ISLE: the broad platform is stable across slices. Land there to secure a checkpoint before the outer crossing.")
+			_show_notice("TIDE ISLE: the broad platform is stable across slices.")
 		elif player.global_position.x > 26.0 \
 			and player.global_position.y >= 0.0 \
 			and not seen_saltbreak_beacon_hint:
@@ -8059,19 +8306,19 @@ func _check_level_hints() -> void:
 		var ward_room := ward_room_at(player.global_position)
 		if ward_room == "row" and not seen_vault_hint:
 			seen_vault_hint = true
-			_show_notice("LATCH I / RECOGNITION: the Familiar mark is only an echo. Bring it into your slice, then tune it nearby with F.")
+			_show_notice("SCRIVENERS' ROW: a latch remembers who lived here. F tunes a latch in your slice.")
 		elif ward_room == "registry" and not seen_baffle_hint:
 			seen_baffle_hint = true
-			_show_notice("LATCH II / DISPLACEMENT: the index steps cross the well in three slices. Read their ghosts; the latch waits on the middle one.")
+			_show_notice("THE REGISTRY: the index steps cross the well in more than one slice. Only one was built to be stood on.")
 		elif ward_room == "belfry" and not seen_convergence_hint:
 			seen_convergence_hint = true
-			_show_notice("LATCH III / CONVERGENCE: the perch and the red baffle agree in one thin slice. The pit's bells still swing through it. The Echo Spool (T) remembers a slice.")
+			_show_notice("THE BELFRY: the pit's bells still swing, through more than one slice.")
 		elif ward_room == "tower" and not seen_latch_hint:
 			seen_latch_hint = true
-			_show_notice("THE CHORD GATE: three tuned notes answer the lock. The marks are scattered through different slices.")
+			_show_notice("THE CHORD GATE: three tuned notes answer the lock.")
 		elif ward_room == "approach" and not seen_bridge_hint:
 			seen_bridge_hint = true
-			_show_notice("BELL SWEEP: the pulse alternates between warning and rest. Watch its rhythm, then study the ghost of the far landing before you commit.")
+			_show_notice("THE UNWRITTEN APPROACH: the gate pulses between warning and rest. The Echo Spool (T) remembers a slice you trust.")
 		return
 	if campaign_stage == "prologue":
 		if player.global_position.x > 2.8 and not seen_prologue_shift_hint:
@@ -8183,7 +8430,7 @@ func _check_extraction() -> void:
 		return
 	if campaign_stage == "level_two" and not saltbreak_wick:
 		if notice_timer <= 0.0:
-			_show_notice("The Outer Beacon is dark. Its wick lies in the sluice cistern off the tide isle.")
+			_show_notice("The Outer Beacon is dark. Its wick is gone.")
 		return
 	if campaign_stage == "level_three" and relics_collected < 3:
 		if notice_timer <= 0.0:
@@ -8195,7 +8442,7 @@ func _check_extraction() -> void:
 		return
 	if not _w_intersects(EXIT_W_MIN, EXIT_W_MAX):
 		if notice_timer <= 0.0:
-			_show_notice("The fold is open, but not in this w-slice. Shift toward w=7.")
+			_show_notice("The fold is open, but not in this slice.")
 		return
 	won = true
 	if audio != null:
@@ -8204,35 +8451,36 @@ func _check_extraction() -> void:
 	if campaign_stage == "prologue":
 		win_label.text = (
 			"THE BELL UNDER THE KEEP / PROLOGUE COMPLETE\n\n"
-			+ "You were hired to steal a jewel. The Folded Heart is instead one note "
-			+ "of a structure deliberately divided across w-slices. Its fourth note "
-			+ "reveals the Unwritten Ward: a whole district missing from every 3D map.\n\n"
-			+ "The client knew your Seamfinder could find it. Reuniting the other notes "
-			+ "may restore what was erased—or tear open routes no one can close. The "
-			+ "Heart has made your choice impossible to postpone.\n\n"
+			+ "You were hired to steal a jewel. It hums a note no bell in the Keep can "
+			+ "strike, and the sea gate opened only for you. Beyond it, across the water, "
+			+ "lies a district no map has.\n\n"
+			+ "The client knew you could find it. Whatever the Heart belongs to, it is "
+			+ "calling the rest of itself, and you are carrying it there.\n\n"
 			+ "Optional Curator specimens: %d / 1\n\n"
-			+ "Press Enter to descend into Level One: The Unwritten Ward."
+			+ "Press Enter to step through the sea gate."
 		) % specimens_collected
 	elif campaign_stage == "level_one":
 		win_label.text = (
-			"LEVEL ONE COMPLETE / THE WARD ANSWERS\n\n"
-			+ "The final note writes ALIS COXWELL across the Seamfinder—then a second route appears beneath the Ward. "
+			"CHAPTER ONE COMPLETE / THE WARD ANSWERS\n\n"
+			+ "The chord writes ALIS COXWELL across the Seamfinder. Beyond the gate, the Ward ends at a sea wall, "
+			+ "and a causeway of dead beacons runs out from it into the dark. "
 			+ "The client did not send you to an unknown place. They knew it was waiting.\n\n"
 			+ "The bell answers from below. Whatever was divided across the slices is not dormant, and the Heart was never merely a jewel.\n\n"
-			+ "Optional memories: %d / 1\n\nPress Enter to cross into Chapter Two: The Saltbreak Causeway."
+			+ "The Ward's voice: %d / 1\n\nPress Enter to cross into Chapter Two: The Saltbreak Causeway."
 		) % specimens_collected
 	elif campaign_stage == "level_two":
 		win_label.text = (
 			"CHAPTER TWO COMPLETE / THE SALTBREAK BEACON\n\n"
-			+ "The lantern resolves into four notes, then turns toward a stair hidden beneath the tide. "
-			+ "The Keep was never an island fortress; it was a marker in a much larger route.\n\n"
-			+ "The chart you found names the next place: the Drowned Index.\n\n"
+			+ "The beacon was never for the skiff. Its light sounds four notes, then turns "
+			+ "straight down, onto a stair below the tide. The Keep, the Ward and the causeway "
+			+ "were never three places. They are one route, and the Curator cut it.\n\n"
+			+ "At the foot of the stair: the Drowned Index.\n\n"
 			+ "Optional records recovered: %d / 2\n\n"
 			+ "Press Enter to descend into Chapter Three: The Drowned Index."
 		) % specimens_collected
 	else:
 		win_label.text = (
-			"LEVEL THREE COMPLETE / THE INDEX REMEMBERS\n\n"
+			"CHAPTER THREE COMPLETE / THE INDEX REMEMBERS\n\n"
 			+ "The three folios describe a district that was not destroyed, but deliberately "
 			+ "removed from every ordinary map. Their margins name Alis as the witness who "
 			+ "will one day choose whether the hidden routes are restored.\n\n"
@@ -8257,9 +8505,12 @@ func _handle_fall_death() -> bool:
 		saltbreak_wick_visual.visible = true
 		_update_exit_visual()
 	if campaign_stage == "level_one" or campaign_stage == "level_two":
-		current_w = checkpoint_w
-		player.global_position = checkpoint_position
-		player.velocity = Vector3.ZERO
+		if campaign_stage == "level_one":
+			_ward_respawn()
+		else:
+			current_w = checkpoint_w
+			player.global_position = checkpoint_position
+			player.velocity = Vector3.ZERO
 		won = false
 		win_panel.visible = false
 		if campaign_stage == "level_one" and latch_gate_collision != null:
@@ -8394,6 +8645,11 @@ func _reset_demo() -> void:
 	ward_sweep_active = false
 	ward_sweep_clock = 0.0
 	_sleep_the_ward()
+	_set_registry_bar(false)
+	ward_gate_checkpoint = false
+	for guard: Dictionary in index_guards:
+		guard["suspicion"] = 0.0
+		guard["call_timer"] = 0.0
 	# The job starts again, and so do the tools' charges: a reset must never
 	# leave a chapter unwinnable (two wasted Lures, a spent coil, chalk left on
 	# the wrong blocks).

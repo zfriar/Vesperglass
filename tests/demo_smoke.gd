@@ -911,6 +911,18 @@ func _test_hub_lens_and_gallery() -> void:
 	await process_frame
 
 
+## In the latch's slice at the latch, then down onto whatever it stands over.
+func _stand_at_latch(level: Node, latch: Dictionary) -> void:
+	level.current_w = (float(latch["w_min"]) + float(latch["w_max"])) * 0.5
+	level.player.global_position = latch["position"]
+	level.player.velocity = Vector3.ZERO
+	level._sync_slice_objects()
+	for i in 60:
+		await physics_frame
+		if level.player.is_on_floor():
+			break
+
+
 func _test_level_one() -> void:
 	var level_scene: PackedScene = load("res://level_one.tscn")
 	var level: Node3D = level_scene.instantiate()
@@ -953,6 +965,29 @@ func _test_level_one() -> void:
 			2.6
 		),
 		"The exit should be a raised landing available only in the upper slice.")
+	# spec: SIX-1. After the Prologue the reticle names a ghost but gives no numbers,
+	# unless a Prism pulse is active.
+	var reticle_target = _find_block(level, "Unwritten decoy 1")
+	if reticle_target != null:
+		var target_center: Vector3 = reticle_target.spatial_bounds.get_center()
+		level.current_w = reticle_target.w_max + 2.0
+		level.follow_camera.global_position = target_center + Vector3(-2.5, 0.0, 0.0)
+		level.follow_camera.global_basis = Basis.looking_at(Vector3(1.0, 0.0, 0.0), Vector3.UP)
+		level.prism_pulse_timer = 0.0
+		level._update_reticle()
+		var bare_text: String = level.reticle_label.text
+		var has_digit := false
+		for character in bare_text:
+			if character >= "0" and character <= "9":
+				has_digit = true
+		_check(bare_text.contains("OFF-SLICE") and not has_digit,
+			"SIX-1: Level One's reticle should name a ghost without numbers (got '%s')." % bare_text)
+		level.prism_pulse_timer = 1.0
+		level._update_reticle()
+		_check(level.reticle_label.text.contains(" to "),
+			"SIX-1: a Prism pulse should show the ghost's band (got '%s')." % level.reticle_label.text)
+		level.prism_pulse_timer = 0.0
+		level.current_w = level.W_WORLD
 	_check(level._opening_briefing().contains("THE UNWRITTEN WARD"),
 		"Level One should open with its own story briefing.")
 	_check(level.stage_label.text.contains("THE UNWRITTEN WARD")
@@ -990,11 +1025,11 @@ func _test_level_one() -> void:
 			and not phase_baffle.overlaps_player_at(center_path, 0.5, 0.35)
 			and phase_baffle.overlaps_player_at(side_path, 6.7, 0.35),
 			"The belfry's baffle should be passed by shifting slices, not round its side.")
-	var ward_voice := _find_relic(level, "The Ward's first voice")
+	var ward_voice := _find_relic(level, "The Ward's voice")
 	_check(ward_voice.size() > 0
 		and ward_voice["active_mesh"].find_child("Ward's first bell", true, false) != null
 		and ward_voice["active_mesh"].find_child("Bell clapper", true, false) != null,
-		"The Ward's first voice should have a bell-like silhouette and clapper.")
+		"The Ward's voice should have a bell-like silhouette and clapper.")
 
 	level.current_w = 0.5
 	level._sync_slice_objects()
@@ -1009,9 +1044,12 @@ func _test_level_one() -> void:
 	_check(level.echo_latches_activated == 0,
 		"An Echo Latch should not activate while it is only a ghost in the current slice.")
 
-	level.current_w = (level.echo_latches[0]["w_min"] + level.echo_latches[0]["w_max"]) * 0.5
-	level.player.global_position = level.echo_latches[0]["position"]
-	level._sync_slice_objects()
+	# Spec 017 SIX-3, SIX-9: a latch tunes only standing and unseen. These
+	# checks are about the latches, so the watch looks into no slice.
+	for guard: Dictionary in level.index_guards:
+		guard["w_min"] = -20.0
+		guard["w_max"] = -19.0
+	await _stand_at_latch(level, level.echo_latches[0])
 	var interact := InputEventKey.new()
 	interact.keycode = KEY_F
 	interact.pressed = true
@@ -1028,9 +1066,7 @@ func _test_level_one() -> void:
 	for latch in level.echo_latches:
 		if latch["activated"]:
 			continue
-		level.current_w = (latch["w_min"] + latch["w_max"]) * 0.5
-		level.player.global_position = latch["position"]
-		level._sync_slice_objects()
+		await _stand_at_latch(level, latch)
 		level._try_activate_echo_latch()
 	_check(level.echo_latches_activated == 3,
 		"Each in-slice Echo Latch should activate when the thief is close and presses F.")
@@ -1038,7 +1074,7 @@ func _test_level_one() -> void:
 		"Opening the Chord Gate should arm the announced resonance sweep.")
 	await physics_frame
 	_check(not level.ward_sweep_collision.disabled
-		and level.objective_label.text.contains("BELL  SWEEP"),
+		and level.objective_label.text.contains("GATE PULSE  SWEEP"),
 		"The armed pulse should become a solid, telegraphed barrier and appear in the HUD.")
 	level.player.global_position = Vector3(27.3, 0.02, 0.0)
 	level.ward_sweep_clock = level.WARD_SWEEP_REST_DURATION
@@ -1605,7 +1641,12 @@ func _test_level_three() -> void:
 	level.relics_collected = 2
 	level.seam_echo_available = true
 	await physics_frame
-	var spotted: bool = level._update_index_guards(0.0)
+	# Spec 017 SIX-3: a warden notices over a short time, not on one frame.
+	var spotted := false
+	for i in 60:
+		spotted = level._update_index_guards(1.0 / 60.0)
+		if spotted:
+			break
 	_check(spotted
 		and level.player.global_position.is_equal_approx(Vector3(1.0, 0.02, 0.0))
 		and level.current_w == 0.5
