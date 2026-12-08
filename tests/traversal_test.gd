@@ -66,6 +66,7 @@ func _run() -> void:
 		_test_stacks_no_skip,
 		_test_reading_room,
 		_test_turning_gallery,
+		_test_sounding_choir,
 		_test_tide_flight,
 		_test_tide_shelf_mark,
 		_test_sea_door,
@@ -3366,7 +3367,79 @@ func _index_act_three_route() -> bool:
 	await _tap(KEY_V)
 	if not _check(bridge.chalked, "gallery: the bridge should be chalked (%s)" % demo.notice_text): return false
 	if not await _walk_to(Vector3(70.0, 0.0, -1.2), "gallery: across the chalked bridge, out of the warden's slice", 0.3): return false
-	return await _shift_to(7.2, "gallery: the fold's slice")
+	return await _sounding_choir_route()
+
+
+## FUL-4, the Sounding Choir: without a lure the high warden takes her in
+## screen A's gap; a lure thrown from below his band leaves him watching; one
+## from the top of it carries her through both screens.
+func _test_sounding_choir() -> void:
+	for case in ["none", "low", "high"]:
+		await _load_prologue("res://level_three.tscn")
+		demo.tool_drill = ""
+		demo.tool_drill_queue.clear()
+		demo.archive_key_taken = true
+		demo.index_act_three = true
+		demo.checkpoint_position = demo.INDEX_EAST_CHECKPOINT
+		demo.checkpoint_w = 5.5
+		_place(Vector3(80.6, 0.0, 0.0), 7.7 if case != "low" else 4.0)
+		await _frames(3)
+		var ok := true
+		if case != "none":
+			_look_at(Vector3(86.6, 0.4, 0.0))
+			await _frames(2)
+			await _tap(KEY_B)
+		var thrown := frames
+		ok = await _shift_to(6.7, "choir test: screen A's gap")
+		if case == "high":
+			ok = ok and await _walk_to(Vector3(84.0, 0.0, -1.0), "choir test: through A", 0.3)
+		else:
+			ok = ok and await _walk_unless_seen([Vector3(84.0, 0.0, -1.0)], "choir test: through A")
+		await _frames(int(0.5 / STEP))
+		if ok and case == "high":
+			await _wait_for(func(): return (frames - thrown) * STEP > 4.2, 5.0, "choir test: the low warden turning")
+			ok = await _shift_to(3.5, "choir test: B's gap") and await _walk_to(Vector3(92.0, 0.0, 1.2), "choir test: through B", 0.3) \
+				and await _shift_to(7.2, "choir test: out of the low warden's slice")
+			await _frames(int(0.5 / STEP))
+		var past := _position().x > (83.0 if case != "high" else 91.5)
+		if case == "high":
+			_check(ok and past, "FUL-4: a lure from the top of the high band should carry her through both screens (at %s, %s)"
+				% [_position(), demo.notice_text])
+		else:
+			_check(not past, "FUL-4: %s, the high warden should take her in screen A's gap (at %s, %s)"
+				% ["without a lure" if case == "none" else "with a lure from below his band", _position(), demo.notice_text])
+	# And screen B without a lure: the low warden takes her in its gap.
+	await _load_prologue("res://level_three.tscn")
+	demo.tool_drill = ""
+	demo.tool_drill_queue.clear()
+	demo.index_act_three = true
+	demo.checkpoint_position = demo.INDEX_EAST_CHECKPOINT
+	demo.checkpoint_w = 5.5
+	_place(Vector3(87.5, 0.0, -1.0), 3.5)
+	await _frames(3)
+	await _walk_unless_seen([Vector3(92.0, 0.0, 1.2)], "choir test: through B, no lure")
+	await _frames(int(0.5 / STEP))
+	_check(_position().x < 89.0, "FUL-4: without a lure the low warden should take her in screen B's gap (at %s, %s)"
+		% [_position(), demo.notice_text])
+
+
+## FUL-4, the Sounding Choir: one lure from the top of the high warden's band,
+## through screen A at once, wait between the screens for the low warden to
+## turn, down and through screen B, up out of its slice to the fold.
+func _sounding_choir_route() -> bool:
+	if not await _shift_to(7.7, "choir: above screen A's gap, behind its stone"): return false
+	if not await _walk_path([Vector3(74.0, 0.0, 0.0), Vector3(80.6, 0.0, 0.0)], "choir: to screen A"): return false
+	_look_at(Vector3(86.6, 0.4, 0.0))
+	await _frames(2)
+	await _tap(KEY_B)
+	var thrown := frames
+	if not await _shift_to(6.7, "choir: screen A's gap"): return false
+	if not await _walk_to(Vector3(84.0, 0.0, -1.0), "choir: through screen A", 0.3): return false
+	if not await _wait_for(func(): return (frames - thrown) * STEP > 4.2, 5.0, "choir: the low warden turning to the lure"): return false
+	if not await _shift_to(3.5, "choir: screen B's gap"): return false
+	if not await _walk_to(Vector3(92.0, 0.0, 1.2), "choir: through screen B", 0.3): return false
+	if not await _shift_to(7.2, "choir: the fold's slice, out of the low warden's"): return false
+	return not demo.notice_text.contains("spotted you")
 
 
 ## Walk the points; stop (false, no failure) if a warden sees her: the wrong

@@ -4744,6 +4744,7 @@ func _build_level_three() -> void:
 	_build_lure_bay()
 	_build_rotor_cradle()
 	_build_turning_gallery()
+	_build_sounding_choir()
 	_build_lure_drill()
 	_build_rotor_drill()
 	_add_extraction_portal()
@@ -4751,7 +4752,7 @@ func _build_level_three() -> void:
 
 
 ## Spec 018 FUL-4, Level Three's third act, beyond the east door.
-const INDEX_THREE_EXIT := Vector3(74.5, 0.0, 0.0)
+const INDEX_THREE_EXIT := Vector3(96.6, 0.0, 0.0)
 var index_east_door: SliceBlock
 var index_act_three := false  # past the east door: a fall or a warden returns her there
 const INDEX_EAST_CHECKPOINT := Vector3(53.8, 0.0, -3.8)
@@ -4781,8 +4782,9 @@ func _build_turning_gallery() -> void:
 			stone, saltstone_texture)
 		_add_block("Turning gallery chasm wall", Vector3(64.0, -1.2, 4.475 * z), Vector3(8.8, 9.6, 3.15), 0.0, 8.0,
 			stone, saltstone_texture)
-	_add_block("Turning gallery end wall", Vector3(76.2, 1.8, 0.0), Vector3(0.45, 3.6, 12.0), 0.0, 8.0,
-		stone, saltstone_texture)
+	for z: float in [-1.0, 1.0]:
+		_add_block("Turning gallery end wall", Vector3(76.2, 1.8, 3.6 * z), Vector3(0.45, 3.6, 4.8), 0.0, 8.0,
+			stone, saltstone_texture)
 	var bridge := _add_block("Turning bridge", Vector3(GALLERY_PIVOT.x, GALLERY_PIVOT.y, GALLERY_PIVOT.z),
 		Vector3(9.6, 0.4, 2.4), 0.0, 1.0, Color("#8a7350"), vault_texture)
 	gallery_cradle = _add_block_cradle("Turning gallery cradle", Vector3(57.4, 0.0, 1.9), GALLERY_PIVOT, GALLERY_START,
@@ -4795,6 +4797,42 @@ func _build_turning_gallery() -> void:
 	_add_index_guard("Gallery Index Warden",
 		[Vector3(70.6, 0.0, 1.6), Vector3(66.6, 0.0, 1.6)], GALLERY_WARDEN_W.x, GALLERY_WARDEN_W.y,
 		11.0, 70.0, 0.0)
+
+
+## The Sounding Choir: two phase screens across the hall, each open only in
+## the slice of the warden at its post behind it, facing it. A lure thrown
+## from the top of the high warden's band sinks through his slices (0 to 6 s),
+## then the low warden's (4 to 8 s): one lure, read right, carries her through
+## both, if she shifts down between the screens inside the 4 to 6 s overlap.
+## Thrown lower, the high warden looks back too soon; thrown later, the low
+## one has not turned yet.
+const CHOIR_SCREEN_A_X := 82.0
+const CHOIR_SCREEN_A_OPEN := Vector2(6.0, 7.4)
+const CHOIR_SCREEN_B_X := 90.0
+const CHOIR_SCREEN_B_OPEN := Vector2(2.8, 4.2)
+const CHOIR_HIGH_W := Vector2(5.8, 7.6)
+const CHOIR_LOW_W := Vector2(2.6, 4.4)
+
+
+func _build_sounding_choir() -> void:
+	var stone := Color("#41545c")
+	_add_block("Sounding choir floor", Vector3(87.3, -0.4, 0.0), Vector3(21.8, 0.8, 12.0), 0.0, 8.0,
+		FLAG_COLOR, flagstone_texture)
+	for z: float in [-1.0, 1.0]:
+		_add_block("Sounding choir parapet", Vector3(87.3, 1.8, 6.05 * z), Vector3(21.8, 3.6, 0.45), 0.0, 8.0,
+			stone, saltstone_texture)
+	_add_block("Sounding choir end wall", Vector3(98.4, 1.8, 0.0), Vector3(0.45, 3.6, 12.0), 0.0, 8.0,
+		stone, saltstone_texture)
+	for screen: Array in [["A", CHOIR_SCREEN_A_X, CHOIR_SCREEN_A_OPEN], ["B", CHOIR_SCREEN_B_X, CHOIR_SCREEN_B_OPEN]]:
+		var open: Vector2 = screen[2]
+		_add_block("Choir screen %s (low)" % screen[0], Vector3(screen[1], 1.8, 0.0), Vector3(0.4, 3.6, 11.65),
+			0.0, open.x, stone, saltstone_texture)
+		_add_block("Choir screen %s (high)" % screen[0], Vector3(screen[1], 1.8, 0.0), Vector3(0.4, 3.6, 11.65),
+			open.y, 8.0, stone, saltstone_texture)
+	_add_index_guard("High Choir Warden", [Vector3(86.6, 0.0, 2.6), Vector3(82.6, 0.0, 2.6)],
+		CHOIR_HIGH_W.x, CHOIR_HIGH_W.y, 9.0, 70.0, 0.0)
+	_add_index_guard("Low Choir Warden", [Vector3(94.6, 0.0, -2.6), Vector3(90.6, 0.0, -2.6)],
+		CHOIR_LOW_W.x, CHOIR_LOW_W.y, 9.0, 70.0, 0.0)
 
 
 func _update_index_act_three() -> void:
@@ -6940,7 +6978,7 @@ func _handle_index_guard_spotted(guard_name: String) -> void:
 	if audio != null:
 		audio.play("warden_alert", -2.0)
 	if campaign_stage == "level_three" and index_act_three:
-		_index_act_three_return("The %s's lantern finds you. The Index folds you back to its east door." % guard_name.to_lower())
+		_index_act_three_return("%s spotted you. The Index folds you back to its east door." % guard_name)
 		return
 	_reset_demo()
 	_show_notice("%s spotted Alis. The Index resets; the job starts again at the drowned threshold." % guard_name)
