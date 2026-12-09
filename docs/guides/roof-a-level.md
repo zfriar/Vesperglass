@@ -38,7 +38,17 @@ to `ENDS`:
    what makes it a place.
 3. Add its gates to `ENAMEL` to set them in brass.
 
-## 4. Check the look
+## 4. Roof a room in another level
+
+`IndexNave.new(main, plan).build()` takes a plan: copy `SEA_ENTRANCE` and set
+its halls, ends and footprint. Set `"outside": true` when the building is
+seen from outside: it gets a gable roof, buttresses and footings into the sea.
+For a room that is not a nave, raise its walls and lid it as
+`levels/saltbreak_buildings.gd` does, and append it to `main.roofed_rooms`
+(name, rect, floor, roof). `_test_index_nave_clearance` checks every room in
+that list.
+
+## 5. Check the look
 
 Run `make shots`. It must pass `--strict` (no LOOK-3 failure). Make a
 before and after contact sheet with `tools/contact_sheet.py`.

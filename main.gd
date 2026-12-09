@@ -36,7 +36,20 @@ const MAP_CELL_SIZE := 2.0
 ## Drowned Index is under the keep: none.
 const OPEN_AIR := {
 	"level_three": [],
+	# The causeway, the isle, the loft yard, the helix and the stairs (the
+	# kites hunt there), round the cistern well-house (x 18.5 to 25.1, south of
+	# z -6.5) and the beacon tower (x 60.8 to 66.4); the Index's sea entrance
+	# (from x 94) is roofed.
+	"level_two": [
+		AABB(Vector3(-30.0, -12.0, -6.5), Vector3(90.8, 50.0, 60.0)),
+		AABB(Vector3(66.4, -12.0, -6.5), Vector3(27.6, 50.0, 60.0)),
+		AABB(Vector3(-30.0, -12.0, -40.0), Vector3(48.5, 50.0, 33.5)),
+		AABB(Vector3(25.1, -12.0, -40.0), Vector3(68.9, 50.0, 33.5)),
+	],
 }
+## Spec 019 PLC-2: every room a builder roofed, {name, rect (x, z), floor,
+## roof}: the roof stands a jump and a head over all she can climb to in it.
+var roofed_rooms: Array = []
 
 
 func open_air_at(at: Vector3) -> bool:
@@ -3262,6 +3275,7 @@ func _build_saltbreak() -> void:
 	_build_tide_surge()
 	_build_wreckers_loft()
 	_dress_saltbreak()
+	SaltbreakBuildings.new(self).build()  # spec 019: roofs and footings
 	_build_saltbreak_skyline()
 	_build_wrack_kites()
 	_add_extraction_portal()
@@ -3957,6 +3971,7 @@ var tide_seal_taken := false
 var tide_seal_visual: Node3D
 var index_door: SliceBlock
 var beacon_east_wall: SliceBlock
+var beacon_east_upper: SliceBlock  # spec 019: the beacon tower's wall over it, opening with it
 var beacon_lamp: OmniLight3D
 
 
@@ -4014,7 +4029,7 @@ func _build_tide_stair() -> void:
 	index_door = _add_block("Index sea door", Vector3(INDEX_DOOR_X, 2.1, 0.0), Vector3(0.4, 3.0, 2.8), 0.0, 8.0,
 		VAULT_COLOR, vault_texture)
 	for z: float in [-1.8, 1.8]:
-		_add_block("Index sea door frame", Vector3(INDEX_DOOR_X, 2.6, z), Vector3(0.8, 5.0, 0.8), 0.0, 8.0,
+		_add_block("Sea door post", Vector3(INDEX_DOOR_X, 2.6, z), Vector3(0.8, 5.0, 0.8), 0.0, 8.0,
 			wall, saltstone_texture)
 	beacon_lamp = OmniLight3D.new()
 	beacon_lamp.name = "Outer Beacon lamp"
@@ -4051,9 +4066,10 @@ const SURGE_RUNGS := [
 	["Chain rung two", Vector3(103.4, 3.95, 2.2), Vector2(3.4, 5.0)],
 	["Chain rung three", Vector3(105.0, 5.05, -2.2), Vector2(6.0, 7.8)],
 ]
-## The antechamber's walls and gate stand to y 9.5, out of a jump from rung
-## three (its top is 5.2; a jump peaks under 8).
-const SURGE_WALL_TOP := 9.5
+## The antechamber's walls and gate stand to y 9.7, out of a jump from rung
+## three (its top is 5.2; a jump peaks under 8), where the sea entrance's
+## vault springs (spec 019: levels/index_nave.gd SEA_ENTRANCE).
+const SURGE_WALL_TOP := 9.7
 const SURGE_LOCK_W := 5.0
 const SURGE_START_X := 98.0
 const SURGE_FLOATS := [
@@ -4105,8 +4121,9 @@ func _build_tide_surge() -> void:
 		var band: Vector2 = f[2]
 		_add_block(f[0], f[1], Vector3(2.4, 0.3, 2.4), band.x, band.y, PLATFORM_COLOR, saltstone_texture)
 	for z: float in [-3.4, 3.4]:
-		_add_block("Antechamber wall", Vector3(112.8, (SURGE_WALL_TOP - 2.0) * 0.5, z),
-			Vector3(31.4, SURGE_WALL_TOP + 2.0, 0.4), 0.0, 8.0, wall, saltstone_texture)
+		# From the sea door to the end wall: the sea entrance is one building.
+		_add_block("Antechamber wall", Vector3(121.0, (SURGE_WALL_TOP - 2.0) * 0.5, z),
+			Vector3(53.2, SURGE_WALL_TOP + 2.0, 0.4), 0.0, 8.0, wall, saltstone_texture)
 	for rung: Array in SURGE_RUNGS:
 		var rung_band: Vector2 = rung[2]
 		_add_block(rung[0], rung[1], Vector3(1.6, 0.3, 1.6), rung_band.x, rung_band.y, PLATFORM_COLOR,
@@ -4117,9 +4134,6 @@ func _build_tide_surge() -> void:
 			Color("#6b5040"), saltstone_texture)
 	_add_block("Index reading floor", READING_FLOOR, Vector3(3.0, 0.4, 6.4), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
 	_add_block("Index reading hall", READING_HALL, Vector3(19.5, 0.4, 6.4), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
-	for z: float in [-3.4, 3.4]:
-		_add_block("Reading hall wall", Vector3(138.0, 6.0, z), Vector3(19.0, 5.0, 0.4), 0.0, 8.0,
-			wall, saltstone_texture)
 	for case: Array in READING_CASES:
 		var case_band: Vector2 = case[2]
 		_add_block(case[0], Vector3(case[1], 5.1, READING_CASE_Z), Vector3(3.2, 2.6, 0.4),
@@ -4148,6 +4162,7 @@ func _build_tide_surge() -> void:
 	surge_water.material_override = _make_material(Color("#24535b"), 0.7, true)
 	surge_water.position = Vector3(112.8, -1.0, 0.0)
 	add_child(surge_water)
+	IndexNave.new(self, IndexNave.SEA_ENTRANCE).build()
 
 
 func _update_tide_surge(delta: float) -> void:
@@ -4239,6 +4254,8 @@ func _update_tide_stair() -> void:
 		saltbreak_wick_secured = true
 		beacon_lamp.light_energy = 3.0
 		_set_block_band(beacon_east_wall, 0.0, 6.0)
+		if beacon_east_upper != null:
+			_set_block_band(beacon_east_upper, 0.0, 6.0)
 		checkpoint_position = player.global_position
 		checkpoint_w = current_w
 		if audio != null:
@@ -10167,6 +10184,8 @@ func _reset_demo() -> void:
 		beacon_lamp.light_energy = 0.0
 	if beacon_east_wall != null:
 		_set_block_band(beacon_east_wall, 0.0, 8.0)
+	if beacon_east_upper != null:
+		_set_block_band(beacon_east_upper, 0.0, 8.0)
 	if index_door != null:
 		_set_block_band(index_door, 0.0, 8.0)
 	seam_echo_available = false

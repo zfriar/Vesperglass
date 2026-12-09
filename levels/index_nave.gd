@@ -15,15 +15,18 @@ extends RefCounted
 ## springing line stands at least 4.5 m over the highest place she can stand
 ## in it (`clearance` in tests/traversal_test.gd checks it).
 
-const HALF := 5.825  # the walls' inner faces, either side of z = 0
-const WALL_Z := 6.05
 const WALL_THICKNESS := 0.45
-const RISE := 6.7  # a pointed arch: a little taller than its half span
 const DOOR_LINTEL := 4.8  # over a floor-level door: a jump through it clears
+## Level Three's nave: the walls' inner faces either side of z = 0, and the
+## arch's rise (a pointed arch: a little taller than its half span).
+const HALF := 5.825
+const WALL_Z := 6.05
+const RISE := 6.7
 ## The Index's enamel: its gates, locks and the reliquary, set in brass.
 const ENAMEL := ["Index east door", "Tidal phase baffle", "Drift lock one", "Drift lock two",
 	"Drift lock three", "Drift lock four", "Heart door", "Reliquary"]
 
+## Level Three (the Drowned Index under the keep).
 ## Each hall: its x span, floor, the level's wall top, its springing line,
 ## and its character (the dressing that makes it a place).
 const HALLS := [
@@ -53,7 +56,42 @@ const ENDS := [
 	{"x": 170.2, "top": 6.6, "door": Vector2.ZERO, "lintel": 0.0},
 ]
 
+## The plan a builder follows. Level Three's is DROWNED; Level Two's is
+## SEA_ENTRANCE (the Index's way in from the sea, where the surge rises). An
+## `outside` plan is seen from outside, so it also gets a roof over its vault
+## and footings down to the sea.
+const DROWNED := {"root": "DrownedIndexArchitecture", "half": HALF, "wall_z": WALL_Z, "rise": RISE,
+	"halls": HALLS, "ends": ENDS, "enamel": ENAMEL, "outside": false}
+
+## Level Two: the Index's sea entrance, where the surge rises. It stands in
+## the sea at the causeway's end, so it is seen from outside: a gable roof
+## over the vault, buttresses, and footings to the water (`sea`). The walls
+## the level builds already stand to the springing line (SURGE_WALL_TOP).
+const SEA_ENTRANCE := {"root": "IndexSeaEntrance", "half": 3.2, "wall_z": 3.4, "rise": 3.7,
+	"outside": true, "sea": -7.2, "footprint": Rect2(94.2, -3.8, 53.8, 7.6),
+	"halls": [
+		{"name": "The Sea Antechamber", "x": Vector2(94.6, 110.4), "floor": -2.0, "wall_top": 9.7,
+			"spring": 9.7, "bays_from": 6.2, "kind": "antechamber"},
+		{"name": "The Flooded Stacks", "x": Vector2(110.4, 147.6), "floor": -2.0, "wall_top": 9.7,
+			"spring": 9.7, "bays_from": 6.2, "kind": "reading"},
+	],
+	"ends": [
+		# The sea door: the level builds the door and its posts, not the wall.
+		{"x": 94.6, "top": -2.0, "door": Vector2(-2.2, 2.2), "lintel": 5.1, "sill": 0.1,
+			"under_top": -0.1},
+		{"x": 110.4, "top": 9.7, "door": Vector2.ZERO, "lintel": 0.0},  # over the surge gate
+		{"x": 147.6, "top": 7.0, "door": Vector2.ZERO, "lintel": 0.0},
+	],
+	"enamel": ["Surge gate", "Index sea door"]}
+
 var main: Node3D
+var half: float
+var wall_z: float
+var rise: float
+var halls: Array
+var ends: Array
+var enamel_names: Array
+var plan: Dictionary
 var root: Node3D
 var stone: Material
 var trim: Material
@@ -63,15 +101,22 @@ var glass: Material
 var enamel: Material
 
 
-func _init(owner: Node3D) -> void:
+func _init(owner: Node3D, use: Dictionary = DROWNED) -> void:
 	main = owner
+	plan = use
+	half = plan["half"]
+	wall_z = plan["wall_z"]
+	rise = plan["rise"]
+	halls = plan["halls"]
+	ends = plan["ends"]
+	enamel_names = plan["enamel"]
 
 
 func build() -> void:
-	root = main.get_node_or_null("DrownedIndexArchitecture")
+	root = main.get_node_or_null(String(plan["root"]))
 	if root == null:
 		root = Node3D.new()
-		root.name = "DrownedIndexArchitecture"
+		root.name = plan["root"]
 		main.add_child(root)
 	stone = main._make_material(main.KEEP_STONE_COLOR, 1.0, true, main.saltstone_texture)
 	trim = main._make_material(Color("#7d8a8f"), 1.0, true, main.saltstone_texture)
@@ -81,13 +126,18 @@ func build() -> void:
 	(iron as StandardMaterial3D).roughness = 0.55
 	glass = _tidal_glass()
 	enamel = main._make_material(main.VAULT_COLOR, 1.0, true, main.vault_texture)
-	main.frame_enamel(ENAMEL)
-	for hall: Dictionary in HALLS:
+	main.frame_enamel(enamel_names)
+	for hall: Dictionary in halls:
 		_raise_walls(hall)
 		_vault(hall)
-	for i in ENDS.size():
+		var span: Vector2 = hall["x"]
+		main.roofed_rooms.append({"name": hall["name"], "rect": Rect2(span.x, -half, span.y - span.x, half * 2.0),
+			"floor": hall["floor"], "roof": hall["spring"]})
+	for i in ends.size():
 		_end_wall(i)
-	for hall: Dictionary in HALLS:
+	if plan.get("outside", false):
+		_outside()
+	for hall: Dictionary in halls:
 		_bays(hall)
 		var span: Vector2 = hall["x"]
 		match String(hall["kind"]):
@@ -107,6 +157,10 @@ func build() -> void:
 				_dress_armillary(hall)
 			"chapel":
 				_dress_chapel(hall)
+			"antechamber":
+				_dress_antechamber(hall)
+			"reading":
+				_dress_reading(hall)
 
 
 # --- the shell --------------------------------------------------------------------
@@ -115,9 +169,11 @@ func _raise_walls(hall: Dictionary) -> void:
 	var span: Vector2 = hall["x"]
 	var low: float = hall["wall_top"]
 	var high: float = hall["spring"]
+	if high - low < 0.05:
+		return  # the level's walls already reach the springing line
 	for side: float in [-1.0, 1.0]:
 		main._add_block("%s upper wall" % hall["name"], Vector3((span.x + span.y) * 0.5, (low + high) * 0.5,
-			side * WALL_Z), Vector3(span.y - span.x, high - low, WALL_THICKNESS), 0.0, 8.0,
+			side * wall_z), Vector3(span.y - span.x, high - low, WALL_THICKNESS), 0.0, 8.0,
 			Color("#41545c"), main.saltstone_texture)
 
 
@@ -125,17 +181,17 @@ func _vault(hall: Dictionary) -> void:
 	var span: Vector2 = hall["x"]
 	var spring: float = hall["spring"]
 	var tool := Vaults.begin()
-	Vaults.barrel(tool, span.x, span.y, 0.0, spring, HALF, RISE, 14)
+	Vaults.barrel(tool, span.x, span.y, 0.0, spring, half, rise, 14)
 	var web := _solid_mesh("%s vault" % hall["name"], Vaults.commit(tool, stone))
 	web.add_to_group("index_vault")
 	# Ribs: one per bay line, and a wall rib at each end.
 	var ribs := Vaults.begin()
 	for x: float in _rib_lines(hall):
-		Vaults.rib(ribs, x, 0.0, spring, HALF, RISE, 0.42, 0.34, 14)
+		Vaults.rib(ribs, x, 0.0, spring, half, rise, 0.42, 0.34, 14)
 	var rib_node := _mesh("%s ribs" % hall["name"], Vaults.commit(ribs, trim))
 	rib_node.add_to_group("index_vault_arch")
 	# The ridge rib, and a brass boss where each rib meets it.
-	var crown := spring + RISE
+	var crown := spring + rise
 	main._add_visual_box(root, Vector3((span.x + span.y) * 0.5, crown - 0.16, 0.0),
 		Vector3(span.y - span.x, 0.3, 0.36), trim)
 	for x: float in _rib_lines(hall):
@@ -163,12 +219,12 @@ func _rib_lines(hall: Dictionary) -> Array[float]:
 
 
 func _end_wall(i: int) -> void:
-	var end: Dictionary = ENDS[i]
+	var end: Dictionary = ends[i]
 	var x: float = end["x"]
 	var low: float = end["top"]
 	var spring := 0.0
 	var floor_y := INF
-	for hall: Dictionary in HALLS:
+	for hall: Dictionary in halls:
 		var span: Vector2 = hall["x"]
 		if absf(span.x - x) < 0.5 or absf(span.y - x) < 0.5:
 			spring = maxf(spring, hall["spring"])
@@ -177,16 +233,21 @@ func _end_wall(i: int) -> void:
 	var label := "Index end wall at x %.0f" % x
 	if door.y - door.x > 0.0:
 		var lintel: float = end["lintel"]
-		# Beside the door, from the wall's top up; over it, from the lintel up.
-		for piece: Vector2 in [Vector2(-HALF - 0.2, door.x), Vector2(door.y, HALF + 0.2)]:
+		var sill: float = end.get("sill", lintel - DOOR_LINTEL)
+		# Beside the door, from the wall's top up; over it, from the lintel up;
+		# under it (a wall the level did not build), up to its sill.
+		for piece: Vector2 in [Vector2(-half - 0.2, door.x), Vector2(door.y, half + 0.2)]:
 			if piece.y - piece.x > 0.05:
 				_wall_block(label, x, piece, low, spring)
 		_wall_block(label + " (lintel)", x, door, lintel, spring)
-		_door_head(x, door, lintel)
+		var under_top: float = end.get("under_top", sill)
+		if low < under_top:
+			_wall_block(label + " (under the door)", x, door, low, under_top)
+		_door_head(x, door, lintel, sill)
 	else:
-		_wall_block(label, x, Vector2(-HALF - 0.2, HALF + 0.2), low, spring)
+		_wall_block(label, x, Vector2(-half - 0.2, half + 0.2), low, spring)
 	var tool := Vaults.begin()
-	Vaults.tympanum(tool, x, 0.0, spring, HALF + 0.2, RISE + 0.2, WALL_THICKNESS + 0.1, 14)
+	Vaults.tympanum(tool, x, 0.0, spring, half + 0.2, rise + 0.2, WALL_THICKNESS + 0.1, 14)
 	_solid_mesh(label + " tympanum", Vaults.commit(tool, stone))
 	if is_inf(floor_y):
 		push_error("IndexNave: no hall ends at x %.1f" % x)
@@ -201,17 +262,16 @@ func _wall_block(label: String, x: float, z: Vector2, bottom: float, top: float)
 
 ## A pointed head in the opening over a door, between the door's own top and
 ## the lintel, both faces: carved stone, not a hole.
-func _door_head(x: float, door: Vector2, lintel: float) -> void:
+func _door_head(x: float, door: Vector2, lintel: float, sill: float) -> void:
 	var mid := (door.x + door.y) * 0.5
-	var half := (door.y - door.x) * 0.5
-	var sill := lintel - DOOR_LINTEL
-	var rise := half * 1.3
+	var door_half := (door.y - door.x) * 0.5
+	var door_rise := door_half * 1.3
 	var frames := Vaults.begin()
 	var fill := Vaults.begin()
 	for side: float in [-1.0, 1.0]:
 		var face := x + side * WALL_THICKNESS * 0.5
-		Vaults.lancet(frames, mid, sill, face, side, half * 2.0, lintel - sill, 0.22, true)
-		Vaults.spandrels(fill, mid, lintel - rise, lintel, half, rise, face + side * 0.01, side, true)
+		Vaults.lancet(frames, mid, sill, face, side, door_half * 2.0, lintel - sill, 0.22, true)
+		Vaults.spandrels(fill, mid, lintel - door_rise, lintel, door_half, door_rise, face + side * 0.01, side, true)
 	_mesh("Index door frame", Vaults.commit(frames, trim))
 	_mesh("Index door spandrels", Vaults.commit(fill, stone))
 
@@ -223,13 +283,13 @@ func _door_head(x: float, door: Vector2, lintel: float) -> void:
 ## tidal glass (the sea outside, lit) or blind.
 func _bays(hall: Dictionary) -> void:
 	var lines := _rib_lines(hall)
-	var low: float = hall["wall_top"]
+	var low: float = hall.get("bays_from", hall["wall_top"])
 	var spring: float = hall["spring"]
 	var frames := Vaults.begin()
 	var panes := Vaults.begin()
 	var blind := Vaults.begin()
 	for side: float in [-1.0, 1.0]:
-		var face: float = side * HALF
+		var face: float = side * half
 		for x in lines:
 			_shaft(Vector3(x, 0.0, face - side * 0.2), low, spring)
 		for b in lines.size() - 1:
@@ -275,7 +335,7 @@ func _dress_gallery(hall: Dictionary) -> void:
 	var span: Vector2 = hall["x"]
 	for wheel: Array in [[span.x + 6.0, -1.0, 1.6, 0.12], [span.x + 12.0, 1.0, 2.1, -0.08],
 			[span.y - 5.0, -1.0, 1.3, 0.2]]:
-		_wheel(Vector3(wheel[0], 5.4, float(wheel[1]) * (HALF - 0.35)), wheel[2],
+		_wheel(Vector3(wheel[0], 5.4, float(wheel[1]) * (half - 0.35)), wheel[2],
 			Vector3(0.0, 0.0, 1.0), wheel[3])
 	for x in [61.0, 64.0, 67.0]:
 		for z in [-4.4, 4.4]:
@@ -294,7 +354,7 @@ func _dress_gallery(hall: Dictionary) -> void:
 	main._register_flicker(glow, 0.06)
 	for x in [span.x + 1.6, span.y - 1.6]:
 		for side: float in [-1.0, 1.0]:
-			main._add_wall_candle(root, Vector3(x, 2.4, side * (HALF - 0.12)), side)
+			main._add_wall_candle(root, Vector3(x, 2.4, side * (half - 0.12)), side)
 
 
 ## The Sounding Choir: where the Index sang its catalogue. Ranks of brass
@@ -312,9 +372,9 @@ func _dress_choir(hall: Dictionary) -> void:
 				pipe.height = tall
 				pipe.radial_segments = 8
 				main._add_mesh_instance(root, pipe,
-					Vector3(x0 + i * 0.3, hall["wall_top"] + 0.4 + tall * 0.5, side * (HALF - 0.32)), brass)
+					Vector3(x0 + i * 0.3, hall["wall_top"] + 0.4 + tall * 0.5, side * (half - 0.32)), brass)
 				var mouth := main._add_visual_box(root,
-					Vector3(x0 + i * 0.3, hall["wall_top"] + 0.6, side * (HALF - 0.42)),
+					Vector3(x0 + i * 0.3, hall["wall_top"] + 0.6, side * (half - 0.42)),
 					Vector3(0.12, 0.08, 0.03), iron) as Node3D
 				mouth.name = "Pipe mouth"
 	# The pipe front over the east door, tallest in the middle.
@@ -337,12 +397,12 @@ func _dress_locks(hall: Dictionary) -> void:
 	for lock: Array in main.LOCKS:
 		var x: float = lock[1]
 		for side: float in [-1.0, 1.0]:
-			main._add_visual_box(root, Vector3(x, 2.0, side * (HALF - 0.18)), Vector3(0.7, 4.0, 0.36), iron)
-		main._add_visual_box(root, Vector3(x, 3.85, 0.0), Vector3(0.7, 0.5, HALF * 2.0), iron)
+			main._add_visual_box(root, Vector3(x, 2.0, side * (half - 0.18)), Vector3(0.7, 4.0, 0.36), iron)
+		main._add_visual_box(root, Vector3(x, 3.85, 0.0), Vector3(0.7, 0.5, half * 2.0), iron)
 		for r in 7:
-			main._add_visual_box(root, Vector3(x, 3.85, -HALF + 0.9 + r * 1.65),
+			main._add_visual_box(root, Vector3(x, 3.85, -half + 0.9 + r * 1.65),
 				Vector3(0.76, 0.1, 0.1), brass)
-		_wheel(Vector3(x + 1.2, 4.8, HALF - 0.3), 0.6, Vector3(0.0, 0.0, 1.0), 0.0)
+		_wheel(Vector3(x + 1.2, 4.8, half - 0.3), 0.6, Vector3(0.0, 0.0, 1.0), 0.0)
 	for side: float in [-1.0, 1.0]:
 		var pipe := CylinderMesh.new()
 		pipe.top_radius = 0.16
@@ -350,7 +410,7 @@ func _dress_locks(hall: Dictionary) -> void:
 		pipe.height = span.y - span.x
 		pipe.radial_segments = 10
 		var run := main._add_mesh_instance(root, pipe,
-			Vector3((span.x + span.y) * 0.5, hall["wall_top"] + 0.2, side * (HALF - 0.3)), brass) as Node3D
+			Vector3((span.x + span.y) * 0.5, hall["wall_top"] + 0.2, side * (half - 0.3)), brass) as Node3D
 		run.rotation.z = PI * 0.5
 
 
@@ -421,6 +481,111 @@ func _dress_chapel(hall: Dictionary) -> void:
 	spire.radial_segments = 4
 	var roof := main._add_mesh_instance(root, spire, Vector3(164.0, 7.1, 0.0), brass) as Node3D
 	roof.rotation.y = PI * 0.25
+
+
+# --- the outside (a plan seen from outside) ------------------------------------
+
+## The roof over the vault, the west gable's rose and pinnacles, buttresses
+## along both sides, and footings from the walls down into the sea.
+func _outside() -> void:
+	var foot: Rect2 = plan["footprint"]
+	var sea: float = plan["sea"]
+	var eave := 0.0
+	var crown := 0.0
+	for hall: Dictionary in halls:
+		eave = maxf(eave, hall["spring"])
+	crown = eave + rise
+	var slate: StandardMaterial3D = main._make_material(Color("#2a3540"), 1.0, true, main.flagstone_texture)
+	slate.uv1_scale = Vector3(1.4, 1.4, 1.4)
+	var roof := Vaults.begin()
+	Vaults.gable(roof, foot.position.x, foot.end.x, wall_z + 0.6, eave, crown + 1.2)
+	_mesh("Sea entrance roof", Vaults.commit(roof, slate))
+	# Ridge cresting in brass, and a lead flashing at the eaves.
+	main._add_visual_box(root, Vector3(foot.get_center().x, crown + 1.25, 0.0),
+		Vector3(foot.size.x, 0.16, 0.22), brass)
+	for side: float in [-1.0, 1.0]:
+		main._add_visual_box(root, Vector3(foot.get_center().x, eave + 0.1, side * (wall_z + 0.35)),
+			Vector3(foot.size.x + 0.4, 0.3, 0.7), trim)
+	# Footings: the walls go on down into the sea, with a battered skirt at the
+	# waterline. The level's walls stop at y -2.
+	var rock: StandardMaterial3D = main._make_material(Color("#1b2833"), 1.0, true, main.saltstone_texture)
+	for side: float in [-1.0, 1.0]:
+		main._add_visual_box(root, Vector3(foot.get_center().x, (-2.0 + sea - 1.5) * 0.5, side * wall_z),
+			Vector3(foot.size.x, -2.0 - sea + 1.5, 0.5), rock)
+	main._add_visual_box(root, Vector3(foot.get_center().x, sea + 0.4, 0.0),
+		Vector3(foot.size.x + 1.6, 3.2, foot.size.y + 1.6), rock)
+	# Buttresses: two stages, set off at each rib line, from the skirt to the eaves.
+	for hall: Dictionary in halls:
+		for x: float in _rib_lines(hall):
+			for side: float in [-1.0, 1.0]:
+				var z := side * (wall_z + 0.7)
+				main._add_visual_box(root, Vector3(x, (sea + 1.5 + 3.5) * 0.5, z),
+					Vector3(0.9, 3.5 - sea - 1.5, 1.0), stone)
+				main._add_visual_box(root, Vector3(x, (3.5 + eave - 0.6) * 0.5, side * (wall_z + 0.5)),
+					Vector3(0.7, eave - 0.6 - 3.5, 0.6), stone)
+				var cap := main._add_visual_box(root, Vector3(x, 3.7, side * (wall_z + 0.95)),
+					Vector3(0.95, 0.25, 0.9), trim) as Node3D
+				cap.rotation.x = side * 0.5
+	# The west gable over the sea door: the Fourfold Rose and two pinnacles.
+	var rose := QuadMesh.new()
+	rose.size = Vector2(2.6, 2.6)
+	var rose_material := StandardMaterial3D.new()
+	rose_material.albedo_texture = main._load_optional_texture(main.ROSE_WINDOW_PATH)
+	rose_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rose_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	rose_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var window := main._add_mesh_instance(root, rose, Vector3(foot.position.x - 0.02, eave + 1.4, 0.0),
+		rose_material) as MeshInstance3D
+	window.rotation.y = PI * 0.5
+	window.name = "Sea entrance rose"
+	for side: float in [-1.0, 1.0]:
+		var pin := CylinderMesh.new()
+		pin.top_radius = 0.02
+		pin.bottom_radius = 0.42
+		pin.height = 2.6
+		pin.radial_segments = 4
+		main._add_mesh_instance(root, pin, Vector3(foot.position.x + 0.3, eave + 1.3, side * (wall_z + 0.5)),
+			trim)
+	var lamp := OmniLight3D.new()
+	lamp.name = "Sea door lamp"
+	lamp.position = Vector3(foot.position.x - 1.2, 4.2, 0.0)
+	lamp.light_color = Color("#e3a25c")
+	lamp.light_energy = 1.6
+	lamp.omni_range = 9.0
+	root.add_child(lamp)
+	main._register_flicker(lamp, 0.12)
+
+
+## The sea antechamber: where the surge comes in. Tide marks on the walls,
+## mooring rings, and a chandelier over the floats.
+func _dress_antechamber(hall: Dictionary) -> void:
+	var span: Vector2 = hall["x"]
+	var mark := main._make_material(Color("#2f4a4c"), 1.0, true) as StandardMaterial3D
+	for side: float in [-1.0, 1.0]:
+		for level in 4:
+			main._add_visual_box(root, Vector3((span.x + span.y) * 0.5, -0.6 + level * 1.4, side * (half - 0.02)),
+				Vector3(span.y - span.x, 0.06, 0.03), mark)
+		for x in [span.x + 3.0, span.x + 8.0, span.y - 2.5]:
+			var ring := TorusMesh.new()
+			ring.inner_radius = 0.18
+			ring.outer_radius = 0.24
+			var r := main._add_mesh_instance(root, ring, Vector3(x, 1.8, side * (half - 0.08)), iron) as Node3D
+			r.rotation.x = PI * 0.5
+	main._add_chandelier(root, Vector3(104.0, 8.2, 0.0))
+
+
+## The flooded stacks and the reading room above them: the Index's first
+## shelves, half drowned, and the archivist's lamps.
+func _dress_reading(hall: Dictionary) -> void:
+	var span: Vector2 = hall["x"]
+	for x in [118.0, 133.0, 142.0]:
+		main._add_chandelier(root, Vector3(x, 8.4, 0.0))
+	# Ruined shelving against the north wall over the water, before the floor.
+	for x in [113.0, 116.5, 120.5]:
+		main._add_visual_box(root, Vector3(x, 1.0, half - 0.3), Vector3(2.4, 4.0, 0.5), stone)
+		for y in [0.0, 1.0, 2.0]:
+			main._add_visual_box(root, Vector3(x, y, half - 0.55), Vector3(2.2, 0.08, 0.1), brass)
+	main._add_index_plaque(root, Vector3(span.y - 6.0, 7.2, -half + 0.03), "THE READING ROOM")
 
 
 # --- helpers ---------------------------------------------------------------------

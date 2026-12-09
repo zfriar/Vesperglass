@@ -200,6 +200,12 @@ const VIEWPOINTS := [
 	# sea door; the stacks from float five; the reading room from its floor.
 	{"name": "saltbreak_wreckers_loft", "scene": "res://level_two.tscn",
 		"eye": Vector3(24.6, 3.2, 6.0), "look": Vector3(19.0, 2.0, 17.0), "w": 2.5},
+	# Spec 019: the Index's sea entrance from the outer stair, and the beacon
+	# tower and the well-house from the causeway.
+	{"name": "saltbreak_sea_entrance", "scene": "res://level_two.tscn",
+		"eye": Vector3(82.5, 4.6, -7.0), "look": Vector3(97.0, 6.0, 0.0), "w": 3.0},
+	{"name": "saltbreak_beacon_tower", "scene": "res://level_two.tscn",
+		"eye": Vector3(50.5, 2.8, -7.5), "look": Vector3(63.5, 7.0, 0.0), "w": 3.0},
 	{"name": "index_surge", "scene": "res://level_two.tscn",
 		"eye": Vector3(96.8, 2.2, 0.0), "look": Vector3(108.0, 2.0, 0.0), "w": 3.0},
 	{"name": "index_stacks", "scene": "res://level_two.tscn",

@@ -35,17 +35,21 @@ passes go level by level ([spec 019](specs/019-each-level-a-place.md),
 she can stand there is a solid roof, unless the level declares open air
 (`OPEN_AIR`, tested in every whole-chapter run); each level has its own
 character in the keep's one masonry; gates are oxblood enamel set in brass.
-Done: Level Three. The Drowned Index is one vaulted nave of six halls
+Done: Level Two (the Index's sea entrance as one roofed building in the sea,
+the beacon gallery raised to a lantern tower, a well-house over the cistern,
+footings under everything that stood on the air; `levels/saltbreak_buildings.gd`
+and the `SEA_ENTRANCE` plan in `levels/index_nave.gd`). Done: Level Three. The Drowned Index is one vaulted nave of six halls
 (`levels/index_nave.gd`, meshes from `levels/vaults.gd`): the Stacks, the
 Turning Gallery (wheels, the chasm's tidewater), the Sounding Choir (organ
 pipes), the Drift Locks (iron lock frames, valves), the Fold Cradle (a turning
 armillary) and the Heart (the Fourfold Rose, candle stands, the reliquary
-under a pinnacle). Next: Level Two (its Index rooms become the Index's sea
-entrance), Level One (roofs for the Registry, belfry and tower), the
+under a pinnacle). Next: Level One (roofs for the Registry, belfry and tower), the
 Prologue, then the shots in CI (PLC-6). `make shots --strict` still fails on
 `hub_hall_wall`, `hub_warden`, `hub_warden_ghost` (Prologue) and
 `ward_lamp_walk` (Level One): each is fixed in its level's pass.
 Playtest: does the Index read as one building, and each hall as its own room?
+Does the sea entrance read as the Index's door from the outer stair? Is the
+beacon tower's closed east wall fair (no hint said to go over it)?
 
 **Before: spec 017, the six-lens review (2026-12-07).** Six reviewers (art,
 level design, story, challenge, physics, gameplay) read Level One through one
