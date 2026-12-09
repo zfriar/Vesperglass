@@ -2073,6 +2073,15 @@ func _test_index_nave_clearance() -> void:
 		"PLC-4: the surge gate and the sea door (only) should be set in brass (%d)"
 			% demo.get_tree().get_nodes_in_group("enamel_gate_frame").size())
 	_check_roof_clearance()
+	await _load_prologue("res://level_one.tscn")
+	_check(demo.roofed_rooms.size() >= 5, "PLC-2: Level One should roof its rooms (%d)" % demo.roofed_rooms.size())
+	# The lamp-walk gate, the phase baffle and the Registry bar; not the gate's piers.
+	var ward_frames := demo.get_tree().get_nodes_in_group("enamel_gate_frame").size()
+	_check(ward_frames >= 3, "PLC-4: the Ward's gates should be set in brass (%d)" % ward_frames)
+	for frame: Node in demo.get_tree().get_nodes_in_group("enamel_gate_frame"):
+		_check(not String(frame.get_parent().get_parent().name).contains("pier"),
+			"PLC-4: a gate's pier is framed as enamel (%s)" % frame.get_parent().get_parent().name)
+	_check_roof_clearance()
 
 
 ## Spec 019: the beacon tower closes the way over the gallery's east wall from
@@ -2094,6 +2103,17 @@ func _test_beacon_tower_closed() -> void:
 		"Spec 019: before the beacon is lit, no way over the east wall from the niche (at %s)" % _position())
 
 
+## True when another block stands on this box's top over its centre (a wall
+## raised on an old wall top): no one stands there.
+func _top_covered(box: AABB) -> bool:
+	var centre := box.get_center()
+	for other in demo.slice_blocks:
+		var above: AABB = other.spatial_bounds
+		if absf(above.position.y - box.end.y) < 0.05 and above.has_point(Vector3(centre.x, above.position.y + 0.01, centre.z)):
+			return true
+	return false
+
+
 ## Every room the level's builders roofed (main.gd `roofed_rooms`).
 func _check_roof_clearance() -> void:
 	for room: Dictionary in demo.roofed_rooms:
@@ -2103,7 +2123,7 @@ func _check_roof_clearance() -> void:
 			var box: AABB = block.spatial_bounds
 			var centre := box.get_center()
 			if not rect.has_point(Vector2(centre.x, centre.z)) or box.size.x < 0.5 or box.size.z < 0.5 \
-					or box.end.y > float(room["roof"]) - 0.01:
+					or box.end.y > float(room["roof"]) - 0.01 or _top_covered(box):
 				continue
 			tops[String(block.name)] = box.end.y
 		# Climb: a top is reachable from the highest reached so far if a jump

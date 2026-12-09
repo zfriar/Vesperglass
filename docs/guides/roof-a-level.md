@@ -36,7 +36,9 @@ to `ENDS`:
    the hall. `_test_index_nave_clearance` checks it.
 2. Give the hall a `kind` and write its `_dress_<kind>` function: this is
    what makes it a place.
-3. Add its gates to `ENAMEL` to set them in brass.
+3. Add its gates to `ENAMEL` to set them in brass. A name matches exactly;
+   end it in `*` to match a prefix (`"Drift lock one*"` takes the lock's high
+   and low halves).
 
 ## 4. Roof a room in another level
 
@@ -44,7 +46,7 @@ to `ENDS`:
 its halls, ends and footprint. Set `"outside": true` when the building is
 seen from outside: it gets a gable roof, buttresses and footings into the sea.
 For a room that is not a nave, raise its walls and lid it as
-`levels/saltbreak_buildings.gd` does, and append it to `main.roofed_rooms`
+`levels/saltbreak_buildings.gd` and `levels/ward_buildings.gd` do, and append it to `main.roofed_rooms`
 (name, rect, floor, roof). `_test_index_nave_clearance` checks every room in
 that list.
 

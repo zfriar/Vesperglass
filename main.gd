@@ -36,6 +36,16 @@ const MAP_CELL_SIZE := 2.0
 ## Drowned Index is under the keep: none.
 const OPEN_AIR := {
 	"level_three": [],
+	# The streets: the square, the water stair and Scriveners' Row; and the
+	# sea wall east of the Chord Tower and the belfry (the ink span, the
+	# Approach, the lamp-walk). The Registry, the belfry, the tower and the
+	# passages between them are roofed (levels/ward_buildings.gd).
+	"level_one": [
+		AABB(Vector3(-7.0, -12.0, -19.0), Vector3(19.0, 50.0, 25.0)),
+		AABB(Vector3(-7.0, -12.0, 6.0), Vector3(6.6, 50.0, 5.0)),
+		AABB(Vector3(27.0, -12.0, -7.4), Vector3(53.0, 50.0, 47.4)),
+		AABB(Vector3(29.6, -12.0, -40.0), Vector3(50.4, 50.0, 32.6)),
+	],
 	# The causeway, the isle, the loft yard, the helix and the stairs (the
 	# kites hunt there), round the cistern well-house (x 18.5 to 25.1, south of
 	# z -6.5) and the beacon tower (x 60.8 to 66.4); the Index's sea entrance
@@ -2765,6 +2775,7 @@ func _build_level_one() -> void:
 	add_child(architecture)
 	_dress_unwritten_ward(architecture)
 	_dress_ward_district(architecture)
+	WardBuildings.new(self).build()  # spec 019: roofs, the tower's east wall
 	# After the dressing, so the relief works round it (as in the Prologue).
 	shell.build_relief()
 
@@ -2775,6 +2786,18 @@ func _build_level_one() -> void:
 ## the Chord Tower's belfry stage, so it reads as a tower; the Registry's
 ## shelves of rolls.
 const WARD_FOUNTAIN := Vector3(6.0, 0.0, -3.0)
+## The strip's arches, each set into a building (spec 019: nothing stands
+## free): [foot centre, turn about y]. An arch spans its local z.
+## - The square's gate arch, on the south wall's inner face over the water
+##   stair, turned to span the square.
+## - A transverse arch in the Chord Tower, under its lid.
+## - A diaphragm arch across the belfry, between the bells, its feet in the
+##   north and south walls.
+const WARD_ARCHES := [
+	[Vector3(6.0, 0.0, -11.7), PI * 0.5],
+	[Vector3(17.7, 0.0, 0.0), 0.0],
+	[Vector3(22.3, 0.0, -13.0), 0.0],
+]
 
 
 func _dress_ward_district(parent: Node3D) -> void:
@@ -2784,8 +2807,8 @@ func _dress_ward_district(parent: Node3D) -> void:
 	var wood := _make_material(Color("#2d2018"), 1.0, true)
 	var lit := _make_material(Color("#ffc27a"), 1.0, false)
 	var glass := _make_material(Color("#1b2630"), 1.0, true)
-	for arch_x: float in [6.7, 17.7, 28.7]:
-		_add_pointed_arch(parent, Vector3(arch_x, 0.0, 0.0), 10.4, 8.1, 0.52, stone)
+	for placed: Array in WARD_ARCHES:
+		_add_pointed_arch(_ward_arch_frame(parent, placed), Vector3.ZERO, 10.4, 8.1, 0.52, stone)
 	# The dry fountain: a solid basin, a column, a brass crown that once poured.
 	var f := WARD_FOUNTAIN
 	_add_block("Square fountain basin", f + Vector3(0.0, 0.3, 0.0), Vector3(3.2, 0.6, 3.2),
@@ -5773,17 +5796,30 @@ func _add_display_artifact(parent: Node3D, artifact_kind: String) -> void:
 				Vector3(0.0, 0.0, float(petal_position[1])))
 
 
+## A frame at one of the Ward's arches (WARD_ARCHES), made once and shared
+## by the arch and its crown.
+func _ward_arch_frame(parent: Node3D, placed: Array) -> Node3D:
+	var label := "Ward arch at %s" % placed[0]
+	if parent.has_node(NodePath(label.validate_node_name())):
+		return parent.get_node(NodePath(label.validate_node_name()))
+	var frame := Node3D.new()
+	frame.name = label.validate_node_name()
+	frame.position = placed[0]
+	frame.rotation.y = placed[1]
+	parent.add_child(frame)
+	return frame
+
+
 func _dress_unwritten_ward(parent: Node3D) -> void:
 	var brass_material := _make_material(Color("#d4b77a"), 0.58, true)
 	var stone_material := _make_material(Color("#3a4850"), 1.0, true, saltstone_texture)
 	var seam_material := _make_material(Color("#65c5c0"), 0.48, true)
 	_add_ward_cross_rings(parent, seam_material, brass_material)
-	for arch_x in [6.7, 17.7, 28.7]:
+	for placed: Array in WARD_ARCHES:
 		var splice := Node3D.new()
 		splice.name = "Fractured Ward arch crown"
-		splice.position = Vector3(arch_x, 0.0, 0.0)
 		splice.add_to_group("ward_anomaly")
-		parent.add_child(splice)
+		_ward_arch_frame(parent, placed).add_child(splice)
 
 		for side in [-1.0, 1.0]:
 			_add_visual_box(splice, Vector3(0.0, 6.85, side * 1.35),
@@ -5794,8 +5830,7 @@ func _dress_unwritten_ward(parent: Node3D) -> void:
 				Vector3(0.0, 0.0, side * 0.08))
 		_add_visual_box(splice, Vector3(0.0, 6.25, 0.0),
 			Vector3(0.09, 1.5, 0.12), seam_material)
-	for x in [6.7, 17.7, 28.7]:
-		_add_visual_box(parent, Vector3(x + 0.42, 7.45, 0.0),
+		_add_visual_box(splice, Vector3(0.42, 7.45, 0.0),
 			Vector3(0.72, 0.34, 0.78), brass_material, Vector3(0.0, 0.0, 0.18))
 	if campaign_stage == "level_one":
 		for x in [35.0, 39.0]:
@@ -6615,14 +6650,18 @@ func _add_block(
 	return block
 
 
-## Spec 019 PLC-4: sets each named enamel block (by name prefix) in brass.
+## Spec 019 PLC-4: sets each named enamel block in brass. A name matches
+## exactly; one ending in "*" matches as a prefix ("Drift lock one*" takes its
+## high and low halves), so a gate's stone piers are not framed with it.
 ## Named, not by colour: some vault-colour blocks wear another look (the
 ## treasury's thread curtain hides its body).
-func frame_enamel(prefixes: Array) -> int:
+func frame_enamel(names: Array) -> int:
 	var brass := _make_weathered_brass_material()
 	var framed := 0
 	for block in slice_blocks:
-		if prefixes.any(func(prefix: String): return String(block.name).begins_with(prefix)):
+		var block_name := String(block.name)
+		if names.any(func(entry: String): return block_name == entry \
+				or (entry.ends_with("*") and block_name.begins_with(entry.trim_suffix("*")))):
 			GateDressing.frame(block, brass)
 			framed += 1
 	return framed
