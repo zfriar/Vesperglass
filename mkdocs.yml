@@ -106,6 +106,7 @@ nav:
       - Prove a route: guides/prove-a-route.md
       - Ship a look change: guides/ship-a-look-change.md
       - Add a room to the hub: guides/add-a-hub-room.md
+      - Roof a level and add a hall: guides/roof-a-level.md
       - Art direction: ART_DIRECTION.md
   - Specs:
       - specs/README.md
@@ -128,6 +129,7 @@ nav:
       - Level One pass: specs/016-level-one-pass.md
       - Six-lens review: specs/017-six-lens-review.md
       - Full-length chapters: specs/018-full-length-chapters.md
+      - Each level a place: specs/019-each-level-a-place.md
       - C++ learning track: specs/100-cpp-learning-track.md
   - Reference:
       - reference/index.md
@@ -155,5 +157,6 @@ nav:
           - "0017 Alis Coxwell": adr/0017-protagonist-alis-coxwell.md
           - "0018 The Ward as a hub": adr/0018-ward-as-hub-with-a-watch.md
           - "0019 The Wrack Kites": adr/0019-wrack-kites-search-in-four-dimensions.md
+          - "0020 Levels are buildings": adr/0020-levels-are-enclosed-buildings.md
           - Template: adr/0000-template.md
       - License: LICENSE.md
