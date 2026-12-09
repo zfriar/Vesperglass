@@ -73,8 +73,7 @@ wall and a pointed tympanum, with a door framed in a pointed arch.
 - **Evidence.** PLC-1: 0 of 181 places open (was 180), and 179 when the
   vault's collider is taken away. PLC-2 fails with the heart springing at 7 m.
   `index_turning_gallery` is 5.4% crushed (was 34.8%). The route is unchanged:
-  53 beats in 98 s. Contact sheet: `shots/art_l3_contact.jpg` (not committed;
-  see HANDOFF).
+  53 beats in 98 s. Contact sheet: `shots/contact_46_drowned_index_nave.jpg`.
 
 ## Next
 
