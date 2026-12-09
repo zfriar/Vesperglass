@@ -54,8 +54,9 @@ Lamp-walk: the Ward's sea wall, a gate open only in the watch's slice, and two
 unwritten brackets over a breach (the Spool shows the swinging one). Bot: Level
 One 73 s (was 56) over the Prologue's 63 s. Level Two's act (FUL-3): the
 Tide Stair, the Wreckers' Loft (the lens, under two kites), then into the
-Index: the surge (a climb through w ahead of the rising water, and a tether
-pin), the flooded stacks (chalk a shelf in drowned slices; carry a stick in)
+Index: the surge (a climb through w ahead of the rising water, a tether pin,
+and three chain rungs to a chain pin; rung two is in low slices, so she cannot
+stop there), the flooded stacks (chalk a shelf in drowned slices; carry a stick in)
 and the reading room (bookcases each in their own slice, the archivist in
 all). Bot: Level Two 92 s (was 28). Drills (FUL-6): Spool, Anchor, Chalk.
 Level Three's act (FUL-4): the archive key opens the east door; the

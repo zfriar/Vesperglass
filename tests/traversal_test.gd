@@ -1354,10 +1354,29 @@ func _test_surge() -> void:
 	demo.current_w = 7.6
 	demo.surge_w = demo.SURGE_LOCK_W + 0.2
 	await _frames(3)
-	_check(demo.surge_gate.base_w_max > 0.0, "FUL-3: without the pin the gate should hold at any water")
-	demo.surge_pin_pulled = true
-	await _frames(2)
-	_check(demo.surge_gate.base_w_max < 0.0, "FUL-3: with the pin pulled the water should free the gate")
+	_check(demo.surge_gate.base_w_max > 0.0, "FUL-3: without the pins the gate should hold at any water")
+	for i in demo.SURGE_PINS.size():
+		_check(demo.surge_gate.base_w_max > 0.0,
+			"FUL-3: with %d of %d pins pulled the gate should hold" % [i, demo.SURGE_PINS.size()])
+		demo.surge_pins_pulled[i] = true
+		await _frames(2)
+	_check(demo.surge_gate.base_w_max < 0.0, "FUL-3: with every pin pulled the water should free the gate")
+	# The chain rungs: each needs a shift from the one before, rung two is in
+	# slices the water takes before the lock, and the walls and the gate are
+	# out of a jump from the top rung.
+	var rungs: Array = demo.SURGE_RUNGS
+	for i in range(1, rungs.size()):
+		var was: Vector2 = rungs[i - 1][2]
+		var now: Vector2 = rungs[i][2]
+		_check(now.x > was.y or now.y < was.x, "FUL-3: %s should be out of %s's slices" % [rungs[i][0], rungs[i - 1][0]])
+	var rung_two: Vector2 = rungs[1][2]
+	_check(rung_two.y - demo.PLAYER_W_HALF_WIDTH < demo.SURGE_LOCK_W,
+		"FUL-3: the water should take rung two before it frees the lock, so she cannot wait there")
+	var top_rung: float = (rungs[rungs.size() - 1][1] as Vector3).y + 0.15
+	for name: String in ["Antechamber wall", "Surge gate"]:
+		var top := _block(name).spatial_bounds.end.y
+		_check(top - top_rung > 2.36 + 0.3 + 1.0,
+			"FUL-3: the %s (top %.1f) should be out of a jump from the top rung (%.1f)" % [name, top, top_rung])
 	var floats: Array = demo.SURGE_FLOATS
 	for i in range(2, floats.size()):
 		var lo: Vector2 = floats[i - 2][2]
@@ -1572,9 +1591,14 @@ func _surge_route() -> bool:
 	if not _check(demo.surge_w >= 0.0, "FUL-3: the surge should rise once she is on the first float"): return false
 	if not await _jump_to(Vector3(102.4, 1.2, 1.4), "surge: to float two, shifting up", 3.4): return false
 	if not await _jump_to(Vector3(102.4, 1.6, -2.2), "surge: to the tether ledge", 4.0): return false
-	if not _check(demo.surge_pin_pulled, "FUL-3: on the tether ledge she should pull the pin"): return false
+	if not _check(demo.surge_pins_pulled[0], "FUL-3: on the tether ledge she should pull the tether pin"): return false
 	if not await _jump_to(Vector3(105.4, 1.8, -1.4), "surge: to float three, shifting up", 5.0): return false
-	if not await _jump_to(Vector3(108.4, 2.4, 1.0), "surge: to float four, shifting up", 7.0): return false
+	if not await _jump_to(Vector3(105.6, 3.0, 2.4), "surge: up to chain rung one", 7.0): return false
+	if not await _jump_to(Vector3(103.4, 4.1, 2.2), "surge: down the slices to chain rung two", 4.6): return false
+	if not await _jump_to(Vector3(105.0, 5.2, -2.2), "surge: up to chain rung three", 7.0): return false
+	if not _check(demo.surge_pins_pulled[1], "FUL-3: on rung three she should pull the chain pin"): return false
+	if not _check(demo.surge_gate.base_w_max > 0.0, "FUL-3: the water should not have freed the lock yet"): return false
+	if not await _jump_to(Vector3(108.4, 2.4, 1.0), "surge: down to float four", 6.6): return false
 	if not await _wait_for(func(): return demo.surge_gate.base_w_max < 0.0, 20.0, "surge: the gate's lock floating free"): return false
 	# Through the open gate; the water drops into the stacks and climbs again.
 	if not await _jump_to(Vector3(112.4, 2.4, 0.0), "surge: through the gate to float five"): return false

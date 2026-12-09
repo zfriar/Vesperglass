@@ -4043,14 +4043,30 @@ func _build_tide_stair() -> void:
 ## rises through w: from the first float on, every slice below `surge_w` is
 ## flooded, and the surge returns her to the door. Floats climb through w
 ## across the antechamber, a shift in the air on each hop. The inner gate's
-## lock floats free when the water reaches it (SURGE_LOCK_W): she waits on the
-## highest float, above a tide that keeps coming, then crosses before it
-## reaches her. The slice gauge shows the flooded slices.
-const SURGE_RATE := 0.35  # w a second: 0 to the lock in about 14 s
-## The lock is also tethered: a pin on a side ledge off float two, in the
-## slices just above float two's, so the detour costs time against the tide.
-const SURGE_PIN := Vector3(102.4, 1.95, -2.2)
-const SURGE_PIN_LEDGE_BAND := Vector2(3.0, 5.0)
+## lock floats free when the water reaches it (SURGE_LOCK_W) and both its
+## pins are pulled, then she crosses before the water reaches her. The slice
+## gauge shows the flooded slices.
+const SURGE_RATE := 0.4  # w a second: 0 to the lock in about 12.5 s
+## The lock is held by two pins. The tether pin is on a side ledge off float
+## two, in the slices just above float two's. The chain pin is at the top of
+## three chain rungs that climb from float three over the antechamber, each
+## rung in its own band. Rung two is low (w 3.4 to 5.0), so the water takes it
+## soon. From rung three she drops to float four. The climb fills the time
+## until the water reaches the lock: she climbs and does not wait.
+const SURGE_PINS := [
+	# name, point, band of the ledge or rung it stands on
+	["tether pin", Vector3(102.4, 1.95, -2.2), Vector2(3.0, 5.0)],
+	["chain pin", Vector3(105.0, 5.55, -2.2), Vector2(6.0, 7.8)],
+]
+const SURGE_RUNGS := [
+	# name, centre (top = y + 0.15), band
+	["Chain rung one", Vector3(105.6, 2.85, 2.4), Vector2(6.0, 7.6)],
+	["Chain rung two", Vector3(103.4, 3.95, 2.2), Vector2(3.4, 5.0)],
+	["Chain rung three", Vector3(105.0, 5.05, -2.2), Vector2(6.0, 7.8)],
+]
+## The antechamber's walls and gate stand to y 9.5, out of a jump from rung
+## three (its top is 5.2; a jump peaks under 8).
+const SURGE_WALL_TOP := 9.5
 const SURGE_LOCK_W := 5.0
 const SURGE_START_X := 98.0
 const SURGE_FLOATS := [
@@ -4090,8 +4106,8 @@ const ARCHIVIST_ROUND: Array[Vector3] = [Vector3(145.0, 3.8, 2.6), Vector3(129.5
 var surge_done := false
 var surge_w := -1.0  # below zero: the surge is not running
 var surge_gate: SliceBlock
-var surge_pin_pulled := false
-var surge_pin_visual: Node3D
+var surge_pins_pulled: Array[bool] = []
+var surge_pin_visuals: Array[Node3D] = []
 var surge_band: ColorRect
 var surge_water: MeshInstance3D
 
@@ -4102,8 +4118,12 @@ func _build_tide_surge() -> void:
 		var band: Vector2 = f[2]
 		_add_block(f[0], f[1], Vector3(2.4, 0.3, 2.4), band.x, band.y, PLATFORM_COLOR, saltstone_texture)
 	for z: float in [-3.4, 3.4]:
-		_add_block("Antechamber wall", Vector3(112.8, 2.5, z), Vector3(31.4, 9.0, 0.4), 0.0, 8.0,
-			wall, saltstone_texture)
+		_add_block("Antechamber wall", Vector3(112.8, (SURGE_WALL_TOP - 2.0) * 0.5, z),
+			Vector3(31.4, SURGE_WALL_TOP + 2.0, 0.4), 0.0, 8.0, wall, saltstone_texture)
+	for rung: Array in SURGE_RUNGS:
+		var rung_band: Vector2 = rung[2]
+		_add_block(rung[0], rung[1], Vector3(1.6, 0.3, 1.6), rung_band.x, rung_band.y, PLATFORM_COLOR,
+			saltstone_texture)
 	for shelf: Array in STACK_SHELVES:
 		var shelf_band: Vector2 = shelf[2]
 		_add_block(shelf[0], shelf[1], Vector3(2.4, 0.3, 2.0), shelf_band.x, shelf_band.y,
@@ -4120,13 +4140,19 @@ func _build_tide_surge() -> void:
 	_add_index_guard("Index archivist", ARCHIVIST_ROUND, 0.0, 8.0, WATCH_RANGE, 90.0, 1.1, WATCH_LANTERN)
 	_add_block("Antechamber end wall", Vector3(147.6, 2.5, 0.0), Vector3(0.4, 9.0, 7.2), 0.0, 8.0,
 		wall, saltstone_texture)
-	surge_gate = _add_block("Surge gate", Vector3(SURGE_GATE_X, 2.25, 0.0), Vector3(0.4, 8.5, 6.4), 0.0, 8.0,
-		VAULT_COLOR, vault_texture)
+	surge_gate = _add_block("Surge gate", Vector3(SURGE_GATE_X, (SURGE_WALL_TOP - 2.0) * 0.5, 0.0),
+		Vector3(0.4, SURGE_WALL_TOP + 2.0, 6.4), 0.0, 8.0, VAULT_COLOR, vault_texture)
+	var tether_band: Vector2 = SURGE_PINS[0][2]
 	_add_block("Tether ledge", Vector3(102.4, 1.45, -2.2), Vector3(1.8, 0.3, 1.6),
-		SURGE_PIN_LEDGE_BAND.x, SURGE_PIN_LEDGE_BAND.y, PLATFORM_COLOR, saltstone_texture)
-	surge_pin_visual = _add_visual_box(self, SURGE_PIN + Vector3(0.0, 0.2, 0.0), Vector3(0.12, 0.6, 0.12),
-		_make_material(Color("#b08d57"), 1.0, true))
-	surge_pin_visual.name = "Tether pin"
+		tether_band.x, tether_band.y, PLATFORM_COLOR, saltstone_texture)
+	surge_pins_pulled.clear()
+	surge_pin_visuals.clear()
+	for pin: Array in SURGE_PINS:
+		var visual := _add_visual_box(self, (pin[1] as Vector3) + Vector3(0.0, 0.2, 0.0),
+			Vector3(0.12, 0.6, 0.12), _make_material(Color("#b08d57"), 1.0, true))
+		visual.name = String(pin[0]).capitalize()
+		surge_pin_visuals.append(visual)
+		surge_pins_pulled.append(false)
 	surge_water = MeshInstance3D.new()
 	surge_water.name = "Surge water"
 	var plane := BoxMesh.new()
@@ -4163,14 +4189,18 @@ func _update_tide_surge(delta: float) -> void:
 	if surge_band != null:
 		surge_band.visible = true
 		surge_band.anchor_right = surge_w / slice_bar.max_value
-	if not surge_pin_pulled and at.distance_to(SURGE_PIN) < 1.1 \
-			and absf(current_w - (SURGE_PIN_LEDGE_BAND.x + SURGE_PIN_LEDGE_BAND.y) * 0.5) < 1.0 + PLAYER_W_HALF_WIDTH:
-		surge_pin_pulled = true
-		surge_pin_visual.visible = false
-		if audio != null:
-			audio.play("pickup", -6.0)
-		_show_notice("You pull the tether pin. Only the water holds the gate now.")
-	if surge_gate.base_w_max > 0.0 and surge_w >= SURGE_LOCK_W and surge_pin_pulled:
+	for i in SURGE_PINS.size():
+		var pin: Array = SURGE_PINS[i]
+		var pin_band: Vector2 = pin[2]
+		if not surge_pins_pulled[i] and at.distance_to(pin[1]) < 1.1 \
+				and absf(current_w - (pin_band.x + pin_band.y) * 0.5) < (pin_band.y - pin_band.x) * 0.5 + PLAYER_W_HALF_WIDTH:
+			surge_pins_pulled[i] = true
+			surge_pin_visuals[i].visible = false
+			if audio != null:
+				audio.play("pickup", -6.0)
+			_show_notice("You pull the %s. %s" % [pin[0], "Only the water holds the gate now."
+				if _surge_pins_all_pulled() else "One pin still holds the gate."])
+	if surge_gate.base_w_max > 0.0 and surge_w >= SURGE_LOCK_W and _surge_pins_all_pulled():
 		_set_block_band(surge_gate, -2.0, -1.0)  # the lock floats free
 		if audio != null:
 			audio.play("bell_toll", -10.0)
@@ -4186,11 +4216,15 @@ func _update_tide_surge(delta: float) -> void:
 		_show_notice("The surge fills your slice and throws you back through the sea door.")
 
 
+func _surge_pins_all_pulled() -> bool:
+	return not surge_pins_pulled.is_empty() and not surge_pins_pulled.has(false)
+
+
 func _surge_reset() -> void:
 	surge_w = -1.0
-	surge_pin_pulled = false
-	if surge_pin_visual != null:
-		surge_pin_visual.visible = true
+	for i in surge_pins_pulled.size():
+		surge_pins_pulled[i] = false
+		surge_pin_visuals[i].visible = true
 	if surge_gate != null:
 		_set_block_band(surge_gate, 0.0, 8.0)
 	if surge_water != null:
