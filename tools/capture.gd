@@ -182,6 +182,41 @@ const VIEWPOINTS := [
 	{"name": "hands_lure_throw", "scene": "res://level_one.tscn", "eye": Vector3(20.0, 1.62, 1.5), "look": Vector3(26.0, 1.2, 1.5), "w": 1.6, "hands": {"gesture": "lure", "t": 0.3}},
 	{"name": "hands_lens_up", "scene": "res://level_one.tscn", "eye": Vector3(20.0, 1.62, 1.5), "look": Vector3(26.0, 1.2, 1.5), "w": 1.6, "hands": {"shift": 1.0}},
 	# LD-11: the undertide from walk one at w 1.9: low walks solid, high ghosts.
+	# Spec 018 FUL-2: the Lamp-walk, from the gate's west side, out along the
+	# wall to the breach and the lit post; and from the walk's end in bracket
+	# one's slice, where bracket two shows nothing.
+	# FUL-6: the Spool's drill, as she arrives: the ink stone's ghost ahead.
+	{"name": "ward_spool_drill", "scene": "res://level_one.tscn",
+		"eye": Vector3(6.0, 0.5, -16.5), "look": Vector3(4.6, -1.2, -13.6), "w": 0.5},
+	{"name": "ward_lamp_walk", "scene": "res://level_one.tscn",
+		"eye": Vector3(42.0, 4.7, -0.6), "look": Vector3(64.0, 3.6, 0.0), "w": 4.6},
+	{"name": "ward_lamp_breach", "scene": "res://level_one.tscn",
+		"eye": Vector3(51.4, 4.7, 0.0), "look": Vector3(62.0, 3.4, -0.4), "w": 3.3},
+	# Spec 018 FUL-3: the Tide Stair from its head: the flight's plank and grate,
+	# the drifting shelf, the outer stair down to the Index's sea door.
+	{"name": "saltbreak_tide_stair", "scene": "res://level_two.tscn",
+		"eye": Vector3(68.8, 5.9, 1.2), "look": Vector3(86.0, 2.0, -1.0), "w": 1.5},
+	# FUL-3: the Wreckers' Loft from the gangway; the surge's floats from the
+	# sea door; the stacks from float five; the reading room from its floor.
+	{"name": "saltbreak_wreckers_loft", "scene": "res://level_two.tscn",
+		"eye": Vector3(24.6, 3.2, 6.0), "look": Vector3(19.0, 2.0, 17.0), "w": 2.5},
+	{"name": "index_surge", "scene": "res://level_two.tscn",
+		"eye": Vector3(96.8, 2.2, 0.0), "look": Vector3(108.0, 2.0, 0.0), "w": 3.0},
+	{"name": "index_stacks", "scene": "res://level_two.tscn",
+		"eye": Vector3(112.4, 4.2, 0.0), "look": Vector3(122.0, 3.2, 0.5), "w": 7.0},
+	{"name": "index_reading_room", "scene": "res://level_two.tscn",
+		"eye": Vector3(126.0, 5.6, -1.6), "look": Vector3(140.0, 4.6, 0.5), "w": 3.9},
+	# FUL-4: Level Three's third act, room by room.
+	{"name": "index_turning_gallery", "scene": "res://level_three.tscn",
+		"eye": Vector3(55.0, 2.2, 2.6), "look": Vector3(66.0, 0.0, 0.0), "w": 4.0},
+	{"name": "index_sounding_choir", "scene": "res://level_three.tscn",
+		"eye": Vector3(78.0, 2.0, -2.0), "look": Vector3(90.0, 1.0, 1.0), "w": 6.7},
+	{"name": "index_drift_locks", "scene": "res://level_three.tscn",
+		"eye": Vector3(99.5, 2.0, -4.0), "look": Vector3(110.0, 1.2, 1.0), "w": 1.6},
+	{"name": "index_fold_cradle", "scene": "res://level_three.tscn",
+		"eye": Vector3(121.5, 2.4, -4.5), "look": Vector3(133.0, 2.0, 1.0), "w": 3.0},
+	{"name": "index_heart", "scene": "res://level_three.tscn",
+		"eye": Vector3(136.0, 5.0, -1.0), "look": Vector3(160.0, 3.0, 0.5), "w": 2.4},
 	# SIX-11: from the pier, looking back west at the Ward and the Keep.
 	{"name": "saltbreak_look_back", "scene": "res://level_two.tscn",
 		"eye": Vector3(6.0, 1.7, 0.0), "look": Vector3(-30.0, 9.0, 0.0), "w": 0.5},

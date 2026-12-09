@@ -20,6 +20,8 @@ var overlap_violations := 0
 var frames := 0
 var frame_probe := Callable()  # optional per-frame observer
 var route_log: Array[String] = []
+## Spec 018 FUL-1: each whole run's bot time, by route name.
+var chapter_times := {}
 var decision_probe := Callable()  # LD-9: logs decision events, apart from frame_probe
 var bot_step := ""  # the bot's current step, so a gap can say where it was
 
@@ -57,6 +59,25 @@ func _run() -> void:
 		_test_sluice_wheel,
 		_test_unwritten_approach,
 		_test_unwritten_approach_decoy,
+		_test_lamp_walk_gate,
+		_test_tide_stair_lighting,
+		_test_loft_cover,
+		_test_surge,
+		_test_stacks_no_skip,
+		_test_reading_room,
+		_test_turning_gallery,
+		_test_sounding_choir,
+		_test_drift_locks,
+		_test_fold_cradle,
+		_test_index_heart,
+		_test_every_tool_has_a_drill,
+		_test_tide_flight,
+		_test_tide_shelf_mark,
+		_test_sea_door,
+		_test_spool_drill,
+		_test_lamp_walk_unwritten,
+		_test_lamp_walk_no_skip,
+		_test_lamp_walk_coping_watched,
 		_test_unwritten_decoy_midair_shift,
 		_test_beacon_chalk,
 		_test_chalk_guards,
@@ -82,6 +103,7 @@ func _run() -> void:
 		_test_belfry_wrong_answers,
 		_test_ward_wakes,
 		_test_ward_sees_the_keep,
+		_test_chapters_grow_longer,  # last: it reads the whole runs' times
 	]
 	for test in tests:
 		if only == "" or test.get_method().contains(only):
@@ -828,6 +850,9 @@ func _test_treasury_wrong_answers() -> void:
 ## Starts Level Two at the tide isle, as its checkpoint restore would.
 func _load_saltbreak_at_isle() -> void:
 	await _load_prologue("res://level_two.tscn")
+	# Past the pier: the Anchor's drill (and its free recall) is behind her.
+	demo.tool_drill = ""
+	demo.tool_drills_done.append("anchor")
 	demo.saltbreak_checkpoint_activated = true
 	demo.checkpoint_position = Vector3(21.8, 1.37, 0.0)
 	demo.checkpoint_w = 0.5
@@ -987,7 +1012,33 @@ func _unwritten_approach_route() -> bool:
 	if not await _jump_to(demo.UNWRITTEN_STEP + Vector3(0.0, 0.25, 0.0), "ward: at the amber ghost, shifting up", 4.2): return false
 	if not await _shift_to(4.65, "ward: the exit floor's slice, still on the step"): return false
 	if not await _jump_to(Vector3(35.4, 3.0, -3.2), "ward: up onto the exit floor"): return false
-	if not await _shift_to(7.2, "ward: the exit fold's slice"): return false
+	return await _lamp_walk_route()
+
+
+## Spec 018 FUL-2: the Lamp-walk. Through the gate in the watch's slice behind
+## the watchman's back; at the walk's end find bracket two's slice and spool
+## it, find bracket one's; across the breach with a shift in the air; the post.
+func _lamp_walk_route() -> bool:
+	if not await _walk_to(Vector3(44.8, 3.0, 0.0), "lamp-walk: at the gate"): return false
+	# His back, with time before his turn: about 2.5 s to pass and shift out.
+	var his_back := func(): return _watch_walking_away("Lamp-walk watchman", 0.3) and _watch_from_turn("Lamp-walk watchman") > 2.8
+	if not await _wait_for(his_back, 12.0, "lamp-walk: the watchman's back"): return false
+	if not await _shift_to(0.6, "lamp-walk: the gate's slice, the watch's"): return false
+	if not await _walk_to(Vector3(47.4, 3.0, 0.0), "lamp-walk: through the gate"): return false
+	if not await _shift_to(4.0, "lamp-walk: out of the watch's slice"): return false
+	if not await _walk_to(Vector3(51.6, 3.0, 0.0), "lamp-walk: the walk's end", 0.2): return false
+	# Bracket two swings through w: wait in the low end of its swing for it.
+	var two := _block("Lamp bracket two")
+	if not await _shift_to(5.9, "lamp-walk: the low end of bracket two's swing"): return false
+	if not await _wait_for(func(): return two.is_active(), 10.0, "lamp-walk: bracket two swinging into her slice"): return false
+	await _tap(KEY_T)
+	if not await _shift_to(3.3, "lamp-walk: bracket one's slice"): return false
+	if not await _jump_to(demo.LAMP_BRACKET_ONE + Vector3(0.0, 0.15, 0.0), "lamp-walk: onto bracket one"): return false
+	# From bracket one: the amber glow says bracket two is in the spooled slice.
+	if not await _wait_for(func(): return two.spool_highlighted, 10.0, "lamp-walk: bracket two glowing amber"): return false
+	if not await _jump_to(two.spatial_bounds.get_center() + Vector3(0.0, 0.15, 0.0), "lamp-walk: to bracket two, shifting up", 5.9): return false
+	if not await _jump_to(Vector3(65.4, 3.0, -0.2), "lamp-walk: onto the post"): return false
+	if not await _shift_to(7.2, "lamp-walk: the fold's slice"): return false
 	for i in int(6.0 / STEP):
 		if demo.won:
 			break
@@ -995,7 +1046,7 @@ func _unwritten_approach_route() -> bool:
 		_key(KEY_W, true)
 		await _frames(1)
 	_release_all()
-	return _check(demo.won, "GAD-2: the Unwritten Approach should lead out of the Ward (at %s, w %.2f)" % [_position(), demo.current_w])
+	return _check(demo.won, "FUL-2: the Lamp-walk should lead out of the Ward (at %s, w %.2f)" % [_position(), demo.current_w])
 
 
 ## The wrong answer that looks right: the slab ahead is solid at the top of the
@@ -1087,6 +1138,7 @@ func _test_beacon_chalk() -> void:
 	# A test of the chalk, not the watch (SIX-14): the keeper looks away.
 	_post_watchman("Beacon keeper", Vector3(47.5, 2.1, -3.5), Vector3(47.5, 2.1, -6.0))
 	demo.saltbreak_wick = true
+	demo.saltbreak_lens = true  # FUL-3: from the Wreckers' Loft
 	demo.player.global_position = Vector3(51.5, 2.15, 0.0)
 	demo.current_w = 1.6
 	demo._sync_slice_objects()
@@ -1150,7 +1202,425 @@ func _beacon_gallery_route() -> bool:
 	if not await _walk_to(Vector3(61.8, 2.1, 0.0), "beacon: over the chalked causeway to the door", 0.3, 10.0): return false
 	if not await _walk_to(BEACON_INSIDE, "beacon: into the gallery", 0.3): return false
 	if not await _climb_beacon_stair(): return false
-	return _check(demo.won, "GAD-2: the beacon gallery should lead out of the Saltbreak (at %s, w %.2f)" % [_position(), demo.current_w])
+	return _check(demo.beacon_lit, "GAD-2: the beacon gallery should lead to the plinth and light the beacon (at %s, w %.2f)" % [_position(), demo.current_w])
+
+
+## FUL-3: Level Two with the beacon lit (wick on the plinth) and the kites
+## grounded, then Alis put at `at` in slice `w`.
+func _load_tide_stair(at: Vector3, w: float) -> void:
+	await _load_prologue("res://level_two.tscn")
+	for kite in demo.wrack_kites:
+		kite.process_mode = Node.PROCESS_MODE_DISABLED
+	demo.earned_tools.append("chalk")
+	demo.saltbreak_wick = true
+	demo.saltbreak_lens = true  # FUL-3: from the Wreckers' Loft
+	demo.current_w = 7.2
+	demo.player.global_position = Vector3(65.15, 4.95, 0.0)
+	demo._sync_slice_objects()
+	await _wait_for(func(): return demo.beacon_lit, 1.0, "tide stair: the beacon lit")
+	demo.current_w = w
+	demo.player.global_position = at
+	demo.player.velocity = Vector3.ZERO
+	demo.checkpoint_position = at
+	demo.checkpoint_w = w
+	demo._sync_slice_objects()
+	await _frames(3)
+
+
+## The plinth lights the beacon only with the wick; the east wall stands in
+## every slice until then, and after it only below w 6.
+func _test_tide_stair_lighting() -> void:
+	await _load_prologue("res://level_two.tscn")
+	var wall := _block("Beacon gallery east wall")
+	demo.current_w = 7.2
+	demo.player.global_position = Vector3(65.15, 4.95, 0.0)
+	demo._sync_slice_objects()
+	await _frames(3)
+	_check(not demo.beacon_lit and wall.w_intersects(7.2, 0.35), "FUL-3: without the wick the plinth lights nothing; the wall stands")
+	demo.saltbreak_wick = true
+	await _frames(3)
+	_check(not demo.beacon_lit, "FUL-3: the wick without the lens should light nothing")
+	demo.saltbreak_lens = true
+	await _frames(3)
+	_check(demo.beacon_lit and not wall.w_intersects(7.2, 0.35) and wall.w_intersects(5.0, 0.35),
+		"FUL-3: with the wick and the lens the beacon lights and the east wall stands only in lower slices")
+
+
+## The flight: in the plank's slices the grate stops her; above the grate's,
+## the bare plank is not there.
+func _test_tide_flight() -> void:
+	await _load_tide_stair(Vector3(69.6, 4.15, 0.0), 1.5)
+	var furthest := [0.0]
+	frame_probe = func(): furthest[0] = maxf(furthest[0], _position().x)
+	for i in int(2.5 / STEP):
+		_face(Vector3(82.0, 4.1, 0.0))
+		_key(KEY_W, true)
+		await _frames(1)
+	_release_all()
+	frame_probe = Callable()
+	_check(furthest[0] < demo.FLIGHT_GRATE_X - 0.2, "FUL-3: in the plank's slices the grate should stop her (reached x %.2f)" % furthest[0])
+	await _load_tide_stair(Vector3(69.6, 4.15, 0.0), 3.4)
+	var fell := [false]
+	frame_probe = func(): fell[0] = fell[0] or _position().y < 3.0
+	for i in int(1.5 / STEP):
+		_face(Vector3(82.0, 4.1, 0.0))
+		_key(KEY_W, true)
+		await _frames(1)
+	_release_all()
+	frame_probe = Callable()
+	_check(fell[0], "FUL-3: above the grate's slices the unchalked plank should not hold her")
+
+
+## The wrong answer: a mark on the bare shelf. Drop for the seal and recall:
+## with the shelf drifted out of the mark's slice she lands on nothing. The
+## shaft is too deep to climb back.
+func _test_tide_shelf_mark() -> void:
+	await _load_tide_stair(Vector3(81.0, 4.15, -1.6), 4.0)
+	var shelf := _block("Tide shelf")
+	if not await _wait_for(func(): return shelf.is_active(), 12.0, "tide shelf: holding at w 4"): return
+	demo.player.global_position = Vector3(81.0, 4.15, -1.6)
+	await _frames(10)
+	# Standing on a block is not standing in it: chalk takes the shelf under her
+	# even in a landing's frame of downward speed (TRV-6 counts the body, not the feet).
+	demo.player.velocity = Vector3(0.0, -3.0, 0.0)
+	_look_at(Vector3(82.8, 3.75, 0.8))
+	demo._use_fold_chalk()
+	_check(shelf.chalked, "FUL-3: chalk should take the shelf she stands on (%s)" % demo.notice_text)
+	demo._use_fold_chalk()  # lifted again: this test is the bare shelf
+	# The other side of the allowance: a ghost she sinks through is not taken
+	# (it would close round her feet).
+	var sunk: Vector3 = demo.player.global_position
+	demo.player.global_position = Vector3(sunk.x, shelf.spatial_bounds.end.y - 0.05, sunk.z)
+	demo.current_w = 0.5  # out of the shelf's slices: a ghost
+	await _frames(1)  # a drifting block's state moves on the physics step
+	demo.player.global_position = Vector3(sunk.x, shelf.spatial_bounds.end.y - 0.05, sunk.z)
+	_check(not shelf.is_active(), "FUL-3: at w 0.5 the shelf should be a ghost")
+	demo._use_fold_chalk()
+	_check(not shelf.chalked and demo.notice_text.contains("standing where it would be"),
+		"TRV-6: chalk should refuse a ghost she is sinking through (%s)" % demo.notice_text)
+	demo.current_w = 4.0
+	demo.player.global_position = sunk
+	demo.player.velocity = Vector3.ZERO
+	await _frames(2)
+	await _tap(KEY_C)
+	if not await _walk_to(Vector3(81.4, demo.SEAL_SHAFT_FLOOR, -4.4), "tide shelf: down the shaft", 0.4, 6.0): return
+	# Out of the shaft by jumping: no.
+	var highest := [-INF]
+	frame_probe = func(): highest[0] = maxf(highest[0], _position().y)
+	for i in int(1.5 / STEP):
+		_key(KEY_SPACE, demo.player.is_on_floor())
+		await _frames(1)
+	_release_all()
+	frame_probe = Callable()
+	_check(highest[0] < demo.TIDE_STAIR_TOP - 0.5, "FUL-3: the seal shaft should be too deep to climb (reached y %.2f)" % highest[0])
+	if not await _wait_for(func(): return not shelf.w_intersects(demo.phase_anchor_w, 0.35), 12.0, "tide shelf: drifted from the mark"): return
+	await _tap(KEY_X)
+	await _frames(40)
+	_check(_position().y < demo.TIDE_STAIR_TOP - 0.5, "FUL-3: a recall to the bare shelf, drifted away, should not hold her (at %s)" % _position())
+
+
+## The sea door: shut in every slice without the seal; the seal opens it.
+func _test_sea_door() -> void:
+	await _load_tide_stair(Vector3(92.6, 1.35, 0.0), 7.2)
+	var door := _block("Index sea door")
+	for i in int(1.5 / STEP):
+		_face(demo.exit_position)
+		_key(KEY_W, true)
+		await _frames(1)
+	_release_all()
+	_check(_position().x < demo.INDEX_DOOR_X and door.w_intersects(7.2, 0.35) and not demo.won,
+		"FUL-3: without the seal the sea door should stay shut (at %s)" % _position())
+	demo.tide_seal_taken = true
+	_check(await _walk_to(Vector3(96.6, 0.6, 0.0), "sea door: through, with the seal", 0.3),
+		"FUL-3: with the seal the sea door should open (at %s, %s)" % [_position(), demo.notice_text])
+
+
+## FUL-3, the surge: it starts on the first float; a slice under the water
+## throws her back to the door; the gate holds without the pin, even with the
+## water at the lock; and no float is a jump from the one two before it
+## without a shift (each float's band is clear of that one's).
+func _test_surge() -> void:
+	await _load_tide_stair(Vector3(96.6, 0.65, 0.0), 1.8)
+	demo.tide_seal_taken = true
+	demo.player.global_position = Vector3(99.4, 0.65, 0.0)
+	await _frames(3)
+	_check(demo.surge_w >= 0.0, "FUL-3: the surge should start on float one")
+	demo.surge_w = 2.0  # over her slice (1.8)
+	await _frames(2)
+	_check(_position().x < demo.INDEX_DOOR_X + 0.6 and demo.surge_w < 0.0,
+		"FUL-3: the surge over her slice should throw her back to the door (at %s)" % _position())
+	demo.player.global_position = Vector3(99.4, 0.65, 0.0)
+	await _frames(3)
+	demo.current_w = 7.6
+	demo.surge_w = demo.SURGE_LOCK_W + 0.2
+	await _frames(3)
+	_check(demo.surge_gate.base_w_max > 0.0, "FUL-3: without the pins the gate should hold at any water")
+	for i in demo.SURGE_PINS.size():
+		_check(demo.surge_gate.base_w_max > 0.0,
+			"FUL-3: with %d of %d pins pulled the gate should hold" % [i, demo.SURGE_PINS.size()])
+		demo.surge_pins_pulled[i] = true
+		await _frames(2)
+	_check(demo.surge_gate.base_w_max < 0.0, "FUL-3: with every pin pulled the water should free the gate")
+	# The chain rungs: each needs a shift from the one before, rung two is in
+	# slices the water takes before the lock, and the walls and the gate are
+	# out of a jump from the top rung.
+	var rungs: Array = demo.SURGE_RUNGS
+	for i in range(1, rungs.size()):
+		var was: Vector2 = rungs[i - 1][2]
+		var now: Vector2 = rungs[i][2]
+		_check(now.x > was.y or now.y < was.x, "FUL-3: %s should be out of %s's slices" % [rungs[i][0], rungs[i - 1][0]])
+	var rung_two: Vector2 = rungs[1][2]
+	_check(rung_two.y - demo.PLAYER_W_HALF_WIDTH < demo.SURGE_LOCK_W,
+		"FUL-3: the water should take rung two before it frees the lock, so she cannot wait there")
+	var top_rung: float = (rungs[rungs.size() - 1][1] as Vector3).y + 0.15
+	for name: String in ["Antechamber wall", "Surge gate"]:
+		var top := _block(name).spatial_bounds.end.y
+		_check(top - top_rung > 2.36 + 0.3 + 1.0,
+			"FUL-3: the %s (top %.1f) should be out of a jump from the top rung (%.1f)" % [name, top, top_rung])
+	var floats: Array = demo.SURGE_FLOATS
+	for i in range(2, floats.size()):
+		var lo: Vector2 = floats[i - 2][2]
+		var hi: Vector2 = floats[i][2]
+		_check(hi.x > lo.y,
+			"FUL-3: %s should be out of %s's slices" % [floats[i][0], floats[i - 2][0]])
+
+
+## FUL-3, the stacks: from shelf A the reading floor is out of a jump; only
+## the chalked shelf B gets her up.
+func _test_stacks_no_skip() -> void:
+	await _load_tide_stair(Vector3(117.0, 2.95, -1.8), 7.0)
+	await _frames(10)
+	var floor_box := _block("Index reading floor").spatial_bounds
+	var target := Vector3(floor_box.position.x + 0.8, floor_box.end.y, -1.0)
+	var left_ground := false
+	for i in int(2.0 / STEP):
+		_face(target)
+		_key(KEY_W, true)
+		_key(KEY_SPACE, not left_ground and _flat_distance(Vector3(117.1, 0.0, -1.8)) > 0.0)
+		left_ground = left_ground or not demo.player.is_on_floor()
+		await _frames(1)
+	_release_all()
+	_check(left_ground, "FUL-3: the stacks test should have jumped")
+	_check(not (_position().y > floor_box.end.y - 0.1 and _position().x > floor_box.position.x),
+		"FUL-3: shelf A to the reading floor should be out of a jump (at %s)" % _position())
+
+
+## FUL-3, the reading room: from anywhere on his round within range, the
+## archivist cannot see her behind a case in its slice; in another slice
+## (the case a ghost) he can.
+func _test_reading_room() -> void:
+	await _load_tide_stair(Vector3(125.6, 3.85, -1.1), 7.0)
+	var guard: Dictionary = {}
+	for g: Dictionary in demo.index_guards:
+		if g["name"] == "Index archivist":
+			guard = g
+	var root := guard["root"] as Node3D
+	root.process_mode = Node.PROCESS_MODE_DISABLED
+	var hidden := true
+	var seen_any := false
+	for case: Array in demo.READING_CASES:
+		var band: Vector2 = case[2]
+		var behind := Vector3(float(case[1]), 3.85, -1.1)
+		for in_band: bool in [true, false]:
+			_place(behind, (band.x + band.y) * 0.5 if in_band else fposmod(band.y + 1.6, 8.0))
+			await _frames(2)
+			for step in 13:
+				var gx := 129.5 + 1.25 * step
+				root.position = Vector3(gx, 3.8, 2.6)
+				var to_her := behind - root.position
+				to_her.y = 0.0
+				guard["forward"] = to_her.normalized()
+				var sees: bool = demo._guard_can_see_player(guard)
+				if in_band and sees:
+					hidden = false
+					print("seen behind %s from x %.2f" % [case[0], gx])
+				if not in_band and sees:
+					seen_any = true
+	_check(hidden, "FUL-3: behind a reading case, in its slice, the archivist should not see her")
+	_check(seen_any, "FUL-3: out of a case's slice the archivist should see her through its ghost")
+
+
+## FUL-3, the Wreckers' Loft: under a rack's roof no kite's sight reaches her,
+## from any of its heights or sides; in the open yard it does. And no slice of
+## the yard is out of both kites' sweeps, so cover, not a shift alone, is the
+## answer.
+func _test_loft_cover() -> void:
+	await _load_prologue("res://level_two.tscn")
+	var under := Vector3(24.3, 1.35 + 1.6, 12.0)  # her eye under rack one
+	var open := Vector3(21.0, 1.35 + 1.6, 15.2)  # her eye beside the mooring post
+	var hidden := true
+	var seen := true
+	for altitude: float in demo.KITE_ALTITUDES:
+		for angle in 8:
+			for reach: float in [6.0, 8.5, 11.0]:
+				var dir := Vector3(cos(TAU * angle / 8.0), 0.0, sin(TAU * angle / 8.0))
+				var kite_at := Vector3(under.x, altitude, under.z) + dir * reach
+				hidden = hidden and not demo._kite_can_see(kite_at, under)
+				# A kite near the post (3 m off) has nothing between: open ground.
+				# (Bearing 2, due north, looks over the post, which shadows itself.)
+				if angle != 2:
+					seen = seen and demo._kite_can_see(Vector3(open.x, altitude, open.z) + dir * 3.0, open)
+	_check(hidden, "FUL-3: under a kite rack's roof no kite's sight should reach her")
+	_check(seen, "FUL-3: at the mooring post every kite's sight should reach her")
+	for i in 16:
+		var w := 0.25 + 0.5 * i
+		var swept := false
+		for kite: WrackKite in demo.wrack_kites:
+			if kite.name.begins_with("Loft") and w >= kite.band_lo() - WrackKite.BAND_HALF and w <= kite.band_hi() + WrackKite.BAND_HALF:
+				swept = true
+		_check(swept, "FUL-3: the Loft's kites should sweep every slice (not w %.2f)" % w)
+
+
+## FUL-3: the slice farthest from every hunting kite's own slice.
+func _loft_safe_w() -> float:
+	var best := 0.6
+	var best_gap := -1.0
+	for i in 15:
+		var w := 0.6 + 0.5 * i
+		var gap := INF
+		for kite: WrackKite in demo.wrack_kites:
+			if kite.process_mode != Node.PROCESS_MODE_DISABLED:
+				gap = minf(gap, absf(kite.w - w))
+		if gap > best_gap:
+			best = w
+			best_gap = gap
+	return best
+
+
+## FUL-3: no kite whose slice could reach hers (it moves 0.6 w/s) is near the
+## dash's points. A player reads the lantern band on each kite's body.
+func _kites_clear(points: Array, w: float) -> bool:
+	for kite: WrackKite in demo.wrack_kites:
+		if kite.process_mode == Node.PROCESS_MODE_DISABLED:
+			continue
+		if absf(kite.w - w) > WrackKite.BAND_HALF + 0.35 + 1.2:
+			continue
+		for p: Vector3 in points:
+			if Vector2(kite.position.x - p.x, kite.position.z - p.z).length() < 11.0:
+				return false
+	return true
+
+
+## Under cover at `from`, pick a slice, wait for the search to be elsewhere,
+## and dash through `points`.
+func _loft_dash(points: Array, label: String) -> bool:
+	if not await _shift_to(_loft_safe_w(), "loft: under cover, the slice no kite watches"): return false
+	if not await _wait_for(func(): return _kites_clear(points, demo.current_w), 15.0, "loft: the search elsewhere (%s)" % label): return false
+	for p: Vector3 in points:
+		if not await _walk_to(p, "loft: %s" % label, 0.35): return false
+	return true
+
+
+## The Wreckers' Loft: up the gangway to the first rack, out to the mooring
+## post for the lens and back under the rack, then back down to the isle.
+func _wreckers_loft_route() -> bool:
+	var rack_one := Vector3(24.3, 1.35, 12.0)
+	if not await _walk_to(Vector3(24.6, 1.35, 3.4), "loft: the isle's north edge", 0.4): return false
+	if not await _loft_dash([Vector3(24.6, 1.35, 9.0), rack_one], "up the gangway to the first rack"): return false
+	# Out through the rack's open north side (between its posts) and back.
+	var north_side := Vector3(24.3, 1.35, 14.4)
+	if not await _loft_dash([north_side, Vector3(21.2, 1.35, 15.4), north_side, rack_one], "out to the mooring post and back"): return false
+	if not _check(demo.saltbreak_lens, "FUL-3: the mooring post should give her the lens"): return false
+	if not await _loft_dash([Vector3(24.6, 1.35, 9.0), Vector3(24.3, 1.35, 3.2)], "down the gangway to the isle"): return false
+	return _check(demo.kite_mark == 0.0, "FUL-3: read right, the Loft is crossed unmarked (mark %.1f)" % demo.kite_mark)
+
+
+## Spec 018 FUL-3: the Tide Stair, from the lit plinth. Both sticks are spent
+## (the causeway, stair A): lift A for one. Chalk the flight's plank, cross
+## above the grate's slices, onto the drifting shelf; lift the plank's chalk and
+## chalk the shelf; mark it, drop for the seal, recall; down the outer stair to
+## the sea door and through the fold.
+func _tide_stair_route() -> bool:
+	_check(demo.chalk_sticks_left == 0, "FUL-3: she should reach the plinth with both sticks spent (%d)" % demo.chalk_sticks_left)
+	# From the plinth's west edge, down at A, through stair B's ghost.
+	if not await _walk_to(Vector3(64.55, 4.9, 0.0), "tide stair: the plinth's west edge", 0.15): return false
+	_look_at(_block("Beacon stair A").spatial_bounds.get_center())
+	await _tap(KEY_V)
+	if not _check(demo.chalk_sticks_left == 1, "FUL-3: lifting stair A's mark should give a stick back (%s)" % demo.notice_text): return false
+	if not await _walk_to(Vector3(69.6, 4.1, 0.0), "tide stair: through the lit wall to the stair head", 0.3): return false
+	_look_at(demo.FLIGHT_PLANK + Vector3(-2.5, 0.0, 0.0))
+	await _tap(KEY_V)
+	var plank := _block("Sluice flight plank")
+	if not _check(plank.chalked, "FUL-3: from the stair head V should chalk the plank (%s)" % demo.notice_text): return false
+	# High in the shelf's drift: there its windows are longest (about 4.6 s).
+	if not await _shift_to(5.5, "tide stair: above the grate's slices, high in the shelf's drift"): return false
+	if not await _walk_to(Vector3(77.9, 4.1, 0.0), "tide stair: across the chalked plank", 0.3): return false
+	var shelf := _block("Tide shelf")
+	# Step on at the start of a long window: a player watches the drift; the
+	# bot reads the shelf's band ahead (lift the plank, chalk the shelf: ~3 s).
+	var holds := func() -> bool:
+		for ahead: float in [0.0, 1.0, 2.0, 3.0, 3.5]:
+			var band: Vector2 = shelf.w_range_at(demo.dynamic_clock + ahead)
+			if not (demo.current_w + 0.35 > band.x + 0.1 and demo.current_w - 0.35 < band.y - 0.1):
+				return false
+		return true
+	if not await _wait_for(holds, 12.0, "tide stair: the shelf drifting in for a long window"): return false
+	if not await _walk_to(Vector3(81.0, 4.1, -1.6), "tide stair: onto the shelf", 0.3): return false
+	# The plank's stick back, then the shelf held in every slice.
+	_look_at(demo.FLIGHT_PLANK + Vector3(2.5, 0.0, 0.0))
+	await _tap(KEY_V)
+	_check(not plank.chalked and demo.chalk_sticks_left == 1, "FUL-3: from the shelf V should lift the plank's mark (%s)" % demo.notice_text)
+	_look_at(Vector3(82.8, 3.75, 0.8))
+	await _tap(KEY_V)
+	if not _check(shelf.chalked, "FUL-3: V should chalk the shelf (%s)" % demo.notice_text): return false
+	await _tap(KEY_C)
+	if not _check(demo.phase_anchor_set and demo.phase_anchor_position.distance_to(_position()) < 0.3,
+		"FUL-3: C should mark the chalked shelf"): return false
+	if not await _walk_to(Vector3(81.4, demo.SEAL_SHAFT_FLOOR, -4.4), "tide stair: down the shaft to the seal", 0.4, 6.0): return false
+	if not await _wait_for(func(): return demo.tide_seal_taken, 3.0, "tide stair: the seal"): return false
+	await _tap(KEY_X)
+	await _frames(10)
+	if not _check(_position().y > 4.0 and demo.player.is_on_floor(), "FUL-3: the recall should stand her on the chalked shelf (at %s)" % _position()): return false
+	if not await _shift_to(7.2, "tide stair: the fold's slice, over the kite's band"): return false
+	# FUL-3: both sticks are spent; the stacks need one. Off the shelf, lift
+	# its mark and carry the stick into the Index.
+	if not await _walk_to(Vector3(85.6, 3.4, 0.0), "tide stair: onto the outer stair's head", 0.3, 8.0): return false
+	_look_at(_block("Tide shelf").spatial_bounds.get_center())
+	await _tap(KEY_V)
+	if not _check(demo.chalk_sticks_left == 1, "FUL-3: lifting the tide shelf's mark should give a stick back (%s)" % demo.notice_text): return false
+	if not await _walk_to(Vector3(93.2, 0.6, 0.0), "tide stair: down the outer stair to the sea door", 0.3, 8.0): return false
+	return await _surge_route()
+
+
+## FUL-3, the surge: float to float up through w ahead of the tide, wait on
+## float four above it for the gate's lock to float free, then out.
+func _surge_route() -> bool:
+	if not await _walk_to(Vector3(96.6, 0.6, 0.0), "surge: through the sea door", 0.3): return false
+	if not await _shift_to(1.8, "surge: float one's slice"): return false
+	if not await _jump_to(Vector3(99.4, 0.6, 0.0), "surge: onto float one"): return false
+	if not _check(demo.surge_w >= 0.0, "FUL-3: the surge should rise once she is on the first float"): return false
+	if not await _jump_to(Vector3(102.4, 1.2, 1.4), "surge: to float two, shifting up", 3.4): return false
+	if not await _jump_to(Vector3(102.4, 1.6, -2.2), "surge: to the tether ledge", 4.0): return false
+	if not _check(demo.surge_pins_pulled[0], "FUL-3: on the tether ledge she should pull the tether pin"): return false
+	if not await _jump_to(Vector3(105.4, 1.8, -1.4), "surge: to float three, shifting up", 5.0): return false
+	if not await _jump_to(Vector3(105.6, 3.0, 2.4), "surge: up to chain rung one", 7.0): return false
+	if not await _jump_to(Vector3(103.4, 4.1, 2.2), "surge: down the slices to chain rung two", 4.6): return false
+	if not await _jump_to(Vector3(105.0, 5.2, -2.2), "surge: up to chain rung three", 7.0): return false
+	if not _check(demo.surge_pins_pulled[1], "FUL-3: on rung three she should pull the chain pin"): return false
+	if not _check(demo.surge_gate.base_w_max > 0.0, "FUL-3: the water should not have freed the lock yet"): return false
+	if not await _jump_to(Vector3(108.4, 2.4, 1.0), "surge: down to float four", 6.6): return false
+	if not await _wait_for(func(): return demo.surge_gate.base_w_max < 0.0, 20.0, "surge: the gate's lock floating free"): return false
+	# Through the open gate; the water drops into the stacks and climbs again.
+	if not await _jump_to(Vector3(112.4, 2.4, 0.0), "surge: through the gate to float five"): return false
+	if not await _jump_to(Vector3(116.0, 2.85, -1.8), "stacks: onto shelf A"): return false
+	var shelf_b := _block("Stack shelf B")
+	_look_at(shelf_b.spatial_bounds.get_center())
+	await _tap(KEY_V)
+	if not _check(shelf_b.chalked, "stacks: shelf B should be chalked from shelf A (%s)" % demo.notice_text): return false
+	if not await _jump_to(Vector3(120.0, 3.25, 1.4), "stacks: onto the chalked shelf B"): return false
+	if not await _jump_to(Vector3(125.6, 3.8, -1.1), "stacks: up onto the reading floor"): return false
+	if not _check(demo.surge_done, "FUL-3: the reading floor should be above the water"): return false
+	if not await _reading_room_route(): return false
+	for i in int(5.0 / STEP):
+		if demo.won:
+			break
+		_face(demo.exit_position)
+		_key(KEY_W, _flat_distance(demo.exit_position) > 0.3)
+		_key(KEY_SPACE, i < 3)
+		await _frames(1)
+	_release_all()
+	return _check(demo.won, "FUL-3: past the surge gate the fold should take her out of the Saltbreak (at %s, w %.2f, surge %.2f, %s)"
+		% [_position(), demo.current_w, demo.surge_w, demo.notice_text])
 
 
 ## GAD-5, TRV-6: chalk never makes a block solid inside Alis, and stops when
@@ -1223,16 +1693,21 @@ func _load_index_at_lure_bay(w: float) -> void:
 func _run_the_lure_bay() -> bool:
 	if not await _shift_to(3.6, "lure bay: the screen's gap"):
 		return false
-	# Walk to the fold, then shift up to its slice (out of the warden's band).
+	# Walk to the bay's far corner by the east door (the fold stood there
+	# before spec 018), then shift up out of the warden's band.
 	for i in int(5.0 / STEP):
-		if demo.won or _position().x < 40.0:
+		if _flat_distance(LURE_BAY_OUT) < 0.4 or _position().x < 40.0:
 			break
-		_face(demo.exit_position)
-		_key(KEY_W, _flat_distance(demo.exit_position) > 0.4)
-		_key(KEY_E, _flat_distance(demo.exit_position) < 1.2 and demo.current_w < 7.2)
+		_face(LURE_BAY_OUT)
+		_key(KEY_W, _flat_distance(LURE_BAY_OUT) > 0.4)
+		_key(KEY_E, _flat_distance(LURE_BAY_OUT) < 1.2 and demo.current_w < 7.2)
 		await _frames(1)
 	_release_all()
-	return demo.won
+	await _frames(int(0.5 / STEP))
+	return _flat_distance(LURE_BAY_OUT) < 0.6 and not demo.notice_text.contains("spotted")
+
+
+const LURE_BAY_OUT := Vector3(50.0, 0.0, -3.8)
 
 
 func _throw_lure_from(w: float) -> void:
@@ -1312,16 +1787,11 @@ func _test_rotor_cradle() -> void:
 	if not await _walk_to(Vector3(key.x, 0.0, key.z), "rotor: to the key", 0.6): return
 	await _frames(3)
 	_check(demo.archive_key_taken, "GAD-7: walking to the key in its slice should take it")
-	# Out through the fold.
-	for i in int(6.0 / STEP):
-		if demo.won:
-			break
-		_face(demo.exit_position)
-		_key(KEY_W, _flat_distance(demo.exit_position) > 0.4)
-		_key(KEY_E, _flat_distance(demo.exit_position) < 1.2 and demo.current_w < 7.2)
-		await _frames(1)
-	_release_all()
-	_check(demo.won, "GAD-7: with the key the fold should open (at %s, w %.2f, %s)" % [_position(), demo.current_w, demo.notice_text])
+	# FUL-4: the key opens the east door (the fold is beyond Act III now),
+	# in every slice; she keeps the key's, under the sluice warden's band.
+	_check(await _walk_path([Vector3(51.0, 0.0, -3.8), Vector3(54.0, 0.0, -3.8)], "rotor: through the east door")
+		and demo.index_act_three,
+		"GAD-7: with the key the east door should open (at %s, w %.2f, %s)" % [_position(), demo.current_w, demo.notice_text])
 
 
 # --- Level Two: the beacon stair (spec: GAD-3, Fold Chalk) -------------------------
@@ -1342,11 +1812,12 @@ func _climb_beacon_stair() -> bool:
 		return false
 	if not await _jump_to(demo.BEACON_STAIR_SPOT + Vector3(0.0, 0.75, 0.0), "beacon stair: onto A"):
 		return false
+	var plinth := Vector3(65.15, 5.0, 0.0)
 	for i in int(3.0 / STEP):
-		if demo.won:
+		if demo.beacon_lit:
 			break
-		_face(demo.exit_position)
-		_key(KEY_W, true)
+		_face(plinth)
+		_key(KEY_W, _flat_distance(plinth) > 0.3)
 		_key(KEY_SPACE, demo.player.is_on_floor() and _position().x < 64.2)
 		await _frames(1)
 	_release_all()
@@ -1359,6 +1830,7 @@ func _climb_beacon_stair() -> bool:
 func _test_beacon_stair_wrong() -> void:
 	await _load_prologue("res://level_two.tscn")
 	demo.saltbreak_wick = true
+	demo.saltbreak_lens = true  # FUL-3: from the Wreckers' Loft
 	demo.earned_tools.append("chalk")  # the case is proven in _test_beacon_chalk
 	demo.player.global_position = BEACON_INSIDE + Vector3(0.0, 0.05, 0.0)
 	demo.player.velocity = Vector3.ZERO
@@ -1378,7 +1850,7 @@ func _test_beacon_stair_wrong() -> void:
 		_key(KEY_SPACE, demo.player.is_on_floor())
 		await _frames(1)
 	_release_all()
-	_check(not demo.won, "GAD-3: with B chalked the fold should be out of reach")
+	_check(not demo.beacon_lit, "GAD-3: with B chalked the plinth should be out of reach")
 	# Recover: back off, lift B (it sits in the niche), then the right stair.
 	if not await _walk_to(BEACON_INSIDE, "beacon stair: back off", 0.4): return
 	_look_at(stair_b.spatial_bounds.get_center())
@@ -1386,7 +1858,7 @@ func _test_beacon_stair_wrong() -> void:
 	_check(not stair_b.chalked and demo.chalk_sticks_left == demo.CHALK_STICKS_PER_CHAPTER,
 		"GAD-3: V on B in the niche should lift it and return the stick")
 	if not await _climb_beacon_stair(): return
-	_check(demo.won, "GAD-3: after lifting B, stair A should lead to the fold (at %s)" % _position())
+	_check(demo.beacon_lit, "GAD-3: after lifting B, stair A should lead to the plinth (at %s)" % _position())
 
 
 # --- Level Two: the undertide tide walk (spec: LD-11) ---------------------------
@@ -1555,6 +2027,7 @@ func _report_decision_gaps(events: Array, start: int, route := "the hub path") -
 	for i in range(1, marks.size()):
 		gaps.append([float(marks[i][0] - marks[i - 1][0]) * STEP, marks[i - 1], marks[i]])
 	gaps.sort_custom(func(a, b): return a[0] > b[0])
+	chapter_times[route] = float(frames - start) * STEP
 	route_log.append("LD-9: %d decisions and beats on %s in %.0f s; longest gaps:" % [events.size(), route,
 		float(frames - start) * STEP])
 	var kinds := {}
@@ -2236,6 +2709,8 @@ func _test_level_one_whole() -> void:
 	# Out of the watch's slice first (L1-4), then up the water stair into the
 	# square and west into Scriveners' Row.
 	if not await _shift_to(2.0, "ward: out of the watch's slice"): return
+	# FUL-6: the Spool's drill on the landing, where she earns it.
+	if not await _spool_drill_route(): return
 	if not await _walk_to(Vector3(6.0, 0.0, -10.0), "ward: up the water stair into the square", 0.4): return
 	if not await _walk_to(Vector3(2.0, 0.0, -3.0), "ward: across the square, west of the fountain", 0.4): return
 	if not await _walk_to(Vector3(-3.5, 0.0, -3.0), "ward: into the Row", 0.4): return
@@ -2302,10 +2777,10 @@ func _test_level_one_whole() -> void:
 	# L1-8: the beats follow the rooms on the bot's route.
 	var fired: Array = demo.story_seen.keys()
 	print("Level One beats: %s" % [fired])
-	for beat: String in ["l1_open", "l1_watch", "l1_row", "l1_name", "l1_latch1", "l1_registry", "l1_belfry", "l1_wake", "l1_gate"]:
+	for beat: String in ["l1_open", "l1_watch", "l1_row", "l1_name", "l1_latch1", "l1_registry", "l1_belfry", "l1_wake", "l1_gate", "l1_lampwalk"]:
 		_check(fired.has(beat), "L1-8: the beat %s should fire on the bot's route (got %s)" % [beat, fired])
 	_check(fired.size() > 0 and fired[0] == "l1_open", "L1-8: the opening is the first beat (got %s)" % [fired])
-	var expected := ["l1_open", "l1_watch", "l1_row", "l1_name", "l1_latch1", "l1_registry", "l1_belfry", "l1_wake", "l1_gate"]
+	var expected := ["l1_open", "l1_watch", "l1_row", "l1_name", "l1_latch1", "l1_registry", "l1_belfry", "l1_wake", "l1_gate", "l1_lampwalk"]
 	_check(fired == expected, "L1-8: the Ward's beats fire in room order (got %s)" % [fired])
 
 
@@ -2351,6 +2826,186 @@ func _watch_walking_away(name: String, clear: float) -> bool:
 	return false
 
 
+# --- Level One, Act III: the Lamp-walk (spec 018, FUL-2) ---------------------
+
+## Spec 018 FUL-6: the Spool's first-use drill on the landing. Each step's
+## prompt shows until its step is done, in order; then the line clears.
+func _test_spool_drill() -> void:
+	await _load_prologue("res://level_one.tscn")
+	_check(demo.tool_drill == "spool" and demo.objective_label.text.contains("TRY IT  Shift (E) until the ink stone"),
+		"FUL-6: Level One should open with the Spool's drill on the panel")
+	# Pressing T first, out of the stone's slice, does not skip the step.
+	await _tap(KEY_T)
+	await _frames(2)
+	_check(demo.tool_drill_step == 0, "FUL-6: the drill's steps should go in order")
+	if not await _spool_drill_route(): return
+	_check(demo.tool_drill == "" and "spool" in demo.tool_drills_done and not demo.objective_label.text.contains("TRY IT"),
+		"FUL-6: the Spool's drill should end and its line clear")
+
+
+## The drill as a player does it: up to the stone's slice, T, back down.
+func _spool_drill_route() -> bool:
+	if not await _shift_to(3.6, "drill: the ink stone's slice"): return false
+	await _frames(2)
+	_check(demo.tool_drill_step == 1 and demo.tool_drill_text().contains("Press T"),
+		"FUL-6: with the stone solid, the drill should ask for T")
+	await _tap(KEY_T)
+	await _frames(2)
+	if not await _shift_to(1.8, "drill: back down, the stone in amber"): return false
+	await _frames(2)
+	return _check(demo.tool_drill == "", "FUL-6: back down with the stone in amber, the drill should be done")
+
+
+## On the Lamp-walk at `at` in slice `w`, the watchman posted at the walk's
+## east end looking out to sea, unless a test posts him again.
+func _load_ward_at_lamp_walk(at: Vector3, w: float) -> void:
+	await _load_ward_at_gate()
+	_post_watchman("Lamp-walk watchman", Vector3(51.5, 3.0, 0.0), Vector3(60.0, 3.0, 0.0))
+	demo.checkpoint_position = at
+	demo.checkpoint_w = w
+	demo.current_w = w
+	demo.player.global_position = at
+	demo._sync_slice_objects()
+	await _frames(5)
+
+
+## The gate bars every water but the world's: in her own slice neither a walk
+## nor a jump passes it; in the watch's slice she walks through.
+func _test_lamp_walk_gate() -> void:
+	await _load_ward_at_lamp_walk(Vector3(44.6, 3.02, 0.0), 1.7)  # ALIS_W_FLOOR
+	var furthest := [0.0]
+	frame_probe = func(): furthest[0] = maxf(furthest[0], _position().x)
+	for i in int(2.0 / STEP):
+		_face(Vector3(50.0, 3.0, 0.0))
+		_key(KEY_W, true)
+		_key(KEY_SPACE, i % 40 == 10)
+		await _frames(1)
+	_release_all()
+	frame_probe = Callable()
+	_check(furthest[0] < demo.LAMP_GATE_X, "FUL-2: in her own slice the lamp-walk gate should stop a walk and a jump (reached x %.2f)" % furthest[0])
+	if not await _shift_to(0.6, "lamp-walk: the gate's slice"): return
+	_check(await _walk_to(Vector3(47.4, 3.0, 0.0), "lamp-walk: through the gate in the watch's slice"),
+		"FUL-2: in the watch's slice she should walk through the gate")
+
+
+## The brackets are unwritten: out of its slice a bracket shows nothing, unless
+## the Spool holds its slice or a Prism pulse is on.
+func _test_lamp_walk_unwritten() -> void:
+	await _load_ward_at_lamp_walk(Vector3(51.6, 3.02, 0.0), 3.3)
+	var one := _block("Lamp bracket one")
+	var two := _block("Lamp bracket two")
+	_check(one.is_active() and not two.is_active() and not two._ghost_shown(),
+		"FUL-2: in bracket one's slice, bracket two should show no ghost")
+	if not await _shift_to(5.9, "lamp-walk: bracket two's slice"): return
+	if not await _wait_for(func(): return two.is_active(), 10.0, "lamp-walk: bracket two in her slice"): return
+	_check(not one._ghost_shown(), "FUL-2: in bracket two's slice, bracket one should show no ghost")
+	await _tap(KEY_T)
+	if not await _shift_to(3.3, "lamp-walk: back to bracket one's slice"): return
+	# It swings: dark out of the spooled slice, amber when it passes through.
+	var dark := [false]
+	var glowed := [false]
+	for i in int(8.5 / STEP):
+		dark[0] = dark[0] or not two._ghost_shown()
+		glowed[0] = glowed[0] or (two._ghost_shown() and two.spool_highlighted)
+		await _frames(1)
+	_check(dark[0] and glowed[0], "FUL-2: spooled, bracket two should glow amber only as its swing passes the slice (dark %s, glowed %s)" % [dark[0], glowed[0]])
+	await _wait_for(func(): return two._ghost_shown(), 10.0, "lamp-walk: bracket two glowing")
+	demo._clear_echo_spool()
+	_check(not two._ghost_shown(), "FUL-2: with the Spool cleared, bracket two should hide again")
+	demo._pulse_parallax_prism()
+	await _frames(2)
+	_check(two._ghost_shown(), "FUL-2: a Prism pulse should show bracket two")
+	_check(not _block("Lamp-walk fallen coping").unwritten and _block("Lamp-walk fallen coping")._ghost_shown(),
+		"FUL-2: the fallen coping is written: it should show as a ghost")
+
+
+## From `at` in slice `w`: a running jump toward the named block, shifting
+## toward `air_w` in the air. True if she lands on its top. A moving target is
+## first waited for until it is solid at `air_w` (its best moment).
+func _try_jump(at: Vector3, w: float, target_name: String, air_w: float) -> bool:
+	await _load_ward_at_lamp_walk(at, w)
+	var target_block := _block(target_name)
+	if target_block.is_dynamic():
+		await _wait_for(func(): return target_block.w_intersects(air_w, 0.35), 10.0, "lamp-walk: the target's window")
+	var top_of: AABB = target_block.spatial_bounds
+	var target := Vector3(top_of.get_center().x, top_of.end.y, top_of.get_center().z)
+	var landed := [false]
+	frame_probe = func():
+		landed[0] = landed[0] or (demo.player.is_on_floor() and absf(_position().x - target.x) < 0.9
+			and absf(_position().y - target.y) < 0.3)
+	_face(target)
+	_key(KEY_W, true)
+	await _frames(4)
+	_key(KEY_SPACE, true)
+	await _frames(1)
+	_key(KEY_SPACE, false)
+	for i in int(1.6 / STEP):
+		_face(target)
+		_key(KEY_E, demo.current_w < air_w - 0.05)
+		_key(KEY_Q, demo.current_w > air_w + 0.05)
+		await _frames(1)
+		if landed[0]:
+			break
+	_release_all()
+	frame_probe = Callable()
+	return landed[0]
+
+
+## Each bracket is needed: no jump skips one. The answer next to it, one
+## bracket at a time, does land (so the probe can land).
+func _test_lamp_walk_no_skip() -> void:
+	var two_top := "Lamp bracket two"
+	_check(not await _try_jump(Vector3(50.6, 3.02, -0.3), 5.9, two_top, 5.9),
+		"FUL-2: from the walk's end a jump should not reach bracket two")
+	_check(not await _try_jump(Vector3(54.6, 3.32, 0.6), 3.3, "Lamp-walk post", 6.0),
+		"FUL-2: from bracket one a jump should not reach the post")
+	_check(await _try_jump(Vector3(54.6, 3.32, 0.6), 3.3, two_top, 5.9),
+		"FUL-2: from bracket one, a jump with a shift up should reach bracket two")
+	# The wrong answer: the fallen coping is in reach, bracket two's slice is not.
+	_check(not await _try_jump(Vector3(54.4, 3.02, -1.0), 0.6, two_top, 5.9),
+		"FUL-2: from the fallen coping, bracket two's slice should be out of a jump's reach")
+
+
+## The fallen coping is the world's slice, in the watchman's view.
+func _test_lamp_walk_coping_watched() -> void:
+	await _load_ward_at_lamp_walk(Vector3(51.6, 3.02, 0.0), 4.0)
+	_post_watchman("Lamp-walk watchman", Vector3(50.5, 3.0, 0.0), Vector3(58.0, 3.0, 0.0))
+	# It holds her in the watch's slice (so a catch is the watch, not the sea).
+	var coping := _block("Lamp-walk fallen coping")
+	_check(coping.w_intersects(0.6, 0.35) and coping.w_max <= demo.WATCH_W.y,
+		"FUL-2: the fallen coping should hold her only in the watch's slice")
+	_check(await _watched(demo.LAMP_COPING + Vector3(0.0, 0.17, 0.0), 0.6),
+		"FUL-2: on the fallen coping the lamp-walk watchman should take her")
+
+
+## Spec 018 FUL-1: each chapter's whole run takes the bot longer than the one
+## before, by FUL_MARGIN. A chapter joins FUL_CHAPTERS when its third act
+## lands (the build order in the spec), so the list only grows.
+const FUL_CHAPTERS := ["the hub path", "Level One", "Level Two", "Level Three"]
+const FUL_MARGIN := 5.0
+
+
+func _test_chapters_grow_longer() -> void:
+	for route: String in FUL_CHAPTERS:
+		if not chapter_times.has(route):
+			return  # a filtered run (TRAVERSAL_ONLY) did not play every chapter
+	for i in range(1, FUL_CHAPTERS.size()):
+		var before: float = chapter_times[FUL_CHAPTERS[i - 1]]
+		var now: float = chapter_times[FUL_CHAPTERS[i]]
+		_check(now >= before + FUL_MARGIN, "FUL-1: %s (%.0f s) should take at least %.0f s longer than %s (%.0f s)"
+			% [FUL_CHAPTERS[i], now, FUL_MARGIN, FUL_CHAPTERS[i - 1], before])
+	route_log.append("FUL-1: %s" % ", ".join(FUL_CHAPTERS.map(func(r): return "%s %.0f s" % [r, chapter_times[r]])))
+
+
+## How far a watchman still has to walk before he turns at the far end of his
+## round (route[0]), where he faces back.
+func _watch_from_turn(name: String) -> float:
+	for guard: Dictionary in demo.index_guards:
+		if guard["name"] == name:
+			return (guard["root"] as Node3D).position.distance_to(guard["route"][0])
+	return 0.0
+
+
 ## LD-11: the whole of Level Two, spawn to exit: the pier and the west span to
 ## the tide isle, the sluice cistern for the wick (mark and spool the gangway,
 ## recall on the right tide), the Fourfold Helix, the chalk case, the beacon
@@ -2359,6 +3014,7 @@ func _test_level_two_whole() -> void:
 	await _load_prologue("res://level_two.tscn")
 	var start := frames
 	var decisions := _start_decision_log()
+	if not await _anchor_drill_route(): return
 	# Pier, approach step (low), west span (middle), the tide isle.
 	if not await _shift_to(1.2, "saltbreak: the approach step's slice"): return
 	if not await _jump_to(Vector3(7.8, 0.55, 0.0), "saltbreak: onto the approach step"): return
@@ -2378,6 +3034,8 @@ func _test_level_two_whole() -> void:
 	await _frames(20)
 	if not _check(demo.saltbreak_wick_secured, "saltbreak: out of the cistern with the wick (at %s)" % _position()): return
 	if not await _walk_following(gangway, Vector3(demo.SLUICE_X, 1.35, -3.6), "saltbreak: back onto the isle", 0.3): return
+	# FUL-3: the Wreckers' Loft for the lens, from rack to rack under the kites.
+	if not await _wreckers_loft_route(): return
 	# The Fourfold Helix: five spans, each in its own band.
 	if not await _shift_to(5.5, "helix: span one's slice"): return
 	if not await _walk_to(Vector3(24.4, 1.35, 0.0), "helix: the isle's east edge", 0.2): return
@@ -2396,16 +3054,93 @@ func _test_level_two_whole() -> void:
 	if not await _jump_to(Vector3(48.4, 2.1, 0.0), "helix: onto the beacon deck"): return
 	# The chalk case, then the causeway from the deck's edge.
 	if not await _walk_to(Vector3(49.0, 2.1, 1.6), "beacon: the chalk case", 0.3): return
+	if not await _chalk_drill_route(): return
+	if not await _walk_to(Vector3(49.0, 2.1, 1.6), "beacon: back by the case, off the keeper's round", 0.3): return
 	# SIX-14: the causeway's slice is the beacon keeper's; go behind his back.
-	if not await _wait_for(func(): return _watch_walking_away("Beacon keeper", 0.5), 40.0,
-		"beacon: the keeper's back turned"): return
+	# The keeper's back, and no kite over the deck that could see the causeway's
+	# slice (FUL-3: the kites' search is read, as in the Loft).
+	var deck_dash := [Vector3(52.4, 2.1, 0.0)]
+	var deck_clear := func(): return _watch_walking_away("Beacon keeper", 0.5) and _watch_from_turn("Beacon keeper") > 2.0 and _kites_clear(deck_dash, 1.6)
+	if not await _wait_for(deck_clear, 40.0,
+		"beacon: the keeper's back turned, the sky clear"): return
 	if not await _shift_to(1.6, "beacon: the causeway's slice"): return
 	if not await _walk_to(Vector3(52.4, 2.1, 0.0), "beacon: the deck's edge", 0.2): return
 	_look_at(Vector3(55.0, 1.9, 0.0))
 	await _tap(KEY_V)
 	if not _check(_block("Beacon causeway").chalked, "beacon: the causeway should be chalked"): return
 	if not await _beacon_gallery_route(): return
+	if not await _tide_stair_route(): return
 	_report_decision_gaps(decisions, start, "Level Two")
+
+
+## FUL-3: true while the archivist cannot turn on `at` for a while: out of
+## his range, or his back to it with 3 m or more before his turn.
+func _archivist_clear(at: Vector3) -> bool:
+	for guard: Dictionary in demo.index_guards:
+		if guard["name"] != "Index archivist":
+			continue
+		var pos := (guard["root"] as Node3D).position
+		if pos.distance_to(at) > demo.WATCH_RANGE + 1.5:
+			return true
+		var route: Array = guard["route"]
+		var next: Vector3 = route[int(guard["target_index"])]
+		var heading := (next - pos)
+		heading.y = 0.0
+		var to_her := at - pos
+		to_her.y = 0.0
+		return heading.dot(to_her) < 0.0 and pos.distance_to(next) > 3.0
+	return true
+
+
+## FUL-3, the reading room: case to case, each in its own slice, shifting
+## only behind the archivist's back.
+func _reading_room_route() -> bool:
+	for case: Array in demo.READING_CASES:
+		var band: Vector2 = case[2]
+		var behind := Vector3(float(case[1]), 3.8, -1.1)
+		var from := _position()
+		if not await _wait_for(func(): return _archivist_clear(from) and _archivist_clear(behind), 30.0,
+			"reading room: the archivist's back, for %s" % case[0]): return false
+		if not await _shift_to((band.x + band.y) * 0.5, "reading room: %s's slice" % case[0]): return false
+		if not await _walk_to(behind, "reading room: behind %s" % case[0], 0.3): return false
+	if not await _wait_for(func(): return _archivist_clear(_position()) and _archivist_clear(demo.exit_position), 30.0,
+		"reading room: the archivist's back, for the door"): return false
+	return await _shift_to(7.2, "reading room: the fold's slice")
+
+
+## FUL-6: the Anchor's drill on the pier (mark, walk, recall; given back).
+func _anchor_drill_route() -> bool:
+	if not _check(demo.tool_drill == "anchor", "FUL-6: Level Two should open with the Anchor's drill"): return false
+	var mark := _position()
+	await _tap(KEY_C)
+	if not await _walk_to(mark + Vector3(0.0, 0.0, 4.5), "anchor drill: away from the mark", 0.3): return false
+	await _tap(KEY_X)
+	await _frames(3)
+	return _check(demo.tool_drill == "" and "anchor" in demo.tool_drills_done
+		and demo.anchor_recalls_left == demo.ANCHOR_RECALLS_PER_CHAPTER and _flat_distance(mark) < 0.3,
+		"FUL-6: the Anchor's drill should end with her at the mark, the recall given back (%s, %d left)"
+		% [demo.tool_drill_text(), demo.anchor_recalls_left])
+
+
+## FUL-6: the Chalk's drill beside its case (mark the ghost slab, stand on it,
+## lift the mark).
+func _chalk_drill_route() -> bool:
+	if not _check(demo.tool_drill == "chalk", "FUL-6: the chalk case should start the Chalk's drill"): return false
+	var slab := _block("Chalk drill slab")
+	var top := slab.spatial_bounds.end.y
+	# Out of the helix kite's slices (2 to 4) while she lingers on the deck.
+	if not await _shift_to(5.2, "chalk drill: above the helix kite's slices"): return false
+	if not await _walk_to(Vector3(48.2, 2.1, -1.4), "chalk drill: before the slab", 0.3): return false
+	_look_at(Vector3(48.2, top - 0.2, -2.8))
+	await _tap(KEY_V)
+	if not _check(slab.chalked, "FUL-6: V on the drill slab should chalk it (%s)" % demo.notice_text): return false
+	if not await _jump_to(Vector3(48.2, top, -2.8), "chalk drill: up onto the slab"): return false
+	if not await _walk_to(Vector3(48.2, 2.1, -1.2), "chalk drill: off the slab", 0.3): return false
+	_look_at(Vector3(48.2, top - 0.2, -2.8))
+	await _tap(KEY_V)
+	await _frames(2)
+	return _check(demo.tool_drill == "" and not slab.chalked and demo.chalk_sticks_left == demo.CHALK_STICKS_PER_CHAPTER,
+		"FUL-6: the Chalk's drill should end with the mark lifted and both sticks (%s)" % demo.tool_drill_text())
 
 
 # --- Level Two: the Wrack Kites (spec 017, SIX-13) -------------------------------
@@ -2505,6 +3240,7 @@ func _test_level_three_whole() -> void:
 	var start := frames
 	var decisions := _start_decision_log()
 	if not await _shift_to(2.2, "index: a slice no warden sees"): return
+	if not await _index_drills_route(): return
 	# The North folio, in the West warden's slice: wait for its back.
 	var west := _index_guard("West Index Warden")
 	if not await _walk_to(Vector3(3.2, 0.0, -1.6), "index: beside the North folio", 0.2): return
@@ -2562,6 +3298,8 @@ func _test_level_three_whole() -> void:
 	if not await _walk_to(Vector3(key.x, 0.0, key.z), "rotor: to the key", 0.6): return
 	await _frames(3)
 	if not _check(demo.archive_key_taken, "rotor: the key should be taken"): return
+	# FUL-4: the key opens the east door; the Index's third act.
+	if not await _index_act_three_route(): return
 	for i in int(6.0 / STEP):
 		if demo.won:
 			break
@@ -2572,6 +3310,440 @@ func _test_level_three_whole() -> void:
 	_release_all()
 	if not _check(demo.won, "index: out through the fold (at %s, w %.2f, %s)" % [_position(), demo.current_w, demo.notice_text]): return
 	_report_decision_gaps(decisions, start, "Level Three")
+
+
+## FUL-6: the Lure's and the Rotor's drills at the Index's arrival.
+func _index_drills_route() -> bool:
+	if not _check(demo.tool_drill == "lure", "FUL-6: Level Three should open with the Lure's drill"): return false
+	_look_at(Vector3(1.0, 0.5, -6.0))
+	await _tap(KEY_B)
+	if not await _wait_for(func(): return demo.lure_w < demo.current_w - 0.9, 4.0, "lure drill: the bead sinking"): return false
+	if not await _wait_for(func(): return demo.tool_drill == "lure" and demo.tool_drill_step == 2, 1.0, "lure drill: the follow step"): return false
+	var follow_to: float = demo.lure_w
+	if not await _shift_to(follow_to, "lure drill: after the bead", 0.2): return false
+	if not await _wait_for(func(): return demo.tool_drill == "rotor", 2.0, "lure drill: done"): return false
+	if not _check(demo.lures_left == demo.LURES_PER_CHAPTER, "FUL-6: the drill's lure should be given back"): return false
+	if not await _shift_to(2.2, "rotor drill: back to the unseen slice"): return false
+	if not await _walk_to(Vector3(1.6, 0.0, -2.6), "rotor drill: to the practice cradle", 0.3): return false
+	await _tap(KEY_Z)
+	if not await _shift_to(3.7, "rotor drill: up after the marker"): return false
+	for i in 3:
+		await _tap(KEY_Z)
+	if not _check(demo.tool_drill == "" and "rotor" in demo.tool_drills_done,
+		"FUL-6: the Rotor's drill should be done (%s)" % demo.tool_drill_text()): return false
+	return await _shift_to(2.2, "index: back to the unseen slice")
+
+
+## FUL-4, the Turning Gallery: of every order of up to three turns, only
+## those that end as K then Z does set the bridge where she can use it; every
+## other leaves it out of every slice she reaches, or out of the gallery. And
+## on the bridge, in its slice, the warden sees her.
+func _test_turning_gallery() -> void:
+	await _load_prologue("res://level_three.tscn")
+	_place(Vector3(57.2, 0.0, 1.2), 5.5)
+	await _frames(3)
+	var cradle: Dictionary = demo.gallery_cradle
+	var bridge := _block("Turning bridge")
+	var orders: Array[String] = []
+	for n in [1, 2, 3]:
+		for code in int(pow(2, n)):
+			var order := ""
+			for i in n:
+				order += "K" if (code >> i) & 1 else "Z"
+			orders.append(order)
+	var right := 0
+	for order in orders:
+		cradle["offset"] = cradle["start"]
+		demo._place_cradle_block(cradle)
+		for turn in order:
+			demo._turn_block_cradle(cradle, "zw" if turn == "K" else "xw")
+		var centre := bridge.spatial_bounds.get_center()
+		var reachable := bridge.base_w_max > 0.0 - 0.35 and bridge.base_w_min < 8.0 + 0.35 and absf(centre.z) < 2.7
+		var across := absf(centre.x - 64.0) < 0.05 and absf(centre.z) < 0.05
+		if reachable and across:
+			right += 1
+		_check(not reachable or across, "FUL-4: the order %s should leave the bridge out of reach (at %s, w %.2f to %.2f)"
+			% [order, centre, bridge.base_w_min, bridge.base_w_max])
+	_check(right >= 1, "FUL-4: some order should set the bridge across")
+	cradle["offset"] = cradle["start"]
+	demo._place_cradle_block(cradle)
+	demo._turn_block_cradle(cradle, "zw")
+	demo._turn_block_cradle(cradle, "xw")
+	_place(Vector3(64.0, 0.1, 0.0), 4.0)
+	await _frames(3)
+	_check(demo._guard_can_see_player(_index_guard("Gallery Index Warden")),
+		"FUL-4: on the bridge in its slice the gallery warden should see her")
+
+
+## FUL-4: through the east door to the Turning Gallery: K then Z sets the
+## bridge across in the warden's slice; chalk it; cross in another slice.
+func _index_act_three_route() -> bool:
+	# The door opens in every slice: through it in the key's slice, under the
+	# sluice warden's band, and shift up only behind the seal.
+	if not await _walk_path([Vector3(51.0, 0.0, -3.8), Vector3(54.0, 0.0, -3.8)], "act three: through the east door"): return false
+	if not await _shift_to(5.5, "act three: up, behind the seal"): return false
+	if not _check(demo.index_act_three, "FUL-4: past the east door is Act III's checkpoint"): return false
+	if not await _walk_to(Vector3(57.2, 0.0, 1.2), "gallery: to the cradle", 0.3): return false
+	await _tap(KEY_K)
+	await _tap(KEY_Z)
+	var bridge := _block("Turning bridge")
+	var centre := bridge.spatial_bounds.get_center()
+	if not _check(absf(centre.x - 64.0) < 0.05 and absf(centre.z) < 0.05 and absf((bridge.base_w_min + bridge.base_w_max) * 0.5 - 4.0) < 0.05,
+		"FUL-4: K then Z should set the bridge across, in w 4 (at %s, w %.2f to %.2f)" % [centre, bridge.base_w_min, bridge.base_w_max]): return false
+	if not await _walk_to(Vector3(59.0, 0.0, 0.0), "gallery: the chasm's edge", 0.3): return false
+	_look_at(centre + Vector3(-2.0, 0.0, 0.0))
+	await _tap(KEY_V)
+	if not _check(bridge.chalked, "gallery: the bridge should be chalked (%s)" % demo.notice_text): return false
+	if not await _walk_to(Vector3(70.0, 0.0, -1.2), "gallery: across the chalked bridge, out of the warden's slice", 0.3): return false
+	return await _sounding_choir_route()
+
+
+## FUL-4, the Sounding Choir: without a lure the high warden takes her in
+## screen A's gap; a lure thrown from below his band leaves him watching; one
+## from the top of it carries her through both screens.
+func _test_sounding_choir() -> void:
+	for case in ["none", "low", "high"]:
+		await _load_prologue("res://level_three.tscn")
+		demo.tool_drill = ""
+		demo.tool_drill_queue.clear()
+		demo.archive_key_taken = true
+		demo.index_act_three = true
+		demo.checkpoint_position = demo.INDEX_EAST_CHECKPOINT
+		demo.checkpoint_w = 5.5
+		_place(Vector3(80.6, 0.0, 0.0), 7.7 if case != "low" else 4.0)
+		await _frames(3)
+		var ok := true
+		if case != "none":
+			_look_at(Vector3(86.6, 0.4, 0.0))
+			await _frames(2)
+			await _tap(KEY_B)
+		var thrown := frames
+		ok = await _shift_to(6.7, "choir test: screen A's gap")
+		if case == "high":
+			ok = ok and await _walk_to(Vector3(84.0, 0.0, -1.0), "choir test: through A", 0.3)
+		else:
+			ok = ok and await _walk_unless_seen([Vector3(84.0, 0.0, -1.0)], "choir test: through A")
+		await _frames(int(0.5 / STEP))
+		if ok and case == "high":
+			await _wait_for(func(): return (frames - thrown) * STEP > 4.2, 5.0, "choir test: the low warden turning")
+			ok = await _shift_to(3.5, "choir test: B's gap") and await _walk_to(Vector3(92.0, 0.0, 1.2), "choir test: through B", 0.3) \
+				and await _shift_to(7.2, "choir test: out of the low warden's slice")
+			await _frames(int(0.5 / STEP))
+		var past := _position().x > (83.0 if case != "high" else 91.5)
+		if case == "high":
+			_check(ok and past, "FUL-4: a lure from the top of the high band should carry her through both screens (at %s, %s)"
+				% [_position(), demo.notice_text])
+		else:
+			_check(not past, "FUL-4: %s, the high warden should take her in screen A's gap (at %s, %s)"
+				% ["without a lure" if case == "none" else "with a lure from below his band", _position(), demo.notice_text])
+	# And screen B without a lure: the low warden takes her in its gap.
+	await _load_prologue("res://level_three.tscn")
+	demo.tool_drill = ""
+	demo.tool_drill_queue.clear()
+	demo.index_act_three = true
+	demo.checkpoint_position = demo.INDEX_EAST_CHECKPOINT
+	demo.checkpoint_w = 5.5
+	_place(Vector3(87.5, 0.0, -1.0), 3.5)
+	await _frames(3)
+	await _walk_unless_seen([Vector3(92.0, 0.0, 1.2)], "choir test: through B, no lure")
+	await _frames(int(0.5 / STEP))
+	_check(_position().x < 89.0, "FUL-4: without a lure the low warden should take her in screen B's gap (at %s, %s)"
+		% [_position(), demo.notice_text])
+
+
+## FUL-4, the Sounding Choir: one lure from the top of the high warden's band,
+## through screen A at once, wait between the screens for the low warden to
+## turn, down and through screen B, up out of its slice to the fold.
+func _sounding_choir_route() -> bool:
+	if not await _shift_to(7.7, "choir: above screen A's gap, behind its stone"): return false
+	if not await _walk_path([Vector3(74.0, 0.0, 0.0), Vector3(80.6, 0.0, 0.0)], "choir: to screen A"): return false
+	_look_at(Vector3(86.6, 0.4, 0.0))
+	await _frames(2)
+	await _tap(KEY_B)
+	var thrown := frames
+	if not await _shift_to(6.7, "choir: screen A's gap"): return false
+	if not await _walk_to(Vector3(84.0, 0.0, -1.0), "choir: through screen A", 0.3): return false
+	if not await _wait_for(func(): return (frames - thrown) * STEP > 4.2, 5.0, "choir: the low warden turning to the lure"): return false
+	if not await _shift_to(3.5, "choir: screen B's gap"): return false
+	if not await _walk_to(Vector3(92.0, 0.0, 1.2), "choir: through screen B", 0.3): return false
+	if not await _shift_to(6.8, "choir: out of the low warden's slice"): return false
+	if demo.notice_text.contains("spotted you"): return false
+	return await _drift_locks_route()
+
+
+## FUL-4, the Drift Locks: no slice is open through a whole period (no
+## standing answer); each lock holds some slice out of the warden's band open
+## for 0.6 s or more (a way through); and no lock is open at w 8 or w 0 for
+## free (its stone reaches past both ends).
+func _test_drift_locks() -> void:
+	await _load_prologue("res://level_three.tscn")
+	for lock: Array in demo.LOCKS:
+		var low := _block(lock[0] + " (low)")
+		var high := _block(lock[0] + " (high)")
+		var period: float = lock[4]
+		var always_open := false
+		var way := false
+		for i in 81:
+			var w := 0.1 * i
+			var open_all := true
+			var run := 0.0
+			var best := 0.0
+			var t := 0.0
+			while t < period * 2.0:
+				var is_open := low.w_range_at(t).y <= w - 0.37 and high.w_range_at(t).x >= w + 0.37
+				open_all = open_all and is_open
+				run = run + 0.05 if is_open else 0.0
+				best = maxf(best, run)
+				t += 0.05
+			always_open = always_open or open_all
+			if best >= 0.6 and (w + 0.35 < demo.LOCK_WARDEN_W.x or w - 0.35 > demo.LOCK_WARDEN_W.y):
+				way = true
+		_check(not always_open, "FUL-4: %s should be open in no slice all the time" % lock[0])
+		_check(way, "FUL-4: %s should open long enough in some slice out of the warden's band" % lock[0])
+
+
+## FUL-4, the Fold Cradle: of every order of up to three turns, only Z, Z, Z
+## sets the step where it helps (in a slice she reaches, in the room, its east
+## face within 3 m of the ledge); the ledge is out of a jump from the floor.
+func _test_fold_cradle() -> void:
+	await _load_prologue("res://level_three.tscn")
+	demo.tool_drill = ""
+	demo.tool_drill_queue.clear()
+	_place(Vector3(123.4, 0.0, -3.6), 7.2)
+	await _frames(3)
+	var cradle: Dictionary = demo.fold_cradle
+	var step := _block("Fold step")
+	var helps: Array[String] = []
+	for n in [1, 2, 3]:
+		for code in int(pow(2, n)):
+			var order := ""
+			for i in n:
+				order += "K" if (code >> i) & 1 else "Z"
+			cradle["offset"] = cradle["start"]
+			demo._place_cradle_block(cradle)
+			for turn in order:
+				demo._turn_block_cradle(cradle, "zw" if turn == "K" else "xw")
+			var c := step.spatial_bounds.get_center()
+			if step.base_w_max > -0.35 and step.base_w_min < 8.35 and absf(c.z) < 5.4 and c.x > 121.8 \
+					and c.x + 1.0 >= demo.FOLD_LEDGE_X - 3.0 and c.x - 1.0 <= demo.FOLD_LEDGE_X:
+				helps.append(order)
+	_check(helps == ["ZZZ"], "FUL-4: only Z, Z, Z should set the fold step where it helps (%s)" % [helps])
+	# The ledge from the floor: out of a jump.
+	cradle["offset"] = cradle["start"]
+	demo._place_cradle_block(cradle)
+	_place(Vector3(130.8, 0.0, 2.0), 7.2)
+	await _frames(10)
+	for i in int(1.5 / STEP):
+		_face(Vector3(134.0, 3.0, 2.0))
+		_key(KEY_W, true)
+		_key(KEY_SPACE, demo.player.is_on_floor() and i < 20)
+		await _frames(1)
+	_release_all()
+	var ledge_top := _block("Fold ledge").spatial_bounds.end.y
+	_check(not (_position().y > ledge_top - 0.1 and _position().x > demo.FOLD_LEDGE_X),
+		"FUL-4: the fold ledge should be out of a jump from the floor (at %s)" % _position())
+
+
+## FUL-6: every tool a chapter hands her has a first-use drill: the Prism in
+## the Prologue, the Spool in Level One, the Anchor and (from its case) the
+## Chalk in Level Two, the Lure and the Rotor in Level Three. And the Prism's
+## drill can be done: pulse, then shift to a tagged ghost's slice.
+func _test_every_tool_has_a_drill() -> void:
+	var drilled: Array[String] = []
+	for scene in ["res://main.tscn", "res://level_one.tscn", "res://level_two.tscn", "res://level_three.tscn"]:
+		await _load_prologue(scene)
+		if scene == "res://level_two.tscn":
+			_place(demo.CHALK_CASE_POSITION + Vector3(0.0, -0.45, 0.0), 2.95)
+			await _frames(3)
+		if demo.tool_drill != "":
+			drilled.append(demo.tool_drill)
+		for queued: Array in demo.tool_drill_queue:
+			drilled.append(queued[0])
+		if scene == "res://main.tscn":
+			await _tap(KEY_G)
+			await _frames(2)
+			var tagged: Array = demo.prism_drill_tagged
+			_check(not tagged.is_empty(), "FUL-6: the Prism's pulse at the start should tag a ghost")
+			if not tagged.is_empty():
+				var b: SliceBlock = tagged[0]
+				await _shift_to((b.base_w_min + b.base_w_max) * 0.5, "prism drill: the tagged ghost's slice", 0.1, 6.0)
+				await _frames(3)
+				_check("prism" in demo.tool_drills_done, "FUL-6: shifting to a tagged ghost's slice should finish the Prism's drill (%s)" % demo.tool_drill_text())
+	for tool: String in ["prism", "spool", "anchor", "chalk", "lure", "rotor"]:
+		_check(tool in drilled, "FUL-6: %s should have a first-use drill (drills: %s)" % [tool, drilled])
+
+
+## FUL-4, the heart: no mark holds by the fold; the stones are unwritten and
+## each out of a jump from the one two before (landing and floor included);
+## the catalogue floods the heart, and the water takes it back from her; the
+## fold opens only with it.
+func _test_index_heart() -> void:
+	await _load_prologue("res://level_three.tscn")
+	demo.tool_drill = ""
+	demo.tool_drill_queue.clear()
+	demo.index_act_three = true
+	demo.relics_collected = 3
+	demo.archive_key_taken = true
+	_place(Vector3(134.4, 3.0, 0.0), 7.2)
+	await _frames(3)
+	await _tap(KEY_C)
+	_check(not demo.phase_anchor_set, "FUL-4: no Phase Anchor mark should hold by the fold (%s)" % demo.notice_text)
+	_check(not demo.won, "FUL-4: the fold should not open without the catalogue")
+	var edges: Array = [[136.4, _block("Heart landing").spatial_bounds.end.x]]
+	for stone_def: Array in demo.HEART_STONES:
+		var stone := _block(stone_def[0])
+		_check(stone.unwritten, "FUL-4: %s should be unwritten" % stone_def[0])
+		edges.append([stone.spatial_bounds.position.x, stone.spatial_bounds.end.x])
+	edges.append([_block("Heart floor").spatial_bounds.position.x, 170.0])
+	for i in range(2, edges.size()):
+		_check(float(edges[i][0]) - float(edges[i - 2][1]) > 7.2,
+			"FUL-4: the heart's way %d should be out of a jump from way %d (%.1f m)" % [i, i - 2, float(edges[i][0]) - float(edges[i - 2][1])])
+	# The catalogue, then the water reaches her slice: back to the ledge, the
+	# catalogue back on its lectern.
+	demo.checkpoint_position = Vector3(134.0, 3.0, 0.0)
+	demo.checkpoint_w = 7.2
+	_place(Vector3(164.0, 3.0, 0.0), 1.3)
+	await _frames(3)
+	_check(demo.catalogue_taken and demo.heart_flood_w >= 0.0 and demo.heart_door.base_w_max > 0.0,
+		"FUL-4: lifting the catalogue should seal the heart and start the water")
+	demo.heart_flood_w = 1.2
+	await _frames(int(0.5 / STEP))
+	_check(not demo.catalogue_taken and _position().x < 136.0,
+		"FUL-4: the water in her slice should take the catalogue back and return her (at %s)" % _position())
+
+
+## True while `name` (a walking warden) cannot turn on `at` for a while: out
+## of range, or its back to it with 3 m or more before its turn.
+func _warden_clear(name: String, at: Vector3, margin := 3.0) -> bool:
+	var guard := _index_guard(name)
+	var pos := (guard["root"] as Node3D).position
+	if pos.distance_to(at) > float(guard["view_range"]) + 1.5:
+		return true
+	var route: Array = guard["route"]
+	var next: Vector3 = route[int(guard["target_index"])]
+	var heading := next - pos
+	heading.y = 0.0
+	var to_her := at - pos
+	to_her.y = 0.0
+	return heading.dot(to_her) < 0.0 and pos.distance_to(next) > margin
+
+
+## True if the lock's window holds slice `w` now and for `hold` seconds.
+func _lock_open_for(lock_name: String, w: float, hold: float) -> bool:
+	var low := _block(lock_name + " (low)")
+	var high := _block(lock_name + " (high)")
+	var t := 0.0
+	while t <= hold:
+		var clock: float = demo.dynamic_clock + t
+		if low.w_range_at(clock).y > w - 0.37 or high.w_range_at(clock).x < w + 0.37:
+			return false
+		t += 0.1
+	return true
+
+
+## FUL-4, the Drift Locks: a slice out of the warden's band at each lock, the
+## shift between locks behind his back, through on the window.
+func _drift_locks_route() -> bool:
+	var plan := [["Drift lock one", 1.6, 104.5], ["Drift lock two", 7.4, 110.5], ["Drift lock three", 1.1, 115.2],
+		["Drift lock four", 3.1, 119.6]]
+	for step: Array in plan:
+		var lock := _block(step[0] + " (low)")
+		var before := Vector3(lock.spatial_bounds.get_center().x - 1.2, 0.0, -2.0)
+		var after := Vector3(float(step[2]), 0.0, -2.0)
+		if not await _walk_to(before, "locks: before %s" % step[0], 0.3): return false
+		if absf(demo.current_w - float(step[1])) > 0.1:
+			if not await _wait_for(func(): return _warden_clear("Lock Index Warden", _position()), 30.0,
+				"locks: the warden's back, to shift for %s" % step[0]): return false
+			if not await _shift_to(step[1], "locks: %s's crossing slice" % step[0]): return false
+		if not await _wait_for(func(): return _lock_open_for(step[0], step[1], 0.6), 20.0,
+			"locks: %s's window over her slice" % step[0]): return false
+		if not await _walk_to(after, "locks: through %s" % step[0], 0.3): return false
+	if not await _wait_for(func(): return _warden_clear("Lock Index Warden", _position()), 30.0,
+		"locks: the warden's back, for the fold"): return false
+	if not await _shift_to(7.2, "locks: above the wardens' slices"): return false
+	return await _fold_cradle_route()
+
+
+## FUL-4, the Fold Cradle: Z three times (one turn back), then up the step in
+## the warden's slice behind its back, onto the ledge, the fold's slice.
+func _fold_cradle_route() -> bool:
+	if not await _walk_path([Vector3(119.5, 0.0, 0.0), Vector3(123.4, 0.0, -3.6)], "fold: to the cradle"): return false
+	for i in 3:
+		await _tap(KEY_Z)
+	var step := _block("Fold step")
+	var top := step.spatial_bounds.end.y
+	var centre := step.spatial_bounds.get_center()
+	if not _check(absf(centre.z) < 0.05 and centre.x > 130.0 and step.base_w_min < 3.0 and step.base_w_max > 3.0,
+		"FUL-4: Z three times should set the step flush to the ledge (at %s, w %.2f to %.2f)" % [centre, step.base_w_min, step.base_w_max]): return false
+	var foot := Vector3(centre.x - 2.6, 0.0, -0.6)
+	if not await _walk_to(foot, "fold: before the step", 0.3): return false
+	# The heart's way out: a mark here, below the ledge (none holds by the fold).
+	await _tap(KEY_C)
+	if not _check(demo.phase_anchor_set, "fold: the mark below the ledge (%s)" % demo.notice_text): return false
+	return await _climb_to_fold(foot, centre, top) and await _index_heart_route() \
+		and await _climb_to_fold(foot, centre, top)
+
+
+## Up the fold step in the warden's slice behind its back, onto the ledge,
+## then the fold's slice.
+func _climb_to_fold(foot: Vector3, centre: Vector3, top: float) -> bool:
+	if not await _wait_for(func(): return _warden_clear("Fold Index Warden", _position()) and _warden_clear("Fold Index Warden", Vector3(centre.x, top, 0.0)), 30.0,
+		"fold: the warden's back"): return false
+	if not await _shift_to(3.0, "fold: the step's slice"): return false
+	if not await _jump_to(Vector3(centre.x, top, -0.4), "fold: onto the step"): return false
+	if not await _jump_to(Vector3(133.6, 3.0, -0.4), "fold: onto the ledge"): return false
+	return await _shift_to(7.2, "fold: the fold's slice")
+
+
+## FUL-4, the heart: over the Unwritten Way, in through the reliquary's window at its
+## low end, the catalogue, recall to the mark below the ledge ahead of the water.
+func _index_heart_route() -> bool:
+	if not await _walk_to(Vector3(134.4, 3.0, 0.0), "heart: by the fold", 0.3): return false
+	# Down out of the keeper's slices on the ledge, behind his back; to the
+	# reliquary in a slice neither watches; in at the window's low end, in the
+	# pacing warden's slice, behind its back.
+	if not await _walk_to(Vector3(138.8, 3.0, 0.0), "heart: the landing's edge", 0.2): return false
+	# Stone one drifts: shift with it as she jumps, to where it will be.
+	var one := _block("Heart stone one")
+	var one_at := one.w_range_at(demo.dynamic_clock + 0.55)
+	if not await _jump_to(Vector3(142.8, 3.0, 0.0), "heart: onto stone one, with its drift", (one_at.x + one_at.y) * 0.5): return false
+	if not await _shift_to((one.w_min + one.w_max) * 0.5, "heart: on stone one, with its drift", 0.15): return false
+	var two := _block("Heart stone two")
+	if not await _walk_to(Vector3(143.4, 3.0, 0.0), "heart: stone one's east edge", 0.2): return false
+	var two_w := func(): return (two.w_min + two.w_max) * 0.5
+	# Wait on stone one (stone two drifts): for the pacing warden to turn
+	# away with time to spare, and stone two to be near the top of its drift.
+	var on_one := func():
+		var mid := (one.w_min + one.w_max) * 0.5
+		_key(KEY_E, demo.current_w < mid - 0.12)
+		_key(KEY_Q, demo.current_w > mid + 0.12)
+		return _warden_clear("Heart Index Warden", Vector3(152.0, 3.0, 0.0), 4.0)
+	if not await _wait_for(on_one, 30.0, "heart: the pacing warden's back, keeping to stone one"): return false
+	_key(KEY_E, false)
+	_key(KEY_Q, false)
+	# Aim the shift at where stone two's band will be on landing.
+	var landing := two.w_range_at(demo.dynamic_clock + 0.5)
+	if not await _jump_to(Vector3(147.4, 3.0, 0.0), "heart: to stone two, shifting up", (landing.x + landing.y) * 0.5): return false
+	if not await _shift_to(two_w.call(), "heart: on stone two, with its drift", 0.15): return false
+	if not await _walk_to(Vector3(148.0, 3.0, 0.0), "heart: stone two's east edge", 0.25): return false
+	if not await _jump_to(Vector3(152.0, 3.0, 0.0), "heart: to stone three, shifting down", 2.6): return false
+	if not await _walk_to(Vector3(152.6, 3.0, 0.0), "heart: stone three's east edge", 0.2): return false
+	if not await _jump_to(Vector3(156.4, 3.0, 0.0), "heart: onto the heart's floor, shifting up", 4.0): return false
+	if not await _shift_to(4.0, "heart: a slice neither heart warden watches"): return false
+	var before := Vector3(161.9, 3.0, 0.0)
+	if not await _walk_to(before, "heart: to the reliquary", 0.3): return false
+	# In his slices for about 0.55 s (the shift down and the step in): 0.9 m
+	# of his walk before he turns is enough.
+	if not await _wait_for(func(): return _lock_open_for("Reliquary lock", 1.3, 0.6) and _warden_clear("Heart Index Warden", _position(), 0.9), 30.0,
+		"heart: the window's low end and the warden's back"): return false
+	if not await _shift_to(1.3, "heart: the window's slice"): return false
+	if not await _walk_to(Vector3(164.0, 3.0, 0.0), "heart: into the reliquary", 0.3): return false
+	if not _check(demo.catalogue_taken and demo.heart_flood_w >= 0.0, "FUL-4: the catalogue should be taken and the heart flood"): return false
+	await _frames(int(0.6 / STEP))
+	await _tap(KEY_X)
+	await _frames(3)
+	if not _check(demo.catalogue_taken and _position().x < 136.0, "FUL-4: the recall should take her out with the catalogue (at %s, %s)" % [_position(), demo.notice_text]): return false
+	return true
 
 
 ## Walk the points; stop (false, no failure) if a warden sees her: the wrong
@@ -2967,8 +4139,7 @@ func _test_key_prompts() -> void:
 	await _load_index_at_rotor()
 	var cradle: Node3D = null
 	for entry: Dictionary in demo.world_prompts:
-		if String((entry["label"] as Label3D).get_parent().name).contains("cradle") \
-				or String((entry["label"] as Label3D).get_parent().name).contains("Cradle"):
+		if String((entry["label"] as Label3D).get_parent().name) == "Rotor cradle":
 			cradle = (entry["label"] as Label3D).get_parent()
 	_check(cradle != null and demo.has_tool("rotor"), "UX-1: Level Three has the rotor and its cradle prompt")
 	if cradle != null:

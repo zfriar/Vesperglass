@@ -1450,6 +1450,7 @@ func _test_level_two() -> void:
 		and level.notice_text.contains("wick"),
 		"GAD-3: the Outer Beacon should stay dark, and say why, until the wick is recovered.")
 	level.saltbreak_wick = true  # fetched the real way in tests/traversal_test.gd
+	level.beacon_lit = true  # spec 018 FUL-3: lit on the plinth, then down the Tide Stair (traversal)
 	level._sync_slice_objects()
 	_check(level.exit_active_visual.visible,
 		"The Outer Beacon fold should resolve when the player shifts into its high slice.")
@@ -1515,8 +1516,13 @@ func _test_level_three() -> void:
 		"GAD-7: with the folios but not the key the lens should say the exit is sealed (%s)" % level.objective_label.text)
 	level.archive_key_taken = true
 	level._update_objective_hud()
-	_check(level.objective_label.text.contains("KEY  HELD") and level.objective_label.text.contains("EXIT  OPEN"),
-		"GAD-7: with the folios and the key the exit should read open (%s)" % level.objective_label.text)
+	_check(level.objective_label.text.contains("KEY  HELD") and level.objective_label.text.contains("EXIT  SEALED"),
+		"FUL-4: with the folios and the key, but not the catalogue, the exit should read sealed (%s)" % level.objective_label.text)
+	level.catalogue_taken = true
+	level._update_objective_hud()
+	_check(level.objective_label.text.contains("CATALOGUE  HELD") and level.objective_label.text.contains("EXIT  OPEN"),
+		"FUL-4: with the folios, the key and the catalogue the exit should read open (%s)" % level.objective_label.text)
+	level.catalogue_taken = false
 	level.archive_key_taken = false
 	level.relics_collected = 0
 	level._update_objective_hud()
@@ -1543,7 +1549,9 @@ func _test_level_three() -> void:
 		"GAD-5: a chalked screen should hide Alis from the warden, and close the gap to her")
 	bay_screen.set_chalked(false)
 	level._sync_slice_objects()
-	_check(level.index_guards.size() == 4 and level.relics.size() == 3,
+	# The maze's wardens (west of the east door); Act III has its own (spec 018).
+	var maze_wardens: Array = level.index_guards.filter(func(g): return (g["root"] as Node3D).position.x < 52.2)
+	_check(maze_wardens.size() == 4 and level.relics.size() == 3,
 		"The Drowned Index should have three patrols, the Lure bay's sluice warden (GAD-6) and three required folios.")
 	_check(level.get_node_or_null("DrownedIndexArchitecture") != null
 		and _find_block(level, "Index maze partition 6") != null
@@ -1687,6 +1695,7 @@ func _test_level_three() -> void:
 	_check(plaque_text.contains("4 EAST, 4 SOUTH, 2 NEAR") and level.ROTOR_START_OFFSET == Vector4(4, 0, -4, -2),
 		"GAD-7: the plaque should give the key's true starting offset.")
 	level.archive_key_taken = true  # the cradle is proven in tests/traversal_test.gd
+	level.catalogue_taken = true  # the heart is proven there too (spec 018)
 	level._check_extraction()
 	_check(level.won and level.win_label.text.contains("THE INDEX REMEMBERS"),
 		"Reaching the resolved exit with every folio should complete Level Three.")

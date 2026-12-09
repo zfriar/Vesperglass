@@ -119,7 +119,7 @@ nav:
       - Performance: specs/007-performance.md
       - Quality: specs/008-quality.md
       - Level design: specs/009-level-design.md
-      - A sellable Prologue: specs/010-sellable-prologue.md
+      - A complete Prologue: specs/010-sellable-prologue.md
       - Atmosphere: specs/011-atmosphere.md
       - Story and level pass: specs/012-story-and-level-pass.md
       - Gadgets: specs/013-gadgets.md
@@ -127,6 +127,7 @@ nav:
       - The arc (proposed): specs/015-the-arc.md
       - Level One pass: specs/016-level-one-pass.md
       - Six-lens review: specs/017-six-lens-review.md
+      - Full-length chapters: specs/018-full-length-chapters.md
       - C++ learning track: specs/100-cpp-learning-track.md
   - Reference:
       - reference/index.md

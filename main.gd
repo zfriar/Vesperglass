@@ -199,6 +199,11 @@ const STORY_LINES := {
 		["ALIS", "Three notes, and the gate opens. It was written to recognise the person who can finish the chord."],
 		["CLIENT", "Keep moving."]
 	],
+	# Spec 018 FUL-2: past the lamp-walk gate, the route on to Level Two.
+	"l1_lampwalk": [
+		["ALIS", "The watch's lamp-walk. Every lamp is out but the one on the post, and the sea took the wall between."],
+		["CLIENT", "The stair under that lamp goes down to the Saltbreak pier. The causeway's beacons start there."]
+	],
 	"l2_open": [
 		["CLIENT", "Light the Outer Beacon. It is the only light my skiff can see from open water."],
 		["ALIS", "The Ward behind me, the Keep behind that. And a road of dead beacons that leans into w."]
@@ -208,12 +213,49 @@ const STORY_LINES := {
 		["ALIS", "The Heart hums every time a beacon catches. That is not a signal for a skiff. It is a tuning fork."],
 		["CLIENT", "Light it anyway."]
 	],
+	# Spec 018 FUL-3: the beacon lit, and the Tide Stair.
+	"l2_lit": [
+		["ALIS", "Four notes, out of a lamp. And the light does not go out to sea. It turns straight down."],
+		["CLIENT", "There is a stair under the tide. At its foot is a door no one has opened since the Curator shut it."]
+	],
+	"l2_surge": [
+		["ALIS", "The sea came in with me. Not up the walls: up through the slices. Every water under it is drowned."],
+		["CLIENT", "Then climb. The Index's inner gate floats on that tide."]
+	],
+	"l2_stacks": [
+		["ALIS", "Shelves in every slice but mine. The one I need is in the water's."],
+		["CLIENT", "The Index chalks its own ledgers. So can you."]
+	],
+	"l2_reading": [
+		["ALIS", "Dry floor. And someone reading by lantern, in every slice at once."],
+		["CLIENT", "The archivist. Use his own shelves; they keep to their slices."]
+	],
+	"l3_gallery": [
+		["ALIS", "A bridge in a cradle, hung somewhere I can't stand. And a warden on the far side, in its slice."],
+		["CLIENT", "Read the plate before you turn anything. Then think about whose slice you cross in."]
+	],
+	"l3_heart": [
+		["ALIS", "Got it. And the room knows. The door's gone and the water's coming up through every slice."],
+		["CLIENT", "You marked your way out before you went in. Didn't you?"]
+	],
+	"l3_fold": [
+		["ALIS", "The fold, up on a ledge I can't reach. The cradle turns only one way."],
+		["CLIENT", "Then remember what the practice cradle taught you."]
+	],
+	"l2_seal": [
+		["ALIS", "The door's seal, left at the bottom of a shaft. Someone wanted it found by a thief, not a keeper."]
+	],
 	"l2_kite": [
 		["ALIS", "Wrack kites. The wreckers sounded the slices with those. Still flying, still hunting a light."],
 		["CLIENT", "Then don't be one. A kite's line finds you once, it marks you. Twice, it drags you down."]
 	],
 	"l2_isle": [
-		["ALIS", "Solid ground that holds in every slice. Someone wanted travellers to rest here."]
+		["ALIS", "Solid ground that holds in every slice. Someone wanted travellers to rest here."],
+		# Spec 018 FUL-3: the lens, so the Loft is on the way, not a detour.
+		["CLIENT", "The beacon needs its wick and its lens. The wreckers took the lens to their loft, north of the isle, where they moor the kites."]
+	],
+	"l2_loft": [
+		["ALIS", "Their kites never came home to roost. They hang over the yard, still sounding, and the lens is on the post in the middle of it."]
 	],
 	"l2_under": [
 		["ALIS", "A road under the road. Lanterns lit for people who haven't come back yet."]
@@ -683,6 +725,13 @@ func _physics_process(delta: float) -> void:
 	_update_lure(delta)
 	_update_rotor(delta)
 	_update_ward_gate_checkpoint()
+	_update_lamp_walk_checkpoint()
+	_update_tide_stair()
+	_update_wreckers_loft()
+	_update_tide_surge(delta)
+	_update_index_act_three()
+	_update_index_heart(delta)
+	_update_tool_drill()
 	if _update_wrack_kites(delta):
 		return
 	if _update_index_guards(delta):
@@ -1525,6 +1574,7 @@ func _build_level() -> void:
 
 	if prologue_layout == "hub":
 		_build_prologue_hub()
+		_build_prism_drill()
 		return
 	_build_calibration_gallery()
 	_add_block("Vault floor", Vector3(17.5, -0.4, 0), Vector3(6, 0.8, 11),
@@ -2599,7 +2649,8 @@ var watch_last_w := W_WORLD
 
 
 func _build_level_one() -> void:
-	exit_position = Vector3(37.4, 3.8, 0.0)
+	# FUL-2: the chapter ends on the Lamp-walk post, over the stair to the pier.
+	exit_position = Vector3(68.4, 3.8, 0.0)
 	spawn_position = WARD_SPAWN
 	checkpoint_position = spawn_position
 	camera_yaw = PI  # north, up the water stair into the square
@@ -2680,6 +2731,8 @@ func _build_level_one() -> void:
 	add_child(founder_lamp)
 	_register_flicker(founder_lamp, 0.06)
 	_build_unwritten_approach()
+	_build_lamp_walk()
+	_build_spool_drill()
 	# L1-5: its band is in the world's slice, so to tune it she stands where
 	# the watch can see her (to reach it from w 1.65 the band would need 1.3+).
 	# SIX-9: a return to this latch puts her on the Row side of the racks, not
@@ -3150,7 +3203,12 @@ const UNDERTIDE_PERIOD := 12.0
 
 
 func _build_saltbreak() -> void:
-	exit_position = Vector3(65.15, 5.0, 0.0)  # on the beacon plinth (GAD-3, GAD-5)
+	# FUL-3: the chapter ends at the Index's sea door, down the Tide Stair; the
+	# plinth (GAD-3, GAD-5) now lights the beacon.
+	exit_position = INDEX_EXIT
+	chalk_drill_slab = _add_block("Chalk drill slab", CHALK_DRILL_SLAB, Vector3(1.6, 0.5, 1.6), 6.6, 7.4,
+		Color("#c9c2b0"), saltstone_texture)
+	_build_anchor_drill()
 	_add_block("Saltbreak departure pier", Vector3(4.0, -0.4, 0.0),
 		Vector3(8.0, 0.8, 10.0), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
 	_add_block("Saltbreak approach step", Vector3(9.0, 0.28, 0.0),
@@ -3213,6 +3271,9 @@ func _build_saltbreak() -> void:
 		0.5, 1.8, true, "folio")
 	_build_sluice_cistern()
 	_build_beacon_gallery()
+	_build_tide_stair()
+	_build_tide_surge()
+	_build_wreckers_loft()
 	_dress_saltbreak()
 	_build_saltbreak_skyline()
 	_build_wrack_kites()
@@ -3227,7 +3288,7 @@ func _build_saltbreak() -> void:
 ## marked takes her back to her checkpoint, and an unsecured wick with her.
 ## Every sounding is telegraphed for a second; roofs hide her.
 const KITE_MARK_TIME := 10.0
-const KITE_BOUNDS := AABB(Vector3(-2.0, 0.0, -14.0), Vector3(72.0, 12.0, 28.0))
+const KITE_BOUNDS := AABB(Vector3(-2.0, 0.0, -14.0), Vector3(102.0, 12.0, 40.0))
 const KITE_ALTITUDES := [5.5, 7.5, 9.5]
 const KITE_CELL := 2.0
 const KITES := [
@@ -3236,6 +3297,15 @@ const KITES := [
 		[Vector3(15.0, 0.0, -9.0), Vector3(27.0, 0.0, -9.0), Vector3(27.0, 0.0, 6.0), Vector3(15.0, 0.0, 6.0)]],
 	["Helix kite", Vector2(2.0, 4.0), 7.5,
 		[Vector3(28.0, 0.0, -5.0), Vector3(45.0, 0.0, -5.0), Vector3(45.0, 0.0, 5.0), Vector3(28.0, 0.0, 5.0)]],
+	# FUL-3, the Wreckers' Loft: two kites moored over the yard, one low and one
+	# high; between them their sweeps cover every slice the yard holds.
+	["Loft kite low", Vector2(1.5, 3.5), 7.5,
+		[Vector3(14.0, 0.0, 11.0), Vector3(28.0, 0.0, 11.0), Vector3(28.0, 0.0, 21.0), Vector3(14.0, 0.0, 21.0)]],
+	["Loft kite high", Vector2(4.5, 6.5), 9.5,
+		[Vector3(28.0, 0.0, 21.0), Vector3(14.0, 0.0, 21.0), Vector3(14.0, 0.0, 11.0), Vector3(28.0, 0.0, 11.0)]],
+	# FUL-3: over the outer stair, sweeping the middle slices.
+	["Stair kite", Vector2(3.0, 6.0), 7.5,
+		[Vector3(84.0, 0.0, -5.0), Vector3(96.0, 0.0, -5.0), Vector3(96.0, 0.0, 5.0), Vector3(84.0, 0.0, 5.0)]],
 ]
 ## The beacon-keeper's shelter on the tide isle: a roof the kites cannot see
 ## through, where a marked thief can wait the mark out.
@@ -3255,7 +3325,10 @@ var kite_took_her := false
 
 func _build_wrack_kites() -> void:
 	# The shelter: a roof on posts, solid in every slice.
-	for shelter: Array in [["Beacon-keeper's shelter", ISLE_SHELTER, 1.35], ["Keeper's lean-to", DECK_SHELTER, 2.1]]:
+	var shelters: Array = [["Beacon-keeper's shelter", ISLE_SHELTER, 1.35], ["Keeper's lean-to", DECK_SHELTER, 2.1]]
+	for i in LOFT_RACKS.size():
+		shelters.append(["Kite rack %d" % (i + 1), LOFT_RACKS[i], LOFT_FLOOR_TOP])
+	for shelter: Array in shelters:
 		var roof: AABB = shelter[1]
 		var floor_y: float = shelter[2]
 		_add_block(shelter[0] + " roof", roof.get_center(), roof.size, 0.0, 8.0, Color("#3b3029"), vault_texture)
@@ -3436,6 +3509,282 @@ func _build_unwritten_approach() -> void:
 		0.0, UNWRITTEN_MARGIN_W_TOP, Color("#3a4a52"), vault_texture)
 
 
+## Spec 018 FUL-6: a first-use drill for each tool (maintainer: "if we rely on
+## the tool there should be a quick use example when you get it to make sure
+## they understand"). Where she earns a tool, an object at hand shows what it
+## does; the objective panel's TRY IT line gives one step at a time and stays
+## until she has done it. Nothing there can hurt her, and it bars no way.
+var tool_drill := ""
+var tool_drill_steps: Array = []  # [text, Callable -> bool] per step
+var tool_drill_step := 0
+var tool_drill_done_text := ""
+var tool_drills_done: Array[String] = []
+var tool_drill_queue: Array = []  # [tool, steps, done_text], started in turn
+
+
+func _start_tool_drill(tool: String, steps: Array, done_text: String) -> void:
+	if tool in tool_drills_done:
+		return
+	if tool_drill != "" and tool_drill != tool:
+		tool_drill_queue.append([tool, steps, done_text])
+		return
+	tool_drill = tool
+	tool_drill_steps = steps
+	tool_drill_step = 0
+	tool_drill_done_text = done_text
+	_update_objective_hud()
+
+
+func _update_tool_drill() -> void:
+	if tool_drill == "":
+		return
+	var step: Array = tool_drill_steps[tool_drill_step]
+	if not (step[1] as Callable).call():
+		return
+	tool_drill_step += 1
+	if audio != null:
+		audio.play("chime_checkpoint", -14.0)
+	if tool_drill_step >= tool_drill_steps.size():
+		tool_drills_done.append(tool_drill)
+		tool_drill = ""
+		_show_notice(tool_drill_done_text)
+		if not tool_drill_queue.is_empty():
+			var next: Array = tool_drill_queue.pop_front()
+			_start_tool_drill(next[0], next[1], next[2])
+	_update_objective_hud()
+
+
+## The current TRY IT line ("" when no drill runs).
+func tool_drill_text() -> String:
+	if tool_drill == "":
+		return ""
+	return "TRY IT  %s" % tool_drill_steps[tool_drill_step][0]
+
+
+## FUL-6, the Echo Spool: an ink stone set in the landing's paving, solid only
+## in w 3.2 to 4.0. A slab 0.15 m high, so it is no step out of the landing.
+const INK_STONE := Vector3(4.6, -1.125, -14.0)
+const INK_STONE_W := Vector2(3.2, 4.0)
+
+
+func _build_spool_drill() -> void:
+	var stone := _add_block("Ink stone", INK_STONE, Vector3(1.2, 0.15, 1.2),
+		INK_STONE_W.x, INK_STONE_W.y, Color("#7fa6c9"), saltstone_texture)
+	_start_tool_drill("spool", [
+		["Shift (E) until the ink stone in the paving turns solid.", func(): return stone.is_active()],
+		["Press T. The Echo Spool keeps this slice.",
+			func(): return echo_spool_set and stone.w_intersects(echo_spool_w, PLAYER_W_HALF_WIDTH)],
+		["Shift back down (Q). The stone stays, in amber.", func(): return stone.spool_highlighted],
+	], "ECHO SPOOL: one slice kept in view while you stand in another. T again keeps a new one.")
+
+
+## FUL-6, the Parallax Prism: the Prologue's first tool, on arrival. Pulse,
+## read a ghost's tag, shift to its slice and it turns solid.
+var prism_drill_tagged: Array[SliceBlock] = []
+
+
+func _build_prism_drill() -> void:
+	_start_tool_drill("prism", [
+		["Press G. The Parallax Prism tags the ghosts near you with their slice (W) and bearing.",
+			func(): return not prism_drill_tagged.is_empty()],
+		["Read a tag, then shift (E up, Q down) to that slice. The ghost turns solid.",
+			func(): return prism_drill_tagged.any(func(b: SliceBlock): return b.is_active())],
+	], "PARALLAX PRISM: a pulse lasts a moment; G again for another. Ghosts are the world in other slices.")
+
+
+## FUL-6, the Phase Anchor: on the Saltbreak pier, where the chapter starts.
+## Mark, walk away, recall. This first recall is given back.
+func _build_anchor_drill() -> void:
+	_start_tool_drill("anchor", [
+		["Press C on the pier. The Phase Anchor marks where you stand, and your slice.",
+			func(): return phase_anchor_set],
+		["Walk away from the mark, 4 m or more.",
+			func(): return player.global_position.distance_to(phase_anchor_position) > 4.0],
+		["Press X. The anchor pulls you back to the mark, in its slice.", _anchor_drill_recalled],
+	], "PHASE ANCHOR: C marks, X recalls. That one was free: %d recalls this chapter. A mark on ground that drifts away recalls you to empty air." % ANCHOR_RECALLS_PER_CHAPTER)
+
+
+func _anchor_drill_recalled() -> bool:
+	if anchor_recalls_left >= ANCHOR_RECALLS_PER_CHAPTER:
+		return false
+	anchor_recalls_left = ANCHOR_RECALLS_PER_CHAPTER  # the drill's recall is free
+	_update_goggle_tool_readouts()
+	return true
+
+
+## FUL-6, the Fold Chalk: beside its case, a slab that is solid only in w 6.6
+## to 7.4. Chalk it, stand on it in this slice, lift the mark for the stick.
+const CHALK_DRILL_SLAB := Vector3(48.2, 2.35, -2.8)
+var chalk_drill_slab: SliceBlock
+
+
+func _on_chalk_drill_slab() -> bool:
+	var top := chalk_drill_slab.spatial_bounds.end.y
+	var at := player.global_position
+	return player.is_on_floor() and at.y > top - 0.1 and chalk_drill_slab.spatial_bounds.grow(0.1).has_point(at - Vector3(0.0, 0.1, 0.0))
+
+
+func _start_chalk_drill() -> void:
+	var slab := chalk_drill_slab
+	if slab == null:
+		return
+	_start_tool_drill("chalk", [
+		["Look at the ghost slab by the case and press V. Chalk makes it solid in every slice.",
+			func(): return slab.chalked],
+		["Step up onto it, in your own slice.", _on_chalk_drill_slab],
+		["Step off, look at it and press V again: the mark lifts and the stick comes back.",
+			func(): return not slab.chalked],
+	], "FOLD CHALK: two sticks. A mark stays until you lift it, so spend them where they count.")
+
+
+## FUL-6, the Hypersphere Lure: at the Index's arrival. Throw it, watch it
+## sink out of her slice, follow it down. The drill's lure is given back.
+func _build_lure_drill() -> void:
+	_start_tool_drill("lure", [
+		["Press B. The Hypersphere Lure falls ahead of you: a bead in four dimensions.",
+			func(): return lure_active],
+		["Watch it. It sinks through w, so in your slice it shrinks away.",
+			func(): return lure_active and lure_w < current_w - 0.9],
+		["Shift down (Q) after it. In its own slice it is whole again.", _lure_drill_followed],
+	], "HYPERSPHERE LURE: wardens in the slices it reaches turn to it while it sinks. That one was free: %d this chapter." % LURES_PER_CHAPTER)
+
+
+func _lure_drill_followed() -> bool:
+	if not (lure_active and absf(current_w - lure_w) < 0.45):
+		return false
+	lures_left = LURES_PER_CHAPTER
+	return true
+
+
+## FUL-6, the Rotor Gauntlet: a practice cradle in the arrival's south-west
+## corner (out of the North warden's view behind partition one), carrying a
+## brass marker 1.5 east of its pivot.
+const PRACTICE_CRADLE := Vector3(1.6, 0.0, -3.4)
+const PRACTICE_PIVOT := Vector4(3.0, 0.05, -4.6, 2.2)
+var practice_cradle: Dictionary = {}
+
+
+func _build_rotor_drill() -> void:
+	var marker := _add_block("Practice marker", Vector3(PRACTICE_PIVOT.x, PRACTICE_PIVOT.y, PRACTICE_PIVOT.z),
+		Vector3(0.6, 0.1, 0.6), 0.0, 1.0, Color("#d8b15a"), vault_texture)
+	practice_cradle = _add_block_cradle("Practice cradle", PRACTICE_CRADLE, PRACTICE_PIVOT,
+		Vector4(1.5, 0.0, 0.0, 0.0), marker, 0.3,
+		"THE MARKER HANGS 1.5 EAST\nZ TURNS  EAST > FAR > WEST > NEAR\nK TURNS  NORTH > FAR > SOUTH > NEAR")
+	_start_tool_drill("rotor", [
+		["At the practice cradle, press Z. The brass marker turns a quarter, from east into far.",
+			func(): return int(practice_cradle["turns"]) >= 1],
+		["It left your slice: it is 1.5 far now. Shift up (E) until you see it.",
+			func(): return (practice_cradle["block"] as SliceBlock).is_active()],
+		["Press Z three more times. Four quarter turns bring a thing home.",
+			func(): return int(practice_cradle["turns"]) >= 4 and practice_cradle["offset"] == practice_cradle["start"]],
+	], "ROTOR GAUNTLET: Z turns in east and far, K in north and far. Read a cradle's plate, then turn.")
+
+
+## Spec 018 FUL-2: Level One's third act, the Lamp-walk. The Approach's exit
+## floor runs out onto the Ward's sea wall, the watch's lamp-walk, toward the
+## stair down to the Saltbreak pier.
+## - The gate bars the walk in every water but the world's (w 1.3 and up), so
+##   she passes it only in the watch's slice, behind the watchman's back.
+## - Beyond it the sea took the wall. Two lamp brackets cross the breach, each
+##   in its own band, and both are unwritten: out of its slice a bracket shows
+##   no ghost. From the walk's end she finds each by its slice. The Spool holds
+##   one in amber; the other she reads on the w gauge. A Prism pulse shows both
+##   for a moment.
+## - Bracket two swings through w: the Spool's amber says when to jump.
+##   The fallen coping beside the first bracket is written and in the world's
+##   slice: the answer that looks right, in the watchman's view. From it the
+##   second bracket's band is too far to reach in a jump (4.1 w in 0.85 s).
+## Reach (spec 017 physics, 7 m/s, 0.91 s in the air on the flat, 6.4 m): each
+## hop is 2.2 to 3.6 m; each skip (walk to bracket two, bracket one to the
+## post) is 7.2 m or more.
+const LAMP_WALK_TOP := 3.0
+const LAMP_WALK_END_X := 52.0
+const LAMP_GATE_X := 46.0
+const LAMP_GATE_W := Vector2(WORLD_BARRIER_W_TOP, 8.0)
+const LAMP_BRACKET_ONE := Vector3(55.0, 3.15, 0.6)
+const LAMP_BRACKET_ONE_W := Vector2(3.0, 3.6)
+const LAMP_BRACKET_TWO := Vector3(60.0, 3.45, -0.6)
+## Bracket two drifts through w (a lamp swinging on its chain). The Spool holds
+## one slice, so in amber it shows only as the swing passes that slice: from
+## bracket one she jumps as it glows. At the bottom of its swing it is 1.4 w
+## from bracket one's top (0.33 s); from the coping it is never nearer than 4.1 w.
+const LAMP_BRACKET_TWO_W := Vector2(6.6, 7.2)
+const LAMP_BRACKET_TWO_DRIFT := 0.9
+const LAMP_BRACKET_TWO_PERIOD := 8.0
+const LAMP_COPING := Vector3(54.8, 2.85, -1.0)
+const LAMP_POST := Vector3(67.2, 2.6, 0.0)
+const LAMP_POST_W := Vector2(4.6, 8.0)
+## East end first: walking toward it, his back is to the gate.
+const LAMP_WATCH_ROUND: Array[Vector3] = [Vector3(51.5, LAMP_WALK_TOP, 0.0), Vector3(47.5, LAMP_WALK_TOP, 0.0)]
+## FUL-2: past the gate, the walk is her checkpoint (a fall from a bracket does
+## not send her back through the Approach).
+var lamp_walk_checkpoint := false
+
+
+func _build_lamp_walk() -> void:
+	var wall_color := Color("#3e4c5c")
+	var walk_length := LAMP_WALK_END_X - 40.4
+	_add_block("Lamp-walk", Vector3(40.4 + walk_length * 0.5, LAMP_WALK_TOP - 0.4, 0.0),
+		Vector3(walk_length, 0.8, 3.2), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
+	# The wall itself, down to the sea, in every water.
+	_add_block("Sea wall", Vector3(40.4 + walk_length * 0.5, -0.8, 0.0),
+		Vector3(walk_length, 6.0, 3.0), 0.0, 8.0, wall_color, saltstone_texture)
+	for side in [-1, 1]:
+		_add_block("Lamp-walk parapet %d" % side,
+			Vector3(40.4 + (walk_length - 0.5) * 0.5, LAMP_WALK_TOP + 0.35, float(side) * 1.75),
+			Vector3(walk_length - 0.5, 0.7, 0.3), 0.0, 8.0, wall_color, saltstone_texture)
+	# The gate: a tower across the walk, wider than the wall, so no jump goes
+	# round its ends over the sea, and higher than a jump.
+	_add_block("Lamp-walk gate", Vector3(LAMP_GATE_X, LAMP_WALK_TOP + 1.75, 0.0), Vector3(0.5, 3.5, 6.0),
+		LAMP_GATE_W.x, LAMP_GATE_W.y, Color("#2b2620"), vault_texture)
+	for side in [-1, 1]:
+		_add_block("Lamp-walk gate pier %d" % side,
+			Vector3(LAMP_GATE_X, LAMP_WALK_TOP + 1.2, float(side) * 2.6), Vector3(1.2, 6.0, 0.8),
+			0.0, 8.0, wall_color, saltstone_texture)
+	var one := _add_block("Lamp bracket one", LAMP_BRACKET_ONE, Vector3(1.6, 0.3, 1.6),
+		LAMP_BRACKET_ONE_W.x, LAMP_BRACKET_ONE_W.y, KEEP_BRASS_COLOR, saltstone_texture)
+	one.set_unwritten(true)
+	var two := _add_block("Lamp bracket two", LAMP_BRACKET_TWO, Vector3(1.6, 0.3, 1.6),
+		LAMP_BRACKET_TWO_W.x, LAMP_BRACKET_TWO_W.y, KEEP_BRASS_COLOR, saltstone_texture)
+	two.set_unwritten(true)
+	two.make_dynamic(Vector3.ZERO, LAMP_BRACKET_TWO_DRIFT, LAMP_BRACKET_TWO_PERIOD, 0.0)
+	dynamic_blocks.append(two)
+	_add_block("Lamp-walk fallen coping", LAMP_COPING, Vector3(1.8, 0.3, 1.4),
+		0.0, 0.9, wall_color, saltstone_texture)
+	_add_block("Lamp-walk post", LAMP_POST, Vector3(5.6, 0.8, 5.0),
+		LAMP_POST_W.x, LAMP_POST_W.y, FLAG_COLOR, flagstone_texture)
+	_add_block("Lamp-walk post wall", Vector3(LAMP_POST.x, -1.0, 0.0), Vector3(5.6, 6.4, 5.0),
+		0.0, 8.0, wall_color, saltstone_texture)
+	# The watch's lamp, lit, on the post; the walk's lamps are out.
+	var lamp := OmniLight3D.new()
+	lamp.name = "Lamp-walk post lamp"
+	lamp.light_color = Color("#f1c987")
+	lamp.light_energy = 1.6
+	lamp.omni_range = 9.0
+	lamp.position = LAMP_POST + Vector3(1.8, 2.6, 2.0)
+	add_child(lamp)
+	_register_flicker(lamp, 0.08)
+	_add_index_guard("Lamp-walk watchman", LAMP_WATCH_ROUND,
+		WATCH_W.x, WATCH_W.y, WATCH_RANGE, WATCH_ANGLE, 1.1, WATCH_LANTERN)
+
+
+func _update_lamp_walk_checkpoint() -> void:
+	if campaign_stage != "level_one" or lamp_walk_checkpoint or not player.is_on_floor():
+		return
+	var at := player.global_position
+	if at.x < LAMP_GATE_X + 0.8 or at.x > LAMP_WALK_END_X or absf(at.z) > 1.6:
+		return
+	for guard: Dictionary in index_guards:
+		if _guard_can_see_player(guard):
+			return
+	lamp_walk_checkpoint = true
+	checkpoint_position = at
+	checkpoint_w = current_w
+	if audio != null:
+		audio.play("chime_checkpoint", -10.0)
+	_fire_story("l1_lampwalk")
+
+
 ## GAD-5: Fold Chalk is found on the beacon deck, after every other Level Two
 ## puzzle, so it cannot flatten the helix or the cistern's drifting lip.
 const CHALK_CASE_POSITION := Vector3(49.0, 2.55, 1.6)
@@ -3451,6 +3800,7 @@ func _update_chalk_case() -> void:
 	chalk_case_visual.visible = false
 	chalk_sticks_left = CHALK_STICKS_PER_CHAPTER
 	_rebuild_controls_text()
+	_start_chalk_drill()
 	if audio != null:
 		audio.play("chime_checkpoint", -4.0)
 	_show_notice("FOUND: Fold Chalk, two sticks. V marks the block you look at, solid or ghost, solid in every slice; V on it again lifts the mark.")
@@ -3483,7 +3833,7 @@ func _build_beacon_gallery() -> void:
 	for z: float in [-3.2, 3.2]:
 		_add_block("Beacon gallery side wall", Vector3(63.5, 4.1, z), Vector3(5.2, 4.0, 0.4), 0.0, 8.0,
 			wall, saltstone_texture)
-	_add_block("Beacon gallery east wall", Vector3(66.1, 4.1, 0.0), Vector3(0.4, 4.0, 6.8), 0.0, 8.0,
+	beacon_east_wall = _add_block("Beacon gallery east wall", Vector3(66.1, 4.1, 0.0), Vector3(0.4, 4.0, 6.8), 0.0, 8.0,
 		wall, saltstone_texture)
 	for z: float in [-2.2, 2.2]:
 		_add_block("Beacon gallery west wall", Vector3(61.1, 4.1, z), Vector3(0.4, 4.0, 2.0), 0.0, 8.0,
@@ -3524,6 +3874,409 @@ func _build_beacon_stair(wall: Color) -> void:
 		PHASE_COLOR, saltstone_texture)
 	stair_b.make_dynamic(Vector3(0.8, 1.4, 0.0))
 	dynamic_blocks.append(stair_b)
+
+
+## Spec 018 FUL-3: the Wreckers' Loft, north of the tide isle, where the
+## wreckers moored their sounding kites. The beacon's lens hangs on the mooring
+## post in the open middle of the yard; the plinth lights only with the wick
+## and the lens. Two kites hunt the yard, one sweeping the low slices and one
+## the high: no slice is safe for long. A kite sees about one slice (its w,
+## +-0.5), so she shifts out of the slice a near kite watches, or waits under a
+## kite rack's roof (its edge meets the sight ray from any kite's height) and
+## crosses while the search is elsewhere.
+const LOFT_FLOOR_TOP := 1.35
+const LOFT_YARD := Vector3(21.0, 1.0, 16.0)
+const LOFT_GANGWAY := Vector3(24.6, 1.0, 7.0)  # east of the Farshore memory plinth (x to 23.7)
+const LOFT_LENS := Vector3(21.0, 2.1, 16.0)
+## Roofs (y 3.3 to 3.55, head room as the isle shelter), 3.6 m square, over the
+## racks. From the lowest kite (5.5 m) 11 m off, the ray to her eye falls 0.23 m
+## a metre; to pass under a roof edge 1.8 m away it would need under 0.19
+## (`_test_loft_cover`).
+const LOFT_RACKS := [
+	AABB(Vector3(22.5, 3.3, 10.2), Vector3(3.6, 0.25, 3.6)),
+	AABB(Vector3(14.8, 3.3, 12.3), Vector3(3.6, 0.25, 3.6)),
+	AABB(Vector3(24.6, 3.3, 17.4), Vector3(3.6, 0.25, 3.6)),
+	AABB(Vector3(15.4, 3.3, 18.0), Vector3(3.6, 0.25, 3.6)),
+]
+var saltbreak_lens := false
+var loft_lens_visual: Node3D
+
+
+func _build_wreckers_loft() -> void:
+	_add_block("Loft gangway", LOFT_GANGWAY, Vector3(2.0, 0.7, 6.0), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
+	_add_block("Loft yard", LOFT_YARD, Vector3(16.0, 0.7, 12.0), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
+	for side: Array in [[Vector3(21.0, 1.9, 22.2), Vector3(16.4, 1.1, 0.4)],
+			[Vector3(12.8, 1.9, 16.0), Vector3(0.4, 1.1, 12.4)], [Vector3(29.2, 1.9, 16.0), Vector3(0.4, 1.1, 12.4)]]:
+		_add_block("Loft parapet", side[0], side[1], 0.0, 8.0, Color("#3e4c5c"), saltstone_texture)
+	_add_block("Loft mooring post", Vector3(21.0, 2.6, 16.0), Vector3(0.4, 2.5, 0.4), 0.0, 8.0,
+		Color("#3b3029"), vault_texture)
+	loft_lens_visual = Node3D.new()
+	loft_lens_visual.name = "Beacon lens"
+	loft_lens_visual.position = LOFT_LENS + Vector3(0.0, 0.0, -0.3)
+	add_child(loft_lens_visual)
+	var glass := _make_material(Color("#c2fff0"), 0.55, true)
+	_add_visual_box(loft_lens_visual, Vector3.ZERO, Vector3(0.6, 0.6, 0.1), glass)
+	var brass := _make_material(KEEP_BRASS_COLOR, 1.0, true)
+	_add_visual_box(loft_lens_visual, Vector3(0.0, 0.33, 0.0), Vector3(0.7, 0.06, 0.14), brass)
+
+
+func _update_wreckers_loft() -> void:
+	if campaign_stage != "level_two" or saltbreak_lens or loft_lens_visual == null:
+		return
+	var at := player.global_position
+	if at.z > 10.0 and absf(at.y - LOFT_FLOOR_TOP) < 0.5:
+		_fire_story("l2_loft")
+	if Vector2(at.x - LOFT_LENS.x, at.z - LOFT_LENS.z).length() > 1.0 or absf(at.y - LOFT_FLOOR_TOP) > 0.5:
+		return
+	saltbreak_lens = true
+	loft_lens_visual.visible = false
+	if audio != null:
+		audio.play("chime_checkpoint", -4.0)
+	_show_notice("FOUND: the Outer Beacon's lens, cut for four notes. The wick and the lens: now it can be lit.")
+	_update_objective_hud()
+
+
+## Spec 018 FUL-3: Level Two's third act, the Tide Stair. On the plinth with the
+## wick she lights the beacon (it no longer ends the chapter): its light turns
+## down, and the gallery's east wall stands only in the low and middle slices.
+## Beyond it the stair goes down to the Drowned Index's sea door.
+## - The sluice flight: a chasm too wide to jump. Its plank is solid only in
+##   w 1.0 to 2.0, where the grate at its far end is shut. Chalk it, cross
+##   above the grate's slices. She arrives with both sticks spent (the causeway
+##   and the beacon stair): the test is that lifting a mark gives a stick back.
+## - The tide shelf: beyond the grate, the only ground, and it drifts through
+##   w. The tide seal (the sea door's key) lies at the foot of a shaft south of
+##   it, too deep to climb. Mark the shelf, drop, take the seal, recall. A mark
+##   on the bare shelf returns her to empty air unless the tide has brought the
+##   shelf back to the mark's slice (the cistern's lesson, with the Spool);
+##   chalked, it holds in every slice (the Anchor and the Chalk together).
+## - The outer stair: down in the open under the Stair kite, to the sea door.
+const TIDE_STAIR_TOP := 4.1
+const TIDE_HEAD := Vector3(68.3, 3.75, 0.0)
+const FLIGHT_PLANK := Vector3(74.4, 3.75, 0.0)
+const FLIGHT_PLANK_W := Vector2(1.0, 2.0)
+const FLIGHT_GRATE_X := 78.6
+const FLIGHT_GRATE_W := Vector2(0.6, 2.6)
+const TIDE_SHELF := Vector3(81.4, 3.75, 0.0)
+const TIDE_SHELF_W := Vector2(3.0, 5.0)
+const TIDE_SHELF_DRIFT := 2.0
+const TIDE_SHELF_PERIOD := 10.0
+const SEAL_SHAFT_FLOOR := -2.0
+const TIDE_SEAL := Vector3(81.4, SEAL_SHAFT_FLOOR + 0.6, -4.8)
+const INDEX_DOOR_X := 94.6
+const INDEX_EXIT := Vector3(146.4, 4.6, 0.0)  # FUL-3: across the reading room
+var beacon_lit := false
+var tide_seal_taken := false
+var tide_seal_visual: Node3D
+var index_door: SliceBlock
+var beacon_east_wall: SliceBlock
+var beacon_lamp: OmniLight3D
+
+
+func _build_tide_stair() -> void:
+	var wall := Color("#2f3d44")
+	_add_block("Tide stair head", TIDE_HEAD, Vector3(4.0, 0.7, 3.2), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
+	_add_block("Sluice flight plank", FLIGHT_PLANK, Vector3(8.2, 0.7, 2.0),
+		FLIGHT_PLANK_W.x, FLIGHT_PLANK_W.y, PHASE_COLOR, saltstone_texture)
+	# The grate in its frame: pillars to each side past the shelf's edges and a
+	# lintel over it higher than a jump, so the way is through, not round.
+	_add_block("Sluice flight grate", Vector3(FLIGHT_GRATE_X, TIDE_STAIR_TOP + 1.25, 0.0), Vector3(0.3, 2.5, 2.4),
+		FLIGHT_GRATE_W.x, FLIGHT_GRATE_W.y, VAULT_COLOR, vault_texture)
+	for z: float in [-2.0, 2.0]:
+		_add_block("Sluice flight pillar", Vector3(FLIGHT_GRATE_X, 1.6, z), Vector3(0.8, 9.6, 1.6), 0.0, 8.0,
+			wall, saltstone_texture)
+	_add_block("Sluice flight lintel", Vector3(FLIGHT_GRATE_X, TIDE_STAIR_TOP + 3.5, 0.0), Vector3(0.8, 2.0, 2.4),
+		0.0, 8.0, wall, saltstone_texture)
+	var shelf := _add_block("Tide shelf", TIDE_SHELF, Vector3(4.8, 0.7, 5.0),
+		TIDE_SHELF_W.x, TIDE_SHELF_W.y, PLATFORM_COLOR, saltstone_texture)
+	shelf.make_dynamic(Vector3.ZERO, TIDE_SHELF_DRIFT, TIDE_SHELF_PERIOD, 0.0)
+	dynamic_blocks.append(shelf)
+	# The seal shaft, south of the shelf: walls in every slice, too deep to climb.
+	_add_block("Seal shaft floor", Vector3(81.4, SEAL_SHAFT_FLOOR - 0.35, -4.7), Vector3(4.8, 0.7, 4.4), 0.0, 8.0,
+		FLAG_COLOR, flagstone_texture)
+	for x: float in [78.8, 84.0]:
+		_add_block("Seal shaft side wall", Vector3(x, 1.0, -4.7), Vector3(0.4, 6.0, 4.4), 0.0, 8.0,
+			wall, saltstone_texture)
+	_add_block("Seal shaft south wall", Vector3(81.4, 1.0, -7.1), Vector3(5.6, 6.0, 0.4), 0.0, 8.0,
+		wall, saltstone_texture)
+	tide_seal_visual = Node3D.new()
+	tide_seal_visual.name = "Tide seal"
+	tide_seal_visual.position = TIDE_SEAL
+	add_child(tide_seal_visual)
+	var brass := _make_material(KEEP_BRASS_COLOR, 1.0, true)
+	brass.metallic = 0.6
+	_add_visual_box(tide_seal_visual, Vector3.ZERO, Vector3(0.5, 0.5, 0.12), brass)
+	var seal_light := OmniLight3D.new()
+	seal_light.light_color = Color("#8fd0c0")
+	seal_light.light_energy = 0.8
+	seal_light.omni_range = 3.0
+	tide_seal_visual.add_child(seal_light)
+	# The outer stair, down in the open; two arches over it for cover.
+	var tops := [3.4, 2.7, 2.0, 1.3]
+	for i in tops.size():
+		_add_block("Outer stair %d" % (i + 1), Vector3(85.0 + 2.4 * i, float(tops[i]) - 0.35, 0.0),
+			Vector3(2.4, 0.7, 3.2), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
+	_add_block("Sea door landing", Vector3(95.2, 0.25, 0.0), Vector3(3.6, 0.7, 4.0), 0.0, 8.0,
+		FLAG_COLOR, flagstone_texture)
+	for at: Vector3 in [Vector3(89.8, 4.6, 0.0), Vector3(94.2, 3.9, 0.0)]:
+		_add_block("Outer stair arch", at, Vector3(1.6, 0.4, 3.6), 0.0, 8.0, wall, saltstone_texture)
+		for z: float in [-1.7, 1.7]:
+			_add_block("Outer stair arch pier", Vector3(at.x, at.y * 0.5, z), Vector3(0.6, at.y - 0.2, 0.3), 0.0, 8.0,
+				wall, saltstone_texture)
+	# The Index's sea door: shut in every slice until the tide seal opens it.
+	index_door = _add_block("Index sea door", Vector3(INDEX_DOOR_X, 2.1, 0.0), Vector3(0.4, 3.0, 2.8), 0.0, 8.0,
+		VAULT_COLOR, vault_texture)
+	for z: float in [-1.8, 1.8]:
+		_add_block("Index sea door frame", Vector3(INDEX_DOOR_X, 2.6, z), Vector3(0.8, 5.0, 0.8), 0.0, 8.0,
+			wall, saltstone_texture)
+	beacon_lamp = OmniLight3D.new()
+	beacon_lamp.name = "Outer Beacon lamp"
+	beacon_lamp.light_color = Color("#f1c987")
+	beacon_lamp.light_energy = 0.0
+	beacon_lamp.omni_range = 18.0
+	beacon_lamp.position = Vector3(65.15, 6.4, 0.0)
+	add_child(beacon_lamp)
+
+
+## Spec 018 FUL-3, the chapter's climax: the surge. The sea door lets the sea
+## into the Index's antechamber, and the tide (Level Two's enemy, spec 015)
+## rises through w: from the first float on, every slice below `surge_w` is
+## flooded, and the surge returns her to the door. Floats climb through w
+## across the antechamber, a shift in the air on each hop. The inner gate's
+## lock floats free when the water reaches it (SURGE_LOCK_W) and both its
+## pins are pulled, then she crosses before the water reaches her. The slice
+## gauge shows the flooded slices.
+const SURGE_RATE := 0.4  # w a second: 0 to the lock in about 12.5 s
+## The lock is held by two pins. The tether pin is on a side ledge off float
+## two, in the slices just above float two's. The chain pin is at the top of
+## three chain rungs that climb from float three over the antechamber, each
+## rung in its own band. Rung two is low (w 3.4 to 5.0), so the water takes it
+## soon. From rung three she drops to float four. The climb fills the time
+## until the water reaches the lock: she climbs and does not wait.
+const SURGE_PINS := [
+	# name, point, band of the ledge or rung it stands on
+	["tether pin", Vector3(102.4, 1.95, -2.2), Vector2(3.0, 5.0)],
+	["chain pin", Vector3(105.0, 5.55, -2.2), Vector2(6.0, 7.8)],
+]
+const SURGE_RUNGS := [
+	# name, centre (top = y + 0.15), band
+	["Chain rung one", Vector3(105.6, 2.85, 2.4), Vector2(6.0, 7.6)],
+	["Chain rung two", Vector3(103.4, 3.95, 2.2), Vector2(3.4, 5.0)],
+	["Chain rung three", Vector3(105.0, 5.05, -2.2), Vector2(6.0, 7.8)],
+]
+## The antechamber's walls and gate stand to y 9.5, out of a jump from rung
+## three (its top is 5.2; a jump peaks under 8).
+const SURGE_WALL_TOP := 9.5
+const SURGE_LOCK_W := 5.0
+const SURGE_START_X := 98.0
+const SURGE_FLOATS := [
+	# name, centre, band
+	["Surge float one", Vector3(99.4, 0.45, 0.0), Vector2(0.6, 2.6)],
+	["Surge float two", Vector3(102.4, 1.05, 1.4), Vector2(2.2, 4.2)],
+	["Surge float three", Vector3(105.4, 1.65, -1.4), Vector2(3.8, 5.8)],
+	["Surge float four", Vector3(108.4, 2.25, 1.0), Vector2(5.0, 7.4)],
+	["Surge float five", Vector3(112.4, 2.25, 0.0), Vector2(6.4, 8.0)],
+]
+const SURGE_GATE_X := 110.4
+## Stage two, the flooded stacks: the gate lets the water down into the
+## stacks, and it rises again from w 2 (`SURGE_AFTER_GATE_W`). Shelf A, then
+## shelf B, which stands only in w 1.6 to 2.6: slices already under the water,
+## so she cannot shift to it; she chalks it from shelf A. Then the reading
+## floor. Shelf A to the floor is 7.3 m and a rise (no skip).
+const SURGE_AFTER_GATE_W := 2.0
+const STACK_SHELVES := [
+	["Stack shelf A", Vector3(116.0, 2.7, -1.8), Vector2(6.0, 8.0)],
+	["Stack shelf B", Vector3(120.0, 3.1, 1.4), Vector2(1.6, 2.6)],
+]
+const READING_FLOOR := Vector3(126.0, 3.6, 0.0)
+## Stage three, the reading room: above the water. The archivist walks its
+## north side in every slice; four bookcases screen the south walk, each in
+## its own band, so a case hides her only in its slice, and a shift between
+## cases drops her cover: she shifts behind his back. Range 9 m keeps his ray
+## across a case near her (`_test_reading_room`).
+const READING_HALL := Vector3(137.25, 3.6, 0.0)  # floor centre, 19.5 m long
+const READING_CASES := [
+	["Reading case one", 131.2, Vector2(0.4, 2.2)],
+	["Reading case two", 135.4, Vector2(3.0, 4.8)],
+	["Reading case three", 139.6, Vector2(5.6, 7.4)],
+	["Reading case four", 143.8, Vector2(3.0, 4.8)],
+]
+const READING_CASE_Z := -0.5
+const ARCHIVIST_ROUND: Array[Vector3] = [Vector3(145.0, 3.8, 2.6), Vector3(129.5, 3.8, 2.6)]
+var surge_done := false
+var surge_w := -1.0  # below zero: the surge is not running
+var surge_gate: SliceBlock
+var surge_pins_pulled: Array[bool] = []
+var surge_pin_visuals: Array[Node3D] = []
+var surge_band: ColorRect
+var surge_water: MeshInstance3D
+
+
+func _build_tide_surge() -> void:
+	var wall := Color("#2f3d44")
+	for f: Array in SURGE_FLOATS:
+		var band: Vector2 = f[2]
+		_add_block(f[0], f[1], Vector3(2.4, 0.3, 2.4), band.x, band.y, PLATFORM_COLOR, saltstone_texture)
+	for z: float in [-3.4, 3.4]:
+		_add_block("Antechamber wall", Vector3(112.8, (SURGE_WALL_TOP - 2.0) * 0.5, z),
+			Vector3(31.4, SURGE_WALL_TOP + 2.0, 0.4), 0.0, 8.0, wall, saltstone_texture)
+	for rung: Array in SURGE_RUNGS:
+		var rung_band: Vector2 = rung[2]
+		_add_block(rung[0], rung[1], Vector3(1.6, 0.3, 1.6), rung_band.x, rung_band.y, PLATFORM_COLOR,
+			saltstone_texture)
+	for shelf: Array in STACK_SHELVES:
+		var shelf_band: Vector2 = shelf[2]
+		_add_block(shelf[0], shelf[1], Vector3(2.4, 0.3, 2.0), shelf_band.x, shelf_band.y,
+			Color("#6b5040"), saltstone_texture)
+	_add_block("Index reading floor", READING_FLOOR, Vector3(3.0, 0.4, 6.4), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
+	_add_block("Index reading hall", READING_HALL, Vector3(19.5, 0.4, 6.4), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
+	for z: float in [-3.4, 3.4]:
+		_add_block("Reading hall wall", Vector3(138.0, 6.0, z), Vector3(19.0, 5.0, 0.4), 0.0, 8.0,
+			wall, saltstone_texture)
+	for case: Array in READING_CASES:
+		var case_band: Vector2 = case[2]
+		_add_block(case[0], Vector3(case[1], 5.1, READING_CASE_Z), Vector3(3.2, 2.6, 0.4),
+			case_band.x, case_band.y, Color("#5a4234"), saltstone_texture)
+	_add_index_guard("Index archivist", ARCHIVIST_ROUND, 0.0, 8.0, WATCH_RANGE, 90.0, 1.1, WATCH_LANTERN)
+	_add_block("Antechamber end wall", Vector3(147.6, 2.5, 0.0), Vector3(0.4, 9.0, 7.2), 0.0, 8.0,
+		wall, saltstone_texture)
+	surge_gate = _add_block("Surge gate", Vector3(SURGE_GATE_X, (SURGE_WALL_TOP - 2.0) * 0.5, 0.0),
+		Vector3(0.4, SURGE_WALL_TOP + 2.0, 6.4), 0.0, 8.0, VAULT_COLOR, vault_texture)
+	var tether_band: Vector2 = SURGE_PINS[0][2]
+	_add_block("Tether ledge", Vector3(102.4, 1.45, -2.2), Vector3(1.8, 0.3, 1.6),
+		tether_band.x, tether_band.y, PLATFORM_COLOR, saltstone_texture)
+	surge_pins_pulled.clear()
+	surge_pin_visuals.clear()
+	for pin: Array in SURGE_PINS:
+		var visual := _add_visual_box(self, (pin[1] as Vector3) + Vector3(0.0, 0.2, 0.0),
+			Vector3(0.12, 0.6, 0.12), _make_material(Color("#b08d57"), 1.0, true))
+		visual.name = String(pin[0]).capitalize()
+		surge_pin_visuals.append(visual)
+		surge_pins_pulled.append(false)
+	surge_water = MeshInstance3D.new()
+	surge_water.name = "Surge water"
+	var plane := BoxMesh.new()
+	plane.size = Vector3(31.0, 0.05, 6.4)
+	surge_water.mesh = plane
+	surge_water.material_override = _make_material(Color("#24535b"), 0.7, true)
+	surge_water.position = Vector3(112.8, -1.0, 0.0)
+	add_child(surge_water)
+
+
+func _update_tide_surge(delta: float) -> void:
+	if campaign_stage != "level_two" or surge_gate == null or surge_done:
+		return
+	var at := player.global_position
+	if surge_w >= 0.0 and at.x > 124.8 and at.y > 3.7 and player.is_on_floor():
+		surge_done = true  # above the water: the reading room
+		surge_band.visible = false
+		checkpoint_position = at
+		checkpoint_w = current_w
+		if audio != null:
+			audio.play("chime_checkpoint", -10.0)
+		_fire_story("l2_reading")
+		return
+	var inside := at.x > INDEX_DOOR_X + 0.6 and absf(at.z) < 3.4
+	if surge_w < 0.0:
+		if inside and at.x > SURGE_START_X and tide_seal_taken:
+			surge_w = 0.0
+			if audio != null:
+				audio.play("fall_splash", -2.0)
+			_fire_story("l2_surge")
+		return
+	surge_w = minf(W_MAX, surge_w + SURGE_RATE * delta)
+	surge_water.position.y = -1.0 + surge_w * 0.35
+	if surge_band != null:
+		surge_band.visible = true
+		surge_band.anchor_right = surge_w / slice_bar.max_value
+	for i in SURGE_PINS.size():
+		var pin: Array = SURGE_PINS[i]
+		var pin_band: Vector2 = pin[2]
+		if not surge_pins_pulled[i] and at.distance_to(pin[1]) < 1.1 \
+				and absf(current_w - (pin_band.x + pin_band.y) * 0.5) < (pin_band.y - pin_band.x) * 0.5 + PLAYER_W_HALF_WIDTH:
+			surge_pins_pulled[i] = true
+			surge_pin_visuals[i].visible = false
+			if audio != null:
+				audio.play("pickup", -6.0)
+			_show_notice("You pull the %s. %s" % [pin[0], "Only the water holds the gate now."
+				if _surge_pins_all_pulled() else "One pin still holds the gate."])
+	if surge_gate.base_w_max > 0.0 and surge_w >= SURGE_LOCK_W and _surge_pins_all_pulled():
+		_set_block_band(surge_gate, -2.0, -1.0)  # the lock floats free
+		if audio != null:
+			audio.play("bell_toll", -10.0)
+		surge_w = SURGE_AFTER_GATE_W  # the water pours down into the stacks
+		_fire_story("l2_stacks")
+		_show_notice("The lock lets go. The water pours through into the stacks below, and starts to climb again.")
+	if inside and current_w - PLAYER_W_HALF_WIDTH < surge_w:
+		_surge_reset()
+		current_w = 7.2
+		player.global_position = Vector3(93.9, 0.65, 0.0)
+		player.velocity = Vector3.ZERO
+		_sync_slice_objects()
+		_show_notice("The surge fills your slice and throws you back through the sea door.")
+
+
+func _surge_pins_all_pulled() -> bool:
+	return not surge_pins_pulled.is_empty() and not surge_pins_pulled.has(false)
+
+
+func _surge_reset() -> void:
+	surge_w = -1.0
+	for i in surge_pins_pulled.size():
+		surge_pins_pulled[i] = false
+		surge_pin_visuals[i].visible = true
+	if surge_gate != null:
+		_set_block_band(surge_gate, 0.0, 8.0)
+	if surge_water != null:
+		surge_water.position.y = -1.0
+	if surge_band != null:
+		surge_band.visible = false
+
+
+## Moves a static block's band (lighting opens the wall; the seal opens the door).
+func _set_block_band(block: SliceBlock, lo: float, hi: float) -> void:
+	block.w_min = lo
+	block.w_max = hi
+	block.base_w_min = lo
+	block.base_w_max = hi
+	block.update_slice(current_w, PLAYER_W_HALF_WIDTH)
+
+
+func _update_tide_stair() -> void:
+	if campaign_stage != "level_two":
+		return
+	if not beacon_lit and saltbreak_wick and saltbreak_lens and player.is_on_floor() \
+			and player.global_position.y > 4.7 and absf(player.global_position.x - 65.15) < 0.9 \
+			and absf(player.global_position.z) < 0.9:
+		beacon_lit = true
+		saltbreak_wick_secured = true
+		beacon_lamp.light_energy = 3.0
+		_set_block_band(beacon_east_wall, 0.0, 6.0)
+		checkpoint_position = player.global_position
+		checkpoint_w = current_w
+		if audio != null:
+			audio.play("bell_toll", -6.0)
+		_fire_story("l2_lit")
+		_update_objective_hud()
+	if beacon_lit and not tide_seal_taken and player.global_position.distance_to(TIDE_SEAL) < 1.3:
+		tide_seal_taken = true
+		tide_seal_visual.visible = false
+		if audio != null:
+			audio.play("chime_checkpoint", -4.0)
+		_show_notice("FOUND: the tide seal. A brass disc, cold, cut with the Index's mark.")
+		_fire_story("l2_seal")
+		_update_objective_hud()
+	if index_door != null and index_door.base_w_max > 0.0 \
+			and absf(player.global_position.x - INDEX_DOOR_X) < 2.2 and absf(player.global_position.z) < 2.0:
+		if tide_seal_taken:
+			_set_block_band(index_door, -2.0, -1.0)  # in no slice: open
+			checkpoint_position = Vector3(93.9, 0.65, 0.0)
+			checkpoint_w = current_w
+			if audio != null:
+				audio.play("bell_toll", -12.0)
+			_show_notice("The tide seal turns in the door. The Index lets the sea in, and her.")
+		elif notice_timer <= 0.0:
+			_show_notice("The Index's sea door is sealed. The mark on it is cut for a seal.")
 
 
 ## The Sluice Cistern, south of the tide isle. A gangway (every slice) runs out
@@ -3986,7 +4739,7 @@ func _add_saltbreak_lantern(parent: Node3D, position_3d: Vector3) -> void:
 
 
 func _build_level_three() -> void:
-	exit_position = Vector3(50.0, 0.0, -3.8)
+	exit_position = INDEX_THREE_EXIT
 	_add_block("Drowned Index floor", Vector3(26.0, -0.4, 0.0),
 		Vector3(52.0, 0.8, 12.0), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
 	_add_block("Drowned Index north parapet", Vector3(26.0, 1.8, 6.05),
@@ -3995,8 +4748,13 @@ func _build_level_three() -> void:
 		Vector3(52.0, 3.6, 0.45), 0.0, 8.0, Color("#41545c"), saltstone_texture)
 	_add_block("Drowned Index west seal", Vector3(-0.2, 1.8, 0.0),
 		Vector3(0.45, 3.6, 12.0), 0.0, 8.0, Color("#41545c"), saltstone_texture)
-	_add_block("Drowned Index east seal", Vector3(52.2, 1.8, 0.0),
-		Vector3(0.45, 3.6, 12.0), 0.0, 8.0, Color("#41545c"), saltstone_texture)
+	# FUL-4: the east seal has a door now; the archive key opens it.
+	_add_block("Drowned Index east seal", Vector3(52.2, 1.8, 1.7),
+		Vector3(0.45, 3.6, 8.6), 0.0, 8.0, Color("#41545c"), saltstone_texture)
+	_add_block("Drowned Index east seal (south)", Vector3(52.2, 1.8, -5.5),
+		Vector3(0.45, 3.6, 1.0), 0.0, 8.0, Color("#41545c"), saltstone_texture)
+	index_east_door = _add_block("Index east door", Vector3(52.2, 1.8, -3.8),
+		Vector3(0.45, 3.6, 2.4), 0.0, 8.0, VAULT_COLOR, vault_texture)
 
 	for partition_index in range(6):
 		var x := 8.0 + float(partition_index) * 7.0
@@ -4043,8 +4801,352 @@ func _build_level_three() -> void:
 		8.5, 58.0, 0.0)
 	_build_lure_bay()
 	_build_rotor_cradle()
+	_build_turning_gallery()
+	_build_sounding_choir()
+	_build_drift_locks()
+	_build_fold_cradle()
+	_build_index_heart()
+	_build_lure_drill()
+	_build_rotor_drill()
 	_add_extraction_portal()
 	_dress_drowned_index()
+
+
+## Spec 018 FUL-4, Level Three's third act, beyond the east door.
+const INDEX_THREE_EXIT := Vector3(135.0, 3.0, 0.0)  # on the fold ledge
+var index_east_door: SliceBlock
+var index_act_three := false  # past the east door: a fall or a warden returns her there
+const INDEX_EAST_CHECKPOINT := Vector3(53.8, 0.0, -3.8)
+## The Turning Gallery: a chasm (x 59.6 to 68.4) too wide to jump, and a
+## bridge on a cradle. The pivot is the chasm's near edge on the crossing line,
+## at w 4; the bridge hangs 5 south of it. Only K then Z sets it across (5
+## east, w 4): K alone leaves it at the near edge below w 0, Z alone does
+## nothing, and K, Z, Z leaves it at the near edge past w 8, each out of every
+## slice she can reach (a band 1 w wide; `_test_turning_gallery`). The warden
+## at the far side watches the bridge's slice: she chalks it, and crosses in
+## another.
+const GALLERY_PIVOT := Vector4(59.0, -0.2, 0.0, 4.0)
+const GALLERY_START := Vector4(0.0, 0.0, -5.0, 0.0)
+const GALLERY_BRIDGE_HALF_W := 0.5
+const GALLERY_WARDEN_W := Vector2(3.3, 4.7)
+var gallery_cradle: Dictionary = {}
+
+
+func _build_turning_gallery() -> void:
+	var stone := Color("#41545c")
+	_add_block("Turning gallery near floor", Vector3(56.0, -0.4, 0.0), Vector3(7.2, 0.8, 12.0), 0.0, 8.0,
+		FLAG_COLOR, flagstone_texture)
+	_add_block("Turning gallery far floor", Vector3(72.2, -0.4, 0.0), Vector3(7.6, 0.8, 12.0), 0.0, 8.0,
+		FLAG_COLOR, flagstone_texture)
+	for z: float in [-1.0, 1.0]:
+		_add_block("Turning gallery parapet", Vector3(64.2, 1.8, 6.05 * z), Vector3(23.6, 3.6, 0.45), 0.0, 8.0,
+			stone, saltstone_texture)
+		_add_block("Turning gallery chasm wall", Vector3(64.0, -1.2, 4.475 * z), Vector3(8.8, 9.6, 3.15), 0.0, 8.0,
+			stone, saltstone_texture)
+	for z: float in [-1.0, 1.0]:
+		_add_block("Turning gallery end wall", Vector3(76.2, 1.8, 3.6 * z), Vector3(0.45, 3.6, 4.8), 0.0, 8.0,
+			stone, saltstone_texture)
+	var bridge := _add_block("Turning bridge", Vector3(GALLERY_PIVOT.x, GALLERY_PIVOT.y, GALLERY_PIVOT.z),
+		Vector3(9.6, 0.4, 2.4), 0.0, 1.0, Color("#8a7350"), vault_texture)
+	gallery_cradle = _add_block_cradle("Turning gallery cradle", Vector3(57.4, 0.0, 1.9), GALLERY_PIVOT, GALLERY_START,
+		bridge, GALLERY_BRIDGE_HALF_W,
+		"PIVOT: THE CHASM'S NEAR EDGE, ON THE CROSSING LINE, W 4\n"
+		+ "THE BRIDGE HANGS 5 SOUTH OF IT; THE CROSSING WANTS IT 5 EAST\n"
+		+ "Z TURNS  EAST > FAR > WEST > NEAR\n"
+		+ "K TURNS  NORTH > FAR > SOUTH > NEAR")
+	# At its post on the far side, facing the bridge, in the bridge's slice.
+	_add_index_guard("Gallery Index Warden",
+		[Vector3(70.6, 0.0, 1.6), Vector3(66.6, 0.0, 1.6)], GALLERY_WARDEN_W.x, GALLERY_WARDEN_W.y,
+		11.0, 70.0, 0.0)
+
+
+## The Sounding Choir: two phase screens across the hall, each open only in
+## the slice of the warden at its post behind it, facing it. A lure thrown
+## from the top of the high warden's band sinks through his slices (0 to 6 s),
+## then the low warden's (4 to 8 s): one lure, read right, carries her through
+## both, if she shifts down between the screens inside the 4 to 6 s overlap.
+## Thrown lower, the high warden looks back too soon; thrown later, the low
+## one has not turned yet.
+const CHOIR_SCREEN_A_X := 82.0
+const CHOIR_SCREEN_A_OPEN := Vector2(6.0, 7.4)
+const CHOIR_SCREEN_B_X := 90.0
+const CHOIR_SCREEN_B_OPEN := Vector2(2.8, 4.2)
+const CHOIR_HIGH_W := Vector2(5.8, 7.6)
+const CHOIR_LOW_W := Vector2(2.6, 4.4)
+
+
+func _build_sounding_choir() -> void:
+	var stone := Color("#41545c")
+	_add_block("Sounding choir floor", Vector3(87.3, -0.4, 0.0), Vector3(21.8, 0.8, 12.0), 0.0, 8.0,
+		FLAG_COLOR, flagstone_texture)
+	for z: float in [-1.0, 1.0]:
+		_add_block("Sounding choir parapet", Vector3(87.3, 1.8, 6.05 * z), Vector3(21.8, 3.6, 0.45), 0.0, 8.0,
+			stone, saltstone_texture)
+	for z: float in [-1.0, 1.0]:
+		_add_block("Sounding choir end wall", Vector3(98.4, 1.8, 3.6 * z), Vector3(0.45, 3.6, 4.8), 0.0, 8.0,
+			stone, saltstone_texture)
+	for screen: Array in [["A", CHOIR_SCREEN_A_X, CHOIR_SCREEN_A_OPEN], ["B", CHOIR_SCREEN_B_X, CHOIR_SCREEN_B_OPEN]]:
+		var open: Vector2 = screen[2]
+		_add_block("Choir screen %s (low)" % screen[0], Vector3(screen[1], 1.8, 0.0), Vector3(0.4, 3.6, 11.65),
+			0.0, open.x, stone, saltstone_texture)
+		_add_block("Choir screen %s (high)" % screen[0], Vector3(screen[1], 1.8, 0.0), Vector3(0.4, 3.6, 11.65),
+			open.y, 8.0, stone, saltstone_texture)
+	_add_index_guard("High Choir Warden", [Vector3(86.6, 0.0, 2.6), Vector3(82.6, 0.0, 2.6)],
+		CHOIR_HIGH_W.x, CHOIR_HIGH_W.y, 9.0, 70.0, 0.0)
+	_add_index_guard("Low Choir Warden", [Vector3(94.6, 0.0, -2.6), Vector3(90.6, 0.0, -2.6)],
+		CHOIR_LOW_W.x, CHOIR_LOW_W.y, 9.0, 70.0, 0.0)
+
+
+## The Drift Locks: four lock walls across the hall, each open only in a
+## window 1.4 w wide that drifts through w (each its own period). A warden
+## walks the bays in the middle slices, so the slice she waits in at each lock
+## is out of his band, and a shift between locks crosses it: behind his back,
+## or with a lock's stone between them. The Spool keeps a window's slice in
+## amber while she waits in another.
+const LOCKS := [
+	# name, x, window centre, drift amplitude, period, phase
+	["Drift lock one", 102.0, 4.0, 2.5, 7.0, 0.0],
+	["Drift lock two", 108.0, 4.5, 3.0, 9.0, 1.3],
+	["Drift lock three", 113.0, 3.5, 2.5, 6.0, 2.6],
+	["Drift lock four", 117.6, 5.0, 2.0, 8.0, 4.0],
+]
+const LOCK_WINDOW_HALF := 0.7
+const LOCK_WARDEN_W := Vector2(4.0, 5.4)
+
+
+func _build_drift_locks() -> void:
+	var stone := Color("#41545c")
+	_add_block("Drift lock floor", Vector3(109.5, -0.4, 0.0), Vector3(21.8, 0.8, 12.0), 0.0, 8.0,
+		FLAG_COLOR, flagstone_texture)
+	for z: float in [-1.0, 1.0]:
+		_add_block("Drift lock parapet", Vector3(109.5, 1.8, 6.05 * z), Vector3(21.8, 3.6, 0.45), 0.0, 8.0,
+			stone, saltstone_texture)
+	for z: float in [-1.0, 1.0]:
+		_add_block("Drift lock end wall", Vector3(120.6, 1.8, 3.6 * z), Vector3(0.45, 3.6, 4.8), 0.0, 8.0,
+			stone, saltstone_texture)
+	for lock: Array in LOCKS:
+		var centre: float = lock[2]
+		var amplitude: float = lock[3]
+		# Stone below and above the window, drifting together; their far ends
+		# reach past 0 and 8 by the amplitude, so only the window ever opens.
+		var low := _add_block(lock[0] + " (low)", Vector3(lock[1], 1.8, 0.0), Vector3(0.5, 3.6, 11.65),
+			-amplitude - 1.0, centre - LOCK_WINDOW_HALF, VAULT_COLOR, vault_texture)
+		var high := _add_block(lock[0] + " (high)", Vector3(lock[1], 1.8, 0.0), Vector3(0.5, 3.6, 11.65),
+			centre + LOCK_WINDOW_HALF, 8.0 + amplitude + 1.0, VAULT_COLOR, vault_texture)
+		for block: SliceBlock in [low, high]:
+			block.make_dynamic(Vector3.ZERO, amplitude, lock[4], lock[5])
+			dynamic_blocks.append(block)
+	_add_index_guard("Lock Index Warden", [Vector3(117.5, 0.0, 3.0), Vector3(99.5, 0.0, 3.0)],
+		LOCK_WARDEN_W.x, LOCK_WARDEN_W.y, 9.0, 70.0, 1.2)
+
+
+## The Fold Cradle, the chapter's last room: the fold stands on a ledge 3 m
+## high, out of a jump. A cradle carries a step 1.5 m high; set flush to the
+## ledge, it is the way up. The plate gives the step's offset and the turn it
+## needs: one quarter turn *back* in xw, which the cradle cannot make. Three
+## turns forward are one back (the Rotor's drill: four bring a thing home).
+## No single turn, no pair and no other order of three sets it there
+## (`_test_fold_cradle`). The step lands in the warden's slice: she climbs
+## behind its back, or chalks the step, or lures it.
+const FOLD_LEDGE_X := 132.5
+const FOLD_ANCHOR_CLEAR := 4.0  # no Phase Anchor mark holds this near the fold
+const FOLD_PIVOT := Vector4(126.0, 0.75, -4.0, 1.0)
+const FOLD_START := Vector4(-2.0, 0.0, 4.0, 5.0)
+const FOLD_STEP_HALF_W := 0.5
+const FOLD_WARDEN_W := Vector2(2.4, 3.6)
+var fold_cradle: Dictionary = {}
+
+
+func _build_fold_cradle() -> void:
+	var stone := Color("#41545c")
+	_add_block("Fold cradle floor", Vector3(126.65, -0.4, 0.0), Vector3(11.7, 0.8, 12.0), 0.0, 8.0,
+		FLAG_COLOR, flagstone_texture)
+	_add_block("Fold ledge", Vector3(134.25, 1.5, 0.0), Vector3(3.5, 3.0, 12.0), 0.0, 8.0,
+		stone, saltstone_texture)
+	for z: float in [-1.0, 1.0]:
+		_add_block("Fold cradle parapet", Vector3(128.4, 3.0, 6.05 * z), Vector3(15.2, 6.0, 0.45), 0.0, 8.0,
+			stone, saltstone_texture)
+	for z: float in [-1.0, 1.0]:
+		_add_block("Fold cradle end wall", Vector3(136.2, 3.0, 3.6 * z), Vector3(0.45, 6.0, 4.8), 0.0, 8.0,
+			stone, saltstone_texture)
+	# The heart's door, in the end wall's gap: open until the catalogue is lifted.
+	heart_door = _add_block("Heart door", Vector3(136.2, 4.5, 0.0), Vector3(0.45, 3.0, 2.4), -2.0, -1.0,
+		VAULT_COLOR, vault_texture)
+	var step := _add_block("Fold step", Vector3(FOLD_PIVOT.x, FOLD_PIVOT.y, FOLD_PIVOT.z),
+		Vector3(2.0, 1.5, 2.4), 0.0, 1.0, Color("#8a7350"), vault_texture)
+	fold_cradle = _add_block_cradle("Fold cradle", Vector3(123.0, 0.0, -4.4), FOLD_PIVOT, FOLD_START,
+		step, FOLD_STEP_HALF_W,
+		"PIVOT: 4 SOUTH OF THE MIDDLE, 6.5 WEST OF THE LEDGE, W 1\n"
+		+ "THE STEP HANGS 2 WEST, 4 NORTH, 5 FAR OF IT\n"
+		+ "THE LEDGE WANTS IT 5 EAST, 4 NORTH\n"
+		+ "Z TURNS  EAST > FAR > WEST > NEAR\n"
+		+ "K TURNS  NORTH > FAR > SOUTH > NEAR")
+	_add_index_guard("Fold Index Warden", [Vector3(122.0, 0.0, 3.4), Vector3(131.0, 0.0, 3.4)],
+		FOLD_WARDEN_W.x, FOLD_WARDEN_W.y, 9.0, 70.0, 1.1)
+
+
+## The Index's heart, the chapter's climax, past the fold ledge: the
+## catalogue on a lectern in a reliquary. The reliquary's west wall opens only
+## in a window drifting through w (extremes w 1 and w 7). A keeper at its post
+## faces the reliquary in the high slices, so only the low end will do; a
+## warden paces the room in the low end's slices, so she goes in behind its
+## back, when the window and the back come together. Lifting the
+## catalogue wakes the reliquary: the heart's door seals in every slice and the
+## water climbs through w from 0 (`HEART_FLOOD_RATE`), and the window will not
+## come back before it reaches her. The way out is a Phase Anchor mark set
+## before she went in: mark, take, recall. Drowned, she returns to the fold
+## ledge and the catalogue to its lectern.
+const HEART_FLOOR_TOP := 3.0
+const CATALOGUE_AT := Vector3(164.0, 3.0, 0.0)
+## The Unwritten Way across the heart's pit (x 139 to 155.8): three stones,
+## each unwritten (no ghost out of its slice), the first two drifting. Each
+## hop is 3 m; each skip (to the stone after next) 7.6 m, out of a jump. The
+## Spool keeps a stone's slice in amber; the last stone is in the pacing
+## warden's slices.
+const HEART_STONES := [
+	# name, x, band, drift amplitude, period
+	["Heart stone one", 142.8, Vector2(2.0, 2.8), 0.8, 5.0],
+	["Heart stone two", 147.4, Vector2(5.0, 5.8), 1.0, 7.0],
+	["Heart stone three", 152.0, Vector2(2.2, 3.0), 0.0, 1.0],
+]
+## Its 4.5 s period is shorter than his back is turned (about 5 s of his
+## 10.7 s round), so every time he walks away the window's low end comes
+## round once: a wait of one round at most, not a lottery.
+const RELIQUARY_WINDOW := [4.0, 3.0, 4.5, 0.0]  # centre, amplitude, period, phase
+const RELIQUARY_WINDOW_HALF := 1.0  # wider than a lock's: it holds a slice twice as long
+const HEART_WARDEN_W := Vector2(1.0, 2.8)
+const RELIQUARY_KEEPER_W := Vector2(5.6, 8.0)
+const HEART_FLOOD_RATE := 0.6
+var catalogue_taken := false
+var catalogue_visual: Node3D
+var heart_door: SliceBlock
+var heart_flood_w := -1.0
+var fold_ledge_checkpoint := false
+
+
+func _build_index_heart() -> void:
+	var stone := Color("#41545c")
+	_add_block("Heart landing", Vector3(137.7, HEART_FLOOR_TOP - 0.4, 0.0), Vector3(2.6, 0.8, 12.0), 0.0, 8.0,
+		FLAG_COLOR, flagstone_texture)
+	_add_block("Heart floor", Vector3(162.9, HEART_FLOOR_TOP - 0.4, 0.0), Vector3(14.2, 0.8, 12.0), 0.0, 8.0,
+		FLAG_COLOR, flagstone_texture)
+	for stone_def: Array in HEART_STONES:
+		var band: Vector2 = stone_def[2]
+		var heart_stone := _add_block(stone_def[0], Vector3(stone_def[1], HEART_FLOOR_TOP - 0.15, 0.0),
+			Vector3(1.6, 0.3, 1.6), band.x, band.y, Color("#8a7350"), vault_texture)
+		heart_stone.set_unwritten(true)
+		if float(stone_def[3]) > 0.0:
+			heart_stone.make_dynamic(Vector3.ZERO, stone_def[3], stone_def[4], 0.0)
+			dynamic_blocks.append(heart_stone)
+	for z: float in [-1.0, 1.0]:
+		_add_block("Heart parapet", Vector3(153.3, HEART_FLOOR_TOP + 1.8, 6.05 * z), Vector3(33.8, 3.6, 0.45), 0.0, 8.0,
+			stone, saltstone_texture)
+		_add_block("Reliquary side", Vector3(164.0, HEART_FLOOR_TOP + 1.5, 1.5 * z), Vector3(3.0, 3.0, 0.3), 0.0, 8.0,
+			VAULT_COLOR, vault_texture)
+	_add_block("Heart end wall", Vector3(170.2, HEART_FLOOR_TOP + 1.8, 0.0), Vector3(0.45, 3.6, 12.0), 0.0, 8.0,
+		stone, saltstone_texture)
+	_add_block("Reliquary back", Vector3(165.35, HEART_FLOOR_TOP + 1.5, 0.0), Vector3(0.3, 3.0, 2.7), 0.0, 8.0,
+		VAULT_COLOR, vault_texture)
+	_add_block("Reliquary roof", Vector3(164.0, HEART_FLOOR_TOP + 3.15, 0.0), Vector3(3.0, 0.3, 3.3), 0.0, 8.0,
+		VAULT_COLOR, vault_texture)
+	var centre: float = RELIQUARY_WINDOW[0]
+	var amplitude: float = RELIQUARY_WINDOW[1]
+	var low := _add_block("Reliquary lock (low)", Vector3(162.65, HEART_FLOOR_TOP + 1.5, 0.0), Vector3(0.3, 3.0, 2.7),
+		-amplitude - 1.0, centre - RELIQUARY_WINDOW_HALF, VAULT_COLOR, vault_texture)
+	var high := _add_block("Reliquary lock (high)", Vector3(162.65, HEART_FLOOR_TOP + 1.5, 0.0), Vector3(0.3, 3.0, 2.7),
+		centre + RELIQUARY_WINDOW_HALF, 8.0 + amplitude + 1.0, VAULT_COLOR, vault_texture)
+	for block: SliceBlock in [low, high]:
+		block.make_dynamic(Vector3.ZERO, amplitude, RELIQUARY_WINDOW[2], RELIQUARY_WINDOW[3])
+		dynamic_blocks.append(block)
+	catalogue_visual = Node3D.new()
+	catalogue_visual.name = "Index catalogue"
+	catalogue_visual.position = CATALOGUE_AT + Vector3(0.0, 1.0, 0.0)
+	add_child(catalogue_visual)
+	var vellum := _make_material(Color("#d9c9a3"), 1.0, true)
+	vellum.emission_enabled = true
+	vellum.emission = Color("#6a5a34")
+	_add_visual_box(catalogue_visual, Vector3.ZERO, Vector3(0.5, 0.12, 0.36), vellum)
+	_add_visual_box(self, CATALOGUE_AT + Vector3(0.0, 0.45, 0.0), Vector3(0.4, 0.9, 0.4),
+		_make_material(Color("#28353a"), 1.0, true))
+	_add_index_guard("Heart Index Warden", [Vector3(153.8, HEART_FLOOR_TOP, -3.2), Vector3(160.8, HEART_FLOOR_TOP, -3.2)],
+		HEART_WARDEN_W.x, HEART_WARDEN_W.y, 9.0, 70.0, 1.3)
+	_add_index_guard("Reliquary keeper", [Vector3(159.2, HEART_FLOOR_TOP, 3.0), Vector3(163.2, HEART_FLOOR_TOP, 3.0)],
+		RELIQUARY_KEEPER_W.x, RELIQUARY_KEEPER_W.y, 9.0, 70.0, 0.0)
+
+
+func _update_index_heart(delta: float) -> void:
+	if campaign_stage != "level_three" or catalogue_visual == null:
+		return
+	var at := player.global_position
+	if not fold_ledge_checkpoint and at.x > FOLD_LEDGE_X + 0.3 and at.y > HEART_FLOOR_TOP - 0.1 and player.is_on_floor():
+		fold_ledge_checkpoint = true
+		checkpoint_position = at
+		checkpoint_w = current_w
+		if audio != null:
+			audio.play("chime_checkpoint", -10.0)
+	if not catalogue_taken and Vector2(at.x - CATALOGUE_AT.x, at.z - CATALOGUE_AT.z).length() < 0.9 \
+			and at.y > HEART_FLOOR_TOP - 0.2:
+		catalogue_taken = true
+		catalogue_visual.visible = false
+		_set_block_band(heart_door, 0.0, 8.0)
+		heart_flood_w = 0.0
+		_hand_gesture("pickup")
+		if audio != null:
+			audio.play("warden_alert", -6.0)
+		_fire_story("l3_heart")
+		_show_notice("The catalogue. The reliquary wakes: the door seals, and the water climbs through the slices.")
+		_update_objective_hud()
+	if heart_flood_w < 0.0:
+		return
+	heart_flood_w = minf(W_MAX + 1.0, heart_flood_w + HEART_FLOOD_RATE * delta)
+	if surge_band != null:
+		surge_band.visible = true
+		surge_band.anchor_right = minf(heart_flood_w, W_MAX) / slice_bar.max_value
+	var in_heart := at.x > 136.5 and absf(at.z) < 6.0 and at.y > HEART_FLOOR_TOP - 1.0
+	if not in_heart:
+		_heart_quiet()  # out of the heart (the recall): the water stays behind the door
+		return
+	if current_w - PLAYER_W_HALF_WIDTH < heart_flood_w:
+		catalogue_taken = false
+		catalogue_visual.visible = true
+		_heart_quiet()
+		_set_block_band(heart_door, -2.0, -1.0)
+		_index_act_three_return("The heart floods your slice. The Index takes back its catalogue.")
+		_update_objective_hud()
+
+
+func _heart_quiet() -> void:
+	heart_flood_w = -1.0
+	if surge_band != null:
+		surge_band.visible = false
+
+
+func _update_index_act_three() -> void:
+	if campaign_stage != "level_three" or index_east_door == null:
+		return
+	if archive_key_taken and index_east_door.base_w_max > 0.0:
+		_set_block_band(index_east_door, -2.0, -1.0)
+		if audio != null:
+			audio.play("bell_toll", -10.0)
+	if index_act_three and player.global_position.x > 121.0:
+		_fire_story("l3_fold")
+	if not index_act_three and player.global_position.x > 53.2:
+		index_act_three = true
+		checkpoint_position = INDEX_EAST_CHECKPOINT
+		checkpoint_w = current_w
+		if audio != null:
+			audio.play("chime_checkpoint", -10.0)
+		_fire_story("l3_gallery")
+
+
+## In Act III a fall or a warden's lantern returns her to the east door, with
+## all she has taken; the act's cradles and marks stay as she left them.
+func _index_act_three_return(text: String) -> void:
+	current_w = checkpoint_w
+	player.global_position = checkpoint_position
+	player.velocity = Vector3.ZERO
+	_sync_slice_objects()
+	_show_notice(text)
 
 
 const INDEX_NORTH_W := Vector2(3.0, 4.2)
@@ -5971,6 +7073,88 @@ func _sync_rotor_key() -> void:
 	rotor_key_visual.visible = not archive_key_taken and absf(key.w - current_w) < PLAYER_W_HALF_WIDTH * 2.0
 
 
+## Spec 018 FUL-4: cradles that carry a block, not a key. Each holds its
+## block at pivot + offset (x, y, z; w the band's centre); Z and K turn the
+## offset a quarter, as at the archive cradle. A turn that would set the block
+## solid inside Alis is refused (TRV-6).
+var rotor_cradles: Array[Dictionary] = []
+
+
+func _add_block_cradle(cradle_name: String, control: Vector3, pivot: Vector4, start: Vector4,
+		block: SliceBlock, half_w: float, plate_text: String) -> Dictionary:
+	var cradle := {"name": cradle_name, "control": control, "pivot": pivot, "start": start,
+		"offset": start, "block": block, "half_w": half_w, "turns": 0}
+	rotor_cradles.append(cradle)
+	_place_cradle_block(cradle)
+	var post := Node3D.new()
+	post.name = cradle_name
+	post.position = control
+	add_child(post)
+	var iron := _make_material(Color("#28353a"), 1.0, true)
+	var brass := _make_material(Color("#927b59"), 1.0, true)
+	brass.metallic = 0.5
+	_add_visual_box(post, Vector3(0.0, 0.45, 0.0), Vector3(0.5, 0.9, 0.5), iron)
+	for plane_axis: Vector3 in [Vector3(1.0, 0.0, 0.0), Vector3(0.0, 0.0, 1.0)]:
+		var ring := MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.5
+		torus.outer_radius = 0.58
+		ring.mesh = torus
+		ring.material_override = brass
+		ring.position = Vector3(0.0, 1.35, 0.0)
+		ring.rotation = Vector3(0.0, 0.0, PI * 0.5) if plane_axis.x > 0.0 else Vector3(PI * 0.5, 0.0, 0.0)
+		post.add_child(ring)
+	var plate := Label3D.new()
+	plate.name = cradle_name + " plate"
+	plate.text = plate_text
+	plate.font_size = 26
+	plate.pixel_size = 0.0025
+	plate.modulate = Color("#e0c58a")
+	plate.outline_modulate = Color("#1b1712")
+	plate.position = Vector3(0.0, 2.1, 0.0)
+	plate.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	post.add_child(plate)
+	_add_world_prompt(post, Vector3(0.0, 2.6, 0.0), func() -> String:
+		return "Z / K  TURN THE CRADLE" if _block_cradle_in_reach() == cradle else "")
+	return cradle
+
+
+func _place_cradle_block(cradle: Dictionary) -> void:
+	var pivot: Vector4 = cradle["pivot"]
+	var offset: Vector4 = cradle["offset"]
+	var block: SliceBlock = cradle["block"]
+	var at := pivot + offset
+	block.move_to(Vector3(at.x, at.y, at.z))
+	_set_block_band(block, at.w - float(cradle["half_w"]), at.w + float(cradle["half_w"]))
+
+
+func _block_cradle_in_reach() -> Dictionary:
+	var at := player.global_position
+	for cradle: Dictionary in rotor_cradles:
+		var control: Vector3 = cradle["control"]
+		if Vector2(at.x - control.x, at.z - control.z).length() <= ROTOR_REACH:
+			return cradle
+	return {}
+
+
+func _turn_block_cradle(cradle: Dictionary, plane: String) -> void:
+	var before: Vector4 = cradle["offset"]
+	cradle["offset"] = Rotor.quarter(before, plane)
+	_place_cradle_block(cradle)
+	var block: SliceBlock = cradle["block"]
+	if block.overlaps_player_column_at(_player_bounds(), current_w, PLAYER_W_HALF_WIDTH):
+		cradle["offset"] = before
+		_place_cradle_block(cradle)
+		_show_notice("ROTOR GAUNTLET: the cradle will not set it down where you stand.")
+		return
+	cradle["turns"] = int(cradle["turns"]) + 1
+	_hand_gesture("rotor")
+	_sync_slice_objects()
+	if audio != null:
+		audio.play("prism_ping", -6.0)
+	_show_notice("ROTOR GAUNTLET: a quarter turn in %s. The plate says which way it carries." % plane)
+
+
 ## Z and K: turn the cradle's offset a quarter in xw or zw.
 func _rotor_in_reach() -> bool:
 	var at := player.global_position
@@ -5979,6 +7163,10 @@ func _rotor_in_reach() -> bool:
 
 
 func _turn_rotor(plane: String) -> void:
+	var block_cradle := _block_cradle_in_reach()
+	if not block_cradle.is_empty():
+		_turn_block_cradle(block_cradle, plane)
+		return
 	if not _rotor_in_reach():
 		_show_notice("ROTOR GAUNTLET: nothing within reach to turn. Stand at a rotor cradle.")
 		return
@@ -6077,6 +7265,9 @@ func _handle_index_guard_spotted(guard_name: String) -> void:
 		return
 	if audio != null:
 		audio.play("warden_alert", -2.0)
+	if campaign_stage == "level_three" and index_act_three:
+		_index_act_three_return("%s spotted you. The Index folds you back to its east door." % guard_name)
+		return
 	_reset_demo()
 	_show_notice("%s spotted Alis. The Index resets; the job starts again at the drowned threshold." % guard_name)
 
@@ -6974,6 +8165,14 @@ func _build_hud() -> void:
 	slice_watch_band.anchor_bottom = 1.0
 	slice_watch_band.visible = campaign_stage == "level_one" or campaign_stage == "level_two"
 	slice_bar.add_child(slice_watch_band)
+	# FUL-3: the surge's flooded slices, rising from w 0 while it runs.
+	surge_band = ColorRect.new()
+	surge_band.name = "Surge band"
+	surge_band.color = Color(0.14, 0.33, 0.36, 0.85)
+	surge_band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	surge_band.anchor_bottom = 1.0
+	surge_band.visible = false
+	slice_bar.add_child(surge_band)
 
 	var gauge_scale := HBoxContainer.new()
 	var low_mark := Label.new()
@@ -7403,23 +8602,33 @@ func _update_objective_hud() -> void:
 		) % [echo_latches_activated, gate_status, pulse_line, specimens_collected]
 	elif campaign_stage == "level_two":
 		var checkpoint_status := "SET" if saltbreak_checkpoint_activated else "AHEAD"
-		objective_label.text = (
-			"PRIMARY  Light the Outer Beacon\n"
-			+ "WICK  %s     TIDE ISLE  %s     OPTIONAL RECORDS  %d / 2%s"
-		) % ["HELD" if saltbreak_wick else "BELOW", checkpoint_status, specimens_collected,
-			"\nMARKED  %d s" % ceili(kite_mark) if kite_mark > 0.0 else ""]
+		if beacon_lit:
+			# FUL-3: the beacon lit, the Tide Stair.
+			objective_label.text = (
+				"PRIMARY  Down the Tide Stair to the Index's sea door\n"
+				+ "TIDE SEAL  %s     OPTIONAL RECORDS  %d / 2%s"
+			) % ["HELD" if tide_seal_taken else "BELOW", specimens_collected,
+				"\nMARKED  %d s" % ceili(kite_mark) if kite_mark > 0.0 else ""]
+		else:
+			objective_label.text = (
+				"PRIMARY  Light the Outer Beacon\n"
+				+ "WICK  %s     LENS  %s     TIDE ISLE  %s\nOPTIONAL RECORDS  %d / 2%s"
+			) % ["HELD" if saltbreak_wick else "BELOW", "HELD" if saltbreak_lens else "IN THE LOFT",
+				checkpoint_status, specimens_collected,
+				"\nMARKED  %d s" % ceili(kite_mark) if kite_mark > 0.0 else ""]
 	elif campaign_stage == "level_three":
 		var echo_status := "ACTIVE" if seam_echo_active else (
 			"READY" if seam_echo_available else "NOT FOUND"
 		)
 		# The fold needs the folios and the archive key (GAD-7).
-		var exit_status := "OPEN" if relics_collected == 3 and archive_key_taken else "SEALED"
+		var exit_status := "OPEN" if relics_collected == 3 and archive_key_taken and catalogue_taken else "SEALED"
 		var key_status := "HELD" if archive_key_taken else "IN THE CRADLE"
+		var catalogue_status := "HELD" if catalogue_taken else ("IN THE HEART" if index_act_three else "BEYOND THE EAST DOOR")
 		objective_label.text = (
-			"PRIMARY  Recover the Index folios and the archive key; reach the lower archive\n"
-			+ "FOLIOS  %d / 3     KEY  %s     EXIT  %s\n"
-			+ "SEAM ECHO  %s     WARDENS  evade or shift out of their slice"
-		) % [relics_collected, key_status, exit_status, echo_status]
+			"PRIMARY  The folios, the archive key, and the Index's catalogue from its heart\n"
+			+ "FOLIOS  %d / 3     KEY  %s     CATALOGUE  %s\n"
+			+ "EXIT  %s     SEAM ECHO  %s"
+		) % [relics_collected, key_status, catalogue_status, exit_status, echo_status]
 	else:
 		var heart_status := "SECURED" if heart_stolen else "MISSING"
 		var exit_status := prologue_exit_status()
@@ -7431,6 +8640,9 @@ func _update_objective_hud() -> void:
 			+ "SEALS  %d / 2     HEART  %s     EXIT  %s\n"
 			+ "OPTIONAL  Curator specimen  %d / 1"
 		) % [seals_collected, heart_status, exit_status, specimens_collected]
+	# FUL-6: a tool's first-use drill, one step at a time, until it is done.
+	if tool_drill != "":
+		objective_label.text += "\n" + tool_drill_text()
 
 	slice_label.text = "W  %.2f" % current_w
 	if campaign_stage == "level_three":
@@ -7865,11 +9077,17 @@ func _sync_slice_objects() -> void:
 
 ## GAD-5: the block under the reticle, solid or ghost, within reach. The
 ## nearest block the view ray meets wins, so a wall hides what is behind it.
+## Spec 018 FUL-3: a mark seen through a ghost can be lifted. If the nearest
+## block on the ray is an unmarked ghost and a chalked block lies behind it in
+## reach, V means the mark (a ghost is see-through). Fresh chalk still takes the
+## nearest block, so the portcullis wrong use (GAD-5) stands.
 func _chalk_target() -> SliceBlock:
 	var from := follow_camera.global_position
 	var direction := -follow_camera.global_basis.z
 	var best: SliceBlock = null
 	var best_distance := CHALK_REACH
+	var marked: SliceBlock = null
+	var marked_distance := CHALK_REACH
 	for block in slice_blocks:
 		if not block.visible or block.spatial_bounds.has_point(from):
 			continue
@@ -7880,6 +9098,11 @@ func _chalk_target() -> SliceBlock:
 		if distance < best_distance:
 			best = block
 			best_distance = distance
+		if block.chalked and distance < marked_distance:
+			marked = block
+			marked_distance = distance
+	if best != null and marked != null and best != marked and not best.chalked and not best.is_active():
+		return marked
 	return best
 
 
@@ -7904,7 +9127,14 @@ func _use_fold_chalk() -> void:
 		return
 	# TRV-6: never make a block solid inside Alis.
 	block.chalked = true
-	var inside := block.overlaps_player_column_at(_player_swept_bounds(_player_bounds(), 1.0 / 60.0),
+	# Standing on a solid block is not standing in it: the feet's contact (and a
+	# frame of gravity on the floor) does not count (spec 018: the tide shelf).
+	# A ghost she is sinking through gets no allowance.
+	var body := _player_bounds()
+	if block.is_active():
+		body.position.y += 0.08
+		body.size.y -= 0.08
+	var inside := block.overlaps_player_column_at(_player_swept_bounds(body, 1.0 / 60.0),
 		current_w, PLAYER_W_HALF_WIDTH)
 	block.chalked = false
 	if inside:
@@ -7959,6 +9189,10 @@ func _pulse_parallax_prism() -> void:
 	prism_refresh_timer = 0.0
 	_hand_gesture("prism")
 	_update_parallax_prism(0.0)
+	if tool_drill == "prism" and prism_drill_tagged.is_empty():
+		for block in slice_blocks:
+			if block.prism_highlighted and not block.is_active():
+				prism_drill_tagged.append(block)
 	_show_notice("PARALLAX PRISM: nearby ghost structures are tagged with their w-band and bearing.")
 
 
@@ -8120,6 +9354,11 @@ func _refresh_tactical_map(delta: float, force: bool = false) -> void:
 func _place_phase_anchor() -> void:
 	if not player.is_on_floor():
 		_show_notice("PHASE ANCHOR: stable footing required. Find a solid surface before marking it.")
+		return
+	# FUL-4: the Index's fold bends a mark set near it, so the heart's way
+	# out is a mark below the fold ledge, and the climb again.
+	if campaign_stage == "level_three" and player.global_position.distance_to(exit_position) < FOLD_ANCHOR_CLEAR:
+		_show_notice("PHASE ANCHOR: the fold's pull bends the mark. Set it farther from the fold.")
 		return
 
 	phase_anchor_position = player.global_position
@@ -8660,7 +9899,7 @@ func _check_extraction() -> void:
 		if notice_timer <= 0.0:
 			_show_notice("Extraction locked. Steal the Folded Heart and recover both resonance seals.")
 		return
-	if campaign_stage == "level_two" and not saltbreak_wick:
+	if campaign_stage == "level_two" and not beacon_lit:
 		if notice_timer <= 0.0:
 			_show_notice("The Outer Beacon is dark. Its wick is gone.")
 		return
@@ -8671,6 +9910,10 @@ func _check_extraction() -> void:
 	if campaign_stage == "level_three" and not archive_key_taken:
 		if notice_timer <= 0.0:
 			_show_notice("The fold is locked. Its key is held in the rotor cradle, somewhere in four dimensions.")
+		return
+	if campaign_stage == "level_three" and not catalogue_taken:
+		if notice_timer <= 0.0:
+			_show_notice("The job is the catalogue. It lies in the Index's heart, past the fold.")
 		return
 	if not _w_intersects(EXIT_W_MIN, EXIT_W_MAX):
 		if notice_timer <= 0.0:
@@ -8703,10 +9946,11 @@ func _check_extraction() -> void:
 	elif campaign_stage == "level_two":
 		win_label.text = (
 			"CHAPTER TWO COMPLETE / THE SALTBREAK BEACON\n\n"
-			+ "The beacon was never for the skiff. Its light sounds four notes, then turns "
-			+ "straight down, onto a stair below the tide. The Keep, the Ward and the causeway "
-			+ "were never three places. They are one route, and the Curator cut it.\n\n"
-			+ "At the foot of the stair: the Drowned Index.\n\n"
+			+ "The beacon was never for the skiff. Its light sounded four notes and turned "
+			+ "straight down the stair below the tide, to a door cut for a seal left where only a thief "
+			+ "would go. The Keep, the Ward and the causeway were never three places. They are one route, "
+			+ "and the Curator cut it.\n\n"
+			+ "Behind the sea door: the Drowned Index.\n\n"
 			+ "Optional records recovered: %d / 2\n\n"
 			+ "Press Enter to descend into Chapter Three: The Drowned Index."
 		) % specimens_collected
@@ -8731,6 +9975,11 @@ func _handle_fall_death() -> bool:
 		return false
 	if audio != null:
 		audio.play("fall_splash", -3.0)
+	if campaign_stage == "level_two":
+		_surge_reset()  # FUL-3: a fall in the antechamber starts the surge again from the door
+	if campaign_stage == "level_three" and index_act_three:
+		_index_act_three_return("The Index's water returns you to its east door.")
+		return true
 	var lost_wick := campaign_stage == "level_two" and saltbreak_wick and not saltbreak_wick_secured
 	if lost_wick:
 		saltbreak_wick = false
@@ -8835,6 +10084,20 @@ func _reset_demo() -> void:
 		block.set_prism_highlight(false)
 	archive_key_taken = false
 	rotor_offset = ROTOR_START_OFFSET
+	index_act_three = false
+	catalogue_taken = false
+	fold_ledge_checkpoint = false
+	heart_flood_w = -1.0
+	if catalogue_visual != null:
+		catalogue_visual.visible = true
+	if heart_door != null:
+		_set_block_band(heart_door, -2.0, -1.0)
+	if index_east_door != null:
+		_set_block_band(index_east_door, 0.0, 8.0)
+	for cradle: Dictionary in rotor_cradles:
+		cradle["offset"] = cradle["start"]
+		cradle["turns"] = 0
+		_place_cradle_block(cradle)
 	rotor_turns = 0
 	relics_collected = 0
 	seals_collected = 0
@@ -8901,6 +10164,22 @@ func _reset_demo() -> void:
 	saltbreak_wick_secured = false
 	if saltbreak_wick_visual != null:
 		saltbreak_wick_visual.visible = true
+	# FUL-3: the beacon dark, the seal below, the sea door shut.
+	beacon_lit = false
+	tide_seal_taken = false
+	saltbreak_lens = false
+	if loft_lens_visual != null:
+		loft_lens_visual.visible = true
+	_surge_reset()
+	surge_done = false
+	if tide_seal_visual != null:
+		tide_seal_visual.visible = true
+	if beacon_lamp != null:
+		beacon_lamp.light_energy = 0.0
+	if beacon_east_wall != null:
+		_set_block_band(beacon_east_wall, 0.0, 8.0)
+	if index_door != null:
+		_set_block_band(index_door, 0.0, 8.0)
 	seam_echo_available = false
 	seam_echo_active = false
 	seam_echo_timer = 0.0
