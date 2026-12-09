@@ -212,6 +212,21 @@ static func _on_wall(u: float, y: float, n: float, along_z: bool) -> Vector3:
 	return Vector3(n, y, u) if along_z else Vector3(u, y, n)
 
 
+## A pitched roof along x from x0 to x1: two slopes from the eaves (z =
+## +-half_out at eave_y) to the ridge (z = 0 at ridge_y), facing up and out,
+## and the gable triangles closing both ends.
+static func gable(tool: SurfaceTool, x0: float, x1: float, half_out: float, eave_y: float, ridge_y: float) -> void:
+	for side: float in [-1.0, 1.0]:
+		var out := Vector3(0.0, half_out, side * (ridge_y - eave_y)).normalized()
+		quad(tool, Vector3(x0, eave_y, side * half_out), Vector3(x1, eave_y, side * half_out),
+			Vector3(x1, ridge_y, 0.0), Vector3(x0, ridge_y, 0.0), out)
+	for end: float in [-1.0, 1.0]:
+		var x: float = x1 if end > 0.0 else x0
+		var n := Vector3(end, 0.0, 0.0)
+		_tri(tool, Vector3(x, eave_y, -half_out), Vector3(x, eave_y, half_out), Vector3(x, ridge_y, 0.0),
+			n, n, n, n)
+
+
 ## An axis-aligned box (six faces) into the tool.
 static func _box(tool: SurfaceTool, centre: Vector3, size: Vector3) -> void:
 	var h := size * 0.5

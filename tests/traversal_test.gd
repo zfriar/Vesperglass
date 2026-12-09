@@ -74,6 +74,7 @@ func _run() -> void:
 		_test_index_heart,
 		_test_every_tool_has_a_drill,
 		_test_index_nave_clearance,
+		_test_beacon_tower_closed,
 		_test_tide_flight,
 		_test_tide_shelf_mark,
 		_test_sea_door,
@@ -2065,19 +2066,49 @@ func _test_index_nave_clearance() -> void:
 		"PLC-2: every Index hall should have its vault")
 	_check(demo.get_tree().get_nodes_in_group("enamel_gate_frame").size() >= 10,
 		"PLC-4: the Index's gates, locks and reliquary should be set in brass")
-	for hall: Dictionary in IndexNave.HALLS:
-		var span: Vector2 = hall["x"]
-		var tops := {}  # name -> top, every place in the hall wide enough to land on
+	_check_roof_clearance()
+	await _load_prologue("res://level_two.tscn")
+	_check(demo.roofed_rooms.size() >= 4, "PLC-2: Level Two should roof its rooms (%d)" % demo.roofed_rooms.size())
+	_check(demo.get_tree().get_nodes_in_group("enamel_gate_frame").size() == 2,
+		"PLC-4: the surge gate and the sea door (only) should be set in brass (%d)"
+			% demo.get_tree().get_nodes_in_group("enamel_gate_frame").size())
+	_check_roof_clearance()
+
+
+## Spec 019: the beacon tower closes the way over the gallery's east wall from
+## the niche's pillars, which the open sky left before the beacon was lit.
+func _test_beacon_tower_closed() -> void:
+	await _load_prologue("res://level_two.tscn")
+	_place(Vector3(65.15, 7.25, -1.9), 7.0)
+	await _frames(10)
+	var stair_head := Vector3(70.0, 4.1, 0.0)
+	var left := false
+	for i in int(2.0 / STEP):
+		_face(stair_head)
+		_key(KEY_W, true)
+		_key(KEY_SPACE, not left)
+		left = left or not demo.player.is_on_floor()
+		await _frames(1)
+	_release_all()
+	_check(left and _position().x < 66.3,
+		"Spec 019: before the beacon is lit, no way over the east wall from the niche (at %s)" % _position())
+
+
+## Every room the level's builders roofed (main.gd `roofed_rooms`).
+func _check_roof_clearance() -> void:
+	for room: Dictionary in demo.roofed_rooms:
+		var rect: Rect2 = room["rect"]
+		var tops := {}  # name -> top, every place in the room wide enough to land on
 		for block in demo.slice_blocks:
 			var box: AABB = block.spatial_bounds
 			var centre := box.get_center()
-			if centre.x < span.x or centre.x > span.y or absf(centre.z) > IndexNave.HALF \
-					or box.size.x < 0.5 or box.size.z < 0.5:
+			if not rect.has_point(Vector2(centre.x, centre.z)) or box.size.x < 0.5 or box.size.z < 0.5 \
+					or box.end.y > float(room["roof"]) - 0.01:
 				continue
 			tops[String(block.name)] = box.end.y
 		# Climb: a top is reachable from the highest reached so far if a jump
 		# (2.36 m, and slack) gets there. Distance is ignored: it errs high.
-		var highest := float(hall["floor"])
+		var highest := float(room["floor"])
 		var what := "its floor"
 		var climbed := true
 		while climbed:
@@ -2088,9 +2119,9 @@ func _test_index_nave_clearance() -> void:
 					highest = top
 					what = name
 					climbed = true
-		_check(float(hall["spring"]) - highest >= PLC_CLEARANCE,
-			"PLC-2: %s springs at %.1f, %.1f over %s (needs %.2f)" % [hall["name"], hall["spring"],
-				float(hall["spring"]) - highest, what, PLC_CLEARANCE])
+		_check(float(room["roof"]) - highest >= PLC_CLEARANCE,
+			"PLC-2: %s's roof is at %.1f, %.1f over %s (needs %.2f)" % [room["name"], room["roof"],
+				float(room["roof"]) - highest, what, PLC_CLEARANCE])
 
 
 ## Spec 019 PLC-1: everywhere the bot stood in a chapter that declares its open
@@ -2114,6 +2145,8 @@ func _check_roofed(route: String) -> void:
 		var query := PhysicsRayQueryParameters3D.create(head, head + Vector3.UP * PLC_ROOF_REACH)
 		query.exclude = [demo.player.get_rid()]
 		if space.intersect_ray(query).is_empty():
+			if OS.has_environment("PLC_TRACE"):
+				print("  open  %s  %s" % [at.snapped(Vector3.ONE * 0.1), sample[1]])
 			open += 1
 			if first.is_empty():
 				first = "%s (%s)" % [at.snapped(Vector3.ONE * 0.1), sample[1]]
