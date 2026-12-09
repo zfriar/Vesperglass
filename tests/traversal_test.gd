@@ -23,6 +23,8 @@ var route_log: Array[String] = []
 ## Spec 018 FUL-1: each whole run's bot time, by route name.
 var chapter_times := {}
 var decision_probe := Callable()  # LD-9: logs decision events, apart from frame_probe
+## PLC-1: where the bot stood during a whole-chapter run, [position, step].
+var roof_samples: Array = []
 var bot_step := ""  # the bot's current step, so a gap can say where it was
 
 
@@ -71,6 +73,7 @@ func _run() -> void:
 		_test_fold_cradle,
 		_test_index_heart,
 		_test_every_tool_has_a_drill,
+		_test_index_nave_clearance,
 		_test_tide_flight,
 		_test_tide_shelf_mark,
 		_test_sea_door,
@@ -1978,7 +1981,10 @@ func _start_decision_log() -> Array:
 	var events: Array = []
 	var state := {"w": float(demo.current_w), "still": 999, "floor": true, "air": 0,
 		"dropped": false, "gains": _gains(), "beats": demo.story_seen.size()}
+	roof_samples.clear()
 	decision_probe = func():
+		if frames % 30 == 0 and demo.player.is_on_floor():
+			roof_samples.append([demo.player.global_position, bot_step])
 		var note := func(kind: String): events.append([frames, kind, bot_step])
 		# One shift is one decision: corrections within 0.25 s of the last
 		# movement (following the tide stone) belong to the same shift.
@@ -2044,7 +2050,76 @@ func _report_decision_gaps(events: Array, start: int, route := "the hub path") -
 	for gap: Array in gaps:
 		_check(gap[0] <= LD9_MAX_GAP, "LD-9: %.1f s without a decision or beat, after %s (%s) until %s (%s)"
 			% [gap[0], gap[1][1], gap[1][2], gap[2][1], gap[2][2]])
+	_check_roofed(route)
 
+
+## Spec 019 PLC-2: each Index hall's vault springs at least a jump and a
+## head (plus slack) over the highest place she can stand in it, in any
+## slice: the roof never stops a jump the level asks for.
+const PLC_CLEARANCE := 2.36 + 1.8 + 0.3
+
+
+func _test_index_nave_clearance() -> void:
+	await _load_prologue("res://level_three.tscn")
+	_check(demo.get_tree().get_nodes_in_group("index_vault").size() == IndexNave.HALLS.size(),
+		"PLC-2: every Index hall should have its vault")
+	_check(demo.get_tree().get_nodes_in_group("enamel_gate_frame").size() >= 10,
+		"PLC-4: the Index's gates, locks and reliquary should be set in brass")
+	for hall: Dictionary in IndexNave.HALLS:
+		var span: Vector2 = hall["x"]
+		var tops := {}  # name -> top, every place in the hall wide enough to land on
+		for block in demo.slice_blocks:
+			var box: AABB = block.spatial_bounds
+			var centre := box.get_center()
+			if centre.x < span.x or centre.x > span.y or absf(centre.z) > IndexNave.HALF \
+					or box.size.x < 0.5 or box.size.z < 0.5:
+				continue
+			tops[String(block.name)] = box.end.y
+		# Climb: a top is reachable from the highest reached so far if a jump
+		# (2.36 m, and slack) gets there. Distance is ignored: it errs high.
+		var highest := float(hall["floor"])
+		var what := "its floor"
+		var climbed := true
+		while climbed:
+			climbed = false
+			for name: String in tops:
+				var top: float = tops[name]
+				if top > highest and top - highest <= 2.36 + 0.3:
+					highest = top
+					what = name
+					climbed = true
+		_check(float(hall["spring"]) - highest >= PLC_CLEARANCE,
+			"PLC-2: %s springs at %.1f, %.1f over %s (needs %.2f)" % [hall["name"], hall["spring"],
+				float(hall["spring"]) - highest, what, PLC_CLEARANCE])
+
+
+## Spec 019 PLC-1: everywhere the bot stood in a chapter that declares its open
+## air (main.gd OPEN_AIR), outside those zones, has a roof: a ray straight up
+## from her head meets solid architecture within PLC_ROOF_REACH. Solid, so the
+## roof also stops a jump out of the room.
+const PLC_ROOF_REACH := 16.0
+
+
+func _check_roofed(route: String) -> void:
+	if not demo.OPEN_AIR.has(demo.campaign_stage):
+		return
+	var space: PhysicsDirectSpaceState3D = demo.player.get_world_3d().direct_space_state
+	var open := 0
+	var first := ""
+	for sample: Array in roof_samples:
+		var at: Vector3 = sample[0]
+		if demo.open_air_at(at):
+			continue
+		var head := at + Vector3.UP * 1.9
+		var query := PhysicsRayQueryParameters3D.create(head, head + Vector3.UP * PLC_ROOF_REACH)
+		query.exclude = [demo.player.get_rid()]
+		if space.intersect_ray(query).is_empty():
+			open += 1
+			if first.is_empty():
+				first = "%s (%s)" % [at.snapped(Vector3.ONE * 0.1), sample[1]]
+	route_log.append("PLC-1: %d of %d places on %s open to the sky outside its open air" % [open,
+		roof_samples.size(), route])
+	_check(open == 0, "PLC-1: %d places on %s have no roof, first at %s" % [open, route, first])
 
 ## STO-4: the entrance is built and seen from the start: the client's line goes
 ## over a crenel (not through a merlon or the sill) and down to the tide, the

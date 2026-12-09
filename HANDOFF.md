@@ -29,7 +29,25 @@ new puzzles yet.
 Each step goes through the spec loop (spec row, change, evidence, record) on
 its own branch and squash-merged PR.
 
-**Now: spec 017, the six-lens review (2026-12-07).** Six reviewers (art,
+**Now: spec 019, each level a place in the keep (2026-12-08).** The art
+passes go level by level ([spec 019](specs/019-each-level-a-place.md),
+[ADR 0020](docs/adr/0020-levels-are-enclosed-buildings.md)). The rule: where
+she can stand there is a solid roof, unless the level declares open air
+(`OPEN_AIR`, tested in every whole-chapter run); each level has its own
+character in the keep's one masonry; gates are oxblood enamel set in brass.
+Done: Level Three. The Drowned Index is one vaulted nave of six halls
+(`levels/index_nave.gd`, meshes from `levels/vaults.gd`): the Stacks, the
+Turning Gallery (wheels, the chasm's tidewater), the Sounding Choir (organ
+pipes), the Drift Locks (iron lock frames, valves), the Fold Cradle (a turning
+armillary) and the Heart (the Fourfold Rose, candle stands, the reliquary
+under a pinnacle). Next: Level Two (its Index rooms become the Index's sea
+entrance), Level One (roofs for the Registry, belfry and tower), the
+Prologue, then the shots in CI (PLC-6). `make shots --strict` still fails on
+`hub_hall_wall`, `hub_warden`, `hub_warden_ghost` (Prologue) and
+`ward_lamp_walk` (Level One): each is fixed in its level's pass.
+Playtest: does the Index read as one building, and each hall as its own room?
+
+**Before: spec 017, the six-lens review (2026-12-07).** Six reviewers (art,
 level design, story, challenge, physics, gameplay) read Level One through one
 lens each; [spec 017](specs/017-six-lens-review.md) ranks what they found.
 Done in Level One: the reticle gives no numbers after the Prologue (the Prism
@@ -68,7 +86,7 @@ reliquary's window; mark, take the catalogue, recall ahead of the water). Bot:
 Level Three 98 s (was 26). All six tools have first-use drills. Prologue 63,
 Level One 73, Level Two 92, Level Three 98 (FUL-1 checks all four).
 Playtest: the Lamp-walk gate's wait, and whether players find bracket two
-without the Spool hint. Playtest: the surge's rate (0.35 w a second); do
+without the Spool hint. Playtest: the surge's rate (0.4 w a second); do
 players see they must carry a chalk stick into the Index, and is the
 return-to-the-door fair when they did not? Can players read which bookcase
 is in which slice? Level Three: is K-then-Z (gallery) and Z-three-times

@@ -30,6 +30,22 @@ const MAP_DISCOVERY_RADIUS := 4.5
 const MAP_STATION_USE_RANGE := 2.5
 const MAP_UPDATE_INTERVAL := 0.35
 const MAP_CELL_SIZE := 2.0
+## Spec 019 PLC-1: each chapter's open air, the places meant to be under the
+## sky (AABBs; a chapter absent here is not checked yet). Everywhere else she
+## can stand has a solid roof (tests/traversal_test.gd `_check_roofed`). The
+## Drowned Index is under the keep: none.
+const OPEN_AIR := {
+	"level_three": [],
+}
+
+
+func open_air_at(at: Vector3) -> bool:
+	for zone: AABB in OPEN_AIR.get(campaign_stage, []):
+		if zone.has_point(at):
+			return true
+	return false
+
+
 const EXIT_W_MIN := 6.7
 const EXIT_W_MAX := 8.0
 const DOME_CENTER := Vector3(25.0, 0.0, 0.0)
@@ -1068,9 +1084,6 @@ func _build_drowned_index_environment() -> void:
 	var cavern := Node3D.new()
 	cavern.name = "Drowned Index Depth"
 	add_child(cavern)
-	var deep_stone := _make_material(Color("#1b292e"), 1.0, true, saltstone_texture)
-	var edge_stone := _make_material(Color("#26383b"), 1.0, true)
-	var brass := _make_material(Color("#77694f"), 1.0, true)
 	var tide := StandardMaterial3D.new()
 	tide.albedo_color = Color("#0c1d23")
 	tide.metallic = 0.34
@@ -1085,43 +1098,17 @@ func _build_drowned_index_environment() -> void:
 		tide_materials.append(tide)
 
 	var water := PlaneMesh.new()
-	water.size = Vector2(90.0, 46.0)
+	water.size = Vector2(62.0, 46.0)  # to the east seal: not across the gallery's chasm
 	var waterline := MeshInstance3D.new()
 	waterline.name = "Blackwater below the stacks"
 	waterline.mesh = water
-	waterline.position = Vector3(26.0, -2.1, 0.0)
+	waterline.position = Vector3(21.0, -2.1, 0.0)
 	waterline.material_override = tide
 	waterline.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	cavern.add_child(waterline)
 
-	_add_visual_box(cavern, Vector3(26.0, 12.1, 0.0),
-		Vector3(74.0, 0.8, 34.0), deep_stone)
-	for side in [-1.0, 1.0]:
-		_add_visual_box(cavern, Vector3(26.0, 5.4, side * 13.2),
-			Vector3(74.0, 13.6, 0.8), deep_stone)
-		_add_visual_box(cavern, Vector3(26.0, 0.9, side * 12.72),
-			Vector3(70.0, 0.3, 0.16), brass)
-	for end_x in [-10.5, 62.5]:
-		_add_visual_box(cavern, Vector3(end_x, 5.4, 0.0),
-			Vector3(0.8, 13.6, 26.4), deep_stone)
-
-	for x in [-5.0, 3.0, 11.0, 19.0, 27.0, 35.0, 43.0, 51.0, 59.0]:
-		for side in [-1.0, 1.0]:
-			_add_visual_box(cavern, Vector3(x, 5.25, side * 12.55),
-				Vector3(1.25, 10.5, 1.1), edge_stone)
-			_add_visual_box(cavern, Vector3(x, 10.7, side * 12.55),
-				Vector3(1.75, 0.38, 1.55), brass)
-
-	for index in range(13):
-		var x := -7.0 + float(index) * 5.5
-		var tooth := CylinderMesh.new()
-		tooth.top_radius = 0.0
-		tooth.bottom_radius = 0.48 + float(index % 3) * 0.16
-		tooth.height = 1.7 + float(index % 4) * 0.5
-		tooth.radial_segments = 5
-		_add_mesh_instance(cavern, tooth,
-			Vector3(x, 10.7 - tooth.height * 0.5, -9.5 if index % 2 == 0 else 9.5),
-			edge_stone)
+	# Spec 019: the cavern's walls, roof and piers were the old maze's outside;
+	# the nave (levels/index_nave.gd) now encloses the whole Index.
 
 
 func _build_keep_exterior() -> void:
@@ -5174,28 +5161,8 @@ func _dress_drowned_index() -> void:
 	var glass := _make_material(Color("#397f87"), 0.72, true)
 	var dark_brass := _make_material(Color("#58616a"), 1.0, true)
 
-	var arch_positions: Array[float] = [2.0, 8.0, 15.0, 22.0, 29.0, 36.0, 43.0, 50.0]
-	for arch_x in arch_positions:
-		var arch_bay := Node3D.new()
-		arch_bay.name = "Drowned Index pointed vault bay"
-		arch_bay.add_to_group("index_vault_arch")
-		architecture.add_child(arch_bay)
-		_add_pointed_arch(arch_bay, Vector3(arch_x, 0.0, 0.0),
-			11.3, 9.25, 0.72, stone)
-		_add_pointed_arch(arch_bay, Vector3(arch_x - 0.2, 0.0, 0.0),
-			10.85, 8.95, 0.13, brass)
-		_add_visual_box(arch_bay, Vector3(arch_x, 8.92, 0.0),
-			Vector3(0.62, 0.42, 0.82), brass)
-		for side in [-1.0, 1.0]:
-			_add_visual_box(arch_bay, Vector3(arch_x, 0.24, side * 5.55),
-				Vector3(1.25, 0.48, 1.05), brass)
-
-	for z in [-4.6, -2.3, 0.0, 2.3, 4.6]:
-		_add_visual_box(architecture, Vector3(26.0, 9.18, z),
-			Vector3(49.5, 0.14, 0.16), stone)
-		_add_visual_box(architecture, Vector3(26.0, 9.28, z),
-			Vector3(49.0, 0.045, 0.19), brass)
-
+	# Spec 019: the vault, its ribs and the halls' walls and ends come from
+	# levels/index_nave.gd (after this dressing, at the end of this function).
 	for index in range(9):
 		var x := 3.0 + float(index) * 5.7
 		for side in [-1.0, 1.0]:
@@ -5255,6 +5222,7 @@ func _dress_drowned_index() -> void:
 		Vector3(17.5, 4.5, -5.72), Vector2(3.4, 4.0))
 	_add_lit_wall_sprite(architecture, BANNER_TEXTURE_PATH,
 		Vector3(35.0, 4.6, 5.72), Vector2(1.7, 3.5))
+	IndexNave.new(self).build()
 
 
 func _add_index_plaque(parent: Node3D, position_3d: Vector3, inscription: String) -> void:
@@ -6630,6 +6598,19 @@ func _add_block(
 	return block
 
 
+## Spec 019 PLC-4: sets each named enamel block (by name prefix) in brass.
+## Named, not by colour: some vault-colour blocks wear another look (the
+## treasury's thread curtain hides its body).
+func frame_enamel(prefixes: Array) -> int:
+	var brass := _make_weathered_brass_material()
+	var framed := 0
+	for block in slice_blocks:
+		if prefixes.any(func(prefix: String): return String(block.name).begins_with(prefix)):
+			GateDressing.frame(block, brass)
+			framed += 1
+	return framed
+
+
 func _make_block_material(color: Color, surface_texture: Texture2D) -> StandardMaterial3D:
 	var material := _make_material(color, 1.0, true, surface_texture)
 	# The PBR textures now carry the surface colour, so the palette colour only
@@ -6641,6 +6622,14 @@ func _make_block_material(color: Color, surface_texture: Texture2D) -> StandardM
 	# on every wall (REN-6, ADR 0016).
 	if surface_texture != null and color.s <= FEEDBACK_SATURATION:
 		material.emission_enabled = false
+		return material
+	# Spec 019 PLC-4: the vault colour is oxblood enamel, deeper than the
+	# lifted tint, with a lower glow; its brass frame (GateDressing) reads it.
+	if color.is_equal_approx(VAULT_COLOR):
+		material.albedo_color = Color.WHITE.lerp(color, 0.8)
+		material.emission_enabled = true
+		material.emission = color
+		material.emission_energy_multiplier = 0.16
 		return material
 	# Saturated blocks keep a soft glow ("reserve bright colour for the
 	# Seamfinder's slice feedback").

@@ -139,6 +139,13 @@ func is_dynamic() -> bool:
 
 ## Spec 018 FUL-4: a rotor cradle carries a block through 4D; this sets it
 ## down with its centre at `center` (its band is set by the caller).
+## Dressing that is part of the block's solid body: shown only while the
+## block is solid in her slice (spec 019, PLC-4: an enamel gate's brass).
+## `node` is placed relative to the block's centre.
+func add_body_dressing(node: Node3D) -> void:
+	_body.add_child(node)
+
+
 func move_to(center: Vector3) -> void:
 	_offset = center - _base_bounds.get_center()
 	position = _offset

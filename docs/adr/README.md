@@ -26,5 +26,6 @@ function). A note says so. A changed mind is a new record that supersedes the ol
 | [0017](0017-protagonist-alis-coxwell.md) | The protagonist is Alis Coxwell | accepted |
 | [0018](0018-ward-as-hub-with-a-watch.md) | Level One is a hub with a watch in the world's slice; adversaries rise each chapter | accepted |
 | [0019](0019-wrack-kites-search-in-four-dimensions.md) | The Wrack Kites search with A* over x, y, z and w; a watcher notices before it takes; mark, then catch | accepted |
+| [0020](0020-levels-are-enclosed-buildings.md) | Levels are buildings: a tested roof rule, solid vaults built as meshes, enamel framed by name | accepted |
 
 Template: copy [0000-template.md](0000-template.md).
