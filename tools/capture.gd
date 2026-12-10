@@ -81,6 +81,13 @@ const VIEWPOINTS := [
 		"eye": Vector3(25.0, 1.4, -5.6), "look": Vector3(25.5, 0.8, -8.5), "w": 0.5},
 	{"name": "hub_gallery_floor", "scene": "res://main.tscn",
 		"eye": Vector3(0.6, 1.57, -1.0), "look": Vector3(12.0, 3.6, 1.0), "w": 0.5},
+	# The Keep from the sea (spec 019 PLC-7): its lighthouses, aqueducts and walkways.
+	{"name": "keep_vista_west", "scene": "res://main.tscn",
+		"eye": Vector3(-46.0, 12.0, 14.0), "look": Vector3(15.0, 2.0, -2.0), "w": 0.5},
+	{"name": "keep_vista_east", "scene": "res://main.tscn",
+		"eye": Vector3(74.0, 14.0, -40.0), "look": Vector3(12.0, 0.0, 4.0), "w": 0.5},
+	{"name": "keep_vista_north", "scene": "res://main.tscn",
+		"eye": Vector3(34.0, 24.0, 104.0), "look": Vector3(14.0, 0.0, 10.0), "w": 0.5},
 	{"name": "hub_exterior", "scene": "res://main.tscn",
 		"eye": Vector3(-14.0, 16.0, -36.0), "look": Vector3(20.0, 5.0, 0.0), "w": 0.5},
 	{"name": "hub_roof_arrival", "scene": "res://main.tscn",

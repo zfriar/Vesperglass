@@ -43,6 +43,7 @@ room in a void.
 | PLC-4 | Gates, locks and reliquaries are oxblood enamel set in worn brass: a frame, mullions, rivets and a Fourfold boss, shown only while the gate is solid. | `enamel_gate_frame` count in `_test_index_nave_clearance`; captures | verified (every chapter, 2026-12-09) |
 | PLC-5 | `make shots` passes `--strict` (no LOOK-3 failure) at the end of each level's pass. | `tools/shot_stats.py --strict` | verified (every shot, 2026-12-09) |
 | PLC-6 | The shots run in CI, so a dark or broken look blocks a PR. | a CI job that renders the shots (Compatibility under a virtual display) | proposed |
+| PLC-7 | The Keep reads as one sea fortress from outside: stone lighthouses, islands with walls and halls, and aqueducts and walkways that tie the islands to the Keep. All of it is scenery, without collision. | the `keep_link` and lighthouse checks in `tests/demo_smoke.gd`, mutation-checked; the `keep_vista_*` shots | verified (2026-12-09) |
 
 ## Level Three: the Drowned Index (done)
 
@@ -207,6 +208,39 @@ buildings (`KeepBuildings._annex`, `_orrery`).
   `hub_orrery_chamber` (the game's wing; `orrery_islands` and `orrery_chamber`
   show the corridor fixture). Contact sheet: `shots/contact_50_north_wing.jpg`.
 
+## The Keep from the sea (PLC-7)
+
+The maintainer's review of the Prologue: the background "could be filled out
+to make the full keep"; the lighthouses "need texture and stone"; "we should
+believe there are these connecting walkways and aqueducts". The pieces are in
+`levels/keep_vista.gd`, one mesh for each material per structure.
+
+- **Lighthouses.** The five tide watchtowers and the island beacons: a plinth
+  with a door towards the Keep, a tapered saltstone shaft with string courses
+  and a spiral of lit windows, a corbelled gallery with a brass rail, a glazed
+  lantern room with brass mullions, a lead cap and a finial. The watchtowers
+  have a lamp.
+- **Islands.** Rough rock cliffs (seeded per island), a sea wall at the tide
+  line, a curtain wall with round towers, and halls with lit lancets, lead
+  roofs and a belfry. The causeways between them are arcaded bridges from wall
+  to wall; the far breakwaters are arcades on the sea.
+- **Links to the Keep (the Prologue only).** Three two-tier aqueducts with a
+  water channel (to the treasury's east wall, to the Orrery chamber, between
+  the Broken Quays and the Lantern March), two water gate towers, and two
+  covered walkways (to the gallery and to the annex) that go by way of the tide
+  watchtowers. The other chapters show the islands and lighthouses only: their
+  rooms stand where the Keep stands in the Prologue.
+- **The north wing from outside.** Stepped buttresses and lit lancets on the
+  annex's and the Orrery chamber's long walls.
+- **Evidence.** The smoke check counts nine links, both kinds, none with
+  collision; without the links it fails ("0 links"). The watchtowers' lancets
+  are counted from each lighthouse (one mesh, not a node per window). Shots
+  `keep_vista_west`, `keep_vista_east`, `keep_vista_north`. Contact sheet:
+  `shots/contact_51_keep_vista.jpg`.
+
 ## Next
 
-1. PLC-6, the shots in CI.
+1. PLC-6, the shots in CI. A software renderer (Mesa llvmpipe, forced with
+   `LIBGL_ALWAYS_SOFTWARE=1`) matches the GPU's shot stats closely (mean within
+   1, crush up to 3 points higher on five shots) but takes about 2.7 minutes a
+   shot on 8 cores, so CI renders a short list, not all 111.

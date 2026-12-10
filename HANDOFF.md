@@ -61,7 +61,9 @@ and the `SEA_ENTRANCE` plan in `levels/index_nave.gd`). Done: Level Three. The D
 Turning Gallery (wheels, the chasm's tidewater), the Sounding Choir (organ
 pipes), the Drift Locks (iron lock frames, valves), the Fold Cradle (a turning
 armillary) and the Heart (the Fourfold Rose, candle stands, the reliquary
-under a pinnacle). Next: the shots in CI (PLC-6). `make shots --strict` passes for the whole game.
+under a pinnacle). Done: the Keep from
+the sea (PLC-7, `levels/keep_vista.gd`): stone lighthouses, walled islands,
+aqueducts and covered walkways to the Keep. Next: the shots in CI (PLC-6). `make shots --strict` passes for the whole game.
 Playtest: does the Index read as one building, and each hall as its own room?
 Does the sea entrance read as the Index's door from the outer stair? Is the
 beacon tower's closed east wall fair (no hint said to go over it)? Does the
@@ -69,7 +71,8 @@ Ward read as a quarter of buildings round open streets, and is the belfry
 bright enough under its roof? Does the Bell Tower read as the Keep's landmark
 from the roof walk and the sea, and is the hall still warm enough without the
 moonlit oculus? Is the Orrery's starry ceiling too dim, and does the annex
-read as a hall or a shaft?
+read as a hall or a shaft? From the sea, does the Keep read as one fortress,
+and do the aqueducts crowd the Orrery crossing's view of the open sea?
 
 **Before: spec 017, the six-lens review (2026-12-07).** Six reviewers (art,
 level design, story, challenge, physics, gameplay) read Level One through one

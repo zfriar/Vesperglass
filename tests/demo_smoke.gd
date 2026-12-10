@@ -735,9 +735,23 @@ func _run_tests() -> void:
 	for arch in exterior_arches:
 		_check(arch.find_children("*", "CollisionObject3D", true, false).is_empty(),
 			"Seaward exterior architecture must remain decorative and non-blocking.")
-	_check(demo.get_tree().get_nodes_in_group("keep_tower_window").size() >= 20
-		and demo.get_tree().get_nodes_in_group("keep_tide_ripple").size() == 5,
+	# Spec 019 PLC-7: the watchtowers are lighthouses, one mesh per material;
+	# each records its lancets.
+	var lancets := 0
+	for tower in demo.get_tree().get_nodes_in_group("keep_exterior_tower"):
+		lancets += int(tower.get_meta("windows", 0))
+	_check(lancets >= 20 and demo.get_tree().get_nodes_in_group("keep_tide_ripple").size() == 5,
 		"Watchtowers should have narrow lancets and the black tide should carry subtle reflections.")
+	# PLC-7: the Keep is tied to its islands (aqueducts, walkways, gate towers),
+	# and none of it blocks.
+	var links := demo.get_tree().get_nodes_in_group("keep_link")
+	var kinds := {}
+	for link in links:
+		kinds[link.get_meta("kind", "tower")] = true
+		_check(link.find_children("*", "CollisionObject3D", true, false).is_empty(),
+			"The Keep's links must remain decorative and non-blocking.")
+	_check(links.size() >= 9 and kinds.has("aqueduct") and kinds.has("walkway"),
+		"PLC-7: aqueducts and walkways should tie the Keep to its islands (%d links)." % links.size())
 	_check(demo.get_node_or_null("Tidal Keep Exterior/Farshore Archipelago") != null
 		and demo.get_tree().get_nodes_in_group("farshore_island").size() >= 7
 		and demo.get_tree().get_nodes_in_group("farshore_beacon").size() >= 5

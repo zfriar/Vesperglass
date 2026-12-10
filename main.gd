@@ -1260,31 +1260,21 @@ func _build_farshore_vista(parent: Node3D, stone: Material, trim: Material) -> v
 	_add_farshore_island(vista, "The Unwritten Shoal", Vector3(-29.0, 0.0, 31.0),
 		15.0, 11.0, 8, 13.0, cliff_stone, cliff_shelf, ruin_stone, trim, Color("#d9b477"))
 
-	_add_farshore_causeway(vista, Vector3(-22.0, 0.0, -30.0),
-		Vector3(14.0, 0.0, -47.0), stone, trim)
-	_add_farshore_causeway(vista, Vector3(14.0, 0.0, -47.0),
-		Vector3(53.0, 0.0, -30.0), stone, trim)
-	_add_farshore_causeway(vista, Vector3(-29.0, 0.0, 31.0),
-		Vector3(5.0, 0.0, 54.0), stone, trim)
-	_add_farshore_causeway(vista, Vector3(5.0, 0.0, 54.0),
-		Vector3(43.0, 0.0, 47.0), stone, trim)
+	# From curtain wall to curtain wall: 0.61 of each island's radius.
+	_add_farshore_causeway(vista, Vector3(-22.0, 0.0, -30.0), Vector3(14.0, 0.0, -47.0), 8.6, 10.4)
+	_add_farshore_causeway(vista, Vector3(14.0, 0.0, -47.0), Vector3(53.0, 0.0, -30.0), 10.4, 8.0)
+	_add_farshore_causeway(vista, Vector3(-29.0, 0.0, 31.0), Vector3(5.0, 0.0, 54.0), 9.2, 8.0)
+	_add_farshore_causeway(vista, Vector3(5.0, 0.0, 54.0), Vector3(43.0, 0.0, 47.0), 8.0, 10.4)
+	if campaign_stage == "prologue":
+		_build_keep_links(vista)
 
+	# The far breakwaters: arcades on the sea, five spans a side (PLC-7).
+	var kit := KeepVista.new(self)
 	for side in [-1.0, 1.0]:
 		for span_index in range(5):
-			var breakwater := Node3D.new()
-			breakwater.name = "Far breakwater pointed arcade"
-			breakwater.position = Vector3(-20.0 + float(span_index) * 20.0, -8.2,
-				side * 68.0)
-			breakwater.rotation.y = PI * 0.5
-			breakwater.add_to_group("farshore_breakwater")
-			vista.add_child(breakwater)
-			_add_pointed_arch(breakwater, Vector3.ZERO, 19.0, 9.0, 1.0, cliff_shelf)
-			_add_visual_box(breakwater, Vector3(0.0, 8.78, 0.0),
-				Vector3(1.3, 0.35, 18.5), stone)
-			for end in [-1.0, 1.0]:
-				_add_visual_box(breakwater, Vector3(0.0, 8.2, end * 8.9),
-					Vector3(1.6, 1.25, 0.75), trim)
-			_disable_decorative_shadows(breakwater)
+			var x := -30.0 + float(span_index) * 20.0
+			kit.link(vista, "Far breakwater pointed arcade", "farshore_breakwater", Vector2(x, side * 68.0),
+				Vector2(x + 20.0, side * 68.0), -5.2, "bridge")
 
 	_disable_decorative_shadows(vista)
 
@@ -1297,10 +1287,10 @@ func _add_farshore_island(
 	cliff_height: float,
 	radial_segments: int,
 	beacon_height: float,
-	cliff_material: Material,
-	shelf_material: Material,
-	ruin_material: Material,
-	trim: Material,
+	_cliff_material: Material,
+	_shelf_material: Material,
+	_ruin_material: Material,
+	_trim: Material,
 	beacon_color: Color
 ) -> void:
 	var island := Node3D.new()
@@ -1308,62 +1298,13 @@ func _add_farshore_island(
 	island.position = Vector3(position_3d.x, -13.35, position_3d.z)
 	island.add_to_group("farshore_island")
 	parent.add_child(island)
-
-	var cliff := CylinderMesh.new()
-	cliff.top_radius = radius * 0.66
-	cliff.bottom_radius = radius
-	cliff.height = cliff_height
-	cliff.radial_segments = radial_segments
-	_add_mesh_instance(island, cliff, Vector3(0.0, cliff_height * 0.5, 0.0), cliff_material)
-
-	var shelf := CylinderMesh.new()
-	shelf.top_radius = radius * 0.68
-	shelf.bottom_radius = radius * 0.79
-	shelf.height = 0.58
-	shelf.radial_segments = radial_segments
-	_add_mesh_instance(island, shelf, Vector3(0.0, cliff_height * 0.33, 0.0), shelf_material)
-
-	var crown := CylinderMesh.new()
-	crown.top_radius = radius * 0.65
-	crown.bottom_radius = radius * 0.73
-	crown.height = 0.72
-	crown.radial_segments = radial_segments
-	_add_mesh_instance(
-		island, crown, Vector3(0.0, cliff_height - 0.16, 0.0), shelf_material
-	)
-
-	var tide_seam := TorusMesh.new()
-	tide_seam.inner_radius = radius * 0.84
-	tide_seam.outer_radius = radius * 0.88
-	tide_seam.rings = 32
-	tide_seam.ring_segments = 8
-	var seam_instance := _add_mesh_instance(
-		island, tide_seam, Vector3(0.0, 0.08, 0.0), trim
-	)
-	seam_instance.material_override = _make_material(Color("#4b8c8c"), 0.48, true)
-	seam_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-	for building_index in range(5):
-		var angle := TAU * float(building_index) / 5.0 + 0.26
-		var building_height := 1.8 + float(building_index % 3) * 0.52
-		var building_radius := radius * (0.25 + float(building_index % 2) * 0.12)
-		var building_width := radius * 0.11
-		var building_position := Vector3(
-			cos(angle) * building_radius,
-			cliff_height + building_height * 0.5,
-			sin(angle) * building_radius
-		)
-		_add_visual_box(island, building_position,
-			Vector3(building_width, building_height, building_width * 1.1), ruin_material,
-			Vector3(0.0, -angle, 0.0))
-		_add_visual_box(island, building_position + Vector3(0.0, building_height * 0.5, 0.0),
-			Vector3(building_width * 1.22, 0.16, building_width * 1.22), trim,
-			Vector3(0.0, -angle, 0.0))
-
+	# Spec 019 PLC-7: rock, a sea wall, a curtain wall, halls, a lighthouse.
+	var vista := KeepVista.new(self)
+	vista.island(island, radius, cliff_height, island_name.hash() % 1000, beacon_height > 0.0)
 	if beacon_height > 0.0:
-		_add_farshore_beacon(island, cliff_height + 0.18, beacon_height, beacon_color,
-			shelf_material, trim)
-	_disable_decorative_shadows(island)
+		var beacon := vista.lighthouse(island, "Farshore tide beacon", Vector3(0.0, cliff_height + 0.25, 0.0),
+			beacon_height + 2.0, 1.15, beacon_color, float(radial_segments))
+		beacon.add_to_group("farshore_beacon")
 
 
 func _add_farshore_beacon(
@@ -1435,43 +1376,43 @@ func _add_farshore_beacon(
 	_disable_decorative_shadows(beacon)
 
 
+## Spec 019 PLC-7: an arcaded bridge between two islands, from curtain wall to
+## curtain wall (`start_radius`, `finish_radius` from each island's centre).
 func _add_farshore_causeway(
 	parent: Node3D,
 	start: Vector3,
 	finish: Vector3,
-	stone: Material,
-	trim: Material
+	start_radius: float,
+	finish_radius: float
 ) -> void:
-	var causeway := Node3D.new()
-	causeway.name = "Farshore lantern causeway"
-	causeway.add_to_group("farshore_causeway")
-	var span := finish - start
-	var length := Vector2(span.x, span.z).length()
-	causeway.position = Vector3((start.x + finish.x) * 0.5, -2.3,
-		(start.z + finish.z) * 0.5)
-	causeway.rotation.y = atan2(-span.z, span.x)
-	parent.add_child(causeway)
+	var a := Vector2(start.x, start.z)
+	var b := Vector2(finish.x, finish.z)
+	var along := (b - a).normalized()
+	KeepVista.new(self).link(parent, "Farshore lantern causeway", "farshore_causeway",
+		a + along * start_radius, b - along * finish_radius, -2.3, "bridge")
 
-	_add_visual_box(causeway, Vector3.ZERO, Vector3(length, 0.38, 1.9), stone)
-	for side in [-1.0, 1.0]:
-		_add_visual_box(causeway, Vector3(0.0, 0.42, side * 0.84),
-			Vector3(length, 0.56, 0.16), stone)
-		_add_visual_box(causeway, Vector3(0.0, 0.72, side * 0.84),
-			Vector3(length, 0.08, 0.2), trim)
 
-	var support_count := maxi(2, roundi(length / 9.0))
-	for support_index in range(1, support_count):
-		var arch := Node3D.new()
-		arch.name = "Causeway pointed support"
-		arch.position = Vector3(
-			- length * 0.5 + length * float(support_index) / float(support_count),
-			0.0,
-			0.0
-		)
-		arch.rotation.y = PI * 0.5
-		causeway.add_child(arch)
-		_add_pointed_arch(arch, Vector3(0.0, -2.0, 0.0), 2.2, 2.0, 0.52, stone)
-	_disable_decorative_shadows(causeway)
+## Spec 019 PLC-7: the Prologue's links between the Keep and its islands, so
+## that the Keep reads as one sea fortress. The two walkways go by way of the
+## tide watchtowers, as their gatehouses; the aqueducts carry the islands' water
+## to the Keep's east wall and to the Orrery's.
+func _build_keep_links(vista: Node3D) -> void:
+	var kit := KeepVista.new(self)
+	var links := [
+		["East aqueduct", Vector2(38.9, 1.0), Vector2(57.8, 5.7), 3.5, "aqueduct"],
+		["Reliquary aqueduct", Vector2(32.0, 52.2), Vector2(11.7, 62.7), 5.0, "aqueduct"],
+		["Quays aqueduct", Vector2(56.1, -22.2), Vector2(64.5, -0.8), 1.0, "aqueduct"],
+		["Bellward walk, the Keep to the watchtower", Vector2(-1.7, -4.5), Vector2(-9.0, -18.9), 0.5, "walkway"],
+		["Bellward walk, the watchtower to the Crown", Vector2(-11.8, -22.4), Vector2(-15.1, -24.8), 0.5,
+			"walkway"],
+		["Shoal walk, the Shoal to the watchtower", Vector2(-20.7, 26.8), Vector2(-9.1, 21.0), 0.5, "walkway"],
+		["Shoal walk, the watchtower to the annex", Vector2(-5.1, 18.7), Vector2(1.6, 14.0), 0.5, "walkway"],
+	]
+	for link: Array in links:
+		var node := kit.link(vista, link[0], "keep_link", link[1], link[2], link[3], link[4])
+		node.set_meta("kind", link[4])
+	kit.gate_tower(vista, "Lantern March water gate", Vector2(58.8, 5.9), 7.0).add_to_group("keep_link")
+	kit.gate_tower(vista, "Outer Reliquary water gate", Vector2(33.1, 51.7), 8.5).add_to_group("keep_link")
 
 
 func _disable_decorative_shadows(parent: Node) -> void:
@@ -1481,86 +1422,12 @@ func _disable_decorative_shadows(parent: Node) -> void:
 			geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-func _add_tide_tower(parent: Node3D, position_3d: Vector3, stone: Material, trim: Material) -> void:
-	var tower := Node3D.new()
-	tower.name = "Tide-battered watchtower"
-	tower.position = position_3d
+## Spec 019 PLC-7: a stone lighthouse on the tide, its door towards the Keep.
+func _add_tide_tower(parent: Node3D, position_3d: Vector3, _stone: Material, _trim: Material) -> void:
+	var door_yaw := atan2(15.0 - position_3d.x, -position_3d.z)
+	var tower := KeepVista.new(self).lighthouse(parent, "Tide-battered watchtower",
+		position_3d + Vector3(0.0, -13.0, 0.0), 20.0, 1.7, Color("#e8b96f"), door_yaw, true)
 	tower.add_to_group("keep_exterior_tower")
-	parent.add_child(tower)
-
-	var footing := CylinderMesh.new()
-	footing.top_radius = 1.7
-	footing.bottom_radius = 2.25
-	footing.height = 1.2
-	_add_mesh_instance(tower, footing, Vector3(0.0, -12.4, 0.0), stone)
-	var shaft := CylinderMesh.new()
-	shaft.top_radius = 1.15
-	shaft.bottom_radius = 1.7
-	shaft.height = 16.0
-	shaft.radial_segments = 8
-	_add_mesh_instance(tower, shaft, Vector3(0.0, -4.0, 0.0), stone)
-	var coping := CylinderMesh.new()
-	coping.top_radius = 1.42
-	coping.bottom_radius = 1.3
-	coping.height = 0.35
-	_add_mesh_instance(tower, coping, Vector3(0.0, 4.0, 0.0), trim)
-	var roof := CylinderMesh.new()
-	roof.top_radius = 0.0
-	roof.bottom_radius = 1.45
-	roof.height = 2.4
-	roof.radial_segments = 8
-	_add_mesh_instance(tower, roof, Vector3(0.0, 5.35, 0.0), stone)
-	_add_visual_box(tower, Vector3(0.0, 6.7, 0.0),
-		Vector3(0.12, 0.55, 0.12), trim)
-	var window_shadow := _make_material(Color("#101720"), 1.0, true)
-	for direction in [
-		Vector3(0.0, 0.0, 1.0),
-		Vector3(0.0, 0.0, -1.0),
-		Vector3(1.0, 0.0, 0.0),
-		Vector3(-1.0, 0.0, 0.0)
-	]:
-		var window_position: Vector3 = direction * 1.17
-		window_position.y = 0.65
-		var lancet := _add_visual_box(
-			tower, window_position, Vector3(0.16, 1.25, 0.075), window_shadow
-		)
-		lancet.add_to_group("keep_tower_window")
-		var sill := _add_visual_box(
-			tower, window_position + Vector3(0.0, -0.66, 0.0),
-			Vector3(0.34, 0.1, 0.16), trim
-		)
-		sill.add_to_group("keep_tower_detail")
-
-	var balcony := TorusMesh.new()
-	balcony.inner_radius = 1.24
-	balcony.outer_radius = 1.36
-	balcony.rings = 24
-	balcony.ring_segments = 8
-	_add_mesh_instance(
-		tower, balcony, Vector3(0.0, 3.25, 0.0), trim, Vector3(PI * 0.5, 0.0, 0.0)
-	)
-	for index in range(8):
-		var angle := TAU * float(index) / 8.0
-		var merlon := _add_visual_box(
-			tower,
-			Vector3(cos(angle) * 1.3, 3.52, sin(angle) * 1.3),
-			Vector3(0.34, 0.48, 0.34),
-			stone,
-			Vector3(0.0, -angle, 0.0)
-		)
-		merlon.add_to_group("keep_tower_detail")
-
-	for direction in [
-		Vector3(0.0, 0.0, 1.0),
-		Vector3(0.0, 0.0, -1.0),
-		Vector3(1.0, 0.0, 0.0),
-		Vector3(-1.0, 0.0, 0.0)
-	]:
-		var buttress := _add_visual_box(
-			tower, direction * 1.27 + Vector3(0.0, -5.0, 0.0),
-			Vector3(0.48, 13.0, 0.28), stone
-		)
-		buttress.add_to_group("keep_tower_detail")
 
 
 ## LD-12: after the Prologue the full chart is earned. Each station is more
