@@ -46,8 +46,9 @@ gives the order.
 
 Each step is one or more small PRs, and each leaves the game playable.
 
-1. **Finish the art round:** the Prologue's pass of spec 019. Then PLC-6
-   (the shots in CI), so the look cannot slip again.
+1. **Finish the art round:** the Prologue's pass of spec 019 (done,
+   2026-12-09). PLC-6, the shots in CI, is deferred: software rendering is too
+   slow (spec 019). `make shots --strict` stays a local step.
 2. **The shell: SHIP-1 to SHIP-3.** Save and continue, pause, and settings
    are what a player meets first. Without a save, a game of this length is
    not playable as a game.
