@@ -37,11 +37,11 @@ room in a void.
 
 | ID | Requirement | Evidence | Status |
 | --- | --- | --- | --- |
-| PLC-1 | Each chapter declares its open air (`OPEN_AIR` in main.gd). Everywhere the bot stands in a whole-chapter run, outside those zones, a ray up from her head meets solid architecture within 16 m. | `_check_roofed` in each whole-chapter run, mutation-checked | Levels Three, Two and One verified; the Prologue proposed |
-| PLC-2 | A roof never stops a jump the level asks for: each hall's springing line is at least a jump, a head and slack (4.46 m) over the highest place she can climb to in it. | `_test_index_nave_clearance` (every room in `roofed_rooms`), mutation-checked | verified (Levels Three, Two and One) |
-| PLC-3 | Each level has its own character and shares the keep's masonry. | contact sheet against the mood board, per level | Levels Three, Two and One verified; the Prologue proposed |
-| PLC-4 | Gates, locks and reliquaries are oxblood enamel set in worn brass: a frame, mullions, rivets and a Fourfold boss, shown only while the gate is solid. | `enamel_gate_frame` count in `_test_index_nave_clearance`; captures | Levels Three, Two and One verified; the Prologue proposed |
-| PLC-5 | `make shots` passes `--strict` (no LOOK-3 failure) at the end of each level's pass. | `tools/shot_stats.py --strict` | Levels Three, Two and One verified; the Prologue (3 shots) proposed |
+| PLC-1 | Each chapter declares its open air (`OPEN_AIR` in main.gd). Everywhere the bot stands in a whole-chapter run, outside those zones, a ray up from her head meets solid architecture within 16 m. | `_check_roofed` in each whole-chapter run, mutation-checked | Levels Three, Two and One verified; the Prologue's Keep verified, its north wing proposed |
+| PLC-2 | A roof never stops a jump the level asks for: each hall's springing line is at least a jump, a head and slack (4.46 m) over the highest place she can climb to in it. | `_test_index_nave_clearance` (every room in `roofed_rooms`), mutation-checked | verified (Levels Three, Two and One, and the Keep) |
+| PLC-3 | Each level has its own character and shares the keep's masonry. | contact sheet against the mood board, per level | Levels Three, Two and One verified; the Prologue's Keep verified, its north wing proposed |
+| PLC-4 | Gates, locks and reliquaries are oxblood enamel set in worn brass: a frame, mullions, rivets and a Fourfold boss, shown only while the gate is solid. | `enamel_gate_frame` count in `_test_index_nave_clearance`; captures | Levels Three, Two and One verified; the Prologue's Keep verified, its north wing proposed |
+| PLC-5 | `make shots` passes `--strict` (no LOOK-3 failure) at the end of each level's pass. | `tools/shot_stats.py --strict` | verified (every shot, 2026-12-09) |
 | PLC-6 | The shots run in CI, so a dark or broken look blocks a PR. | a CI job that renders the shots (Compatibility under a virtual display) | proposed |
 
 ## Level Three: the Drowned Index (done)
@@ -150,8 +150,42 @@ brass quill for a weathervane.
   `shots/contact_48_ward_buildings.jpg`; outside views: `ward_roofs`,
   `ward_tower_door`.
 
+## The Prologue: the Keep (done; the north wing next)
+
+Alis arrives on the clerestory roof walk: the one place in the Keep open to
+the sky (`OPEN_AIR`). The rest of the Keep is roofed (`levels/keep_buildings.gd`;
+shared pieces in `levels/roofs.gd`).
+
+- **The Bell Tower.** The bell loft's walls rise to 17.4 m
+  (`PrologueHub.ROOMS`, so the shell's merlons and spired corners rise with
+  them). She climbs the Bell's Throat to the ringer's corbel at 12.6 m; the
+  room states that `reach`, because the Throat is a hypersphere, not a block.
+  A louvred bell stage, the bell's headstock on oak beams, a chandelier, and a
+  slate spire with a brass finial: the Keep's landmark from the sea.
+- **The gallery.** A lead roof behind its parapet at the wall top (8.5 m),
+  under the sight line from the roof walk to the Fourfold Rose. Oak beams on
+  corbels inside. Over the window walk, under the clerestory screen, a glazed
+  lantern with jewel lancets: the tidal hatch drops into it.
+- **The low rooms.** The treasury, the service run (its walls raised to 3.4 m),
+  the tide engine, the sea gate, and the passages to the tide engine: lead
+  roofs at their wall tops.
+- **Gates.** The calibrated wards in the doorways are set in brass
+  (`"Ward_ *"`); the treasury's thread curtain is not.
+- **Light.** Sconces along the Chart Hall's south wall under the loft, and over
+  the window walk's stair. The three hall shots that failed LOOK-3 on `main`
+  now pass, and `make shots --strict` passes for the whole game.
+- **Evidence.** PLC-1: 0 of 104 places on the hub path open (was 100). PLC-2
+  fails with the tower's roof at 15 m (2.4 m over the corbel); it passed
+  before the room stated its reach, which this pass found. `hub_hall_wall` is
+  4.0% crushed (was 20.9%), `hub_warden` 7.5% (was 21.1%). The route is
+  unchanged: 56 beats in 63 s. `hub_hall` now misses ATM-3 by a little (its
+  range is 45, not 50): the moonlit sky through the oculus is gone. Contact
+  sheet: `shots/contact_49_keep_roofs.jpg`.
+
 ## Next
 
-1. **The Prologue.** Fix the three hall shots. Frame its gates, except the
-   treasury's thread curtain.
+1. **The Prologue's north wing.** The Parallax Annex becomes a roofed
+   antechamber; the Orrery chamber, an open platform under free-standing
+   frames, becomes a domed observatory (the "orrery_dome" landmark). The
+   islands crossing between them stays open air. Then `OPEN_AIR` loses the wing.
 2. PLC-6, the shots in CI.

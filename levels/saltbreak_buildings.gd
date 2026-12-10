@@ -154,9 +154,7 @@ func _beacon_tower() -> void:
 
 ## A roof slab, solid in every slice, over a room.
 func _lid(room: Dictionary, over: Rect2) -> void:
-	var roof: float = room["roof"]
-	main._add_block("%s roof" % room["name"], Vector3(over.get_center().x, roof + 0.15, over.get_center().y),
-		Vector3(over.size.x, 0.3, over.size.y), 0.0, 8.0, Color("#2a3540"), main.saltstone_texture)
+	Roofs.lid(main, "%s roof" % room["name"], over, room["roof"])
 
 
 ## A footing from a block's underside to the sea, with a battered skirt.

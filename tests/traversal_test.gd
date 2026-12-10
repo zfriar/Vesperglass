@@ -2082,6 +2082,14 @@ func _test_index_nave_clearance() -> void:
 		_check(not String(frame.get_parent().get_parent().name).contains("pier"),
 			"PLC-4: a gate's pier is framed as enamel (%s)" % frame.get_parent().get_parent().name)
 	_check_roof_clearance()
+	await _load_prologue("res://main.tscn")
+	_check(demo.roofed_rooms.size() >= 8, "PLC-2: the Keep should roof its rooms (%d)" % demo.roofed_rooms.size())
+	var keep_frames := demo.get_tree().get_nodes_in_group("enamel_gate_frame")
+	_check(keep_frames.size() >= 5, "PLC-4: the Keep's wards should be set in brass (%d)" % keep_frames.size())
+	for frame: Node in keep_frames:
+		_check(not String(frame.get_parent().get_parent().name).begins_with("Treasury curtain"),
+			"PLC-4: the treasury's thread curtain is framed as enamel")
+	_check_roof_clearance()
 
 
 ## Spec 019: the beacon tower closes the way over the gallery's east wall from
@@ -2128,8 +2136,9 @@ func _check_roof_clearance() -> void:
 			tops[String(block.name)] = box.end.y
 		# Climb: a top is reachable from the highest reached so far if a jump
 		# (2.36 m, and slack) gets there. Distance is ignored: it errs high.
-		var highest := float(room["floor"])
-		var what := "its floor"
+		# A room may name a height she reaches by other means (`reach`).
+		var highest := maxf(float(room["floor"]), float(room.get("reach", room["floor"])))
+		var what := "its floor" if not room.has("reach") else "its stated reach"
 		var climbed := true
 		while climbed:
 			climbed = false
