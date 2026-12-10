@@ -363,7 +363,7 @@ func _run_tests() -> void:
 	demo._adjust_brightness(-1)
 	_check(is_equal_approx(lit_environment.tonemap_exposure, exposure_before),
 		"The [ key should darken the scene back to its previous exposure.")
-	demo.get_tree().root.set_meta(demo.BRIGHTNESS_META, 0)
+	GameSettings.set_value("brightness", 0)
 	var floor_block: Node3D = _find_block(demo, "Entry gallery floor")
 	var vault_floor: Node3D = _find_block(demo, "Vault floor")
 	var stair_b = _find_block(demo, "Slice stair B")
@@ -842,6 +842,7 @@ func _run_tests() -> void:
 	await _test_level_three()
 	await _test_save_and_continue()
 	await _test_pause_menu()
+	await _test_settings_apply()
 	if failures == 0:
 		print("3D campaign smoke checks passed.")
 		quit(0)
@@ -2020,6 +2021,55 @@ func _test_pause_menu() -> void:
 	for i in 30:
 		await physics_frame
 	_check(_pause_probe(level) != held, "SHIP-2: the world moves again after resume.")
+	level.queue_free()
+	await process_frame
+
+
+## SHIP-3: each setting reaches the game: field of view, the quality preset
+## (render scale, moon shadows, bloom), mouse sensitivity and invert-Y, and the
+## volumes; and a slider in the pause menu's settings applies live.
+func _test_settings_apply() -> void:
+	GameSettings.reset()
+	var level: Node3D = (load("res://main.tscn") as PackedScene).instantiate()
+	root.add_child(level)
+	for i in 5:
+		await process_frame
+	var base_look: Vector2 = level._mouse_look(Vector2(100.0, 40.0))
+	GameSettings.set_value("fov", 92.0)
+	GameSettings.set_value("quality", "low")
+	GameSettings.set_value("mouse_sensitivity", 2.0)
+	GameSettings.set_value("invert_y", true)
+	GameSettings.set_value("master", 0.5)
+	GameSettings.set_value("music", 0.0)
+	level.apply_settings()
+	var look: Vector2 = level._mouse_look(Vector2(100.0, 40.0))
+	var master := AudioServer.get_bus_index("Master")
+	var music := AudioServer.get_bus_index("Vesper Music")
+	_check(is_equal_approx(level.follow_camera.fov, 92.0), "SHIP-3: the field of view applies.")
+	_check(is_equal_approx(level.get_viewport().scaling_3d_scale, 0.7) and not level.moonlight.shadow_enabled
+		and not level.scene_environment.glow_enabled, "SHIP-3: low quality lowers the scale, shadows and bloom.")
+	_check(is_equal_approx(look.x, base_look.x * 2.0) and is_equal_approx(look.y, -base_look.y * 2.0),
+		"SHIP-3: sensitivity scales the look; invert-Y flips the pitch.")
+	_check(absf(AudioServer.get_bus_volume_db(master) - linear_to_db(0.5)) < 0.01
+		and music != -1 and AudioServer.is_bus_mute(music), "SHIP-3: the volumes apply; zero mutes a bus.")
+	GameSettings.reset()
+	level.apply_settings()
+	level.pause_menu.open()
+	level.pause_menu.find_child("Settings", true, false).pressed.emit()
+	var fov_slider := level.pause_menu.find_child("Setting_fov", true, false) as HSlider
+	_check(level.pause_menu.settings.visible and fov_slider != null, "SHIP-3: the pause menu opens the settings.")
+	fov_slider.value = 70.0
+	_check(is_equal_approx(level.follow_camera.fov, 70.0) and GameSettings.get_value("fov") == 70.0,
+		"SHIP-3: a settings slider applies live.")
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.pressed = true
+	level.pause_menu._unhandled_key_input(esc)
+	_check(not level.pause_menu.settings.visible and level.pause_menu.visible,
+		"SHIP-3: Esc leaves the settings for the pause menu.")
+	level.pause_menu.close()
+	GameSettings.reset()
+	level.apply_settings()
 	level.queue_free()
 	await process_frame
 

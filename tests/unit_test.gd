@@ -24,6 +24,7 @@ func _run() -> void:
 	_test_flight_graph_4d()
 	_test_belief_disc_and_peak()
 	_test_save_game()
+	_test_game_settings()
 	if failures == 0:
 		print("Unit tests passed.")
 	quit(1 if failures else 0)
@@ -50,6 +51,50 @@ func _test_save_game() -> void:
 	_check(SaveGame.chapter() == "", "SHIP-1a: a save that is not an object is no save.")
 	SaveGame.clear()
 	_check(SaveGame.chapter() == "", "SHIP-1a: clear removes the save.")
+
+
+## SHIP-3: defaults with no file; each value checked (clamped, a known
+## choice, a bool); a bad value never lands; the file round-trips; a corrupt
+## file gives the defaults; a bad key in the file keeps its default only.
+func _test_game_settings() -> void:
+	GameSettings.path = "user://test_unit_settings.json"
+	_remove(GameSettings.path)
+	GameSettings.load_file()
+	_check(GameSettings.values == GameSettings.DEFAULTS, "SHIP-3: no file gives the defaults.")
+	_check(GameSettings.set_value("fov", 200) and GameSettings.get_value("fov") == 100.0,
+		"SHIP-3: a number is clamped to its range.")
+	_check(GameSettings.set_value("brightness", 2.6) and GameSettings.get_value("brightness") == 3,
+		"SHIP-3: an integer setting rounds.")
+	_check(not GameSettings.set_value("quality", "ultra") and GameSettings.get_value("quality") == "high",
+		"SHIP-3: an unknown choice is refused.")
+	_check(not GameSettings.set_value("invert_y", "yes") and not GameSettings.set_value("no_such", 1),
+		"SHIP-3: a wrong type or an unknown key is refused.")
+	GameSettings.set_value("master", 0.4)
+	GameSettings.set_value("quality", "low")
+	var saved := GameSettings.values.duplicate()
+	GameSettings.reset()
+	GameSettings.load_file()
+	_check(GameSettings.values == saved, "SHIP-3: the settings round-trip through the file.")
+	_write_text(GameSettings.path, "{ not json")
+	GameSettings.load_file()
+	_check(GameSettings.values == GameSettings.DEFAULTS, "SHIP-3: a corrupt file gives the defaults.")
+	_write_text(GameSettings.path, '{"fov": "wide", "master": 0.5, "quality": 3}')
+	GameSettings.load_file()
+	_check(GameSettings.get_value("fov") == 78.0 and GameSettings.get_value("master") == 0.5
+		and GameSettings.get_value("quality") == "high", "SHIP-3: a bad value keeps its default; good ones load.")
+	_remove(GameSettings.path)
+	GameSettings.reset()
+
+
+func _write_text(file_path: String, text: String) -> void:
+	var file := FileAccess.open(file_path, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+
+
+func _remove(file_path: String) -> void:
+	if FileAccess.file_exists(file_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(file_path))
 
 
 func _write_save(text: String) -> void:

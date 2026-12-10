@@ -80,9 +80,8 @@ func _ensure_buses() -> void:
 		var limiter := AudioEffectHardLimiter.new()
 		limiter.ceiling_db = -1.0
 		AudioServer.add_bus_effect(master, limiter)
-	var music_index := AudioServer.get_bus_index(MUSIC_BUS)
-	if music_index != -1:
-		AudioServer.set_bus_volume_db(music_index, -3.0)
+	# The mix's base levels and the player's volumes (SHIP-3).
+	GameSettings.apply_audio()
 
 
 func _load_stream(sound_name: String) -> AudioStream:

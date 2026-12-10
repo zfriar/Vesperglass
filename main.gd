@@ -323,7 +323,6 @@ const BOTTOM_STACK_MARGIN := 20.0
 const BOTTOM_STACK_GAP := 10.0
 const SUBTITLE_MIN_SECONDS := 2.5
 const SUBTITLE_SECONDS_PER_CHAR := 0.06
-const BRIGHTNESS_META := "vesperglass_brightness"
 const BRIGHTNESS_STEP := 1.12
 ## ATM-3: the base exposure. Lights carry the image and shadows stay dark, so
 ## the lit areas need the headroom (the [ ] brightness steps multiply this).
@@ -517,6 +516,7 @@ var last_audio_w := 0.5
 var was_shifting := false
 var tide_materials: Array[StandardMaterial3D] = []
 var pause_menu: PauseMenu  # SHIP-2
+var moonlight: DirectionalLight3D
 var tide_scroll := Vector2.ZERO
 var light_shaft_shader: Shader
 var current_w := W_WORLD
@@ -683,6 +683,7 @@ var exit_ghost_visual: Node3D
 func _ready() -> void:
 	earned_tools = (TOOLS_BY_STAGE.get(campaign_stage, ["prism"]) as Array).duplicate()
 	_save_progress.call_deferred(campaign_stage)
+	get_viewport().scaling_3d_scale = GameSettings.quality()["scale"]
 	pause_menu = PauseMenu.new(self, SaveGame.title_for(campaign_stage))
 	add_child(pause_menu)
 	var saved_messages: Variant = get_tree().root.get_meta(FIELD_LOG_ROOT_META, [])
@@ -693,11 +694,10 @@ func _ready() -> void:
 	while notice_history.size() > 40:
 		notice_history.pop_front()
 	_load_textures()
-	brightness_level = clampi(
-		int(get_tree().root.get_meta(BRIGHTNESS_META, 0)),
-		-BRIGHTNESS_LIMIT,
-		BRIGHTNESS_LIMIT
-	)
+	# SHIP-3: the player's settings, in real play; fixtures keep the defaults.
+	GameSettings.ensure_loaded(self)
+	GameSettings.apply_display()
+	brightness_level = clampi(int(GameSettings.get_value("brightness")), -BRIGHTNESS_LIMIT, BRIGHTNESS_LIMIT)
 	_build_environment()
 	audio = AUDIO_DIRECTOR_SCRIPT.new()
 	audio.name = "AudioDirector"
@@ -707,7 +707,7 @@ func _ready() -> void:
 	audio.configure(campaign_stage)
 	_build_level()
 	_hang_chandeliers()
-	if stone_shader:
+	if stone_shader and GameSettings.quality()["stone"]:
 		StoneMaterial.upgrade(self, [saltstone_texture, flagstone_texture], stone_look())
 	_build_player()
 	if warden != null:
@@ -908,9 +908,33 @@ func _register_flicker(light: Light3D, amount: float = 0.1) -> void:
 	light.set_meta("flicker_phase", float(get_child_count() % 17) * 0.9 + light.position.x * 0.37)
 
 
+## SHIP-3: how far a mouse move turns the view (yaw, pitch), with the
+## player's sensitivity and invert-Y.
+func _mouse_look(relative: Vector2) -> Vector2:
+	var turn := CAMERA_TURN_SPEED * float(GameSettings.get_value("mouse_sensitivity"))
+	var pitch_sign := -1.0 if GameSettings.get_value("invert_y") else 1.0
+	return Vector2(relative.x * turn, relative.y * turn * pitch_sign)
+
+
+## SHIP-3: applies the settings that change live (the settings panel calls
+## this). The stone shader follows the quality preset at the next chapter load.
+func apply_settings() -> void:
+	brightness_level = clampi(int(GameSettings.get_value("brightness")), -BRIGHTNESS_LIMIT, BRIGHTNESS_LIMIT)
+	if scene_environment != null:
+		scene_environment.tonemap_exposure = BASE_EXPOSURE * pow(BRIGHTNESS_STEP, float(brightness_level))
+		scene_environment.glow_enabled = GameSettings.quality()["glow"]
+	if moonlight != null:
+		moonlight.shadow_enabled = GameSettings.quality()["shadows"]
+	if follow_camera != null:
+		follow_camera.fov = float(GameSettings.get_value("fov"))
+	get_viewport().scaling_3d_scale = GameSettings.quality()["scale"]
+	GameSettings.apply_audio()
+	GameSettings.apply_display()
+
+
 func _adjust_brightness(step: int) -> void:
 	brightness_level = clampi(brightness_level + step, -BRIGHTNESS_LIMIT, BRIGHTNESS_LIMIT)
-	get_tree().root.set_meta(BRIGHTNESS_META, brightness_level)
+	GameSettings.set_value("brightness", brightness_level)
 	if scene_environment != null:
 		scene_environment.tonemap_exposure = BASE_EXPOSURE * pow(BRIGHTNESS_STEP, float(brightness_level))
 	_show_notice("BRIGHTNESS  %+d   ( [ darker   ] brighter )" % brightness_level, 2.0)
@@ -1013,9 +1037,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		camera_yaw = wrapf(camera_yaw - event.relative.x * CAMERA_TURN_SPEED, -PI, PI)
+		var look := _mouse_look(event.relative)
+		camera_yaw = wrapf(camera_yaw - look.x, -PI, PI)
 		camera_pitch = clampf(
-			camera_pitch - event.relative.y * CAMERA_TURN_SPEED,
+			camera_pitch - look.y,
 			CAMERA_PITCH_MIN,
 			CAMERA_PITCH_MAX
 		)
@@ -1046,7 +1071,7 @@ func _build_environment() -> void:
 	environment.tonemap_exposure = BASE_EXPOSURE * pow(BRIGHTNESS_STEP, float(brightness_level))
 	# Headroom so bright things roll off to colour instead of clipping to white.
 	environment.tonemap_white = 5.0
-	environment.glow_enabled = true
+	environment.glow_enabled = GameSettings.quality()["glow"]
 	environment.glow_intensity = 0.55
 	environment.glow_strength = 0.85
 	environment.glow_bloom = 0.0
@@ -1076,7 +1101,8 @@ func _build_environment() -> void:
 		# ATM-3: the stone is darker (spec 011), so the moon must be stronger to
 		# pick out cool planes against the warm interiors, as on the mood board.
 		sunlight.light_energy = 2.0
-	sunlight.shadow_enabled = true
+	sunlight.shadow_enabled = GameSettings.quality()["shadows"]
+	moonlight = sunlight
 	# PRO-7: two cascades over 50 m render the shadow map half as often as four
 	# over 80 m, and each cascade gets twice the atlas, so near shadows sharpen.
 	sunlight.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
@@ -7871,7 +7897,7 @@ func _build_camera() -> void:
 	follow_camera = Camera3D.new()
 	follow_camera.name = "GoggleView"
 	follow_camera.projection = Camera3D.PROJECTION_PERSPECTIVE
-	follow_camera.fov = 78.0
+	follow_camera.fov = float(GameSettings.get_value("fov"))
 	follow_camera.near = 0.05
 	follow_camera.far = 360.0
 	add_child(follow_camera)
