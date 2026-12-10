@@ -231,6 +231,7 @@ func _annex() -> void:
 	var r: Rect2 = ANNEX["rect"]
 	_box_room("Parallax annex", r, SEA_FOOT, ANNEX["roof"], 1.0, ANNEX_DOOR, ANNEX_DOOR_HEAD, true)
 	Roofs.lid(main, "Parallax annex roof", r, ANNEX["roof"])
+	_outer_bays("Parallax annex", r, ANNEX["roof"], 3, 2.0)
 	main.roofed_rooms.append(ANNEX)
 	_gable_along_z("Parallax annex", r, ANNEX["roof"] + 0.3, 2.2)
 	for z: float in [10.5, 15.0, 19.5]:
@@ -246,6 +247,7 @@ func _orrery() -> void:
 	var top: float = ORRERY["roof"]
 	_box_room("Orrery chamber", r, SEA_FOOT, top, -1.0, ORRERY_DOOR, ORRERY_DOOR_HEAD)
 	Roofs.lid(main, "Orrery chamber roof", r, top)
+	_outer_bays("Orrery chamber", r, top, 4, 4.4)
 	main.roofed_rooms.append(ORRERY)
 	var c := r.get_center()
 	main._add_visual_box(root, Vector3(c.x, top + 0.45, c.y), Vector3(r.size.x + 0.5, 0.3, r.size.y + 0.5), dark_stone)
@@ -294,6 +296,26 @@ func _orrery() -> void:
 		main._add_visual_box(root, at, Vector3(size, 0.02, size), lit)
 	for z: float in [c.y - 4.0, c.y + 4.0]:
 		Roofs.hanging_lamp(main, root, Vector3(c.x, top - 0.1, z), 2.6, lit, brass, 1.4)
+
+
+## Seen from the sea (PLC-7): stepped buttresses down the long walls of `r`
+## into the sea, and `bays` lit lancets between them, their sills at `sill`.
+func _outer_bays(label: String, r: Rect2, top: float, bays: int, sill: float) -> void:
+	var tool := Vaults.begin()
+	var glass := Vaults.begin()
+	for x: float in [r.position.x, r.end.x]:
+		var out := -1.0 if x == r.position.x else 1.0
+		for b in bays + 1:
+			var z := r.position.y + 0.6 + (r.size.y - 1.2) * b / bays
+			Vaults._box(tool, Vector3(x + out * 0.4, (SEA_FOOT + top - 1.5) * 0.5, z), Vector3(0.8, top - 1.5 - SEA_FOOT, 0.9))
+			Vaults._box(tool, Vector3(x + out * 0.75, (SEA_FOOT + top * 0.45) * 0.5, z),
+				Vector3(0.7, top * 0.45 - SEA_FOOT, 0.8))
+		for b in bays:
+			var z := r.position.y + 0.6 + (r.size.y - 1.2) * (b + 0.5) / bays
+			Vaults.lancet(tool, z, sill, x + out * 0.02, out, 1.1, 3.2, 0.16, true)
+			Vaults.lancet_fill(glass, z, sill, x + out * 0.01, out, 1.1, 3.2, true)
+	_add(Vaults.commit(tool, dark_stone), "%s buttresses" % label)
+	_add(Vaults.commit(glass, lit), "%s lancets" % label)
 
 
 ## A slate roof along z over `over`: the gable along x, turned.
