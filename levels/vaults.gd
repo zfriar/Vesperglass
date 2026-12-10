@@ -214,12 +214,21 @@ static func _on_wall(u: float, y: float, n: float, along_z: bool) -> Vector3:
 
 ## A pitched roof along x from x0 to x1: two slopes from the eaves (z =
 ## +-half_out at eave_y) to the ridge (z = 0 at ridge_y), facing up and out,
-## and the gable triangles closing both ends.
-static func gable(tool: SurfaceTool, x0: float, x1: float, half_out: float, eave_y: float, ridge_y: float) -> void:
+## and the gable triangles closing both ends (unless `ends` is false: then
+## `gable_ends` puts them in another tool, for another material).
+static func gable(tool: SurfaceTool, x0: float, x1: float, half_out: float, eave_y: float, ridge_y: float,
+		ends := true) -> void:
 	for side: float in [-1.0, 1.0]:
 		var out := Vector3(0.0, half_out, side * (ridge_y - eave_y)).normalized()
 		quad(tool, Vector3(x0, eave_y, side * half_out), Vector3(x1, eave_y, side * half_out),
 			Vector3(x1, ridge_y, 0.0), Vector3(x0, ridge_y, 0.0), out)
+	if ends:
+		gable_ends(tool, x0, x1, half_out, eave_y, ridge_y)
+
+
+## The two gable triangles of `gable`.
+static func gable_ends(tool: SurfaceTool, x0: float, x1: float, half_out: float, eave_y: float,
+		ridge_y: float) -> void:
 	for end: float in [-1.0, 1.0]:
 		var x: float = x1 if end > 0.0 else x0
 		var n := Vector3(end, 0.0, 0.0)

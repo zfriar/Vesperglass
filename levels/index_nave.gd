@@ -23,8 +23,8 @@ const HALF := 5.825
 const WALL_Z := 6.05
 const RISE := 6.7
 ## The Index's enamel: its gates, locks and the reliquary, set in brass.
-const ENAMEL := ["Index east door", "Tidal phase baffle", "Drift lock one", "Drift lock two",
-	"Drift lock three", "Drift lock four", "Heart door", "Reliquary"]
+const ENAMEL := ["Index east door", "Tidal phase baffle", "Drift lock one*", "Drift lock two*",
+	"Drift lock three*", "Drift lock four*", "Heart door", "Reliquary*"]
 
 ## Level Three (the Drowned Index under the keep).
 ## Each hall: its x span, floor, the level's wall top, its springing line,

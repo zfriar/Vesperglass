@@ -188,6 +188,12 @@ const VIEWPOINTS := [
 	# FUL-6: the Spool's drill, as she arrives: the ink stone's ghost ahead.
 	{"name": "ward_spool_drill", "scene": "res://level_one.tscn",
 		"eye": Vector3(6.0, 0.5, -16.5), "look": Vector3(4.6, -1.2, -13.6), "w": 0.5},
+	# Spec 019: the Chord Tower's east door from the ink span, and the Ward's
+	# roofs from the sea wall.
+	{"name": "ward_tower_door", "scene": "res://level_one.tscn",
+		"eye": Vector3(32.0, 1.9, 2.4), "look": Vector3(26.8, 3.2, 0.0), "w": 2.0},
+	{"name": "ward_roofs", "scene": "res://level_one.tscn",
+		"eye": Vector3(41.0, 6.0, -14.0), "look": Vector3(20.0, 8.0, -2.0), "w": 2.0},
 	{"name": "ward_lamp_walk", "scene": "res://level_one.tscn",
 		"eye": Vector3(42.0, 4.7, -0.6), "look": Vector3(64.0, 3.6, 0.0), "w": 4.6},
 	{"name": "ward_lamp_breach", "scene": "res://level_one.tscn",

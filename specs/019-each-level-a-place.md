@@ -37,11 +37,11 @@ room in a void.
 
 | ID | Requirement | Evidence | Status |
 | --- | --- | --- | --- |
-| PLC-1 | Each chapter declares its open air (`OPEN_AIR` in main.gd). Everywhere the bot stands in a whole-chapter run, outside those zones, a ray up from her head meets solid architecture within 16 m. | `_check_roofed` in each whole-chapter run, mutation-checked | Levels Three and Two verified; Level One and the Prologue proposed |
-| PLC-2 | A roof never stops a jump the level asks for: each hall's springing line is at least a jump, a head and slack (4.46 m) over the highest place she can climb to in it. | `_test_index_nave_clearance` (every room in `roofed_rooms`), mutation-checked | verified (Levels Three and Two) |
-| PLC-3 | Each level has its own character and shares the keep's masonry. | contact sheet against the mood board, per level | Levels Three and Two verified; others proposed |
-| PLC-4 | Gates, locks and reliquaries are oxblood enamel set in worn brass: a frame, mullions, rivets and a Fourfold boss, shown only while the gate is solid. | `enamel_gate_frame` count in `_test_index_nave_clearance`; captures | Levels Three and Two verified; others proposed |
-| PLC-5 | `make shots` passes `--strict` (no LOOK-3 failure) at the end of each level's pass. | `tools/shot_stats.py --strict` | Levels Three and Two verified; the Prologue (3 shots) and Level One (1 shot) proposed |
+| PLC-1 | Each chapter declares its open air (`OPEN_AIR` in main.gd). Everywhere the bot stands in a whole-chapter run, outside those zones, a ray up from her head meets solid architecture within 16 m. | `_check_roofed` in each whole-chapter run, mutation-checked | Levels Three, Two and One verified; the Prologue proposed |
+| PLC-2 | A roof never stops a jump the level asks for: each hall's springing line is at least a jump, a head and slack (4.46 m) over the highest place she can climb to in it. | `_test_index_nave_clearance` (every room in `roofed_rooms`), mutation-checked | verified (Levels Three, Two and One) |
+| PLC-3 | Each level has its own character and shares the keep's masonry. | contact sheet against the mood board, per level | Levels Three, Two and One verified; the Prologue proposed |
+| PLC-4 | Gates, locks and reliquaries are oxblood enamel set in worn brass: a frame, mullions, rivets and a Fourfold boss, shown only while the gate is solid. | `enamel_gate_frame` count in `_test_index_nave_clearance`; captures | Levels Three, Two and One verified; the Prologue proposed |
+| PLC-5 | `make shots` passes `--strict` (no LOOK-3 failure) at the end of each level's pass. | `tools/shot_stats.py --strict` | Levels Three, Two and One verified; the Prologue (3 shots) proposed |
 | PLC-6 | The shots run in CI, so a dark or broken look blocks a PR. | a CI job that renders the shots (Compatibility under a virtual display) | proposed |
 
 ## Level Three: the Drowned Index (done)
@@ -113,10 +113,45 @@ buildings). The rooms are roofed, and every building stands in the sea.
   `shots/contact_47_saltbreak_buildings.jpg`; outside views:
   `saltbreak_sea_entrance`, `saltbreak_beacon_tower`.
 
+## Level One: the Unwritten Ward (done)
+
+The square, the water stair and Scriveners' Row are streets, open to the sky;
+so is the sea wall east of the Chord Tower (the ink span, the Approach, the
+lamp-walk). The rest is roofed (`levels/ward_buildings.gd`). The Ward is the
+keep's quarter of clerks: timber and slate over the keep's saltstone, and a
+brass quill for a weathervane.
+
+- **The Registry.** A lid at its wall top (8.5 m; its steps reach 1.8 m).
+  Inside, oak tie beams on arched braces from stone corbels, and lamps on
+  chains. Outside, a slate gable with stone gable ends.
+- **The belfry.** Its walls rise from 7 to 10.2 m: from the far bell's perch
+  she can climb the phase baffle to 5.4 m. A bell stage over a string course,
+  with louvred lancets, an oak bell frame, sconces at the bells' height, a
+  slate gable and the quill.
+- **The Chord Tower.** A lid at 9 m, now the floor of its open bell stage
+  (the stage's piers stood on the air). An east wall with a pointed door onto
+  the ink span: the tower was open to the sea.
+- **Passages.** Lintel slabs over the passages from the square to the belfry
+  and the tower, and over the Registry's tower door.
+- **The strip's arches** (L1-9) each stand in a building (`WARD_ARCHES`):
+  the square's gate arch on the south wall over the water stair, a
+  transverse arch in the tower, a diaphragm arch across the belfry. Each
+  keeps its fractured crown. The third arch stood on the sea wall east of
+  the tower; the second stood free across the square.
+- **Gates.** The lamp-walk gate, the belfry's phase baffle, the Registry door
+  bar and the Chord shutters are set in brass. `frame_enamel` now matches a
+  name exactly, or as a prefix when the entry ends in "*", so the lamp-walk
+  gate's piers are not framed with it.
+- **Evidence.** PLC-1: 0 of 121 places open (was 110). PLC-2 fails with the
+  belfry roof at 9.0 m (3.6 m over the phase baffle). The climb skips a top
+  that another block stands on (the old wall tops under the raised walls).
+  `ward_lamp_walk` is 2.7% crushed (was 23.8%): lanterns on the gate's piers.
+  The route is unchanged: 47 beats in 73 s. Contact sheet:
+  `shots/contact_48_ward_buildings.jpg`; outside views: `ward_roofs`,
+  `ward_tower_door`.
+
 ## Next
 
-1. **Level One, the Unwritten Ward.** The square and the Row are streets; the
-   Registry, the belfry and the tower need roofs. Fix `ward_lamp_walk`.
-2. **The Prologue.** Fix the three hall shots. Frame its gates, except the
+1. **The Prologue.** Fix the three hall shots. Frame its gates, except the
    treasury's thread curtain.
-3. PLC-6, the shots in CI.
+2. PLC-6, the shots in CI.
