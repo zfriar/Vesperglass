@@ -3,10 +3,6 @@ extends Control
 const PROLOGUE_SCENE := "res://main.tscn"
 const ROSE_TEXTURE := "res://assets/sprites/fourfold_rose.svg"
 const BACKGROUND_TEXTURE := "res://assets/sprites/vesperglass_title.png"
-const DISPLAY_FONT_NAMES := [
-	"Cinzel", "Trajan Pro", "Optima", "Palatino Linotype", "Book Antiqua",
-	"Georgia", "Times New Roman", "serif"
-]
 
 var begin_button: Button
 ## SHIP-1a: shown when a save exists; it takes the focus.
@@ -42,9 +38,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _build_screen() -> void:
-	display_font = SystemFont.new()
-	display_font.font_names = PackedStringArray(DISPLAY_FONT_NAMES)
-	display_font.font_weight = 600
+	display_font = UiStyle.display_font()
 	var background := TextureRect.new()
 	background.name = "VesperglassBackground"
 	background.texture = load(BACKGROUND_TEXTURE) as Texture2D
@@ -150,7 +144,7 @@ func _build_screen() -> void:
 		"MOVE  WASD       LOOK  Mouse       JUMP  Space / J\n"
 		+ "SHIFT  Q / E       PARALLAX PRISM  G\n"
 		+ "MAP  M       DOWNLOAD CHART  N AT A CONSOLE       FIELD LOG  H\n"
-		+ "RELEASE  Esc      BRIGHTNESS  [ / ]"
+		+ "PAUSE  Esc      BRIGHTNESS  [ / ]"
 	)
 	controls.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	controls.add_theme_font_size_override("font_size", 14)
@@ -272,32 +266,12 @@ func _quit_game() -> void:
 
 
 func _panel_style() -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.02, 0.035, 0.055, 0.88)
-	style.border_color = Color(0.74, 0.61, 0.41, 0.8)
-	style.set_border_width_all(1)
-	style.border_width_top = 2
-	style.set_corner_radius_all(2)
-	style.set_content_margin_all(26)
-	style.shadow_color = Color(0.0, 0.0, 0.0, 0.5)
-	style.shadow_size = 16
-	return style
+	return UiStyle.panel()
 
 
 func _button_style(color: Color) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = color
-	style.border_color = Color(0.74, 0.61, 0.41, 0.85)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(2)
-	style.set_content_margin_all(8)
-	return style
+	return UiStyle.button(color)
 
 
 func _focus_style() -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.draw_center = false
-	style.border_color = Color("#d9c99f")
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(2)
-	return style
+	return UiStyle.focus()

@@ -841,6 +841,7 @@ func _run_tests() -> void:
 	await _test_level_two()
 	await _test_level_three()
 	await _test_save_and_continue()
+	await _test_pause_menu()
 	if failures == 0:
 		print("3D campaign smoke checks passed.")
 		quit(0)
@@ -1990,6 +1991,45 @@ func _check_hidden_chart(level: Node3D, chapter: String) -> void:
 	_check(level.map_station_nearby, "LD-12: beside %s's station at its level it should be in reach." % chapter)
 	level.player.global_position = start
 	level._update_map_station_status()
+
+
+## SHIP-2: Esc pauses the world (the tide and the kites hold still) and opens
+## the menu; Esc on the menu resumes and the world moves again; leaving for the
+## title asks twice.
+func _test_pause_menu() -> void:
+	var level: Node3D = (load("res://level_two.tscn") as PackedScene).instantiate()
+	root.add_child(level)
+	for i in 20:
+		await physics_frame
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.pressed = true
+	level._unhandled_key_input(esc)
+	var menu: PauseMenu = level.pause_menu
+	_check(paused and menu.visible and menu.resume_button.has_focus(),
+		"SHIP-2: Esc opens the pause menu and pauses the tree.")
+	var held := _pause_probe(level)
+	for i in 30:
+		await physics_frame
+	_check(_pause_probe(level) == held, "SHIP-2: nothing moves while paused.")
+	menu.title_button.pressed.emit()
+	_check(menu.title_button.text.contains("RESTARTS") and paused and menu.visible,
+		"SHIP-2: quitting to the title asks first.")
+	menu._unhandled_key_input(esc)
+	_check(not paused and not menu.visible, "SHIP-2: Esc on the menu resumes.")
+	for i in 30:
+		await physics_frame
+	_check(_pause_probe(level) != held, "SHIP-2: the world moves again after resume.")
+	level.queue_free()
+	await process_frame
+
+
+## What moves on its own in the Saltbreak: the tide's scroll and the kites.
+func _pause_probe(level: Node3D) -> Array:
+	var probe: Array = [level.tide_scroll]
+	for kite: Node3D in level.wrack_kites:
+		probe.append(kite.global_position)
+	return probe
 
 
 ## SHIP-1a: a save puts CONTINUE first on the title screen; a new heist over a
