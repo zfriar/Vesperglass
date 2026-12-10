@@ -42,7 +42,7 @@ room in a void.
 | PLC-3 | Each level has its own character and shares the keep's masonry. | contact sheet against the mood board, per level | verified (every chapter, 2026-12-09) |
 | PLC-4 | Gates, locks and reliquaries are oxblood enamel set in worn brass: a frame, mullions, rivets and a Fourfold boss, shown only while the gate is solid. | `enamel_gate_frame` count in `_test_index_nave_clearance`; captures | verified (every chapter, 2026-12-09) |
 | PLC-5 | `make shots` passes `--strict` (no LOOK-3 failure) at the end of each level's pass. | `tools/shot_stats.py --strict` | verified (every shot, 2026-12-09) |
-| PLC-6 | The shots run in CI, so a dark or broken look blocks a PR. | a CI job that renders the shots (Compatibility under a virtual display) | proposed |
+| PLC-6 | The shots run in CI, so a dark or broken look blocks a PR. | a CI job that renders the shots (Compatibility under a virtual display) | deferred (2026-12-09): too slow; `make shots --strict` stays a local step |
 | PLC-7 | The Keep reads as one sea fortress from outside: stone lighthouses, islands with walls and halls, and aqueducts and walkways that tie the islands to the Keep. All of it is scenery, without collision. | the `keep_link` and lighthouse checks in `tests/demo_smoke.gd`, mutation-checked; the `keep_vista_*` shots | verified (2026-12-09) |
 
 ## Level Three: the Drowned Index (done)
@@ -238,9 +238,23 @@ believe there are these connecting walkways and aqueducts". The pieces are in
   `keep_vista_west`, `keep_vista_east`, `keep_vista_north`. Contact sheet:
   `shots/contact_51_keep_vista.jpg`.
 
+## PLC-6: deferred
+
+The maintainer deferred the shots in CI (2026-12-09): "there is way too much
+lag for this to work". What was measured, for a later attempt:
+
+- A software renderer (Mesa llvmpipe, forced with `LIBGL_ALWAYS_SOFTWARE=1`)
+  matches the GPU's shot stats closely: the mean within 1, crush up to 3 points
+  higher, on five shots.
+- It is slow: about 2.7 minutes a shot at 1280x720 on 8 cores, and about 1.9
+  minutes at 640x360. Each shot builds its level again and renders about 28
+  frames, so the cost is per shot more than per pixel.
+- A shot near the LOOK-3 limit on the GPU (`hub_roof_east`, 19.0% crushed)
+  can fail in software. A CI check needs a margin, or GPU runners.
+
+Until then, `make shots --strict` is a local step before each look PR (the
+feature template's Evidence list).
+
 ## Next
 
-1. PLC-6, the shots in CI. A software renderer (Mesa llvmpipe, forced with
-   `LIBGL_ALWAYS_SOFTWARE=1`) matches the GPU's shot stats closely (mean within
-   1, crush up to 3 points higher on five shots) but takes about 2.7 minutes a
-   shot on 8 cores, so CI renders a short list, not all 111.
+The art round is done. Next: spec 020, SHIP-1 to SHIP-3.

@@ -27,7 +27,7 @@ new puzzles yet.
 ## Next, in priority order
 
 **The road to a game you can ship** ([spec 020](specs/020-a-game-you-can-ship.md),
-2026-12-09): finish the art round (the Prologue's pass, then PLC-6); the
+2026-12-09): the art round is done (PLC-6, the shots in CI, is deferred: too slow); the
 player's shell (save and continue, pause, settings); the first release
 (`v0.5.0`, Linux and Windows builds; no outside players are lined up, so
 playtests wait until the arc is built); performance on the release build;
@@ -63,7 +63,9 @@ pipes), the Drift Locks (iron lock frames, valves), the Fold Cradle (a turning
 armillary) and the Heart (the Fourfold Rose, candle stands, the reliquary
 under a pinnacle). Done: the Keep from
 the sea (PLC-7, `levels/keep_vista.gd`): stone lighthouses, walled islands,
-aqueducts and covered walkways to the Keep. Next: the shots in CI (PLC-6). `make shots --strict` passes for the whole game.
+aqueducts and covered walkways to the Keep. The shots in CI (PLC-6) are deferred: too
+slow in software. Next: spec 020, SHIP-1 to SHIP-3. `make shots --strict`
+passes for the whole game; run it before each look PR.
 Playtest: does the Index read as one building, and each hall as its own room?
 Does the sea entrance read as the Index's door from the outer stair? Is the
 beacon tower's closed east wall fair (no hint said to go over it)? Does the
