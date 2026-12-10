@@ -37,7 +37,7 @@ gives the order.
 | SHIP-6 | An ending and credits that say plainly how the game was made (a human and Claude, openly). | capture | proposed |
 | SHIP-7 | Release builds for Linux and Windows (macOS when it can be signed): export presets, and a CI job on a version tag that exports, boots each build headless, and attaches it to a GitHub release. | the release job; the boot check | proposed |
 | SHIP-8 | Accessibility: subtitles for every spoken line, reduced camera motion, a text-size option, and slice cues that do not depend on red against green. | captures; a color-blind simulation of the slice gauge | proposed |
-| SHIP-9 | Three uncoached players finish the Prologue and at least one chapter from a release build; their notes go in `specs/playtests/`. (This is M6's goal, from a build and not the editor.) | the notes | proposed |
+| SHIP-9 | Three uncoached players finish the Prologue and at least one chapter from a release build; their notes go in `specs/playtests/`. (This is M6's goal, from a build and not the editor.) Deferred: no players are lined up, so this waits until the arc is built. | the notes | deferred |
 | SHIP-10 | PRO-7 holds after the art passes: p95 at or under 16.7 ms on the reference iGPU in every level. | `make profile` per level | proposed |
 | SHIP-11 | The whole arc: chapters past Level Three, the Chart of Four Waters opening the final level, the final 4D lock, the blitz out and the last minds to outwit, as [spec 015](015-the-arc.md) drafts it. Built a chapter at a time once the maintainer marks 015 up. | spec 015 rows verified, chapter by chapter | decision-needed |
 | SHIP-12 | Each level's build code lives in `levels/`, and `main.gd` holds the shared game: under 4,000 lines. | line count; tests unchanged | proposed |
@@ -51,11 +51,14 @@ Each step is one or more small PRs, and each leaves the game playable.
 2. **The shell: SHIP-1 to SHIP-3.** Save and continue, pause, and settings
    are what a player meets first. Without a save, a game of this length is
    not playable as a game.
-3. **The first release: SHIP-7, then SHIP-9.** Tag `v0.5.0` ("the Prologue
-   and three chapters") and put builds on a GitHub release. Then playtests
-   with people who did not make it. Their notes decide the next pass.
+3. **The first release: SHIP-7.** Tag `v0.5.0` ("the Prologue and three
+   chapters") and put builds on a GitHub release. No players are lined up
+   (maintainer, 2026-12-09), so there is no feedback from it: the release
+   proves the builds work, and the maintainer's own playthrough at the end
+   stays the check. SHIP-9 waits until the arc is built.
 4. **SHIP-10** on the release build, and the fixes it needs.
-5. **The arc: SHIP-11.** The largest piece. [Spec 015](015-the-arc.md) is
+5. **The arc: SHIP-11.** The largest piece, and the maintainer's priority:
+   "flesh out the rest first". [Spec 015](015-the-arc.md) is
    drafted and waits for the maintainer's mark-up (the client, Alis's past,
    the endings, the scope); then a chapter at a time, each longer than the
    last.

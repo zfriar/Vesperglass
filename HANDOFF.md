@@ -29,8 +29,9 @@ new puzzles yet.
 **The road to a game you can ship** ([spec 020](specs/020-a-game-you-can-ship.md),
 2026-12-09): finish the art round (the Prologue's pass, then PLC-6); the
 player's shell (save and continue, pause, settings); the first release
-(`v0.5.0`, Linux and Windows builds) and playtests from it; performance on
-the release build; then the arc (spec 015, once marked up).
+(`v0.5.0`, Linux and Windows builds; no outside players are lined up, so
+playtests wait until the arc is built); performance on the release build;
+then the arc (spec 015, once marked up).
 
 Each step goes through the spec loop (spec row, change, evidence, record) on
 its own branch and squash-merged PR.
