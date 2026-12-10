@@ -18,6 +18,7 @@ var demo: Node3D
 var failures := 0
 var overlap_violations := 0
 var frames := 0
+var saltbreak_checkpoints: Array = []
 var frame_probe := Callable()  # optional per-frame observer
 var route_log: Array[String] = []
 ## Spec 018 FUL-1: each whole run's bot time, by route name.
@@ -93,6 +94,7 @@ func _run() -> void:
 		_test_rotor_cradle,
 		_test_level_one_whole,
 		_test_level_two_whole,
+		_test_level_two_checkpoints,  # after the whole run: it reads its checkpoints
 		_test_wrack_kites,
 		_test_level_three_whole,
 		_test_index_gaps_wrong,
@@ -1614,6 +1616,11 @@ func _surge_route() -> bool:
 	if not await _jump_to(Vector3(120.0, 3.25, 1.4), "stacks: onto the chalked shelf B"): return false
 	if not await _jump_to(Vector3(125.6, 3.8, -1.1), "stacks: up onto the reading floor"): return false
 	if not _check(demo.surge_done, "FUL-3: the reading floor should be above the water"): return false
+	return await _finish_saltbreak()
+
+
+## From the reading floor (the Saltbreak's last checkpoint) out of the chapter.
+func _finish_saltbreak() -> bool:
 	if not await _reading_room_route(): return false
 	for i in int(5.0 / STEP):
 		if demo.won:
@@ -3149,6 +3156,10 @@ func _watch_from_turn(name: String) -> float:
 ## gallery and the beacon stair.
 func _test_level_two_whole() -> void:
 	await _load_prologue("res://level_two.tscn")
+	# SHIP-1b: each checkpoint of the real run, and the chapter as it was then.
+	saltbreak_checkpoints.clear()
+	demo.checkpoint_reached.connect(func(progress: Dictionary) -> void:
+		saltbreak_checkpoints.append([progress, demo.progress_fingerprint()]))
 	var start := frames
 	var decisions := _start_decision_log()
 	if not await _anchor_drill_route(): return
@@ -3208,6 +3219,37 @@ func _test_level_two_whole() -> void:
 	if not await _beacon_gallery_route(): return
 	if not await _tide_stair_route(): return
 	_report_decision_gaps(decisions, start, "Level Two")
+
+
+## SHIP-1b: each checkpoint of the whole run, saved as a player's would be
+## (through JSON), rebuilds the chapter exactly as it was, in a fresh build;
+## from the last one she finishes. A progress effect a restore misses (a
+## door, a light, a pickup's model) is a difference here.
+func _test_level_two_checkpoints() -> void:
+	if not _check(saltbreak_checkpoints.size() >= 4, "SHIP-1b: the Saltbreak run should pass four or more checkpoints (%d)" % saltbreak_checkpoints.size()): return
+	for i in saltbreak_checkpoints.size():
+		var saved: Dictionary = JSON.parse_string(JSON.stringify(saltbreak_checkpoints[i][0]))
+		var expected: Dictionary = saltbreak_checkpoints[i][1]
+		await _load_prologue("res://level_two.tscn")
+		if not _check(demo.restore_progress(saved), "SHIP-1b: checkpoint %d should fit the chapter" % i): return
+		var got: Dictionary = demo.progress_fingerprint()
+		var wrong: Array[String] = []
+		for key: String in expected:
+			if got.get(key) != expected[key]:
+				wrong.append("%s: %s, not %s" % [key, got.get(key), expected[key]])
+		if not _check(wrong.is_empty(), "SHIP-1b: checkpoint %d at %s restores differently (%d): %s"
+				% [i, saved["checkpoint"], wrong.size(), ", ".join(wrong.slice(0, 6))]): return
+	# A save from another build of the chapter is refused, and changes nothing.
+	var stale: Dictionary = JSON.parse_string(JSON.stringify(saltbreak_checkpoints[-1][0]))
+	stale["blocks"] = int(stale["blocks"]) + 1
+	await _load_prologue("res://level_two.tscn")
+	if not _check(not demo.restore_progress(stale) and not demo.surge_done and _position().x < 5.0,
+		"SHIP-1b: a save that does not fit the chapter should be refused"): return
+	# From the last checkpoint, she finishes the chapter.
+	demo.restore_progress(JSON.parse_string(JSON.stringify(saltbreak_checkpoints[-1][0])))
+	await _frames(2)
+	_check(demo.surge_done, "SHIP-1b: the last checkpoint should be the reading floor")
+	if not await _finish_saltbreak(): return
 
 
 ## FUL-3: true while the archivist cannot turn on `at` for a while: out of

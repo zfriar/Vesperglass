@@ -2121,6 +2121,27 @@ func _test_save_and_continue() -> void:
 	_check(stage == "level_two", "SHIP-1a: CONTINUE starts the saved chapter (got %s)." % stage)
 	_check(SaveGame.chapter() == "level_two",
 		"SHIP-1a: the chapter the game changed to saves itself (%s)." % SaveGame.chapter())
+	# SHIP-1b: in real play a checkpoint saves her progress, and CONTINUE
+	# puts her back there with it (the whole proof is the traversal test's).
+	var chapter: Node3D = current_scene
+	chapter.saltbreak_checkpoint_activated = true
+	chapter.saltbreak_lens = true
+	chapter.loft_lens_visual.visible = false
+	chapter.checkpoint_position = Vector3(21.8, 1.37, 0.0)
+	chapter.checkpoint_w = 3.37
+	for i in 3:
+		await physics_frame
+	var saved := SaveGame.progress("level_two")
+	_check(saved.get("values", {}).get("saltbreak_lens") == true,
+		"SHIP-1b: a checkpoint in real play saves her progress (%s)." % [saved.keys()])
+	change_scene_to_file("res://level_two.tscn")
+	for i in 8:
+		await process_frame
+	var back: Node3D = current_scene
+	_check(back != chapter and back.saltbreak_lens and not back.loft_lens_visual.visible
+		and back.player.global_position.distance_to(Vector3(21.8, 1.37, 0.0)) < 0.5
+		and is_equal_approx(back.current_w, 3.37),
+		"SHIP-1b: CONTINUE restores the checkpoint, the lens taken (at %s)." % back.player.global_position)
 	SaveGame.clear()
 
 

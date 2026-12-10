@@ -68,8 +68,10 @@ slow in software. Done: SHIP-1a, save and
 continue by chapter (`save_game.gd`, ADR 0021). Done: SHIP-2, the pause
 menu (`pause_menu.gd`; Esc no longer quits the game; menus share `ui_style.gd`).
 Done: SHIP-3, settings
-(`game_settings.gd`, `settings_panel.gd`; brightness now persists). Next:
-SHIP-1b (checkpoints with each chapter's state), then SHIP-7, the release. `make shots --strict`
+(`game_settings.gd`, `settings_panel.gd`; brightness now persists). SHIP-1b: the Saltbreak saves each checkpoint as a snapshot (ADR 0022). Risk:
+a flag added to `PROGRESS_TRANSIENT` by mistake, with no visible effect, is
+not found by the fingerprint test. Next: SHIP-1c (the other chapters), then
+SHIP-7, the release. `make shots --strict`
 passes for the whole game; run it before each look PR.
 Playtest: does the Index read as one building, and each hall as its own room?
 Does the sea entrance read as the Index's door from the outer stair? Is the
