@@ -23,9 +23,39 @@ func _run() -> void:
 	_test_notices_never_say_where()
 	_test_flight_graph_4d()
 	_test_belief_disc_and_peak()
+	_test_save_game()
 	if failures == 0:
 		print("Unit tests passed.")
 	quit(1 if failures else 0)
+
+
+## SHIP-1a: the save round-trips; a missing, corrupt, other-version or
+## unknown-chapter save counts as none; a bad chapter is not written.
+func _test_save_game() -> void:
+	SaveGame.path = "user://test_unit_save.json"
+	SaveGame.clear()
+	_check(SaveGame.chapter() == "", "SHIP-1a: no save file is no save.")
+	_check(SaveGame.store("level_two") and SaveGame.chapter() == "level_two", "SHIP-1a: a save round-trips.")
+	_check(not SaveGame.store("the_wreck") and SaveGame.chapter() == "level_two",
+		"SHIP-1a: an unknown chapter is not saved over a good one.")
+	_check(SaveGame.scene_for("level_two") == "res://level_two.tscn"
+		and SaveGame.title_for("level_three").contains("DROWNED INDEX"), "SHIP-1a: chapters name scenes and titles.")
+	_write_save('{"version": 1, "chapter": "lev')
+	_check(SaveGame.chapter() == "", "SHIP-1a: a corrupt save is no save.")
+	_write_save('{"version": 99, "chapter": "level_one"}')
+	_check(SaveGame.chapter() == "", "SHIP-1a: a save of another version is no save.")
+	_write_save('{"version": %d, "chapter": "the_wreck"}' % SaveGame.VERSION)
+	_check(SaveGame.chapter() == "", "SHIP-1a: a save naming no known chapter is no save.")
+	_write_save('["level_one"]')
+	_check(SaveGame.chapter() == "", "SHIP-1a: a save that is not an object is no save.")
+	SaveGame.clear()
+	_check(SaveGame.chapter() == "", "SHIP-1a: clear removes the save.")
+
+
+func _write_save(text: String) -> void:
+	var file := FileAccess.open(SaveGame.path, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
 
 
 func _check(condition: bool, message: String) -> void:

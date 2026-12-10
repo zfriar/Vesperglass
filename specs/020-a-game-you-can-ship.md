@@ -29,7 +29,8 @@ gives the order.
 
 | ID | Requirement | Evidence | Status |
 |----|-------------|----------|--------|
-| SHIP-1 | Progress is saved at each checkpoint and chapter end (`user://save.cfg`). The title screen offers CONTINUE when a save exists; it puts her at her last checkpoint with her tools and the chapter's state. | smoke test: save, reload the scene, continue; a corrupt or missing save starts a new game | proposed |
+| SHIP-1a | Progress is saved by chapter (`user://save.json`): on arrival in a chapter, and the next chapter at a win. The title screen offers CONTINUE when a save exists; it starts that chapter with its tools. A missing, corrupt, other-version or unknown save starts a new game. A new heist over a save asks twice. Tests never write the player's save. | `_test_save_game` (unit); `_test_save_and_continue` (smoke: a real scene change); both mutation-checked; ADR 0021 | verified (2026-12-09) |
+| SHIP-1b | Progress is also saved at each checkpoint, with the chapter's state (opened gates, tuned latches, lit beacons), and CONTINUE puts her there. | a smoke test per chapter: save at its last checkpoint, reload, continue, finish | proposed |
 | SHIP-2 | Esc opens a pause menu (resume, settings, controls, quit to title) and pauses the world: no watch, kite or water moves. | smoke test: the tree pauses; the watch does not advance | proposed |
 | SHIP-3 | Settings: master, music, effects and ambience volume; mouse sensitivity; invert Y; field of view; window mode; V-Sync; a quality preset. Saved in `user://settings.cfg` and applied at boot. | unit test of the settings file round trip; smoke test that each setting applies | proposed |
 | SHIP-4 | Every control is an `InputMap` action: keys can be remapped in settings, and a gamepad plays the whole game. | a bot route driven only by actions; a gamepad route | proposed |

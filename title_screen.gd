@@ -9,6 +9,11 @@ const DISPLAY_FONT_NAMES := [
 ]
 
 var begin_button: Button
+## SHIP-1a: shown when a save exists; it takes the focus.
+var continue_button: Button
+var saved_chapter := ""
+## A new heist over a save asks twice.
+var confirm_new := false
 var is_starting := false
 var background_rect: TextureRect
 var display_font: SystemFont
@@ -16,15 +21,22 @@ var display_font: SystemFont
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	saved_chapter = SaveGame.chapter()
 	_build_screen()
-	begin_button.grab_focus()
+	if continue_button != null:
+		continue_button.grab_focus()
+	else:
+		begin_button.grab_focus()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 	if event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
-		_begin_heist()
+		if continue_button != null:
+			_continue_heist()
+		else:
+			_begin_heist()
 	elif event.keycode == KEY_ESCAPE:
 		get_tree().quit()
 
@@ -161,6 +173,21 @@ func _build_screen() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	content.add_child(spacer)
+	if saved_chapter != "":
+		continue_button = Button.new()
+		continue_button.name = "ContinueHeist"
+		continue_button.text = "CONTINUE\n" + SaveGame.title_for(saved_chapter)
+		continue_button.custom_minimum_size = Vector2(0.0, 54.0)
+		continue_button.add_theme_font_override("font", display_font)
+		continue_button.add_theme_font_size_override("font_size", 15)
+		continue_button.add_theme_color_override("font_color", Color("#efe5c9"))
+		continue_button.add_theme_color_override("font_hover_color", Color("#ffffff"))
+		continue_button.add_theme_stylebox_override("normal", _button_style(Color("#1f4a50")))
+		continue_button.add_theme_stylebox_override("hover", _button_style(Color("#2d6a70")))
+		continue_button.add_theme_stylebox_override("pressed", _button_style(Color("#173a3f")))
+		continue_button.add_theme_stylebox_override("focus", _focus_style())
+		continue_button.pressed.connect(_continue_heist)
+		content.add_child(continue_button)
 	begin_button = Button.new()
 	begin_button.name = "BeginHeist"
 	begin_button.text = "BEGIN HEIST"
@@ -173,7 +200,12 @@ func _build_screen() -> void:
 	begin_button.add_theme_stylebox_override("hover", _button_style(Color("#2d6a70")))
 	begin_button.add_theme_stylebox_override("pressed", _button_style(Color("#173a3f")))
 	begin_button.add_theme_stylebox_override("focus", _focus_style())
-	begin_button.pressed.connect(_begin_heist)
+	begin_button.pressed.connect(_on_begin_pressed)
+	if saved_chapter != "":
+		# The new heist is the second choice when there is one to continue.
+		begin_button.custom_minimum_size = Vector2(0.0, 34.0)
+		begin_button.add_theme_font_size_override("font_size", 14)
+		begin_button.add_theme_stylebox_override("normal", _button_style(Color("#1a2833")))
 	content.add_child(begin_button)
 	var exit_button := Button.new()
 	exit_button.name = "ExitGame"
@@ -201,6 +233,28 @@ func _start_drift() -> void:
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	drift.tween_property(background_rect, "scale", Vector2.ONE, 26.0) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+func _on_begin_pressed() -> void:
+	if saved_chapter != "" and not confirm_new:
+		confirm_new = true
+		begin_button.text = "BEGIN AGAIN? THIS REPLACES YOUR SAVE"
+		return
+	_begin_heist()
+
+
+func _continue_heist() -> void:
+	if is_starting:
+		return
+	var scene := SaveGame.scene_for(saved_chapter)
+	if scene == "" or not ResourceLoader.exists(scene):
+		_begin_heist()
+		return
+	is_starting = true
+	var error := get_tree().change_scene_to_file(scene)
+	if error != OK:
+		is_starting = false
+		push_error("Could not continue %s: %s" % [saved_chapter, error_string(error)])
 
 
 func _begin_heist() -> void:

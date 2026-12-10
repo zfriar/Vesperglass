@@ -402,6 +402,21 @@ const LEVEL_THREE_BRIEFING := (
 )
 
 @export_enum("prologue", "level_one", "level_two", "level_three") var campaign_stage := "prologue"
+## SHIP-1a (specs/020-a-game-you-can-ship.md): the chapter a win leads to,
+## saved at the win so CONTINUE starts there.
+const NEXT_CHAPTER := {"prologue": "level_one", "level_one": "level_two", "level_two": "level_three"}
+
+
+## Saves that she has reached `stage`, in real play only: a chapter the game
+## changed to is the tree's current scene; tests and captures add the scene
+## under the root, so they never touch the player's save.
+func _save_progress(stage: String) -> void:
+	if not is_inside_tree() or get_tree().current_scene != self or prologue_layout == "corridor":
+		return
+	if not SaveGame.store(stage):
+		push_warning("SHIP-1a: could not save progress to %s" % SaveGame.path)
+
+
 ## GAD-1 (specs/013-gadgets.md): the tools Alis has earned by each chapter.
 ## The Seamfinder's shift is always hers; the rest are earned one at a time.
 const TOOLS_BY_STAGE := {
@@ -666,6 +681,7 @@ var exit_ghost_visual: Node3D
 
 func _ready() -> void:
 	earned_tools = (TOOLS_BY_STAGE.get(campaign_stage, ["prism"]) as Array).duplicate()
+	_save_progress.call_deferred(campaign_stage)
 	var saved_messages: Variant = get_tree().root.get_meta(FIELD_LOG_ROOT_META, [])
 	if saved_messages is Array:
 		for message in saved_messages:
@@ -9841,6 +9857,7 @@ func _check_extraction() -> void:
 			_show_notice("The fold is open, but not in this slice.")
 		return
 	won = true
+	_save_progress(NEXT_CHAPTER.get(campaign_stage, campaign_stage))
 	if audio != null:
 		audio.play("bell_toll", -3.0)
 		audio.play("chime_heart", -8.0)

@@ -64,7 +64,9 @@ armillary) and the Heart (the Fourfold Rose, candle stands, the reliquary
 under a pinnacle). Done: the Keep from
 the sea (PLC-7, `levels/keep_vista.gd`): stone lighthouses, walled islands,
 aqueducts and covered walkways to the Keep. The shots in CI (PLC-6) are deferred: too
-slow in software. Next: spec 020, SHIP-1 to SHIP-3. `make shots --strict`
+slow in software. Done: SHIP-1a, save and
+continue by chapter (`save_game.gd`, ADR 0021). Next: SHIP-2 and SHIP-3 (pause,
+settings), then SHIP-1b (checkpoints with each chapter's state). `make shots --strict`
 passes for the whole game; run it before each look PR.
 Playtest: does the Index read as one building, and each hall as its own room?
 Does the sea entrance read as the Index's door from the outer stair? Is the
@@ -74,7 +76,8 @@ bright enough under its roof? Does the Bell Tower read as the Keep's landmark
 from the roof walk and the sea, and is the hall still warm enough without the
 moonlit oculus? Is the Orrery's starry ceiling too dim, and does the annex
 read as a hall or a shaft? From the sea, does the Keep read as one fortress,
-and do the aqueducts crowd the Orrery crossing's view of the open sea?
+and do the aqueducts crowd the Orrery crossing's view of the open sea? Is
+CONTINUE's chapter-start enough, or does losing mid-chapter progress hurt?
 
 **Before: spec 017, the six-lens review (2026-12-07).** Six reviewers (art,
 level design, story, challenge, physics, gameplay) read Level One through one

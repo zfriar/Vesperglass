@@ -12,6 +12,9 @@ func _initialize() -> void:
 
 
 func _run_tests() -> void:
+	# SHIP-1a: never read or write the player's own save.
+	SaveGame.path = "user://test_smoke_save.json"
+	SaveGame.clear()
 	var title_scene: PackedScene = load("res://title_screen.tscn")
 	var title := title_scene.instantiate() as Control
 	root.add_child(title)
@@ -27,7 +30,8 @@ func _run_tests() -> void:
 		and title_label != null
 		and title_label.text.contains("FOURTH SEAM")
 		and begin_button != null
-		and begin_button.pressed.is_connected(Callable(title, "_begin_heist"))
+		and begin_button.pressed.is_connected(Callable(title, "_on_begin_pressed"))
+		and title.find_child("ContinueHeist", true, false) == null  # SHIP-1a: no save, no CONTINUE
 		and controls != null
 		and controls.text.contains("Q / E")
 		and controls.text.contains("PARALLAX PRISM")
@@ -836,6 +840,7 @@ func _run_tests() -> void:
 	await _test_level_one()
 	await _test_level_two()
 	await _test_level_three()
+	await _test_save_and_continue()
 	if failures == 0:
 		print("3D campaign smoke checks passed.")
 		quit(0)
@@ -1985,6 +1990,48 @@ func _check_hidden_chart(level: Node3D, chapter: String) -> void:
 	_check(level.map_station_nearby, "LD-12: beside %s's station at its level it should be in reach." % chapter)
 	level.player.global_position = start
 	level._update_map_station_status()
+
+
+## SHIP-1a: a save puts CONTINUE first on the title screen; a new heist over a
+## save asks twice; CONTINUE starts the saved chapter, which saves itself; a
+## chapter added under the root (as tests and captures add it) never saves.
+func _test_save_and_continue() -> void:
+	SaveGame.store("level_one")
+	var fixture: Node3D = (load("res://level_two.tscn") as PackedScene).instantiate()
+	root.add_child(fixture)
+	for i in 3:
+		await process_frame
+	_check(SaveGame.chapter() == "level_one", "SHIP-1a: a chapter added by a test must not save (%s)." % SaveGame.chapter())
+	fixture.queue_free()
+	await process_frame
+	var title: Control = (load("res://title_screen.tscn") as PackedScene).instantiate()
+	root.add_child(title)
+	await process_frame
+	var resume := title.find_child("ContinueHeist", true, false) as Button
+	var begin := title.find_child("BeginHeist", true, false) as Button
+	_check(resume != null and resume.text.contains("THE UNWRITTEN WARD") and resume.has_focus(),
+		"SHIP-1a: a save shows CONTINUE first, with its chapter.")
+	begin.pressed.emit()
+	await process_frame
+	_check(begin.text.contains("REPLACES YOUR SAVE") and SaveGame.chapter() == "level_one"
+		and current_scene == null, "SHIP-1a: a new heist over a save asks again before it starts.")
+	# Continue as the game does: the title is the current scene, and changes it.
+	root.remove_child(title)
+	current_scene = null
+	root.add_child(title)
+	current_scene = title
+	# The file says the Prologue; only the chapter saving itself on arrival
+	# turns it into the Saltbreak.
+	SaveGame.store("prologue")
+	title.saved_chapter = "level_two"
+	resume.pressed.emit()
+	for i in 6:
+		await process_frame
+	var stage: Variant = current_scene.get("campaign_stage") if current_scene != null else null
+	_check(stage == "level_two", "SHIP-1a: CONTINUE starts the saved chapter (got %s)." % stage)
+	_check(SaveGame.chapter() == "level_two",
+		"SHIP-1a: the chapter the game changed to saves itself (%s)." % SaveGame.chapter())
+	SaveGame.clear()
 
 
 func _check(condition: bool, message: String) -> void:
