@@ -1,6 +1,30 @@
 # 015 The arc: from the Prologue to the Bell Under the Keep
 
-**Status: proposed, for the maintainer to mark up.** Nothing here is built.
+**Status: decided (2026-12-09), not built.** The maintainer answered the open
+questions; see "Decisions" below. Where the draft and the decisions differ,
+the decisions win.
+
+## Decisions (maintainer, 2026-12-09)
+
+| Question | Decision |
+|---|---|
+| Scope | **Three new chapters and the finale** (seven chapters in all). The draft's table had two; chapter 5 is new. |
+| The client | **Marenne**, the surveyor of the first record, as §2 proposes. She wants the Bell rung whole, to be whole again and bring her crew back. |
+| Alis's past | **Memory, not a loop.** Marenne's crew carried her out of the fourth water as a child. The "never held it" ledger line is a lie. |
+| Endings | **Three.** Ring the Bell (Marenne's wish), keep it broken, or use the routes for herself. Each is one blitz variant (the order the waters collapse) and its own epilogue. |
+| Chapter 5 | **Marenne's Wreck**: her survey ship, stranded across the waters since she went sideways. Her crew are the enemy (tier 0, many eyes) and the hull shifts in w. No new tool: it combines the tools, as an exam before the Curator's Stair. Her logs prove Alis's past. |
+| Weapons | **None, game-wide.** Being caught folds her back to a checkpoint. |
+| The lock | **Prototype first.** Two cells of the tesseract (the master rotor, one tumbler held by chalk) before chapters 4 to 6; the arc bends if it is not fun. |
+| Hub returns | **An interlude between acts.** Each lights a Chart plate, changes one room and opens one door. |
+| Hints | **None in the lock or the blitz.** A lock-state plate in the world, a checkpoint per tumbler and per collapse, wrong answers that never kill. The blitz allows the bot's time plus 40%. |
+
+**Open, for the maintainer to mark up when chapter 5 is specced:**
+- The third ending ("use the routes"). Draft: she keeps the Bell divided and
+  takes its routes for herself. The waters collapse from both ends toward
+  the middle, and both Marenne's crew and the Curator hunt her. The epilogue
+  is the skiff on the tide with the Chart in her hands.
+- Where the Wreck lies in the Keep's geography, and which water's plate it
+  lights (if any).
 
 **Ask (maintainer, 2026-12-05):** Alis explores, collects, opens new areas and
 avoids guards and traps; then "a final very hard puzzle of lockpicking and
@@ -68,10 +92,11 @@ The Chart lights one plate per act, and the *fourth* lights first: she starts wi
 | ↺ | **Interlude in the Keep** | - | Lamplighter awake for good | The teal plate lights; one new door opens | - |
 | 3 | Drowned Index (built) | Lure, Rotor | Wardens (tier 1) | Marenne's survey team is listed as *removed* | **F**, gold: the archive key opens the way |
 | 4 | **The Lantern Works**, a lantern foundry under the sea stack | Shadow Projector (projection, the vision's sixth idea) | several belief Lamplighters (tier 2) | Her child-sized coat, tagged in Marenne's hand | - |
-| 5 | **The Curator's Stair**, an inverted tower whose floors exist one water at a time | 4D Grapnel, salvaged from Marenne's line | Sighted by the Curator; Marenne's crew wait in the Sea Slice | Marenne unmasks; the Curator explains why it divided the Bell | **A**, oxblood: names the door. The name is hers |
+| 5 | **Marenne's Wreck** (decided 2026-12-09), her survey ship stranded across the waters | none: every tool together | Marenne's crew (tier 0), the hull shifting in w | Her logs: the child they carried out | - |
+| 6 | **The Curator's Stair**, an inverted tower whose floors exist one water at a time | 4D Grapnel, salvaged from Marenne's line | Sighted by the Curator; Marenne's crew wait in the Sea Slice | Marenne unmasks; the Curator explains why it divided the Bell | **A**, oxblood: names the door. The name is hers |
 | F | **The Bell Under the Keep** | all | all | The choice | all four |
 
-That makes three new chapters and a finale. Each keeps LD-11's rise: four ideas per puzzle, then five.
+That makes three new chapters (4, 5 and 6) and a finale. Each keeps LD-11's rise: four ideas per puzzle, then five.
 
 **Adversaries rise too (maintainer, 2026-12-05).** The Prologue already has an
 enemy (one Lamplighter), so no chapter after it is empty. Each chapter adds
@@ -110,8 +135,8 @@ Each is met earlier as an ordinary enemy, so its rules are known before the end.
 
 1. **Scope.** This doubles the game. *Recommend:* build two cells of the lock **before** chapters 4-5, and bend the arc if the lock is not fun.
 2. **Returning to the hub.** The Chart needs revisits. *Recommend:* yes, one interlude per act, each changing one room. It is cheap, and it trains the blitz route.
-3. **Endings.** *Recommend:* one choice, two blitz variants, one shared epilogue. Not three endings.
-4. **Memory or loop.** *Recommend:* memory. Decide before writing chapter 4.
+3. **Endings.** Decided: three endings, each a blitz variant and its own epilogue (see "Decisions").
+4. **Memory or loop.** Decided: memory.
 5. **Weapons.** *Recommend:* none, game-wide; being caught means "folding back".
 6. **The lock's difficulty.** *Recommend:* no hint notices; a diegetic lock-state plate, a checkpoint per tumbler, wrong answers that never kill (LD-6).
 7. **The blitz timer.** *Recommend:* a checkpoint per collapse, with time for the bot's run plus 40%.

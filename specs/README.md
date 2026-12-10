@@ -55,4 +55,8 @@ Requirements that need a design decision (not a bug fix) are marked
 | [014-review-pass.md](014-review-pass.md) | Review pass: the world's slice, the job dossier, the look, ranked |
 | [015-the-arc.md](015-the-arc.md) | The arc (proposed): chapters, the Four Waters, the final lock, the blitz, the bosses |
 | [016-level-one-pass.md](016-level-one-pass.md) | Level One pass: the Unwritten Ward as a district with hub, spokes and the Night Watch |
+| [017-six-lens-review.md](017-six-lens-review.md) | Six-lens review: Level One read by six reviewers, ranked |
+| [018-full-length-chapters.md](018-full-length-chapters.md) | Full-length chapters: a third act for each chapter, a drill for each tool |
+| [019-each-level-a-place.md](019-each-level-a-place.md) | Each level a place in the keep: roofs, character, gates in brass |
+| [020-a-game-you-can-ship.md](020-a-game-you-can-ship.md) | A game you can ship: save, pause, settings, builds, playtests, the arc |
 | [100-cpp-learning-track.md](100-cpp-learning-track.md) | C++ prototype as a tested learning track |
