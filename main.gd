@@ -36,12 +36,11 @@ const MAP_CELL_SIZE := 2.0
 ## Drowned Index is under the keep: none.
 const OPEN_AIR := {
 	"level_three": [],
-	# The clerestory roof walk, where Alis arrives. The north wing (the
-	# Parallax Annex, the Orrery crossing and chamber) is open air until its
-	# pass in spec 019.
+	# The clerestory roof walk, where Alis arrives, and the Orrery crossing:
+	# the islands over the sea between the annex's north door and the chamber.
 	"prologue": [
 		AABB(Vector3(-1.0, 8.0, -11.0), Vector3(9.0, 40.0, 5.21)),
-		AABB(Vector3(-4.0, -12.0, 6.2), Vector3(17.0, 60.0, 74.0)),
+		AABB(Vector3(-4.0, -12.0, 21.2), Vector3(17.0, 60.0, 35.4)),
 	],
 	# The streets: the square, the water stair and Scriveners' Row; and the
 	# sea wall east of the Chord Tower and the belfry (the ink span, the
@@ -2204,8 +2203,10 @@ func _build_orrery_wing() -> void:
 		arch.position = Vector3(x, 2.1, arch_z)
 		arch.rotation.y = PI * 0.5
 		wing.add_child(arch)
-		_add_pointed_arch(arch, Vector3.ZERO, 11.0, 8.2, 0.55, stone)
-	for corner in [Vector2(-1.6, 59.0), Vector2(10.9, 59.0), Vector2(-1.6, 70.0), Vector2(10.9, 70.0)]:
+		# Spec 019: wide enough that its feet meet the chamber's walls.
+		_add_pointed_arch(arch, Vector3.ZERO, 13.4, 8.2, 0.55, stone)
+	# Spec 019: clear of the chamber's walls (levels/keep_buildings.gd).
+	for corner in [Vector2(-1.0, 59.0), Vector2(10.3, 59.0), Vector2(-1.0, 70.0), Vector2(10.3, 70.0)]:
 		_add_candelabrum(wing, Vector3(corner.x, 2.1, corner.y))
 	_add_wing_inscription(wing, "THE ORRERY OF DIVIDED THINGS", Vector3(x, 5.6, 57.6))
 	_add_tesseract_orrery(wing, Vector3(x, 4.7, 64.5), 1.5)

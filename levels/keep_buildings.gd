@@ -1,8 +1,8 @@
 class_name KeepBuildings
 extends RefCounted
 ## The Keep's roofs (the Prologue; spec 019, PLC-1 to PLC-4). Alis arrives on
-## the clerestory roof walk, the one place in the Keep open to the sky. The
-## north wing (the Parallax Annex and the Orrery) is open air until its own pass.
+## the clerestory roof walk, open to the sky; so is the Orrery crossing, the
+## islands over the sea between the annex and the chamber.
 ##
 ## - The gallery: a lead roof behind its parapet at the wall top (8.5 m; the
 ##   window walk is 3.5 m). It stays under the sight line from the roof walk
@@ -13,6 +13,10 @@ extends RefCounted
 ##   bell stage, a bell frame, lamps, and a slate spire.
 ## - The treasury, the service run, the tide engine and the sea gate: lead
 ##   roofs at their wall tops, and the passages between them.
+## - The north wing: the Parallax Annex is a hall from the gallery's north door
+##   to a door onto the crossing; the Orrery chamber is an observatory on
+##   footings in the sea, walled, roofed, under a verdigris dome (the
+##   "orrery_dome" landmark).
 
 ## The lantern over the window walk, open below to the gallery.
 const LANTERN := {"name": "The clerestory lantern", "rect": Rect2(0.0, -5.6, 7.0, 2.4), "floor": 3.5, "roof": 12.6}
@@ -32,6 +36,18 @@ const LOW_ROOMS := [
 	{"name": "The passage from the service run", "rect": Rect2(30.0, -15.9, 2.5, 4.4), "floor": -1.2, "roof": 3.4,
 		"walls": 2.8},
 ]
+## The annex: walls either side of the tide steps, a door north onto the
+## tidal stepping stone, a roof a jump and a head over the dais.
+const ANNEX := {"name": "The Parallax Annex", "rect": Rect2(1.7, 5.4, 6.0, 15.8), "floor": 0.0, "roof": 7.0}
+const ANNEX_DOOR := Vector2(3.0, 6.4)
+const ANNEX_DOOR_HEAD := 5.6
+## The Orrery chamber, round its floor (x -1.8 to 11.2, z 57 to 72), its door
+## where span two lands.
+const ORRERY := {"name": "The Orrery chamber", "rect": Rect2(-2.2, 56.6, 13.8, 15.8), "floor": 2.1, "roof": 10.6}
+const ORRERY_DOOR := Vector2(3.0, 6.4)
+const ORRERY_DOOR_HEAD := 6.4
+## Walls of the wing go down into the sea, where the islands' piers stand.
+const SEA_FOOT := -8.0
 ## The Keep's gates: the calibrated wards in the doorways (PLC-4). Not the
 ## treasury's thread curtain, which hides its body.
 const ENAMEL := ["Ward_ *"]
@@ -66,6 +82,8 @@ func build() -> void:
 	_gallery()
 	_tower()
 	_lamps()
+	_annex()
+	_orrery()
 	for room: Dictionary in LOW_ROOMS:
 		var r: Rect2 = room["rect"]
 		if room.has("walls"):
@@ -176,6 +194,118 @@ func _tower() -> void:
 	main._add_chandelier(root, Vector3(c.x - 4.0, top - 1.6, c.y - 4.0))
 	for at: Vector3 in [Vector3(17.0, 10.0, r.position.y + 0.3), Vector3(28.0, 10.0, r.position.y + 0.3)]:
 		Roofs.sconce(main, root, at, 1.0, lit, brass)
+
+
+## Walls round `r` (x, z) from `bottom` to `top`, with a door in the north or
+## south end (`door_end` +1 or -1) spanning `door` in x, up to `door_head`.
+## `south_open` leaves the south end to a wall that is already there.
+func _box_room(label: String, r: Rect2, bottom: float, top: float, door_end: float, door: Vector2,
+		door_head: float, south_open := false) -> void:
+	var mid_y := (bottom + top) * 0.5
+	var height := top - bottom
+	for x: float in [r.position.x + 0.2, r.end.x - 0.2]:
+		main._add_block("%s side wall" % label, Vector3(x, mid_y, r.get_center().y), Vector3(0.4, height, r.size.y),
+			0.0, 8.0, STONE, main.saltstone_texture)
+	for end: float in [-1.0, 1.0]:
+		if end < 0.0 and south_open:
+			continue
+		var z: float = (r.end.y - 0.2) if end > 0.0 else (r.position.y + 0.2)
+		if end != door_end:
+			main._add_block("%s end wall" % label, Vector3(r.get_center().x, mid_y, z),
+				Vector3(r.size.x - 0.8, height, 0.4), 0.0, 8.0, STONE, main.saltstone_texture)
+			continue
+		for piece: Vector2 in [Vector2(r.position.x + 0.4, door.x), Vector2(door.y, r.end.x - 0.4)]:
+			main._add_block("%s end wall" % label, Vector3((piece.x + piece.y) * 0.5, mid_y, z),
+				Vector3(piece.y - piece.x, height, 0.4), 0.0, 8.0, STONE, main.saltstone_texture)
+		main._add_block("%s over the door" % label, Vector3((door.x + door.y) * 0.5, (door_head + top) * 0.5, z),
+			Vector3(door.y - door.x, top - door_head, 0.4), 0.0, 8.0, STONE, main.saltstone_texture)
+		var head := Vaults.begin()
+		var w := door.y - door.x
+		Vaults.lancet(head, (door.x + door.y) * 0.5, door_head - w * 0.9, z + end * 0.21, end, w + 0.4, w * 0.9 + 0.2,
+			0.3)
+		_add(Vaults.commit(head, dark_stone), "%s door head" % label)
+
+
+## The annex: the gallery's north wall closes its south end.
+func _annex() -> void:
+	var r: Rect2 = ANNEX["rect"]
+	_box_room("Parallax annex", r, SEA_FOOT, ANNEX["roof"], 1.0, ANNEX_DOOR, ANNEX_DOOR_HEAD, true)
+	Roofs.lid(main, "Parallax annex roof", r, ANNEX["roof"])
+	main.roofed_rooms.append(ANNEX)
+	_gable_along_z("Parallax annex", r, ANNEX["roof"] + 0.3, 2.2)
+	for z: float in [10.5, 15.0, 19.5]:
+		for side: float in [-1.0, 1.0]:
+			Roofs.sconce(main, root, Vector3(r.get_center().x + side * (r.size.x * 0.5 - 0.45), 3.6, z), -side,
+				lit, brass, true, 1.1)
+
+
+## The Orrery chamber: walls on footings, a roof, a verdigris dome over it,
+## and the night the orrery models on its ceiling, brass stars on blue.
+func _orrery() -> void:
+	var r: Rect2 = ORRERY["rect"]
+	var top: float = ORRERY["roof"]
+	_box_room("Orrery chamber", r, SEA_FOOT, top, -1.0, ORRERY_DOOR, ORRERY_DOOR_HEAD)
+	Roofs.lid(main, "Orrery chamber roof", r, top)
+	main.roofed_rooms.append(ORRERY)
+	var c := r.get_center()
+	main._add_visual_box(root, Vector3(c.x, top + 0.45, c.y), Vector3(r.size.x + 0.5, 0.3, r.size.y + 0.5), dark_stone)
+	for corner: Vector2 in [r.position, Vector2(r.end.x, r.position.y), Vector2(r.position.x, r.end.y), r.end]:
+		var pin := CylinderMesh.new()
+		pin.top_radius = 0.02
+		pin.bottom_radius = 0.5
+		pin.height = 3.2
+		pin.radial_segments = 4
+		main._add_mesh_instance(root, pin, Vector3(corner.x, top + 2.2, corner.y), stone)
+	var drum := CylinderMesh.new()
+	drum.top_radius = 5.6
+	drum.bottom_radius = 5.8
+	drum.height = 1.4
+	drum.radial_segments = 16
+	main._add_mesh_instance(root, drum, Vector3(c.x, top + 1.0, c.y), stone)
+	var verdigris := main._make_material(Color("#3f6b63"), 1.0, true) as StandardMaterial3D
+	verdigris.metallic = 0.3
+	verdigris.roughness = 0.55
+	var dome := SphereMesh.new()
+	dome.radius = 5.6
+	dome.height = 5.6
+	dome.is_hemisphere = true
+	dome.radial_segments = 24
+	dome.rings = 8
+	main._add_mesh_instance(root, dome, Vector3(c.x, top + 1.7, c.y), verdigris)
+	for k in 3:
+		var ring := TorusMesh.new()
+		var y := 1.0 + k * 1.5
+		var radius := sqrt(maxf(5.6 * 5.6 - y * y, 0.1))
+		ring.inner_radius = radius - 0.06
+		ring.outer_radius = radius + 0.08
+		main._add_mesh_instance(root, ring, Vector3(c.x, top + 1.7 + y, c.y), brass)
+	var finial := SphereMesh.new()
+	finial.radius = 0.4
+	finial.height = 0.8
+	main._add_mesh_instance(root, finial, Vector3(c.x, top + 7.6, c.y), brass)
+	var night := main._make_material(Color("#141d33"), 1.0, true) as StandardMaterial3D
+	main._add_visual_box(root, Vector3(c.x, top - 0.02, c.y), Vector3(r.size.x - 0.8, 0.03, r.size.y - 0.8), night)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1024
+	for i in 60:
+		var at := Vector3(rng.randf_range(r.position.x + 0.8, r.end.x - 0.8), top - 0.05,
+			rng.randf_range(r.position.y + 0.8, r.end.y - 0.8))
+		var size := rng.randf_range(0.05, 0.14)
+		main._add_visual_box(root, at, Vector3(size, 0.02, size), lit)
+	for z: float in [c.y - 4.0, c.y + 4.0]:
+		Roofs.hanging_lamp(main, root, Vector3(c.x, top - 0.1, z), 2.6, lit, brass, 1.4)
+
+
+## A slate roof along z over `over`: the gable along x, turned.
+func _gable_along_z(label: String, over: Rect2, eave: float, pitch: float) -> void:
+	var slopes := Vaults.begin()
+	Vaults.gable(slopes, -over.size.y * 0.5 - 0.3, over.size.y * 0.5 + 0.3, over.size.x * 0.5 + 0.4, eave, eave + pitch)
+	var mesh := MeshInstance3D.new()
+	mesh.name = label + " roof"
+	mesh.mesh = Vaults.commit(slopes, slate)
+	mesh.position = Vector3(over.get_center().x, 0.0, over.get_center().y)
+	mesh.rotation.y = PI * 0.5
+	root.add_child(mesh)
 
 
 ## Lamps where the roofs shut out the moon: along the Chart Hall's south wall
