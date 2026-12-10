@@ -406,22 +406,18 @@ const LEVEL_THREE_BRIEFING := (
 const NEXT_CHAPTER := {"prologue": "level_one", "level_one": "level_two", "level_two": "level_three"}
 
 
-## SHIP-1b: the chapters whose checkpoints save her progress in them. The
-## others save the chapter only (SHIP-1a) until their pass.
-const CHECKPOINT_CHAPTERS := ["level_two"]
+## SHIP-1b, SHIP-1c: the chapters whose checkpoints save her progress in them.
+const CHECKPOINT_CHAPTERS := ["prologue", "level_one", "level_two", "level_three"]
 ## Script variables a checkpoint does not save: in flight (a story playing, a
 ## drill's step, a Lure out, the step's own ground and shift), the view and
 ## settings, and a test fixture's switch. Every other bool, int and typed
 ## bool, int or String array is progress, so a new flag is saved without
 ## being listed here; `_test_level_two_checkpoints` finds any that is not.
 const PROGRESS_TRANSIENT := [
-	"won", "story_active", "hand_motion_frozen", "was_grounded", "was_shifting",
+	"won", "progress_settling", "story_active", "hand_motion_frozen", "was_grounded", "was_shifting",
 	"history_mouse_mode_before_open", "map_station_nearby", "lure_active",
 	"seam_echo_active", "ward_sweep_active", "kite_took_her", "tool_drill_step",
 	"stone_shader", "cluster_candlelight", "brightness_level", "warden_enabled",
-	# The Anchor's and the Spool's marks are tools in hand: a load lifts them
-	# (their charges are kept), as their places are not progress.
-	"phase_anchor_set", "echo_spool_set",
 ]
 const PROGRESS_ARRAY_TYPES := [TYPE_BOOL, TYPE_INT, TYPE_STRING]
 
@@ -431,18 +427,27 @@ signal checkpoint_reached(progress: Dictionary)
 ## saves only the bands that have moved since (doors opened, walls lit).
 var progress_baseline := {}
 var progress_saved_at := Vector4(INF, INF, INF, INF)
+var progress_wing_saved_at := Vector4(INF, INF, INF, INF)
+## True when the checkpoint set last is the wing's: a load resumes there.
+var progress_at_wing := false
+## The slice blocks the chapter built; play can add more (the Ward's shutters
+## when it wakes), after these, so the built ones keep their places.
+var progress_build_blocks := 0
+var progress_settling := false  # a new checkpoint seen; captured next step
 var progress_names: Array[String] = []
 
 
 ## After the chapter is built: in real play, continue from a saved checkpoint
 ## in this chapter if there is one, or save the chapter's start.
 func _begin_progress() -> void:
+	progress_build_blocks = slice_blocks.size()
 	for i in slice_blocks.size():
 		progress_baseline[_block_key(i)] = Vector2(slice_blocks[i].base_w_min, slice_blocks[i].base_w_max)
 	for property: Dictionary in get_script().get_script_property_list():
 		if property["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE and not property["name"] in PROGRESS_TRANSIENT:
 			progress_names.append(property["name"])
 	progress_saved_at = _checkpoint_mark()
+	progress_wing_saved_at = _wing_mark()
 	if _real_play() and campaign_stage in CHECKPOINT_CHAPTERS:
 		var saved := SaveGame.progress(campaign_stage)
 		if not saved.is_empty() and restore_progress(saved):
@@ -465,16 +470,33 @@ func _checkpoint_mark() -> Vector4:
 	return Vector4(checkpoint_position.x, checkpoint_position.y, checkpoint_position.z, checkpoint_w)
 
 
-## Each physics step: a new checkpoint in a saving chapter is captured (the
-## step after it is set, when that step's effects are done) and, in real play,
-## saved.
+## The Prologue's Orrery wing keeps its own checkpoint, for falls in the wing.
+func _wing_mark() -> Vector4:
+	if not wing_checkpoint_set:
+		return Vector4(INF, INF, INF, INF)
+	var at := wing_checkpoint_position
+	return Vector4(at.x, at.y, at.z, wing_checkpoint_w)
+
+
+## Each physics step: a new checkpoint in a saving chapter is captured and, in
+## real play, saved. A checkpoint set by a key press can leave deferred work
+## (a collider switched off) for the end of the frame, so the capture waits one
+## whole step after the change is seen.
 func _watch_checkpoint() -> void:
 	if won or not campaign_stage in CHECKPOINT_CHAPTERS or progress_names.is_empty():
 		return
 	var mark := _checkpoint_mark()
-	if mark == progress_saved_at:
+	var wing := _wing_mark()
+	if mark == progress_saved_at and wing == progress_wing_saved_at:
+		progress_settling = false
 		return
+	if not progress_settling:
+		progress_settling = true
+		return
+	progress_settling = false
+	progress_at_wing = wing != progress_wing_saved_at
 	progress_saved_at = mark
+	progress_wing_saved_at = wing
 	var progress := capture_progress()
 	checkpoint_reached.emit(progress)
 	if _real_play() and not SaveGame.store_checkpoint(campaign_stage, progress):
@@ -510,7 +532,7 @@ func capture_progress() -> Dictionary:
 		if echo_latches[i]["activated"]:
 			tuned.append(i)
 	return {
-		"blocks": slice_blocks.size(),
+		"blocks": progress_build_blocks,
 		"values": values,
 		"stories": story_seen.keys(),
 		"relics": taken,
@@ -518,6 +540,20 @@ func capture_progress() -> Dictionary:
 		"bands": bands,
 		"chalked": chalked,
 		"checkpoint": [checkpoint_position.x, checkpoint_position.y, checkpoint_position.z, checkpoint_w],
+		"wing": [wing_checkpoint_position.x, wing_checkpoint_position.y, wing_checkpoint_position.z,
+			wing_checkpoint_w] if wing_checkpoint_set else [],
+		"at_wing": progress_at_wing,
+		# The tools' marks: a mark set before a checkpoint can be the way on
+		# (the Index's Heart is left by a recall to a mark below its ledge).
+		"anchor": [phase_anchor_position.x, phase_anchor_position.y, phase_anchor_position.z,
+			phase_anchor_w] if phase_anchor_set else [],
+		"spool_w": echo_spool_w,
+		# Turned things: the Index's rotor and its block cradles (they move
+		# blocks; the Fold step is set flush to the ledge by one).
+		"rotor": [rotor_offset.x, rotor_offset.y, rotor_offset.z, rotor_offset.w],
+		"cradles": rotor_cradles.map(func(cradle: Dictionary) -> Array:
+			var offset: Vector4 = cradle["offset"]
+			return [offset.x, offset.y, offset.z, offset.w, cradle["turns"]]),
 	}
 
 
@@ -526,12 +562,17 @@ func capture_progress() -> Dictionary:
 ## (a game update changed it): she then starts the chapter.
 func restore_progress(progress: Dictionary) -> bool:
 	var at: Variant = progress.get("checkpoint")
-	if int(progress.get("blocks", -1)) != slice_blocks.size() or not at is Array or (at as Array).size() != 4:
+	var built := progress_build_blocks if progress_build_blocks > 0 else slice_blocks.size()
+	if int(progress.get("blocks", -1)) != built or not at is Array or (at as Array).size() != 4:
 		return false
+	var values: Dictionary = progress.get("values", {})
+	# What play added to the chapter, made again by the game's own code first,
+	# so its blocks take the same places.
+	if values.get("ward_awake") == true and campaign_stage == "level_one":
+		_wake_the_ward()
 	var by_key := {}
 	for i in slice_blocks.size():
 		by_key[_block_key(i)] = slice_blocks[i]
-	var values: Dictionary = progress.get("values", {})
 	for name: String in values:
 		if not name in progress_names:
 			continue
@@ -560,13 +601,40 @@ func restore_progress(progress: Dictionary) -> bool:
 	for key: Variant in progress.get("chalked", []):
 		if by_key.has(String(key)):
 			(by_key[String(key)] as SliceBlock).set_chalked(true)
+	var anchor: Variant = progress.get("anchor", [])
+	if phase_anchor_set and anchor is Array and (anchor as Array).size() == 4:
+		phase_anchor_position = Vector3(float(anchor[0]), float(anchor[1]), float(anchor[2]))
+		phase_anchor_w = float(anchor[3])
+		_show_phase_anchor()
+	else:
+		phase_anchor_set = false
+	echo_spool_w = float(progress.get("spool_w", 0.0))
+	var rotor: Variant = progress.get("rotor", [])
+	if rotor is Array and (rotor as Array).size() == 4:
+		rotor_offset = Vector4(float(rotor[0]), float(rotor[1]), float(rotor[2]), float(rotor[3]))
+	var cradles: Variant = progress.get("cradles", [])
+	if cradles is Array and (cradles as Array).size() == rotor_cradles.size():
+		for i in rotor_cradles.size():
+			var turned: Array = cradles[i]
+			rotor_cradles[i]["offset"] = Vector4(float(turned[0]), float(turned[1]), float(turned[2]), float(turned[3]))
+			rotor_cradles[i]["turns"] = int(turned[4])
+			_place_cradle_block(rotor_cradles[i])
 	_restore_chapter_effects()
 	checkpoint_position = Vector3(float(at[0]), float(at[1]), float(at[2]))
 	checkpoint_w = float(at[3])
 	current_w = checkpoint_w
 	player.global_position = checkpoint_position
+	var wing: Variant = progress.get("wing", [])
+	if wing is Array and (wing as Array).size() == 4:
+		wing_checkpoint_position = Vector3(float(wing[0]), float(wing[1]), float(wing[2]))
+		wing_checkpoint_w = float(wing[3])
+		if progress.get("at_wing", false) == true:
+			current_w = wing_checkpoint_w
+			player.global_position = wing_checkpoint_position
 	player.velocity = Vector3.ZERO
 	progress_saved_at = _checkpoint_mark()
+	progress_wing_saved_at = _wing_mark()
+	progress_at_wing = progress.get("at_wing", false) == true and wing is Array and (wing as Array).size() == 4
 	_sync_slice_objects()
 	_update_camera(0.0)
 	_update_objective_hud()
@@ -606,7 +674,35 @@ func _restore_chapter_effects() -> void:
 			surge_pin_visuals[i].visible = not surge_pins_pulled[i]
 		if chalk_case_visual != null:
 			chalk_case_visual.visible = not has_tool("chalk")
+	elif campaign_stage == "level_one":
+		_sync_echo_latches()
+		if echo_latches_activated >= 3 and latch_gate_collision != null:
+			latch_gate_collision.disabled = true  # not in a physics step: no need to defer
+			latch_gate_visual.visible = false
+		if ward_sweep_armed:
+			# The sweep runs on its clock: a load starts it at rest.
+			ward_sweep_clock = WARD_SWEEP_REST_DURATION
+			_update_ward_sweep(0.0)
+	elif campaign_stage == "level_three":
+		if rotor_key_visual != null:
+			_sync_rotor_key()
+		if seam_echo_holder != null:
+			seam_echo_holder.visible = not seam_echo_taken
+	_restore_drills()
 	_rebuild_controls_text()  # the tools she has earned
+
+
+## The chapter starts its tool drills when it is built; a drill she finished
+## before the checkpoint does not run again.
+func _restore_drills() -> void:
+	tool_drill_queue = tool_drill_queue.filter(func(entry: Array) -> bool: return not entry[0] in tool_drills_done)
+	if tool_drill != "" and tool_drill in tool_drills_done:
+		tool_drill = ""
+		tool_drill_steps = []
+		tool_drill_step = 0
+		if not tool_drill_queue.is_empty():
+			var next: Array = tool_drill_queue.pop_front()
+			_start_tool_drill(next[0], next[1], next[2])
 
 
 ## SHIP-1b's test: the chapter's whole state, seen in the checkpoint's slice:
@@ -615,7 +711,7 @@ func _restore_chapter_effects() -> void:
 ## the build is the same), and lamp levels.
 func progress_fingerprint() -> Dictionary:
 	var live_w := current_w
-	current_w = checkpoint_w
+	current_w = wing_checkpoint_w if progress_at_wing else checkpoint_w
 	_sync_slice_objects()
 	var progress := capture_progress()
 	var print_out := {"values": progress["values"], "stories": (progress["stories"] as Array).duplicate(),
@@ -629,7 +725,12 @@ func progress_fingerprint() -> Dictionary:
 				return v is bool or v is int or v is float or v is String):
 			print_out["list " + name] = (value as Array).duplicate()
 	for i in slice_blocks.size():
-		print_out["band " + _block_key(i)] = Vector2(slice_blocks[i].base_w_min, slice_blocks[i].base_w_max)
+		var block := slice_blocks[i]
+		print_out["band " + _block_key(i)] = Vector2(block.base_w_min, block.base_w_max)
+		# Where it stands (a cradle moves it), unless it slides with her slice
+		# or drifts with the clock.
+		if not block.is_dynamic() and block != index_moving_gate:
+			print_out["place " + _block_key(i)] = block.spatial_bounds.position.snapped(Vector3.ONE * 0.01)
 	_fingerprint_nodes(self, "", print_out)
 	current_w = live_w
 	_sync_slice_objects()
@@ -639,9 +740,16 @@ func progress_fingerprint() -> Dictionary:
 func _fingerprint_nodes(node: Node, path: String, print_out: Dictionary) -> void:
 	for i in node.get_child_count():
 		var child := node.get_child(i)
-		var here := "%s/%d" % [path, i]
-		if child is SliceBlock or child is WrackKite or child == phase_anchor_visual:
-			continue  # a block's band is compared; its and a kite's slice follow the clock
+		var label := String(child.name)
+		# Sibling names are unique: a named node is keyed by name (a lazily made
+		# one, like the Anchor's model, may come in another order); one the
+		# engine named, by its place.
+		var here := "%s/%d" % [path, i] if label.begins_with("@") else "%s/%s" % [path, label]
+		if child is SliceBlock or child is WrackKite or child == lure_visual or child == dome_body \
+				or (ward_sweep_open_visual != null and child == ward_sweep_open_visual.get_parent()):
+			continue  # bands are compared; slices follow the clock; a Lure is in flight
+		if label == "Key prompt":
+			continue  # shown by her distance, not her progress
 		if child is CollisionShape3D:
 			print_out["off " + here] = (child as CollisionShape3D).disabled
 		elif child is Light3D and not child.has_meta("flicker_phase"):
@@ -871,6 +979,7 @@ var ward_sweep_active := false
 var ward_sweep_clock := 0.0
 var seam_echo_holder: Node3D
 var seam_echo_available := false
+var seam_echo_taken := false  # the charge picked up (used or not)
 var seam_echo_active := false
 var seam_echo_timer := 0.0
 var seam_echo_position := Vector3.ZERO
@@ -6981,6 +7090,7 @@ func _update_seam_echo_pickup() -> void:
 	if player.global_position.distance_to(seam_echo_holder.position) > 1.4:
 		return
 	seam_echo_available = true
+	seam_echo_taken = true
 	seam_echo_holder.visible = false
 	_show_notice("SEAM ECHO acquired. Press F to cast a false cross-section and distract nearby Wardens.")
 	_update_objective_hud()
@@ -9563,6 +9673,16 @@ func _refresh_tactical_map(delta: float, force: bool = false) -> void:
 	)
 
 
+## The Anchor's model at its mark (placing it, or a load restoring it).
+func _show_phase_anchor() -> void:
+	if phase_anchor_visual == null:
+		_build_phase_anchor_visual()
+	phase_anchor_visual.global_position = phase_anchor_position
+	phase_anchor_visual.visible = true
+	var anchor_label := phase_anchor_visual.get_node("Anchor W") as Label3D
+	anchor_label.text = "PHASE ANCHOR  /  W %.1f" % phase_anchor_w
+
+
 func _place_phase_anchor() -> void:
 	if not player.is_on_floor():
 		_show_notice("PHASE ANCHOR: stable footing required. Find a solid surface before marking it.")
@@ -9577,12 +9697,7 @@ func _place_phase_anchor() -> void:
 	phase_anchor_w = current_w
 	phase_anchor_set = true
 	_hand_gesture("anchor")
-	if phase_anchor_visual == null:
-		_build_phase_anchor_visual()
-	phase_anchor_visual.global_position = phase_anchor_position
-	phase_anchor_visual.visible = true
-	var anchor_label := phase_anchor_visual.get_node("Anchor W") as Label3D
-	anchor_label.text = "PHASE ANCHOR  /  W %.1f" % phase_anchor_w
+	_show_phase_anchor()
 	_update_goggle_tool_readouts()
 	_show_notice(
 		"PHASE ANCHOR: safe footing marked at W %.1f. It guides you here; X recalls you (%d left)."
@@ -10396,6 +10511,7 @@ func _reset_demo() -> void:
 	if index_door != null:
 		_set_block_band(index_door, 0.0, 8.0)
 	seam_echo_available = false
+	seam_echo_taken = false
 	seam_echo_active = false
 	seam_echo_timer = 0.0
 	if seam_echo_holder != null:

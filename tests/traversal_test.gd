@@ -18,7 +18,9 @@ var demo: Node3D
 var failures := 0
 var overlap_violations := 0
 var frames := 0
-var saltbreak_checkpoints: Array = []
+## SHIP-1b/1c: per chapter scene, each checkpoint of its whole run, and the
+## chapter's fingerprint then.
+var run_checkpoints := {}
 var frame_probe := Callable()  # optional per-frame observer
 var route_log: Array[String] = []
 ## Spec 018 FUL-1: each whole run's bot time, by route name.
@@ -45,6 +47,7 @@ func _run() -> void:
 		_test_chapter_sweeps_never_trap,
 		_test_player_audio,
 		_test_hub_critical_path,
+		_test_hub_checkpoints,
 		_test_hub_wards_hold_until_their_gates,
 		_test_hub_wall_relief,
 		_test_hub_doorways_open,
@@ -93,10 +96,12 @@ func _run() -> void:
 		_test_lure_bay,
 		_test_rotor_cradle,
 		_test_level_one_whole,
+		_test_level_one_checkpoints,
 		_test_level_two_whole,
 		_test_level_two_checkpoints,  # after the whole run: it reads its checkpoints
 		_test_wrack_kites,
 		_test_level_three_whole,
+		_test_level_three_checkpoints,
 		_test_index_gaps_wrong,
 		_test_lure_bay_shadow,
 		_test_world_slice_is_shut,
@@ -439,8 +444,11 @@ func _orrery_wing_route(prefix := "") -> bool:
 		"TRV-5 span two should carry Alis toward the chamber (moved %.2f)" % (_position().z - z_before))
 	if not await _walk_to(Vector3(4.7, 2.1, 59.0), "into the orrery chamber"): return false
 	_log_time(prefix + "Parallax Annex -> Orrery chamber", wing_start)
+	return await _read_orrery_records(prefix)
 
-	# The five lecterns: approach each, press F to read, F again to close.
+
+## The Orrery chamber's five lecterns: approach each, F to read, F to close.
+func _read_orrery_records(prefix: String) -> bool:
 	var read_start := frames
 	for lectern in demo.get_tree().get_nodes_in_group("record_lectern"):
 		var spot: Vector3 = (lectern as Node3D).global_position
@@ -676,6 +684,7 @@ func _test_player_audio() -> void:
 
 func _test_hub_critical_path() -> void:
 	await _load_prologue()
+	_record_checkpoints("res://main.tscn")
 	var start := frames
 	var decisions := _start_decision_log()
 	if not await _hub_arrival():
@@ -700,83 +709,7 @@ func _test_hub_critical_path() -> void:
 	if not await _walk_to(Vector3(4.7, 0.0, 4.2), "hub: down off stair A"): return
 	if not await _shift_to(0.5, "hub: the gallery's low slice"): return
 	if not await _orrery_wing_route("hub: "): return
-	# The awakened Orrery folds the wing back onto the Keep.
-	# Walk into the fold until it carries Alis to the balcony.
-	for i in int(8.0 / STEP):
-		if _position().distance_to(demo.HUB_RETURN_LANDING) < 1.5:
-			break
-		_face(demo.hub_return_fold)
-		_key(KEY_W, true)
-		await _frames(1)
-	_release_all()
-	await _frames(5)
-	_check(_position().distance_to(demo.HUB_RETURN_LANDING) < 1.0,
-		"LD-2 hub: the return fold should set Alis on the balcony (at %s)" % _position())
-	_log_time("hub: Orrery Wing and return fold", wing_start)
-
-	# Up the slice spiral around the Bell into the loft, then the Bell's Throat.
-	var bell_start := frames
-	var climb: Array = HubBuilder.LOFT_CLIMB
-	if not await _shift_to(4.5, "hub: first climb step's slice"): return
-	if not await _walk_to(Vector3(21.0, 3.5, 6.0), "hub: balcony edge"): return
-	if not await _jump_to(climb[0]["centre"] + Vector3(0.0, 0.2, 0.0), "hub: climb step 1"): return
-	if not await _shift_to(5.1, "hub: steps 1/2 shared slice"): return
-	if not await _jump_to(climb[1]["centre"] + Vector3(0.0, 0.2, 0.0), "hub: climb step 2"): return
-	if not await _shift_to(4.9, "hub: steps 2/3 shared slice"): return
-	if not await _jump_to(climb[2]["centre"] + Vector3(0.0, 0.2, 0.0), "hub: climb step 3"): return
-	if not await _jump_to(Vector3(23.3, 8.0, -4.0), "hub: into the loft"): return
-	if not await _shift_to(2.5, "hub: the Bell's Throat's small slice"): return
-	var dome: Vector3 = demo.dome_center
-	# Around the oculus rim, not across it.
-	if not await _walk_to(Vector3(27.6, 8.0, -4.0), "hub: loft south-east, clear of the oculus"): return
-	if not await _walk_to(Vector3(27.6, 8.0, 0.6), "hub: loft east rim"): return
-	if not await _walk_to(Vector3(dome.x, dome.y + 2.6, dome.z), "hub: climb the Bell's Throat", 0.35, 8.0): return
-	if not await _bell_corbel_jump(4.8): return
-	await _frames(20)
-	_check(demo.seals_collected == 2, "LD-7 hub: the Bell's seal should be collected (seals %d)" % demo.seals_collected)
-	_log_time("hub: loft climb + Bell's seal", bell_start)
-
-	# Down through the oculus (one way), into the vault for the Heart.
-	var vault_start := frames
-	if not await _walk_to(Vector3(24.6, 8.0, -2.4), "hub: off the corbel to the oculus rim", 0.3, 8.0): return
-	if not await _wait_for(func(): return demo.player.is_on_floor() and _position().y < 0.5, 4.0,
-		"hub: landing in the Chart Hall"): return
-	if not await _walk_to(Vector3(31.0, 0.0, 0.0), "hub: through the dissolved ward onto the treasury landing", 0.2): return
-	if not await _cross_treasury_curtain(): return
-	if not await _shift_to(4.5, "hub: the Heart's slice"): return
-	if not await _walk_to(Vector3(34.0, 0.0, 0.0), "hub: at the Heart", 0.25): return
-	await _frames(10)
-	_check(demo.heart_stolen, "LD-7 hub: the Folded Heart should be taken")
-	# What is on screen once the Heart's ward opens, not just the field log.
-	await _frames(5)
-	var shown: String = demo.notice_label.text
-	_check(demo.notice_label.visible and shown.contains("sea gate unlatches")
-		and not shown.contains("still hold"),
-		"STO-3: with the Orrery solved, the Heart sends Alis to the sea gate (shows \"%s\")" % shown)
-	# The pickup notices that the ward replaces still reach the field log.
-	for notice: String in demo.notice_history:
-		_check(not notice.contains("Find both") and not notice.contains("All three relics"),
-			"STO-3: no corridor-era notice in the hub: \"%s\"" % notice)
-	_log_time("hub: oculus drop + Heart", vault_start)
-
-	# Out through the Heart-opened service door, down to the tide engine and the sea gate.
-	var exit_start := frames
-	if not await _walk_to(Vector3(34.0, 0.0, -4.8), "hub: service door"): return
-	if not await _walk_to(Vector3(34.0, -1.2, -13.75), "hub: down the service run", 0.3): return
-	if not await _walk_to(Vector3(26.5, -2.5, -13.75), "hub: through the Orrery-opened door into the tide engine", 0.4): return
-	if not await _walk_to(Vector3(22.5, -2.5, -22.0), "hub: to the sea gate door", 0.4): return
-	if not await _shift_to(7.2, "hub: the extraction slice"): return
-	for i in int(6.0 / STEP):
-		if demo.won:
-			break
-		_face(demo.exit_position)
-		_key(KEY_W, true)
-		await _frames(1)
-	_release_all()
-	await _frames(10)
-	_check(demo.won, "LD-7 hub: extraction should complete the Prologue (relics %d, heart %s, seals %d, w %.2f, at %s)"
-		% [demo.relics_collected, demo.heart_stolen, demo.seals_collected, demo.current_w, _position()])
-	_log_time("hub: service run + extraction", exit_start)
+	if not await _hub_after_wing(wing_start): return
 	_log_time("hub: critical path total (bot)", start)
 	_report_decision_gaps(decisions, start)
 	# STO-1, STO-2: the radio follows the hub. The opening says why it is Alis,
@@ -1031,6 +964,11 @@ func _lamp_walk_route() -> bool:
 	if not await _wait_for(his_back, 12.0, "lamp-walk: the watchman's back"): return false
 	if not await _shift_to(0.6, "lamp-walk: the gate's slice, the watch's"): return false
 	if not await _walk_to(Vector3(47.4, 3.0, 0.0), "lamp-walk: through the gate"): return false
+	return await _lamp_walk_after_gate()
+
+
+## From inside the Lamp-walk's gate (its checkpoint) out of the Ward.
+func _lamp_walk_after_gate() -> bool:
 	if not await _shift_to(4.0, "lamp-walk: out of the watch's slice"): return false
 	if not await _walk_to(Vector3(51.6, 3.0, 0.0), "lamp-walk: the walk's end", 0.2): return false
 	# Bracket two swings through w: wait in the low end of its swing for it.
@@ -2847,6 +2785,7 @@ func _test_warden_sees_only_its_slice() -> void:
 ## so chapters can be compared, and holds it to LD-9's gap limit.
 func _test_level_one_whole() -> void:
 	await _load_prologue("res://level_one.tscn")
+	_record_checkpoints("res://level_one.tscn")
 	var start := frames
 	var decisions := _start_decision_log()
 	var rz: float = demo.WARD_REGISTRY_Z
@@ -3156,10 +3095,7 @@ func _watch_from_turn(name: String) -> float:
 ## gallery and the beacon stair.
 func _test_level_two_whole() -> void:
 	await _load_prologue("res://level_two.tscn")
-	# SHIP-1b: each checkpoint of the real run, and the chapter as it was then.
-	saltbreak_checkpoints.clear()
-	demo.checkpoint_reached.connect(func(progress: Dictionary) -> void:
-		saltbreak_checkpoints.append([progress, demo.progress_fingerprint()]))
+	_record_checkpoints("res://level_two.tscn")
 	var start := frames
 	var decisions := _start_decision_log()
 	if not await _anchor_drill_route(): return
@@ -3221,35 +3157,178 @@ func _test_level_two_whole() -> void:
 	_report_decision_gaps(decisions, start, "Level Two")
 
 
-## SHIP-1b: each checkpoint of the whole run, saved as a player's would be
-## (through JSON), rebuilds the chapter exactly as it was, in a fresh build;
-## from the last one she finishes. A progress effect a restore misses (a
-## door, a light, a pickup's model) is a difference here.
-func _test_level_two_checkpoints() -> void:
-	if not _check(saltbreak_checkpoints.size() >= 4, "SHIP-1b: the Saltbreak run should pass four or more checkpoints (%d)" % saltbreak_checkpoints.size()): return
-	for i in saltbreak_checkpoints.size():
-		var saved: Dictionary = JSON.parse_string(JSON.stringify(saltbreak_checkpoints[i][0]))
-		var expected: Dictionary = saltbreak_checkpoints[i][1]
-		await _load_prologue("res://level_two.tscn")
-		if not _check(demo.restore_progress(saved), "SHIP-1b: checkpoint %d should fit the chapter" % i): return
+## SHIP-1b/1c: records each checkpoint of the chapter's whole run that follows.
+func _record_checkpoints(scene: String) -> void:
+	var record: Array = []
+	run_checkpoints[scene] = record
+	demo.checkpoint_reached.connect(func(progress: Dictionary) -> void:
+		record.append([progress, demo.progress_fingerprint()]))
+
+
+## SHIP-1b/1c: each checkpoint of a chapter's whole run, saved as a player's
+## would be (through JSON), rebuilds the chapter exactly as it was, in a fresh
+## build. A progress effect a restore misses (a door, a light, a pickup's
+## model) is a difference here. Returns the checkpoints, or [] on a failure.
+func _checkpoints_restore(scene: String, at_least: int) -> Array:
+	var record: Array = run_checkpoints.get(scene, [])
+	if not _check(record.size() >= at_least, "SHIP-1c: %s's run should pass %d or more checkpoints (%d)" % [scene, at_least, record.size()]): return []
+	for i in record.size():
+		var saved: Dictionary = JSON.parse_string(JSON.stringify(record[i][0]))
+		var expected: Dictionary = record[i][1]
+		await _load_prologue(scene)
+		if not _check(demo.restore_progress(saved), "SHIP-1c: %s checkpoint %d should fit the chapter" % [scene, i]): return []
 		var got: Dictionary = demo.progress_fingerprint()
 		var wrong: Array[String] = []
 		for key: String in expected:
 			if got.get(key) != expected[key]:
 				wrong.append("%s: %s, not %s" % [key, got.get(key), expected[key]])
-		if not _check(wrong.is_empty(), "SHIP-1b: checkpoint %d at %s restores differently (%d): %s"
-				% [i, saved["checkpoint"], wrong.size(), ", ".join(wrong.slice(0, 6))]): return
+		if not _check(wrong.is_empty(), "SHIP-1c: %s checkpoint %d at %s restores differently (%d): %s"
+				% [scene, i, saved["checkpoint"], wrong.size(), ", ".join(wrong.slice(0, 6))]): return []
+	return record
+
+
+## Loads `scene` at its run's checkpoint `index` (from the end when below 0).
+func _load_at_checkpoint(scene: String, index: int) -> void:
+	await _load_prologue(scene)
+	demo.restore_progress(JSON.parse_string(JSON.stringify(run_checkpoints[scene][index][0])))
+	await _frames(2)
+
+
+func _test_level_two_checkpoints() -> void:
+	var record := await _checkpoints_restore("res://level_two.tscn", 4)
+	if record.is_empty(): return
 	# A save from another build of the chapter is refused, and changes nothing.
-	var stale: Dictionary = JSON.parse_string(JSON.stringify(saltbreak_checkpoints[-1][0]))
+	var stale: Dictionary = JSON.parse_string(JSON.stringify(record[-1][0]))
 	stale["blocks"] = int(stale["blocks"]) + 1
 	await _load_prologue("res://level_two.tscn")
 	if not _check(not demo.restore_progress(stale) and not demo.surge_done and _position().x < 5.0,
 		"SHIP-1b: a save that does not fit the chapter should be refused"): return
 	# From the last checkpoint, she finishes the chapter.
-	demo.restore_progress(JSON.parse_string(JSON.stringify(saltbreak_checkpoints[-1][0])))
-	await _frames(2)
+	await _load_at_checkpoint("res://level_two.tscn", -1)
 	_check(demo.surge_done, "SHIP-1b: the last checkpoint should be the reading floor")
 	if not await _finish_saltbreak(): return
+
+
+func _test_level_one_checkpoints() -> void:
+	if (await _checkpoints_restore("res://level_one.tscn", 5)).is_empty(): return
+	await _load_at_checkpoint("res://level_one.tscn", -1)
+	if not _check(demo.lamp_walk_checkpoint, "SHIP-1c: the Ward's last checkpoint should be the Lamp-walk"): return
+	await _lamp_walk_after_gate()
+
+
+func _test_level_three_checkpoints() -> void:
+	if (await _checkpoints_restore("res://level_three.tscn", 2)).is_empty(): return
+	await _load_at_checkpoint("res://level_three.tscn", -1)
+	if not _check(demo.fold_ledge_checkpoint and demo.phase_anchor_set,
+		"SHIP-1c: the Index's last checkpoint should be the fold ledge, with the mark below it"): return
+	# The Heart, then back up by the mark below the ledge, as in the whole run.
+	var step := _block("Fold step")
+	var centre := step.spatial_bounds.get_center()
+	var foot := Vector3(centre.x - 2.6, 0.0, -0.6)
+	if not await _index_heart_route(): return
+	if not await _climb_to_fold(foot, centre, step.spatial_bounds.end.y): return
+	for i in int(6.0 / STEP):
+		if demo.won:
+			break
+		_face(demo.exit_position)
+		_key(KEY_W, _flat_distance(demo.exit_position) > 0.4)
+		_key(KEY_E, _flat_distance(demo.exit_position) < 1.2 and demo.current_w < 7.2)
+		await _frames(1)
+	_release_all()
+	_check(demo.won, "SHIP-1c: from Act III's checkpoint she leaves the Index (at %s)" % _position())
+
+
+func _test_hub_checkpoints() -> void:
+	if (await _checkpoints_restore("res://main.tscn", 1)).is_empty(): return
+	# The last is the Orrery chamber: from there, the records and the rest.
+	await _load_at_checkpoint("res://main.tscn", -1)
+	if not _check(_position().distance_to(Vector3(4.7, 2.14, 64.5)) < 0.6,
+		"SHIP-1c: the Prologue's last checkpoint should be the Orrery chamber (at %s)" % _position()): return
+	if not await _read_orrery_records(""): return
+	await _hub_after_wing(-1)
+
+
+## The Prologue after the Orrery wing: the return fold, the loft and the Bell,
+## the Heart, the extraction. `wing_start` < 0 logs no wing time.
+func _hub_after_wing(wing_start: int) -> bool:
+	# The awakened Orrery folds the wing back onto the Keep.
+	# Walk into the fold until it carries Alis to the balcony.
+	for i in int(8.0 / STEP):
+		if _position().distance_to(demo.HUB_RETURN_LANDING) < 1.5:
+			break
+		_face(demo.hub_return_fold)
+		_key(KEY_W, true)
+		await _frames(1)
+	_release_all()
+	await _frames(5)
+	_check(_position().distance_to(demo.HUB_RETURN_LANDING) < 1.0,
+		"LD-2 hub: the return fold should set Alis on the balcony (at %s)" % _position())
+	if wing_start >= 0:
+		_log_time("hub: Orrery Wing and return fold", wing_start)
+
+	# Up the slice spiral around the Bell into the loft, then the Bell's Throat.
+	var bell_start := frames
+	var climb: Array = HubBuilder.LOFT_CLIMB
+	if not await _shift_to(4.5, "hub: first climb step's slice"): return false
+	if not await _walk_to(Vector3(21.0, 3.5, 6.0), "hub: balcony edge"): return false
+	if not await _jump_to(climb[0]["centre"] + Vector3(0.0, 0.2, 0.0), "hub: climb step 1"): return false
+	if not await _shift_to(5.1, "hub: steps 1/2 shared slice"): return false
+	if not await _jump_to(climb[1]["centre"] + Vector3(0.0, 0.2, 0.0), "hub: climb step 2"): return false
+	if not await _shift_to(4.9, "hub: steps 2/3 shared slice"): return false
+	if not await _jump_to(climb[2]["centre"] + Vector3(0.0, 0.2, 0.0), "hub: climb step 3"): return false
+	if not await _jump_to(Vector3(23.3, 8.0, -4.0), "hub: into the loft"): return false
+	if not await _shift_to(2.5, "hub: the Bell's Throat's small slice"): return false
+	var dome: Vector3 = demo.dome_center
+	# Around the oculus rim, not across it.
+	if not await _walk_to(Vector3(27.6, 8.0, -4.0), "hub: loft south-east, clear of the oculus"): return false
+	if not await _walk_to(Vector3(27.6, 8.0, 0.6), "hub: loft east rim"): return false
+	if not await _walk_to(Vector3(dome.x, dome.y + 2.6, dome.z), "hub: climb the Bell's Throat", 0.35, 8.0): return false
+	if not await _bell_corbel_jump(4.8): return false
+	await _frames(20)
+	_check(demo.seals_collected == 2, "LD-7 hub: the Bell's seal should be collected (seals %d)" % demo.seals_collected)
+	_log_time("hub: loft climb + Bell's seal", bell_start)
+
+	# Down through the oculus (one way), into the vault for the Heart.
+	var vault_start := frames
+	if not await _walk_to(Vector3(24.6, 8.0, -2.4), "hub: off the corbel to the oculus rim", 0.3, 8.0): return false
+	if not await _wait_for(func(): return demo.player.is_on_floor() and _position().y < 0.5, 4.0,
+		"hub: landing in the Chart Hall"): return false
+	if not await _walk_to(Vector3(31.0, 0.0, 0.0), "hub: through the dissolved ward onto the treasury landing", 0.2): return false
+	if not await _cross_treasury_curtain(): return false
+	if not await _shift_to(4.5, "hub: the Heart's slice"): return false
+	if not await _walk_to(Vector3(34.0, 0.0, 0.0), "hub: at the Heart", 0.25): return false
+	await _frames(10)
+	_check(demo.heart_stolen, "LD-7 hub: the Folded Heart should be taken")
+	# What is on screen once the Heart's ward opens, not just the field log.
+	await _frames(5)
+	var shown: String = demo.notice_label.text
+	_check(demo.notice_label.visible and shown.contains("sea gate unlatches")
+		and not shown.contains("still hold"),
+		"STO-3: with the Orrery solved, the Heart sends Alis to the sea gate (shows \"%s\")" % shown)
+	# The pickup notices that the ward replaces still reach the field log.
+	for notice: String in demo.notice_history:
+		_check(not notice.contains("Find both") and not notice.contains("All three relics"),
+			"STO-3: no corridor-era notice in the hub: \"%s\"" % notice)
+	_log_time("hub: oculus drop + Heart", vault_start)
+
+	# Out through the Heart-opened service door, down to the tide engine and the sea gate.
+	var exit_start := frames
+	if not await _walk_to(Vector3(34.0, 0.0, -4.8), "hub: service door"): return false
+	if not await _walk_to(Vector3(34.0, -1.2, -13.75), "hub: down the service run", 0.3): return false
+	if not await _walk_to(Vector3(26.5, -2.5, -13.75), "hub: through the Orrery-opened door into the tide engine", 0.4): return false
+	if not await _walk_to(Vector3(22.5, -2.5, -22.0), "hub: to the sea gate door", 0.4): return false
+	if not await _shift_to(7.2, "hub: the extraction slice"): return false
+	for i in int(6.0 / STEP):
+		if demo.won:
+			break
+		_face(demo.exit_position)
+		_key(KEY_W, true)
+		await _frames(1)
+	_release_all()
+	await _frames(10)
+	_log_time("hub: service run + extraction", exit_start)
+	return _check(demo.won, "LD-7 hub: extraction should complete the Prologue (relics %d, heart %s, seals %d, w %.2f, at %s)"
+		% [demo.relics_collected, demo.heart_stolen, demo.seals_collected, demo.current_w, _position()])
 
 
 ## FUL-3: true while the archivist cannot turn on `at` for a while: out of
@@ -3416,6 +3495,7 @@ func _walk_path(points: Array, label: String, tolerance := 0.3) -> bool:
 ## rotor cradle and the fold.
 func _test_level_three_whole() -> void:
 	await _load_prologue("res://level_three.tscn")
+	_record_checkpoints("res://level_three.tscn")
 	var start := frames
 	var decisions := _start_decision_log()
 	if not await _shift_to(2.2, "index: a slice no warden sees"): return
