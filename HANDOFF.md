@@ -31,7 +31,7 @@ new puzzles yet.
 player's shell (save and continue, pause, settings); the first release
 (`v0.5.0`, Linux and Windows builds; no outside players are lined up, so
 playtests wait until the arc is built); performance on the release build;
-then the arc (spec 015, once marked up).
+then the arc (spec 015, decided: the lock's prototype first).
 
 Each step goes through the spec loop (spec row, change, evidence, record) on
 its own branch and squash-merged PR.
@@ -345,9 +345,10 @@ relief PR, though, the story and level-design pass comes first (spec 012).
   you can walk round its end in its own slice. The smoke test keeps that side
   channel on purpose ("reward shifting slices or using its narrow side
   channel"), so it stays; say if it should span rail to rail instead.
-- **The arc** ([spec 015](specs/015-the-arc.md), proposed): who the client is,
-  Alis's past (memory or loop), one ending choice or more, and the scope (three
-  more chapters and a finale). Mark it up; nothing is built from it yet.
+- **The arc** ([spec 015](specs/015-the-arc.md), decided 2026-12-09): three new
+  chapters and a finale, Marenne the client, memory not a loop, three endings,
+  no weapons, the lock prototyped first. Still open: the third ending's shape
+  and the Wreck's place in the Keep, when chapter 5 is specced.
 - **Releases** ([spec 020](specs/020-a-game-you-can-ship.md) SHIP-7): builds
   on GitHub releases only (the default), or itch.io too; and whether to sign
   a macOS build (an Apple developer account) or ship Linux and Windows only.

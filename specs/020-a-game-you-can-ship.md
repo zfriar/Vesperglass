@@ -39,7 +39,7 @@ gives the order.
 | SHIP-8 | Accessibility: subtitles for every spoken line, reduced camera motion, a text-size option, and slice cues that do not depend on red against green. | captures; a color-blind simulation of the slice gauge | proposed |
 | SHIP-9 | Three uncoached players finish the Prologue and at least one chapter from a release build; their notes go in `specs/playtests/`. (This is M6's goal, from a build and not the editor.) Deferred: no players are lined up, so this waits until the arc is built. | the notes | deferred |
 | SHIP-10 | PRO-7 holds after the art passes: p95 at or under 16.7 ms on the reference iGPU in every level. | `make profile` per level | proposed |
-| SHIP-11 | The whole arc: chapters past Level Three, the Chart of Four Waters opening the final level, the final 4D lock, the blitz out and the last minds to outwit, as [spec 015](015-the-arc.md) drafts it. Built a chapter at a time once the maintainer marks 015 up. | spec 015 rows verified, chapter by chapter | decision-needed |
+| SHIP-11 | The whole arc: chapters past Level Three, the Chart of Four Waters opening the final level, the final 4D lock, the blitz out and the last minds to outwit, as [spec 015](015-the-arc.md) drafts it. Built a chapter at a time: the lock's two-cell prototype first, then chapters 4 to 6 and the finale (015's decisions, 2026-12-09). | spec 015 rows verified, chapter by chapter | proposed |
 | SHIP-12 | Each level's build code lives in `levels/`, and `main.gd` holds the shared game: under 4,000 lines. | line count; tests unchanged | proposed |
 
 ## Order
@@ -58,10 +58,10 @@ Each step is one or more small PRs, and each leaves the game playable.
    stays the check. SHIP-9 waits until the arc is built.
 4. **SHIP-10** on the release build, and the fixes it needs.
 5. **The arc: SHIP-11.** The largest piece, and the maintainer's priority:
-   "flesh out the rest first". [Spec 015](015-the-arc.md) is
-   drafted and waits for the maintainer's mark-up (the client, Alis's past,
-   the endings, the scope); then a chapter at a time, each longer than the
-   last.
+   "flesh out the rest first". [Spec 015](015-the-arc.md) is decided: three
+   new chapters (the Lantern Works, Marenne's Wreck, the Curator's Stair) and
+   the finale, with three endings. The lock's two-cell prototype comes first;
+   then a chapter at a time, each longer than the last.
 6. **Along the way:** SHIP-4, SHIP-5, SHIP-8, SHIP-6 and SHIP-12, one PR at a
    time, between the larger steps.
 
@@ -70,4 +70,4 @@ Each step is one or more small PRs, and each leaves the game playable.
 - Where builds go: GitHub releases only (the default here), or itch.io too.
 - Whether to sign the macOS build (it needs an Apple developer account), or
   ship Linux and Windows only.
-- Spec 015's open questions, before SHIP-11 starts.
+- Spec 015's third ending and the Wreck's place, when chapter 5 is specced.
