@@ -10,6 +10,8 @@ var continue_button: Button
 var saved_chapter := ""
 ## A new heist over a save asks twice.
 var confirm_new := false
+var settings: SettingsPanel  # SHIP-3
+var briefing: Control
 var is_starting := false
 var background_rect: TextureRect
 var display_font: SystemFont
@@ -18,6 +20,10 @@ var display_font: SystemFont
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	saved_chapter = SaveGame.chapter()
+	# SHIP-3: the player's settings apply from the title onward (real play only).
+	GameSettings.ensure_loaded(self)
+	GameSettings.apply_display()
+	GameSettings.apply_audio()
 	_build_screen()
 	if continue_button != null:
 		continue_button.grab_focus()
@@ -34,7 +40,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		else:
 			_begin_heist()
 	elif event.keycode == KEY_ESCAPE:
-		get_tree().quit()
+		if settings != null and settings.visible:
+			_close_settings()
+		else:
+			get_tree().quit()
 
 
 func _build_screen() -> void:
@@ -86,6 +95,7 @@ func _build_screen() -> void:
 	panel.offset_bottom = 330.0
 	panel.add_theme_stylebox_override("panel", _panel_style())
 	add_child(panel)
+	briefing = panel
 
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 13)
@@ -201,17 +211,20 @@ func _build_screen() -> void:
 		begin_button.add_theme_font_size_override("font_size", 14)
 		begin_button.add_theme_stylebox_override("normal", _button_style(Color("#1a2833")))
 	content.add_child(begin_button)
-	var exit_button := Button.new()
+	# Settings and exit share a row, so the panel fits at 720p.
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	content.add_child(row)
+	var settings_button := UiStyle.make_button("SETTINGS", display_font, false, 36.0)
+	settings_button.name = "OpenSettings"
+	settings_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	settings_button.pressed.connect(_open_settings)
+	row.add_child(settings_button)
+	var exit_button := UiStyle.make_button("EXIT", display_font, false, 36.0)
 	exit_button.name = "ExitGame"
-	exit_button.text = "EXIT"
-	exit_button.custom_minimum_size = Vector2(0.0, 38.0)
-	exit_button.add_theme_font_override("font", display_font)
-	exit_button.add_theme_font_size_override("font_size", 13)
-	exit_button.add_theme_stylebox_override("normal", _button_style(Color("#1a2833")))
-	exit_button.add_theme_stylebox_override("hover", _button_style(Color("#2a3d4b")))
-	exit_button.add_theme_stylebox_override("focus", _focus_style())
+	exit_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	exit_button.pressed.connect(_quit_game)
-	content.add_child(exit_button)
+	row.add_child(exit_button)
 
 	# The briefing fades in over the key art
 	panel.modulate.a = 0.0
@@ -227,6 +240,31 @@ func _start_drift() -> void:
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	drift.tween_property(background_rect, "scale", Vector2.ONE, 26.0) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+func _open_settings() -> void:
+	if settings == null:
+		var centre := CenterContainer.new()
+		centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		add_child(centre)
+		settings = SettingsPanel.new(func() -> void:
+			GameSettings.apply_audio()
+			GameSettings.apply_display())
+		settings.closed.connect(_close_settings)
+		centre.add_child(settings)
+	settings.refresh()
+	settings.visible = true
+	briefing.visible = false
+	settings.back_button.grab_focus()
+
+
+func _close_settings() -> void:
+	settings.visible = false
+	briefing.visible = true
+	if continue_button != null:
+		continue_button.grab_focus()
+	else:
+		begin_button.grab_focus()
 
 
 func _on_begin_pressed() -> void:

@@ -5,7 +5,7 @@ extends CanvasLayer
 ## because they all move in the chapter's own process steps. The menu itself
 ## runs while paused (`PROCESS_MODE_ALWAYS`).
 ##
-## Resume (or Esc), brightness ([ and ]), the chapter's controls, quit to the
+## Resume (or Esc), brightness ([ and ]), settings, the chapter's controls, quit to the
 ## title, and quit the game. The two quits ask twice: progress is saved by
 ## chapter (SHIP-1a), so leaving mid-chapter restarts it.
 
@@ -22,6 +22,7 @@ var title_button: Button
 var exit_button: Button
 var mouse_before := Input.MOUSE_MODE_CAPTURED
 var confirming: Button = null
+var settings: SettingsPanel  # SHIP-3
 
 
 func _init(owner: Node, chapter_title: String) -> void:
@@ -42,6 +43,10 @@ func _build(chapter_title: String) -> void:
 	var centre := CenterContainer.new()
 	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(centre)
+	settings = SettingsPanel.new(Callable(host, "apply_settings"))
+	settings.visible = false
+	settings.closed.connect(_close_settings)
+	centre.add_child(settings)
 	panel = PanelContainer.new()
 	panel.name = "PausePanel"
 	panel.custom_minimum_size = Vector2(420.0, 0.0)
@@ -91,6 +96,11 @@ func _build(chapter_title: String) -> void:
 	brighter.pressed.connect(_brighten.bind(1))
 	brightness.add_child(brighter)
 
+	var settings_button := UiStyle.make_button("SETTINGS", font)
+	settings_button.name = "Settings"
+	settings_button.pressed.connect(_open_settings)
+	column.add_child(settings_button)
+
 	var controls_button := UiStyle.make_button("CONTROLS", font)
 	controls_button.name = "Controls"
 	controls_button.pressed.connect(_toggle_controls)
@@ -123,6 +133,7 @@ func open() -> void:
 		return
 	mouse_before = Input.mouse_mode
 	visible = true
+	_close_settings()
 	_reset_confirm()
 	controls_label.visible = false
 	_show_brightness()
@@ -144,7 +155,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	match event.keycode:
 		KEY_ESCAPE:
-			close()
+			if settings.visible:
+				_close_settings()
+			else:
+				close()
 		KEY_BRACKETLEFT:
 			_brighten(-1)
 		KEY_BRACKETRIGHT:
@@ -152,6 +166,20 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_:
 			return
 	get_viewport().set_input_as_handled()
+
+
+func _open_settings() -> void:
+	settings.refresh()
+	panel.visible = false
+	settings.visible = true
+	settings.back_button.grab_focus()
+
+
+func _close_settings() -> void:
+	settings.visible = false
+	panel.visible = true
+	_show_brightness()
+	resume_button.grab_focus()
 
 
 func _brighten(step: int) -> void:

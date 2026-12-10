@@ -67,8 +67,9 @@ aqueducts and covered walkways to the Keep. The shots in CI (PLC-6) are deferred
 slow in software. Done: SHIP-1a, save and
 continue by chapter (`save_game.gd`, ADR 0021). Done: SHIP-2, the pause
 menu (`pause_menu.gd`; Esc no longer quits the game; menus share `ui_style.gd`).
-Next: SHIP-3 (settings, in the pause menu and the title), then SHIP-1b
-(checkpoints with each chapter's state). `make shots --strict`
+Done: SHIP-3, settings
+(`game_settings.gd`, `settings_panel.gd`; brightness now persists). Next:
+SHIP-1b (checkpoints with each chapter's state), then SHIP-7, the release. `make shots --strict`
 passes for the whole game; run it before each look PR.
 Playtest: does the Index read as one building, and each hall as its own room?
 Does the sea entrance read as the Index's door from the outer stair? Is the
