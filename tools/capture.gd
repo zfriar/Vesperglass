@@ -66,6 +66,12 @@ const VIEWPOINTS := [
 	{"name": "hub_gallery_pit", "scene": "res://main.tscn", "eye": Vector3(1.0, 1.6, -3.0), "look": Vector3(11.0, 0.6, 1.0), "w": 4.5},
 	{"name": "hub_partition_from_walk", "scene": "res://main.tscn", "eye": Vector3(4.6, 5.1, -4.6), "look": Vector3(10.0, 3.6, 0.0), "w": 0.5},
 	{"name": "hub_gallery_east_door", "scene": "res://main.tscn", "eye": Vector3(11.0, 1.62, 0.6), "look": Vector3(16.0, 1.8, 0.0), "w": 7.56},
+	# The north wing (spec 019): the annex hall, the dome from the crossing, the chamber.
+	{"name": "hub_annex", "scene": "res://main.tscn", "eye": Vector3(4.7, 1.62, 7.6), "look": Vector3(4.7, 3.0, 18.0), "w": 3.0},
+	{"name": "hub_orrery_dome", "scene": "res://main.tscn",
+		"eye": Vector3(4.7, 3.7, 31.5), "look": Vector3(4.7, 9.0, 64.0), "w": 4.0},
+	{"name": "hub_orrery_chamber", "scene": "res://main.tscn",
+		"eye": Vector3(4.7, 3.7, 57.8), "look": Vector3(4.7, 6.0, 66.0), "w": 4.0},
 	{"name": "hub_gallery_annex_portal", "scene": "res://main.tscn", "eye": Vector3(3.2, 1.62, 3.0), "look": Vector3(4.7, 1.0, 9.0), "w": 3.0},
 	{"name": "hub_gallery_door", "scene": "res://main.tscn",
 		"eye": Vector3(12.0, 1.7, 0.0), "look": Vector3(26.0, 1.6, 0.0), "w": 4.5},

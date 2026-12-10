@@ -37,10 +37,10 @@ room in a void.
 
 | ID | Requirement | Evidence | Status |
 | --- | --- | --- | --- |
-| PLC-1 | Each chapter declares its open air (`OPEN_AIR` in main.gd). Everywhere the bot stands in a whole-chapter run, outside those zones, a ray up from her head meets solid architecture within 16 m. | `_check_roofed` in each whole-chapter run, mutation-checked | Levels Three, Two and One verified; the Prologue's Keep verified, its north wing proposed |
+| PLC-1 | Each chapter declares its open air (`OPEN_AIR` in main.gd). Everywhere the bot stands in a whole-chapter run, outside those zones, a ray up from her head meets solid architecture within 16 m. | `_check_roofed` in each whole-chapter run, mutation-checked | verified (every chapter, 2026-12-09) |
 | PLC-2 | A roof never stops a jump the level asks for: each hall's springing line is at least a jump, a head and slack (4.46 m) over the highest place she can climb to in it. | `_test_index_nave_clearance` (every room in `roofed_rooms`), mutation-checked | verified (Levels Three, Two and One, and the Keep) |
-| PLC-3 | Each level has its own character and shares the keep's masonry. | contact sheet against the mood board, per level | Levels Three, Two and One verified; the Prologue's Keep verified, its north wing proposed |
-| PLC-4 | Gates, locks and reliquaries are oxblood enamel set in worn brass: a frame, mullions, rivets and a Fourfold boss, shown only while the gate is solid. | `enamel_gate_frame` count in `_test_index_nave_clearance`; captures | Levels Three, Two and One verified; the Prologue's Keep verified, its north wing proposed |
+| PLC-3 | Each level has its own character and shares the keep's masonry. | contact sheet against the mood board, per level | verified (every chapter, 2026-12-09) |
+| PLC-4 | Gates, locks and reliquaries are oxblood enamel set in worn brass: a frame, mullions, rivets and a Fourfold boss, shown only while the gate is solid. | `enamel_gate_frame` count in `_test_index_nave_clearance`; captures | verified (every chapter, 2026-12-09) |
 | PLC-5 | `make shots` passes `--strict` (no LOOK-3 failure) at the end of each level's pass. | `tools/shot_stats.py --strict` | verified (every shot, 2026-12-09) |
 | PLC-6 | The shots run in CI, so a dark or broken look blocks a PR. | a CI job that renders the shots (Compatibility under a virtual display) | proposed |
 
@@ -150,7 +150,7 @@ brass quill for a weathervane.
   `shots/contact_48_ward_buildings.jpg`; outside views: `ward_roofs`,
   `ward_tower_door`.
 
-## The Prologue: the Keep (done; the north wing next)
+## The Prologue: the Keep
 
 Alis arrives on the clerestory roof walk: the one place in the Keep open to
 the sky (`OPEN_AIR`). The rest of the Keep is roofed (`levels/keep_buildings.gd`;
@@ -182,10 +182,31 @@ shared pieces in `levels/roofs.gd`).
   range is 45, not 50): the moonlit sky through the oculus is gone. Contact
   sheet: `shots/contact_49_keep_roofs.jpg`.
 
+## The Prologue: the north wing
+
+The open air is now only the clerestory roof walk and the Orrery crossing:
+the islands and slanted spans over the sea. Both ends of the crossing are
+buildings (`KeepBuildings._annex`, `_orrery`).
+
+- **The Parallax Annex.** A stone hall from the gallery's north door to a
+  pointed door onto the tidal stepping stone, its walls down into the sea, a
+  lead roof under a slate gable, sconces along the tide steps. The roof is 7.0
+  m, a jump and a head over the dais.
+- **The Orrery chamber.** An observatory on footings in the sea, walled to its
+  floor's edges, its door where span two lands. A cornice, four corner
+  pinnacles, and a verdigris dome ringed in brass on a drum: the landmark from
+  the roof walk, beside the Bell Tower. Inside, the ceiling is the night the
+  orrery models (brass stars on blue) under two hanging lamps. The nave arches
+  widen so that their feet meet the walls; the candelabra move in, clear of
+  them (LD-7 found it).
+- **Evidence.** PLC-1: 0 of 105 places on the hub path open (the hub path walks
+  the whole wing); with no roof on the chamber, 16 places fail ("into the
+  orrery chamber"). PLC-2 fails with the annex roof at 5.0 m (2.9 m over the
+  dais). The wing's routes are unchanged (the wing alone: 22.8 s; the hub path:
+  56 beats in 63 s). New shots `hub_annex`, `hub_orrery_dome` and
+  `hub_orrery_chamber` (the game's wing; `orrery_islands` and `orrery_chamber`
+  show the corridor fixture). Contact sheet: `shots/contact_50_north_wing.jpg`.
+
 ## Next
 
-1. **The Prologue's north wing.** The Parallax Annex becomes a roofed
-   antechamber; the Orrery chamber, an open platform under free-standing
-   frames, becomes a domed observatory (the "orrery_dome" landmark). The
-   islands crossing between them stays open air. Then `OPEN_AIR` loses the wing.
-2. PLC-6, the shots in CI.
+1. PLC-6, the shots in CI.
