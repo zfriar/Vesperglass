@@ -26,6 +26,12 @@ new puzzles yet.
 
 ## Next, in priority order
 
+**The road to a game you can ship** ([spec 020](specs/020-a-game-you-can-ship.md),
+2026-12-09): finish the art round (the Prologue's pass, then PLC-6); the
+player's shell (save and continue, pause, settings); the first release
+(`v0.5.0`, Linux and Windows builds) and playtests from it; performance on
+the release build; then the arc (spec 015, once marked up).
+
 Each step goes through the spec loop (spec row, change, evidence, record) on
 its own branch and squash-merged PR.
 
@@ -341,6 +347,9 @@ relief PR, though, the story and level-design pass comes first (spec 012).
 - **The arc** ([spec 015](specs/015-the-arc.md), proposed): who the client is,
   Alis's past (memory or loop), one ending choice or more, and the scope (three
   more chapters and a finale). Mark it up; nothing is built from it yet.
+- **Releases** ([spec 020](specs/020-a-game-you-can-ship.md) SHIP-7): builds
+  on GitHub releases only (the default), or itch.io too; and whether to sign
+  a macOS build (an Apple developer account) or ship Linux and Windows only.
 
 0. **The entrance** (spec 012, built as STO-4): the Keep is barred to anyone
    who walks in three dimensions, so the client's skiff and line put Alis on

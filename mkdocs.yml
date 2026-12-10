@@ -130,6 +130,7 @@ nav:
       - Six-lens review: specs/017-six-lens-review.md
       - Full-length chapters: specs/018-full-length-chapters.md
       - Each level a place: specs/019-each-level-a-place.md
+      - A game you can ship: specs/020-a-game-you-can-ship.md
       - C++ learning track: specs/100-cpp-learning-track.md
   - Reference:
       - reference/index.md
