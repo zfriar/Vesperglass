@@ -159,5 +159,6 @@ nav:
           - "0018 The Ward as a hub": adr/0018-ward-as-hub-with-a-watch.md
           - "0019 The Wrack Kites": adr/0019-wrack-kites-search-in-four-dimensions.md
           - "0020 Levels are buildings": adr/0020-levels-are-enclosed-buildings.md
+          - "0021 Save the chapter first": adr/0021-save-the-chapter-first.md
           - Template: adr/0000-template.md
       - License: LICENSE.md
