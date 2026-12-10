@@ -161,5 +161,6 @@ nav:
           - "0020 Levels are buildings": adr/0020-levels-are-enclosed-buildings.md
           - "0021 Save the chapter first": adr/0021-save-the-chapter-first.md
           - "0022 Checkpoints save a snapshot": adr/0022-checkpoints-save-a-snapshot.md
+          - "0023 Release builds boot before they ship": adr/0023-release-builds-boot-before-they-ship.md
           - Template: adr/0000-template.md
       - License: LICENSE.md
