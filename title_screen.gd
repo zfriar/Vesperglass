@@ -29,6 +29,25 @@ func _ready() -> void:
 		continue_button.grab_focus()
 	else:
 		begin_button.grab_focus()
+	# SHIP-7: `-- --chapter <stage>` starts a chapter at once (the release boot
+	# check opens each one). The title writes no save; the chapter saves as in play.
+	var launch := launch_chapter(OS.get_cmdline_user_args())
+	if launch != "":
+		saved_chapter = launch
+		_continue_heist.call_deferred()
+
+
+## The chapter named by `--chapter <stage>` or `--chapter=<stage>`, if it is one.
+static func launch_chapter(arguments: PackedStringArray) -> String:
+	for i in arguments.size():
+		var stage := ""
+		if arguments[i].begins_with("--chapter="):
+			stage = arguments[i].trim_prefix("--chapter=")
+		elif arguments[i] == "--chapter" and i + 1 < arguments.size():
+			stage = arguments[i + 1]
+		if stage != "":
+			return stage if SaveGame.scene_for(stage) != "" else ""
+	return ""
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

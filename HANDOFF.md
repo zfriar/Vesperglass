@@ -72,8 +72,18 @@ Done: SHIP-3, settings
 0022). Risk: a flag added to `PROGRESS_TRANSIENT` by mistake, with no
 visible effect, is not found by the fingerprint test. Playtest question: a
 Ward load at the Lamp-walk puts her in the watchman's slice with his round
-restarted (the bot finishes from there; is it fair to a player?). Next:
-SHIP-7, the release. `make shots --strict`
+restarted (the bot finishes from there; is it fair to a player?). Done:
+SHIP-7, the release builds (ADR 0023): `export_presets.cfg` (Linux and
+Windows, one file each), `make release-check` (export, then boot the build
+into the title and each chapter), and `release.yml` (a `v*` tag exports,
+boots Linux and Windows, and attaches the zips to a GitHub release). The
+first boot check found that the export left out `agents/`; no chapter loaded.
+Fixed with it: `make test` boots chapter scenes as real play, and since
+SHIP-1a each boot wrote the player's own `save.json` (and could restore from
+it). The boots now use `build/test-userdata`.
+Decision needed: push the tag `v0.5.0` when you want the first release
+(`git tag v0.5.0 && git push origin v0.5.0`). Next: SHIP-10, performance
+on the release build. `make shots --strict`
 passes for the whole game; run it before each look PR.
 Playtest: does the Index read as one building, and each hall as its own room?
 Does the sea entrance read as the Index's door from the outer stair? Is the
@@ -377,9 +387,10 @@ relief PR, though, the story and level-design pass comes first (spec 012).
   chapters and a finale, Marenne the client, memory not a loop, three endings,
   no weapons, the lock prototyped first. Still open: the third ending's shape
   and the Wreck's place in the Keep, when chapter 5 is specced.
-- **Releases** ([spec 020](specs/020-a-game-you-can-ship.md) SHIP-7): builds
-  on GitHub releases only (the default), or itch.io too; and whether to sign
-  a macOS build (an Apple developer account) or ship Linux and Windows only.
+- **Releases** ([spec 020](specs/020-a-game-you-can-ship.md) SHIP-7, built
+  for GitHub releases, Linux and Windows): itch.io too, or not; and whether to
+  sign a macOS build (an Apple developer account). The builds are not signed,
+  so Windows SmartScreen can warn.
 
 0. **The entrance** (spec 012, built as STO-4): the Keep is barred to anyone
    who walks in three dimensions, so the client's skiff and line put Alis on

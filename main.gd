@@ -440,6 +440,9 @@ var progress_names: Array[String] = []
 ## After the chapter is built: in real play, continue from a saved checkpoint
 ## in this chapter if there is one, or save the chapter's start.
 func _begin_progress() -> void:
+	if _real_play():
+		# One line for bug reports and the release boot check (SHIP-7).
+		print("Vesperglass %s: %s ready" % [ProjectSettings.get_setting("application/config/version", ""), campaign_stage])
 	progress_build_blocks = slice_blocks.size()
 	for i in slice_blocks.size():
 		progress_baseline[_block_key(i)] = Vector2(slice_blocks[i].base_w_min, slice_blocks[i].base_w_max)
