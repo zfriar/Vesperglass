@@ -516,6 +516,7 @@ var fall_peak_speed := 0.0
 var last_audio_w := 0.5
 var was_shifting := false
 var tide_materials: Array[StandardMaterial3D] = []
+var pause_menu: PauseMenu  # SHIP-2
 var tide_scroll := Vector2.ZERO
 var light_shaft_shader: Shader
 var current_w := W_WORLD
@@ -682,6 +683,8 @@ var exit_ghost_visual: Node3D
 func _ready() -> void:
 	earned_tools = (TOOLS_BY_STAGE.get(campaign_stage, ["prism"]) as Array).duplicate()
 	_save_progress.call_deferred(campaign_stage)
+	pause_menu = PauseMenu.new(self, SaveGame.title_for(campaign_stage))
+	add_child(pause_menu)
 	var saved_messages: Variant = get_tree().root.get_meta(FIELD_LOG_ROOT_META, [])
 	if saved_messages is Array:
 		for message in saved_messages:
@@ -930,10 +933,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_close_record()
 		elif map_panel != null and map_panel.visible:
 			_toggle_tactical_map()
-		elif Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		else:
-			get_tree().quit()
+		elif pause_menu != null:
+			# SHIP-2: Esc pauses; it no longer quits the game.
+			pause_menu.open()
+			get_viewport().set_input_as_handled()
 	elif event.keycode == KEY_BRACKETLEFT:
 		_adjust_brightness(-1)
 	elif event.keycode == KEY_BRACKETRIGHT:
@@ -9108,7 +9111,7 @@ func _rebuild_controls_text() -> void:
 		controls_text += "\nCAST SEAM ECHO F"
 	elif campaign_stage == "prologue":
 		controls_text += "\nREAD A RECORD F"
-	controls_text += "\nM MAP MEMORY (EXPLORED SPACE ONLY)  /  RESTART R  /  ESC RELEASE / CLOSE"
+	controls_text += "\nM MAP MEMORY (EXPLORED SPACE ONLY)  /  RESTART R  /  ESC PAUSE / CLOSE"
 	controls_text += "\nBRIGHTNESS [ ]"
 	if history_instructions != null:
 		history_instructions.text = controls_text + "\n\nField messages, newest first. H / Esc closes."
