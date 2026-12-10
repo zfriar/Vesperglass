@@ -47,7 +47,9 @@ const ROOMS := {
 	"balcony": {"centre": Vector3(22.5, 3.5, 6.9), "size": Vector2(15.0, 2.2), "mezzanine": true,
 		"fiction": "the cartographers' balcony", "idea": "",
 		"sees": ["bell", "orrery_dome", "sea_gate"]},
-	"loft": {"centre": Vector3(22.5, 8.0, 0.0), "size": Vector2(15.0, 16.0), "walls": 5.0, "oculus": 6.0,
+	# Spec 019: the loft rises into the Bell Tower, its roof (KeepBuildings) a
+	# jump and a head over the ringer's corbel (12.6 m).
+	"loft": {"centre": Vector3(22.5, 8.0, 0.0), "size": Vector2(15.0, 16.0), "walls": 9.4, "oculus": 6.0,
 		"facade": "west",  # the Fourfold Rose, seen from the roof on arrival
 		"fiction": "the bell loft and the Bell's Throat", "idea": "hypersphere",
 		"sees": ["bell", "sea_gate"]},
@@ -58,7 +60,7 @@ const ROOMS := {
 			"drift": 0.8, "period": 9.0},
 		"fiction": "the treasury of the Folded Heart", "idea": "slice + drift",
 		"sees": ["bell"]},
-	"service": {"centre": Vector3(34.0, -1.2, -12.0), "size": Vector2(3.0, 13.0), "walls": 3.2,
+	"service": {"centre": Vector3(34.0, -1.2, -12.0), "size": Vector2(3.0, 13.0), "walls": 4.6,  # roofed at 3.4
 		"fiction": "the flooded service run under the vault", "idea": "drift as a bridge",
 		"sees": ["sea_gate"]},
 	"tide_engine": {"centre": Vector3(22.5, -2.5, -16.0), "size": Vector2(15.0, 14.0), "walls": 5.0,

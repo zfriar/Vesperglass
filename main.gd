@@ -36,6 +36,13 @@ const MAP_CELL_SIZE := 2.0
 ## Drowned Index is under the keep: none.
 const OPEN_AIR := {
 	"level_three": [],
+	# The clerestory roof walk, where Alis arrives. The north wing (the
+	# Parallax Annex, the Orrery crossing and chamber) is open air until its
+	# pass in spec 019.
+	"prologue": [
+		AABB(Vector3(-1.0, 8.0, -11.0), Vector3(9.0, 40.0, 5.21)),
+		AABB(Vector3(-4.0, -12.0, 6.2), Vector3(17.0, 60.0, 74.0)),
+	],
 	# The streets: the square, the water stair and Scriveners' Row; and the
 	# sea wall east of the Chord Tower and the belfry (the ink span, the
 	# Approach, the lamp-walk). The Registry, the belfry, the tower and the
@@ -1615,6 +1622,7 @@ func _build_prologue_hub() -> void:
 	var hub := HubBuilder.new(self)
 	hub.build()
 	_dress_hub_gallery()
+	KeepBuildings.new(self).build()  # spec 019: the Keep's roofs and the Bell Tower
 	# After all wall dressing, before merging it: the relief works round it.
 	hub.build_relief()
 	_merge_static_dressing(HUB_STATIC_ROOTS)

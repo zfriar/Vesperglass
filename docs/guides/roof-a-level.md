@@ -46,9 +46,12 @@ to `ENDS`:
 its halls, ends and footprint. Set `"outside": true` when the building is
 seen from outside: it gets a gable roof, buttresses and footings into the sea.
 For a room that is not a nave, raise its walls and lid it as
-`levels/saltbreak_buildings.gd` and `levels/ward_buildings.gd` do, and append it to `main.roofed_rooms`
+`levels/saltbreak_buildings.gd`, `levels/ward_buildings.gd` and
+`levels/keep_buildings.gd` do (shared pieces: `levels/roofs.gd`), and append it to `main.roofed_rooms`
 (name, rect, floor, roof). `_test_index_nave_clearance` checks every room in
-that list.
+that list. If she gets higher in a room by something that is not a slice
+block (the Bell's Throat is a hypersphere), give the room a `reach`: the test
+climbs from there.
 
 ## 5. Check the look
 

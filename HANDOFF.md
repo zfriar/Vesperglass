@@ -35,6 +35,11 @@ passes go level by level ([spec 019](specs/019-each-level-a-place.md),
 she can stand there is a solid roof, unless the level declares open air
 (`OPEN_AIR`, tested in every whole-chapter run); each level has its own
 character in the keep's one masonry; gates are oxblood enamel set in brass.
+Done: the Prologue's Keep (`levels/keep_buildings.gd`: the bell loft raised
+into the Bell Tower with a louvred stage and a slate spire, the gallery's lead
+roof and a glazed lantern under the clerestory hatch, roofs on the low rooms,
+the wards in brass, sconces in the hall). Still open: its north wing (the
+annex and the Orrery chamber), declared open air until its pass.
 Done: Level One (`levels/ward_buildings.gd`: the Registry under a timber
 roof, the belfry raised to a louvred bell stage, the Chord Tower lidded and
 closed to the east by a door onto the ink span, the strip's arches set into
@@ -47,14 +52,15 @@ and the `SEA_ENTRANCE` plan in `levels/index_nave.gd`). Done: Level Three. The D
 Turning Gallery (wheels, the chasm's tidewater), the Sounding Choir (organ
 pipes), the Drift Locks (iron lock frames, valves), the Fold Cradle (a turning
 armillary) and the Heart (the Fourfold Rose, candle stands, the reliquary
-under a pinnacle). Next: the Prologue, then the shots in CI (PLC-6).
-`make shots --strict` still fails on `hub_hall_wall`, `hub_warden` and
-`hub_warden_ghost` (Prologue): they are fixed in its pass.
+under a pinnacle). Next: the Prologue's north wing, then the shots in CI
+(PLC-6). `make shots --strict` passes for the whole game.
 Playtest: does the Index read as one building, and each hall as its own room?
 Does the sea entrance read as the Index's door from the outer stair? Is the
 beacon tower's closed east wall fair (no hint said to go over it)? Does the
 Ward read as a quarter of buildings round open streets, and is the belfry
-bright enough under its roof?
+bright enough under its roof? Does the Bell Tower read as the Keep's landmark
+from the roof walk and the sea, and is the hall still warm enough without the
+moonlit oculus?
 
 **Before: spec 017, the six-lens review (2026-12-07).** Six reviewers (art,
 level design, story, challenge, physics, gameplay) read Level One through one

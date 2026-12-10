@@ -184,9 +184,7 @@ func _lamp_walk_gate() -> void:
 
 ## A roof slab, solid in every slice, over a room, its underside at `roof`.
 func _lid(room: Dictionary, over: Rect2) -> void:
-	var roof: float = room["roof"]
-	main._add_block("%s roof" % room["name"], Vector3(over.get_center().x, roof + 0.15, over.get_center().y),
-		Vector3(over.size.x, 0.3, over.size.y), 0.0, 8.0, Color("#2a3540"), main.saltstone_texture)
+	Roofs.lid(main, "%s roof" % room["name"], over, room["roof"])
 
 
 ## A slate roof along x over `over`, eaves at `eave`, with stone gable ends.
@@ -206,47 +204,16 @@ func _gable_roof(label: String, over: Rect2, eave: float, pitch: float) -> void:
 		Vector3(over.size.x + 0.6, 0.14, 0.2), brass)  # the ridge
 
 
-## Horizontal oak boards across a lancet, tilted down and out.
 func _louvres(tool: SurfaceTool, at: Vector3, side: float, along_z: bool) -> void:
-	for k in 6:
-		var y := at.y + 0.25 + k * 0.3
-		var size := Vector3(0.08, 0.06, 0.95) if along_z else Vector3(0.95, 0.06, 0.08)
-		var centre := at + Vector3(side * 0.03, 0.0, 0.0) if along_z else at + Vector3(0.0, 0.0, side * 0.03)
-		centre.y = y
-		Vaults._box(tool, centre, size)
+	Roofs.louvres(tool, at, side, along_z)
 
 
-## A lamp on a chain from a beam: the Ward's light is lamp oil, warm.
 func _hanging_lamp(at: Vector3, drop: float) -> void:
-	main._add_visual_box(root, at + Vector3(0.0, -drop * 0.5, 0.0), Vector3(0.04, drop, 0.04), brass)
-	var bottom := at + Vector3(0.0, -drop, 0.0)
-	main._add_visual_box(root, bottom, Vector3(0.3, 0.42, 0.3), lit)
-	main._add_visual_box(root, bottom + Vector3(0.0, 0.26, 0.0), Vector3(0.4, 0.08, 0.4), brass)
-	var light := OmniLight3D.new()
-	light.name = "Ward hanging lamp"
-	light.position = bottom + Vector3(0.0, -0.2, 0.0)
-	light.light_color = Color("#ffb066")
-	light.light_energy = 1.2
-	light.omni_range = 7.0
-	light.shadow_enabled = false
-	root.add_child(light)
-	main._register_flicker(light, 0.08)
+	Roofs.hanging_lamp(main, root, at, drop, lit, brass)
 
 
-## A lantern on an iron bracket, on a wall facing `facing` (+z or -z).
 func _sconce(at: Vector3, facing: float) -> void:
-	main._add_visual_box(root, at + Vector3(0.0, 0.3, -facing * 0.15), Vector3(0.06, 0.06, 0.4), brass)
-	main._add_visual_box(root, at, Vector3(0.28, 0.4, 0.28), lit)
-	main._add_visual_box(root, at + Vector3(0.0, 0.25, 0.0), Vector3(0.38, 0.07, 0.38), brass)
-	var light := OmniLight3D.new()
-	light.name = "Ward sconce"
-	light.position = at + Vector3(0.0, 0.0, facing * 0.4)
-	light.light_color = Color("#ffb066")
-	light.light_energy = 1.4
-	light.omni_range = 7.0
-	light.shadow_enabled = false
-	root.add_child(light)
-	main._register_flicker(light, 0.08)
+	Roofs.sconce(main, root, at, facing, lit, brass)
 
 
 ## The Ward's weathervane: a brass quill on a rod.
