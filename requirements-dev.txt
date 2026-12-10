@@ -3,14 +3,14 @@
 # Floors must install on Python 3.10 (CI job python-min). numpy 2.3+, scipy
 # 1.16+, pillow 13+, hypothesis 6.170+ and mkdocs-material 9.8+ need 3.11:
 # newer Pythons still get them; 3.10 gets the last release that supports it.
-numpy>=2.2.6
-scipy>=1.15.3
-pillow>=12.3.0
-hypothesis>=6.168.5
+numpy>=2.5.5
+scipy>=1.18.1
+pillow>=13.0.0
+hypothesis>=6.170.32
 pytest>=9.2.0
 pytest-cov>=7.1.0
-gcovr>=8.8
+gcovr>=8.9
 mkdocs>=1.6.1,<2
-mkdocs-material>=9.7.7
+mkdocs-material>=9.8.2
 # `make art` also renders the title art with playwright (+ Chromium):
-playwright>=1.65.2
+playwright>=1.65.3
