@@ -15,7 +15,9 @@ const CHAPTERS := {
 	"level_two": ["res://level_two.tscn", "CHAPTER 02 / THE SALTBREAK CAUSEWAY"],
 	"level_three": ["res://level_three.tscn", "CHAPTER 03 / THE DROWNED INDEX"],
 }
-const VERSION := 1
+const VERSION := 2
+## Version 1 saves (the chapter only) still continue.
+const READABLE := [1, 2]
 
 ## Tests point this at a file of their own. JSON, not ConfigFile: a corrupt
 ## ConfigFile prints an engine error; `JSON.parse` only returns one.
@@ -43,10 +45,36 @@ static func chapter() -> String:
 	if json.parse(FileAccess.get_file_as_string(path)) != OK or not json.data is Dictionary:
 		return ""
 	var data: Dictionary = json.data
-	if data.get("version", 0) != VERSION:
+	var version: Variant = data.get("version", 0)
+	if not (version is float or version is int) or not (int(version) in READABLE):
 		return ""
 	var stage: Variant = data.get("chapter", "")
 	return stage if stage is String and CHAPTERS.has(stage) else ""
+
+
+## SHIP-1b: the chapter and her progress in it at a checkpoint
+## (main.gd `capture_progress`). JSON-safe values only.
+static func store_checkpoint(stage: String, progress: Dictionary) -> bool:
+	if not CHAPTERS.has(stage):
+		return false
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_string(JSON.stringify({"version": VERSION, "chapter": stage, "progress": progress,
+		"saved_at": Time.get_datetime_string_from_system(true)}, "\t"))
+	file.close()
+	return true
+
+
+## The progress saved for `stage`, or {} when the save holds none for it.
+static func progress(stage: String) -> Dictionary:
+	if chapter() != stage:
+		return {}
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(path)) != OK:
+		return {}
+	var saved: Variant = (json.data as Dictionary).get("progress", {})
+	return saved if saved is Dictionary else {}
 
 
 static func scene_for(stage: String) -> String:

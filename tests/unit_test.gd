@@ -49,6 +49,22 @@ func _test_save_game() -> void:
 	_check(SaveGame.chapter() == "", "SHIP-1a: a save naming no known chapter is no save.")
 	_write_save('["level_one"]')
 	_check(SaveGame.chapter() == "", "SHIP-1a: a save that is not an object is no save.")
+	# SHIP-1b: a checkpoint's progress, for its own chapter only.
+	_write_save('{"version": 1, "chapter": "level_two"}')
+	_check(SaveGame.chapter() == "level_two" and SaveGame.progress("level_two").is_empty(),
+		"SHIP-1b: a version 1 save still continues, from the chapter's start.")
+	_check(SaveGame.store_checkpoint("level_two", {"values": {"beacon_lit": true}, "checkpoint": [1, 2, 3, 4]})
+		and SaveGame.chapter() == "level_two", "SHIP-1b: a checkpoint saves its chapter.")
+	_check(SaveGame.progress("level_two").get("values", {}).get("beacon_lit") == true,
+		"SHIP-1b: a checkpoint's progress round-trips.")
+	_check(SaveGame.progress("level_three").is_empty(), "SHIP-1b: progress is for its own chapter only.")
+	_check(not SaveGame.store_checkpoint("the_wreck", {}) and SaveGame.chapter() == "level_two",
+		"SHIP-1b: an unknown chapter's checkpoint is not saved.")
+	SaveGame.store("level_three")
+	_check(SaveGame.progress("level_two").is_empty() and SaveGame.progress("level_three").is_empty(),
+		"SHIP-1b: reaching a new chapter drops the old chapter's progress.")
+	_write_save('{"version": 2, "chapter": "level_two", "progress": [1]}')
+	_check(SaveGame.progress("level_two").is_empty(), "SHIP-1b: progress that is not an object is none.")
 	SaveGame.clear()
 	_check(SaveGame.chapter() == "", "SHIP-1a: clear removes the save.")
 

@@ -406,11 +406,256 @@ const LEVEL_THREE_BRIEFING := (
 const NEXT_CHAPTER := {"prologue": "level_one", "level_one": "level_two", "level_two": "level_three"}
 
 
+## SHIP-1b: the chapters whose checkpoints save her progress in them. The
+## others save the chapter only (SHIP-1a) until their pass.
+const CHECKPOINT_CHAPTERS := ["level_two"]
+## Script variables a checkpoint does not save: in flight (a story playing, a
+## drill's step, a Lure out, the step's own ground and shift), the view and
+## settings, and a test fixture's switch. Every other bool, int and typed
+## bool, int or String array is progress, so a new flag is saved without
+## being listed here; `_test_level_two_checkpoints` finds any that is not.
+const PROGRESS_TRANSIENT := [
+	"won", "story_active", "hand_motion_frozen", "was_grounded", "was_shifting",
+	"history_mouse_mode_before_open", "map_station_nearby", "lure_active",
+	"seam_echo_active", "ward_sweep_active", "kite_took_her", "tool_drill_step",
+	"stone_shader", "cluster_candlelight", "brightness_level", "warden_enabled",
+	# The Anchor's and the Spool's marks are tools in hand: a load lifts them
+	# (their charges are kept), as their places are not progress.
+	"phase_anchor_set", "echo_spool_set",
+]
+const PROGRESS_ARRAY_TYPES := [TYPE_BOOL, TYPE_INT, TYPE_STRING]
+
+signal checkpoint_reached(progress: Dictionary)
+
+## The base band of each slice block when the chapter was built: a checkpoint
+## saves only the bands that have moved since (doors opened, walls lit).
+var progress_baseline := {}
+var progress_saved_at := Vector4(INF, INF, INF, INF)
+var progress_names: Array[String] = []
+
+
+## After the chapter is built: in real play, continue from a saved checkpoint
+## in this chapter if there is one, or save the chapter's start.
+func _begin_progress() -> void:
+	for i in slice_blocks.size():
+		progress_baseline[_block_key(i)] = Vector2(slice_blocks[i].base_w_min, slice_blocks[i].base_w_max)
+	for property: Dictionary in get_script().get_script_property_list():
+		if property["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE and not property["name"] in PROGRESS_TRANSIENT:
+			progress_names.append(property["name"])
+	progress_saved_at = _checkpoint_mark()
+	if _real_play() and campaign_stage in CHECKPOINT_CHAPTERS:
+		var saved := SaveGame.progress(campaign_stage)
+		if not saved.is_empty() and restore_progress(saved):
+			return
+	_save_progress(campaign_stage)
+
+
+func _real_play() -> bool:
+	return is_inside_tree() and get_tree().current_scene == self and prologue_layout != "corridor"
+
+
+## A slice block's key in a save: its place in the build (a save from another
+## build is refused) and, to read, its name unless the engine made it up.
+func _block_key(index: int) -> String:
+	var label := String(slice_blocks[index].name)
+	return str(index) if label.begins_with("@") else "%d %s" % [index, label]
+
+
+func _checkpoint_mark() -> Vector4:
+	return Vector4(checkpoint_position.x, checkpoint_position.y, checkpoint_position.z, checkpoint_w)
+
+
+## Each physics step: a new checkpoint in a saving chapter is captured (the
+## step after it is set, when that step's effects are done) and, in real play,
+## saved.
+func _watch_checkpoint() -> void:
+	if won or not campaign_stage in CHECKPOINT_CHAPTERS or progress_names.is_empty():
+		return
+	var mark := _checkpoint_mark()
+	if mark == progress_saved_at:
+		return
+	progress_saved_at = mark
+	var progress := capture_progress()
+	checkpoint_reached.emit(progress)
+	if _real_play() and not SaveGame.store_checkpoint(campaign_stage, progress):
+		push_warning("SHIP-1b: could not save the checkpoint to %s" % SaveGame.path)
+
+
+## Her progress in this chapter, JSON-safe: every progress variable, the
+## stories told, the relics and latches taken, the bands that moved, the
+## chalk, and the checkpoint.
+func capture_progress() -> Dictionary:
+	var values := {}
+	for name: String in progress_names:
+		var value: Variant = get(name)
+		if value is bool or value is int \
+				or (value is Array and (value as Array).get_typed_builtin() in PROGRESS_ARRAY_TYPES):
+			values[name] = (value as Array).duplicate() if value is Array else value
+	var bands := {}
+	var chalked: Array[String] = []
+	for i in slice_blocks.size():
+		var block := slice_blocks[i]
+		var key := _block_key(i)
+		var band := Vector2(block.base_w_min, block.base_w_max)
+		if progress_baseline.get(key, band) != band:
+			bands[key] = [band.x, band.y]
+		if block.chalked:
+			chalked.append(key)
+	var taken: Array[int] = []
+	for i in relics.size():
+		if relics[i]["taken"]:
+			taken.append(i)
+	var tuned: Array[int] = []
+	for i in echo_latches.size():
+		if echo_latches[i]["activated"]:
+			tuned.append(i)
+	return {
+		"blocks": slice_blocks.size(),
+		"values": values,
+		"stories": story_seen.keys(),
+		"relics": taken,
+		"latches": tuned,
+		"bands": bands,
+		"chalked": chalked,
+		"checkpoint": [checkpoint_position.x, checkpoint_position.y, checkpoint_position.z, checkpoint_w],
+	}
+
+
+## Puts her back at a saved checkpoint with the chapter as it was. Returns
+## false, and changes nothing, if the save does not fit this chapter's build
+## (a game update changed it): she then starts the chapter.
+func restore_progress(progress: Dictionary) -> bool:
+	var at: Variant = progress.get("checkpoint")
+	if int(progress.get("blocks", -1)) != slice_blocks.size() or not at is Array or (at as Array).size() != 4:
+		return false
+	var by_key := {}
+	for i in slice_blocks.size():
+		by_key[_block_key(i)] = slice_blocks[i]
+	var values: Dictionary = progress.get("values", {})
+	for name: String in values:
+		if not name in progress_names:
+			continue
+		var current: Variant = get(name)
+		var saved: Variant = values[name]
+		if current is bool and saved is bool:
+			set(name, saved)
+		elif current is int and (saved is float or saved is int):
+			set(name, int(saved))
+		elif current is Array and saved is Array:
+			_restore_array(current, saved)
+	story_seen.clear()
+	for beat: Variant in progress.get("stories", []):
+		story_seen[String(beat)] = true
+	for i: Variant in progress.get("relics", []):
+		if int(i) < relics.size():
+			relics[int(i)]["taken"] = true
+			relics[int(i)]["holder"].visible = false
+	for i: Variant in progress.get("latches", []):
+		if int(i) < echo_latches.size():
+			echo_latches[int(i)]["activated"] = true
+	var bands: Dictionary = progress.get("bands", {})
+	for key: String in bands:
+		if by_key.has(key):
+			_set_block_band(by_key[key], float(bands[key][0]), float(bands[key][1]))
+	for key: Variant in progress.get("chalked", []):
+		if by_key.has(String(key)):
+			(by_key[String(key)] as SliceBlock).set_chalked(true)
+	_restore_chapter_effects()
+	checkpoint_position = Vector3(float(at[0]), float(at[1]), float(at[2]))
+	checkpoint_w = float(at[3])
+	current_w = checkpoint_w
+	player.global_position = checkpoint_position
+	player.velocity = Vector3.ZERO
+	progress_saved_at = _checkpoint_mark()
+	_sync_slice_objects()
+	_update_camera(0.0)
+	_update_objective_hud()
+	_update_exit_visual()
+	return true
+
+
+## Fills a typed progress array from a save (JSON gives numbers as floats).
+## A bool array is one slot per thing the build made, so its size must agree.
+func _restore_array(current: Array, saved: Array) -> void:
+	var kind := current.get_typed_builtin()
+	if not kind in PROGRESS_ARRAY_TYPES or (kind == TYPE_BOOL and saved.size() != current.size()):
+		return
+	current.clear()
+	for value: Variant in saved:
+		if kind == TYPE_BOOL:
+			current.append(bool(value))
+		elif kind == TYPE_INT:
+			current.append(int(value))
+		else:
+			current.append(str(value))
+
+
+## The visuals a chapter's progress values drive, which a restore sets from
+## the values (bands, relics and chalk are restored for every chapter).
+func _restore_chapter_effects() -> void:
+	if campaign_stage == "level_two":
+		if loft_lens_visual != null:
+			loft_lens_visual.visible = not saltbreak_lens
+		if saltbreak_wick_visual != null:
+			saltbreak_wick_visual.visible = not saltbreak_wick
+		if tide_seal_visual != null:
+			tide_seal_visual.visible = not tide_seal_taken
+		if beacon_lamp != null:
+			beacon_lamp.light_energy = 3.0 if beacon_lit else 0.0
+		for i in surge_pins_pulled.size():
+			surge_pin_visuals[i].visible = not surge_pins_pulled[i]
+		if chalk_case_visual != null:
+			chalk_case_visual.visible = not has_tool("chalk")
+	_rebuild_controls_text()  # the tools she has earned
+
+
+## SHIP-1b's test: the chapter's whole state, seen in the checkpoint's slice:
+## progress values, stories, relics, latches, every block's band, every other
+## collider's switch and 3D node's visibility (by place in the tree, as
+## the build is the same), and lamp levels.
+func progress_fingerprint() -> Dictionary:
+	var live_w := current_w
+	current_w = checkpoint_w
+	_sync_slice_objects()
+	var progress := capture_progress()
+	var print_out := {"values": progress["values"], "stories": (progress["stories"] as Array).duplicate(),
+		"relics": progress["relics"], "latches": progress["latches"], "chalked": progress["chalked"]}
+	(print_out["stories"] as Array).sort()
+	# Its own reflection, not the save's: an array of plain values the save
+	# skips (an untyped list of progress) still differs here.
+	for name: String in progress_names:
+		var value: Variant = get(name)
+		if value is Array and (value as Array).all(func(v: Variant) -> bool:
+				return v is bool or v is int or v is float or v is String):
+			print_out["list " + name] = (value as Array).duplicate()
+	for i in slice_blocks.size():
+		print_out["band " + _block_key(i)] = Vector2(slice_blocks[i].base_w_min, slice_blocks[i].base_w_max)
+	_fingerprint_nodes(self, "", print_out)
+	current_w = live_w
+	_sync_slice_objects()
+	return print_out
+
+
+func _fingerprint_nodes(node: Node, path: String, print_out: Dictionary) -> void:
+	for i in node.get_child_count():
+		var child := node.get_child(i)
+		var here := "%s/%d" % [path, i]
+		if child is SliceBlock or child is WrackKite or child == phase_anchor_visual:
+			continue  # a block's band is compared; its and a kite's slice follow the clock
+		if child is CollisionShape3D:
+			print_out["off " + here] = (child as CollisionShape3D).disabled
+		elif child is Light3D and not child.has_meta("flicker_phase"):
+			print_out["lamp " + here] = snappedf((child as Light3D).light_energy, 0.01)
+		if child is Node3D:
+			print_out["seen " + here] = (child as Node3D).visible
+		_fingerprint_nodes(child, here, print_out)
+
+
 ## Saves that she has reached `stage`, in real play only: a chapter the game
 ## changed to is the tree's current scene; tests and captures add the scene
 ## under the root, so they never touch the player's save.
 func _save_progress(stage: String) -> void:
-	if not is_inside_tree() or get_tree().current_scene != self or prologue_layout == "corridor":
+	if not _real_play():
 		return
 	if not SaveGame.store(stage):
 		push_warning("SHIP-1a: could not save progress to %s" % SaveGame.path)
@@ -445,7 +690,7 @@ var lure_visual: MeshInstance3D
 const CHALK_STICKS_PER_CHAPTER := 2
 const CHALK_REACH := 6.0
 var chalk_sticks_left := CHALK_STICKS_PER_CHAPTER
-var earned_tools: Array = []
+var earned_tools: Array[String] = []
 ## Prologue only: "hub" is the game (specs/009-level-design.md); "corridor" is the
 ## original layout, kept only for the corridor test fixture until it is retired.
 @export_enum("corridor", "hub") var prologue_layout := "hub"
@@ -681,8 +926,8 @@ var exit_ghost_visual: Node3D
 
 
 func _ready() -> void:
-	earned_tools = (TOOLS_BY_STAGE.get(campaign_stage, ["prism"]) as Array).duplicate()
-	_save_progress.call_deferred(campaign_stage)
+	earned_tools.assign(TOOLS_BY_STAGE.get(campaign_stage, ["prism"]) as Array)
+	_begin_progress.call_deferred()
 	get_viewport().scaling_3d_scale = GameSettings.quality()["scale"]
 	pause_menu = PauseMenu.new(self, SaveGame.title_for(campaign_stage))
 	add_child(pause_menu)
@@ -723,6 +968,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_watch_checkpoint()
 	if (map_panel != null and map_panel.visible) \
 		or (message_history_panel != null and message_history_panel.visible):
 		if map_panel != null and map_panel.visible:
