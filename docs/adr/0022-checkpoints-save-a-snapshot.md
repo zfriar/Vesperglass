@@ -2,7 +2,9 @@
 
 - **Status:** accepted
 - **Date:** 2026-12-09
-- **Specs:** 020 (SHIP-1b verified for the Saltbreak; SHIP-1c proposed)
+- **Specs:** 020 (SHIP-1b, the Saltbreak; SHIP-1c, the other chapters)
+- **Amended:** 2026-12-10 (SHIP-1c: tool marks, turned things, play-made
+  blocks, the wing checkpoint)
 
 ## Context
 SHIP-1b saves a checkpoint inside a chapter. The save must hold the state the
@@ -34,19 +36,36 @@ We examined two methods:
    control (the lens, the wick, the seal, the beacon lamp, the chalk case).
 3. **A fingerprint test.** `progress_fingerprint()` records the whole chapter:
    the values, every array of plain values (by its own reflection, so an
-   untyped list that the save skips still shows), each block's band, and each
-   collider's switch, 3D node's visibility and lamp level outside the slice
-   blocks and the kites. `_test_level_two_checkpoints` records the
-   fingerprint at each checkpoint of the whole Saltbreak run. It then builds
-   the chapter again from each save, through JSON, and requires the same
-   fingerprint. From the last checkpoint, the bot finishes the chapter.
+   untyped list that the save skips still shows), each block's band and (if
+   it does not slide or drift) its place, and each collider's switch, 3D
+   node's visibility and lamp level outside the slice blocks, the kites, the
+   sweep and the dome (they follow the clock or the slice). Named nodes are
+   keyed by name, engine-named nodes by their place. Each chapter's
+   checkpoint test records the fingerprint at each checkpoint of its whole
+   run. It then builds the chapter again from each save, through JSON, and
+   requires the same fingerprint. From the last checkpoint, the bot finishes
+   the chapter.
 4. **A save from another build is refused.** The save holds the number of
    slice blocks. Blocks are keyed by their place in the build, because the
    engine names some blocks itself. If the count does not agree, the restore
    changes nothing and she starts the chapter.
-5. **Tool marks are not progress.** The Anchor's mark and the Spool's mark
-   are lifted on load. Their charges are kept. A lost mark costs time, not
-   the chapter.
+5. **Tool marks are saved** (amended). The first version lifted the
+   Anchor's and the Spool's marks on load. That was wrong: the Index's Heart
+   is left by a recall to a mark set below the fold ledge, before the ledge's
+   checkpoint. The save holds the Anchor's place and slice, and the Spool's
+   slice.
+6. **Turned things and play-made blocks** (SHIP-1c). The save holds the
+   Index rotor's offset and each block cradle's offset and turns; the
+   restore places their blocks with the game's own code. The Ward's waking
+   adds shutter blocks: a restore of an awake Ward wakes it first, so the new
+   blocks take the same places. The block count in the save is the count the
+   chapter built.
+7. **The Prologue's wing checkpoint.** The Orrery wing keeps its own
+   checkpoint for falls in the wing. The watcher treats it as a checkpoint,
+   and a load resumes at the checkpoint set last.
+8. **A capture waits one step.** A checkpoint set by a key press can leave a
+   deferred change (a collider switched off) for the end of the frame. The
+   watcher captures one whole step after it sees the change.
 
 ## Consequences
 - A new progress flag is saved automatically. A new visual that a flag
@@ -56,7 +75,10 @@ We examined two methods:
 - **Limit:** if a flag is made transient by mistake and nothing visible
   follows from it, the test does not find it. Add a name to
   `PROGRESS_TRANSIENT` only for state that a load must clear.
-- Only chapters in `CHECKPOINT_CHAPTERS` save checkpoints. The other
-  chapters continue from their start (SHIP-1a) until each gets its own
-  restore effects and its own checkpoint test (SHIP-1c).
+- Every chapter is in `CHECKPOINT_CHAPTERS`. A new chapter adds its name,
+  its restore effects, a recorder on its whole run, and its checkpoint test.
+- SHIP-1c mutations: no cradle restore (the Fold step and the turning bridge
+  differ), no Ward waking (its shutters are missing), no wing resume (she
+  loads at the hub's start). Before block places were in the fingerprint,
+  the cradle bug was found only because the bot could not finish.
 - A save of version 1 (the chapter only) still continues.
