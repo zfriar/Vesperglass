@@ -43,6 +43,7 @@ func _run() -> void:
 		_check_route_geometry,
 		_test_orrery_wing,
 		_test_wing_fall_returns_to_checkpoint,
+		_test_fall_keeps_progress,
 		_test_shift_sweeps_never_trap,
 		_test_chapter_sweeps_never_trap,
 		_test_player_audio,
@@ -3497,6 +3498,27 @@ func _walk_path(points: Array, label: String, tolerance := 0.3) -> bool:
 ## ADR 0034: a player who stands still at the Index's threshold for a minute
 ## (reading, looking round) is not caught; the wardens hold their posts. Her
 ## first step starts their rounds.
+## ADR 0031: in the Prologue and the Index (before Act III), a fall returns
+## her to the last checkpoint and keeps what she has, as in the other
+## chapters; it no longer restarts the chapter.
+func _test_fall_keeps_progress() -> void:
+	for scene_path in ["res://main.tscn", "res://level_three.tscn"]:
+		await _load_prologue(scene_path)
+		demo.seals_collected = 1
+		demo.relics_collected = 2
+		demo.rotor_turns = 3
+		var checkpoint: Vector3 = demo.checkpoint_position
+		demo.player.global_position = Vector3(checkpoint.x, demo.FALL_DEATH_Y - 1.0, checkpoint.z)
+		await _frames(3)
+		_check(_position().distance_to(checkpoint) < 0.5 and demo.seals_collected == 1
+			and demo.relics_collected == 2 and demo.rotor_turns == 3
+			and demo.notice_text.contains("last foothold"),
+			"ADR 0031: %s: a fall returns her to the checkpoint and keeps her progress (at %s, seals %d, relics %d, turns %d)"
+			% [scene_path.get_file(), _position(), demo.seals_collected, demo.relics_collected, demo.rotor_turns])
+		if scene_path.contains("three"):
+			_check(demo.index_wardens_waiting, "ADR 0031: after a fall in the Index the wardens hold until she moves")
+
+
 func _test_index_spawn_is_safe() -> void:
 	await _load_prologue("res://level_three.tscn")
 	var west := _index_guard("West Index Warden")

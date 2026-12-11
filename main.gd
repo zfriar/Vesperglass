@@ -10369,8 +10369,16 @@ func _handle_fall_death() -> bool:
 		_sync_slice_objects()
 		_show_notice("The tide returns you to the last island. The Orrery Wing remembers where you stood.")
 		return true
-	_reset_demo()
-	_show_notice("You fell out of the museum. The heist restarts from the entrance.")
+	# ADR 0031: as in the other chapters, a fall returns her to the last
+	# checkpoint with everything she has; nothing replays out of order.
+	current_w = checkpoint_w
+	player.global_position = checkpoint_position
+	player.velocity = Vector3.ZERO
+	watch_grace = WATCH_GRACE
+	_sync_slice_objects()
+	_hold_index_wardens()
+	_update_objective_hud()
+	_show_notice("The tide returns you to your last foothold. What you carry is still yours.")
 	return true
 
 
