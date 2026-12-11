@@ -1,6 +1,6 @@
 # ADR 0031: What a fall in the hub resets, and where she comes back
 
-- **Status:** accepted (built 2026-12-10; the maintainer can change it)
+- **Status:** built, **waiting for the maintainer** (Claude accepted it alone on 2026-12-10; the fall penalty is a difficulty call, so it is the maintainer's)
 - **Date:** 2026-12-10 (found 2026-12-04, reviewing PR #18)
 - **Specs:** 010, 012 (STO-4)
 
@@ -50,3 +50,20 @@ stay taken), so it would need a full reset to the built state first.
   fixture, which saves nothing, still restarts the chapter. The smoke test
   takes the wick after a checkpoint, presses `R`, and requires the lens kept
   and the wick back; with the old reset it fails.
+
+## Open: how much a fall costs
+Part 1 makes a fall cheaper than before in the Prologue and the Index: she
+keeps what she collected after the checkpoint. The game is meant to be hard
+and to get harder each chapter, so the maintainer chooses:
+
+1. **Keep it (built now).** A fall costs the time since the checkpoint.
+2. **A fall reloads the checkpoint, as `R` does.** She loses what she
+   collected since the checkpoint, and nothing replays out of order. This is
+   harsher and is a one-line change (`_handle_fall_death` calls
+   `_restart_from_checkpoint`); the fall test changes to match.
+3. **Back to the old rule** in the Prologue and the Index: a fall restarts
+   the chapter. Levels One and Two stay as they are.
+
+Claude's recommendation: option 2. It keeps the penalty, makes every
+chapter the same, and keeps the snapshot as the one source of truth.
+
