@@ -2746,6 +2746,7 @@ func _add_world_prompt(parent: Node3D, offset: Vector3, text: Callable) -> Label
 ## Shows each prompt whose key would work now. A prompt that appears flashes:
 ## it pops from white and slightly larger to its gold over PROMPT_FLASH_TIME.
 func _update_world_prompts(delta: float) -> void:
+	var swell := 0.0 if GameSettings.get_value("reduce_motion") else 0.35
 	for entry in world_prompts:
 		var prompt := entry["label"] as Label3D
 		if not is_instance_valid(prompt):
@@ -2762,7 +2763,8 @@ func _update_world_prompts(delta: float) -> void:
 		var flash := maxf(0.0, float(prompt.get_meta("flash", 0.0)) - delta / PROMPT_FLASH_TIME)
 		prompt.set_meta("flash", flash)
 		prompt.modulate = PROMPT_COLOR.lerp(Color.WHITE, flash)
-		prompt.scale = Vector3.ONE * (1.0 + 0.35 * flash)
+		# SHIP-8: with less motion the prompt only brightens; it does not swell.
+		prompt.scale = Vector3.ONE * (1.0 + swell * flash)
 
 
 func _set_lectern_lit(lectern: Node3D, lit: bool) -> void:

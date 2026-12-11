@@ -28,6 +28,7 @@ func _run() -> void:
 	_test_kite_belief_batching()
 	_test_golden_motion()
 	_test_cue_colors()
+	_test_reduce_motion()
 	_test_chapter_select_save()
 	_test_belief_disc_and_peak()
 	_test_save_game()
@@ -154,6 +155,24 @@ func _test_chapter_select_save() -> void:
 		"SHIP-5: a replay that goes past the furthest chapter saves again.")
 	SaveGame.clear()
 	SaveGame.path = "user://test_unit_save.json"
+
+
+## SHIP-8: reduce motion is a setting like the others; it stops the title's
+## drift. (The prompt's swell reads the same value.)
+func _test_reduce_motion() -> void:
+	GameSettings.reset()
+	_check(GameSettings.get_value("reduce_motion") == false, "SHIP-8: motion is on by default.")
+	_check(GameSettings.set_value("reduce_motion", true) and GameSettings.get_value("reduce_motion") == true
+		and not GameSettings.set_value("reduce_motion", 1), "SHIP-8: reduce motion takes a bool and only a bool.")
+	var title: Control = (load("res://title_screen.tscn") as PackedScene).instantiate()
+	root.add_child(title)
+	title._start_drift()
+	_check(title.drift_tween == null, "SHIP-8: with reduce motion the title's key art holds still.")
+	GameSettings.set_value("reduce_motion", false)
+	title._start_drift()
+	_check(title.drift_tween != null, "SHIP-8: by default the title's key art drifts (the check can fail).")
+	title.free()
+	GameSettings.reset()
 
 
 func _test_launch_chapter() -> void:

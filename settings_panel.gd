@@ -40,6 +40,7 @@ func _init(changed: Callable = Callable()) -> void:
 		_slider(grid, key.to_upper() + " VOLUME", key, 0.0, 100.0, 5.0, 100.0)
 	_slider(grid, "MOUSE SENSITIVITY", "mouse_sensitivity", 25.0, 300.0, 5.0, 100.0)
 	_switch(grid, "INVERT MOUSE Y", "invert_y")
+	_switch(grid, "REDUCE MOTION", "reduce_motion")
 	_slider(grid, "FIELD OF VIEW", "fov", 60.0, 100.0, 1.0, 1.0)
 	_slider(grid, "BRIGHTNESS", "brightness", -4.0, 4.0, 1.0, 1.0)
 	_choice(grid, "WINDOW", "window_mode")
