@@ -27,8 +27,14 @@ doorways, stairs and lights. The same graph drives the traversal bots and
 The chapters after the Prologue are scenes of their own (`level_one.tscn`,
 `level_two.tscn`, `level_three.tscn`), and each runs the same `main.gd` with a
 different `campaign_stage`. Winning one and pressing Enter loads the next. The
-chapters are built by hand in `main.gd`, not from a room graph, and
-`TOOLS_BY_STAGE` says which tools each has earned (spec 013).
+chapters are built by hand, not from a room graph, in `levels/ward.gd`,
+`levels/saltbreak.gd` and `levels/index.gd`. `TOOLS_BY_STAGE` says which
+tools each has earned (spec 013), and the tools are in `gadgets.gd`.
+
+`main.gd` keeps the state of the run. The chapter files, `gadgets.gd`,
+`hud.gd`, `progress.gd` and `levels/props.gd` are `RefCounted` classes that
+hold `main` and read and write its variables
+([ADR 0037](../adr/0037-split-main-by-moving-code-not-state.md)).
 
 ## Where the fourth dimension lives
 
