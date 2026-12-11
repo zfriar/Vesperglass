@@ -32,7 +32,7 @@ godot --rendering-method forward_plus --path . --script tools/capture.gd -- \
 
 ### 5. Keep the evidence
 ```sh
-python3 tools/contact_sheet.py shots/before_<topic> shots/current \
+.venv/bin/python tools/contact_sheet.py shots/before_<topic> shots/current \
   shots/contact_NN_<topic>.jpg "Title (before / after)" vault candles ...
 ```
 Commit the contact sheet (elephant). The capture folders are goldfish.
