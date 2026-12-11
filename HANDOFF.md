@@ -376,10 +376,10 @@ relief PR, though, the story and level-design pass comes first (spec 012).
 8. **Split `main.gd`** (L): the spec and ADR are written
    ([spec 021](specs/021-split-main.md), [ADR 0037](docs/adr/0037-split-main-by-moving-code-not-state.md):
    move code, not state). `progress.gd` and `hud.gd` (SPL-6, SPL-4), the
-   prop kit (`levels/props.gd`), the Index (`levels/index.gd`) and the
-   Saltbreak (`levels/saltbreak.gd`) are done; `main.gd` is 8,082 lines.
-   Next, in spec 021's order: the Ward; the Prologue last, after item 7. The gadgets
-   (rotor, Lure, Anchor, chalk) could become their own kit after that.
+   prop kit (`levels/props.gd`) and the three chapters (`levels/ward.gd`,
+   `levels/saltbreak.gd`, `levels/index.gd`) are done; `main.gd` is 7,626
+   lines (from 10,797). Next: the Prologue, after item 7; a gadget kit; then
+   the player and input code, to get under 4,000 (SPL-7).
 9. **Uncoached playtests** (S each, repeated after 1-4). Create
    `specs/playtests/` and run three. Then tune the Orrery (TRV-9) and the
    warden (band 0.6, retune 0.45 w/s, hearing 7/11 m are guesses), and add one
