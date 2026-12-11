@@ -17,6 +17,7 @@ var chapter_buttons: Array[Button] = []
 var briefing: Control
 var is_starting := false
 var background_rect: TextureRect
+var briefing_scroll: ScrollContainer
 ## The key art's slow drift; null when she asks for less motion (SHIP-8).
 var drift_tween: Tween
 var display_font: SystemFont
@@ -114,12 +115,14 @@ func _build_screen() -> void:
 
 	var panel := PanelContainer.new()
 	panel.name = "BriefingPanel"
-	panel.anchor_top = 0.5
-	panel.anchor_bottom = 0.5
+	# SHIP-8: the panel fills the height less a margin (660 px at 720p), and
+	# its text scrolls, so a larger text size never pushes the buttons off.
+	panel.anchor_top = 0.0
+	panel.anchor_bottom = 1.0
 	panel.offset_left = 48.0
-	panel.offset_top = -330.0
+	panel.offset_top = 30.0
 	panel.offset_right = 548.0
-	panel.offset_bottom = 330.0
+	panel.offset_bottom = -30.0
 	panel.add_theme_stylebox_override("panel", _panel_style())
 	add_child(panel)
 	briefing = panel
@@ -158,6 +161,16 @@ func _build_screen() -> void:
 
 	var divider := HSeparator.new()
 	content.add_child(divider)
+	var scroll := ScrollContainer.new()
+	scroll.name = "BriefingScroll"
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	content.add_child(scroll)
+	briefing_scroll = scroll
+	var body := VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 13)
+	scroll.add_child(body)
 	var premise := Label.new()
 	premise.name = "HeistPremise"
 	premise.text = (
@@ -167,14 +180,14 @@ func _build_screen() -> void:
 	premise.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	premise.add_theme_font_size_override("font_size", 18)
 	premise.add_theme_color_override("font_color", Color("#d5e0e2"))
-	content.add_child(premise)
+	body.add_child(premise)
 
 	var control_heading := Label.new()
 	control_heading.text = "FIELD CONTROLS"
 	control_heading.add_theme_font_override("font", display_font)
 	control_heading.add_theme_font_size_override("font_size", 12)
 	control_heading.add_theme_color_override("font_color", Color("#9cb8c8"))
-	content.add_child(control_heading)
+	body.add_child(control_heading)
 	var controls := Label.new()
 	controls.name = "ControlGuide"
 	controls.text = (
@@ -186,7 +199,7 @@ func _build_screen() -> void:
 	controls.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	controls.add_theme_font_size_override("font_size", 14)
 	controls.add_theme_color_override("font_color", Color("#b9c9d2"))
-	content.add_child(controls)
+	body.add_child(controls)
 
 	var calibration_note := Label.new()
 	calibration_note.text = (
@@ -199,11 +212,8 @@ func _build_screen() -> void:
 	calibration_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	calibration_note.add_theme_font_size_override("font_size", 14)
 	calibration_note.add_theme_color_override("font_color", Color("#e0c995"))
-	content.add_child(calibration_note)
+	body.add_child(calibration_note)
 
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	content.add_child(spacer)
 	if saved_chapter != "":
 		continue_button = Button.new()
 		continue_button.name = "ContinueHeist"

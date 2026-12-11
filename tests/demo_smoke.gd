@@ -843,6 +843,7 @@ func _run_tests() -> void:
 	await _test_save_and_continue()
 	await _test_credits()
 	await _test_detail_range()
+	await _test_text_size()
 	await _test_pause_menu()
 	await _test_settings_apply()
 	if failures == 0:
@@ -2240,6 +2241,36 @@ func _test_detail_range() -> void:
 			"SHIP-10: %s never ranges a gameplay mesh (%d kept; wrong: %s)." % [scene_path.get_file(), keep.size(), wrong.slice(0, 4)])
 		chapter.queue_free()
 		await process_frame
+
+
+## SHIP-8: at every text size the title's buttons and the settings' BACK are
+## on screen (the briefing and the settings rows scroll instead).
+func _test_text_size() -> void:
+	for size: String in GameSettings.TEXT_SCALE:
+		GameSettings.set_value("text_size", size)
+		GameSettings.apply_display()
+		_check(is_equal_approx(root.content_scale_factor, GameSettings.TEXT_SCALE[size]),
+			"SHIP-8: text size %s scales the UI (%s)." % [size, root.content_scale_factor])
+		var title: Control = (load("res://title_screen.tscn") as PackedScene).instantiate()
+		root.add_child(title)
+		for i in 4:
+			await process_frame
+		var screen := title.get_viewport_rect()
+		var exit_button := title.find_child("ExitGame", true, false) as Control
+		_check(screen.encloses(title.begin_button.get_global_rect()) and screen.encloses(exit_button.get_global_rect()),
+			"SHIP-8: at %s the title's buttons are on screen (%s in %s)." % [size, exit_button.get_global_rect(), screen])
+		title._open_settings()
+		for i in 4:
+			await process_frame
+		_check(screen.encloses(title.settings.back_button.get_global_rect()),
+			"SHIP-8: at %s the settings' BACK is on screen (%s)." % [size, title.settings.back_button.get_global_rect()])
+		var rows: float = title.settings.rows_scroll.size.y
+		var all_rows: float = title.settings.grid.get_combined_minimum_size().y
+		_check(rows >= minf(all_rows, screen.size.y * 0.5) - 1.0 and (size != "normal" or rows >= all_rows - 1.0),
+			"SHIP-8: at %s the settings rows show (%.0f of %.0f px; all of them at normal)." % [size, rows, all_rows])
+		title.free()
+	GameSettings.reset()
+	GameSettings.apply_display()
 
 
 func _check(condition: bool, message: String) -> void:

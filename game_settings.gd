@@ -19,6 +19,7 @@ const DEFAULTS := {
 	"mouse_sensitivity": 1.0,
 	"invert_y": false,
 	"reduce_motion": false,  # SHIP-8
+	"text_size": "normal",  # SHIP-8
 	"fov": 78.0,
 	"brightness": 0,
 	"window_mode": "windowed",
@@ -33,7 +34,10 @@ const RANGES := {
 const CHOICES := {
 	"window_mode": ["windowed", "fullscreen"],
 	"quality": ["low", "medium", "high"],
+	"text_size": ["normal", "large", "largest"],
 }
+## SHIP-8: the UI's scale for each text size (the window's content scale).
+const TEXT_SCALE := {"normal": 1.0, "large": 1.15, "largest": 1.3}
 ## The quality presets: 3D render scale, moon shadows, bloom, the stone shader.
 const QUALITY := {
 	"high": {"scale": 1.0, "shadows": true, "glow": true, "stone": true},
@@ -139,6 +143,9 @@ static func apply_audio() -> void:
 
 ## Window mode and V-Sync. Not in headless runs: there is no window.
 static func apply_display() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null:
+		tree.root.content_scale_factor = TEXT_SCALE[get_value("text_size")]
 	if DisplayServer.get_name() == "headless":
 		return
 	var fullscreen: bool = get_value("window_mode") == "fullscreen"
