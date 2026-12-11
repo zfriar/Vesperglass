@@ -17,6 +17,8 @@ var chapter_buttons: Array[Button] = []
 var briefing: Control
 var is_starting := false
 var background_rect: TextureRect
+## The key art's slow drift; null when she asks for less motion (SHIP-8).
+var drift_tween: Tween
 var display_font: SystemFont
 
 
@@ -263,10 +265,12 @@ func _build_screen() -> void:
 
 
 func _start_drift() -> void:
-	if background_rect == null or not is_inside_tree():
+	# SHIP-8: the key art holds still when she asks for less motion.
+	if background_rect == null or not is_inside_tree() or GameSettings.get_value("reduce_motion"):
 		return
 	background_rect.pivot_offset = background_rect.size * 0.5
 	var drift := create_tween().set_loops()
+	drift_tween = drift
 	drift.tween_property(background_rect, "scale", Vector2(1.05, 1.05), 26.0) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	drift.tween_property(background_rect, "scale", Vector2.ONE, 26.0) \

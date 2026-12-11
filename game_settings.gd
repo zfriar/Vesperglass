@@ -18,6 +18,7 @@ const DEFAULTS := {
 	"ambience": 1.0,
 	"mouse_sensitivity": 1.0,
 	"invert_y": false,
+	"reduce_motion": false,  # SHIP-8
 	"fov": 78.0,
 	"brightness": 0,
 	"window_mode": "windowed",
