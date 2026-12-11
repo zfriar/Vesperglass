@@ -12,6 +12,7 @@ var rng := RandomNumberGenerator.new()
 
 
 func _initialize() -> void:
+	PlayerFiles.sandbox("property")  # never the player's own files
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--seed="):
 			seed_value = int(argument.trim_prefix("--seed="))

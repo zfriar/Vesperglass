@@ -1067,6 +1067,7 @@ func _ready() -> void:
 	_load_textures()
 	# SHIP-3: the player's settings, in real play; fixtures keep the defaults.
 	GameSettings.ensure_loaded(self)
+	Controls.ensure_loaded(self)  # SHIP-4: her keys
 	GameSettings.apply_display()
 	brightness_level = clampi(int(GameSettings.get_value("brightness")), -BRIGHTNESS_LIMIT, BRIGHTNESS_LIMIT)
 	_build_environment()

@@ -32,6 +32,7 @@ var bot_step := ""  # the bot's current step, so a gap can say where it was
 
 
 func _initialize() -> void:
+	PlayerFiles.sandbox("traversal")  # never the player's own files
 	call_deferred("_run")
 
 

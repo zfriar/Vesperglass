@@ -371,10 +371,8 @@ relief PR, though, the story and level-design pass comes first (spec 012).
    branch of `_build_level`, `_add_vault` and the unused `_dress_keep` parts.
 7b. ~~**Text size**~~ (done 2026-12-11): TEXT SIZE in settings (1.0, 1.15,
    1.3); the title's briefing and the settings rows scroll (SHIP-8 verified).
-7c. **Remapping (SHIP-4's last part)** (M). The controls are actions now
-   (ADR 0036, gamepad done). Add a CONTROLS page in settings: press a key to
-   rebind an action, saved with the settings and applied by
-   `Controls.ensure()`. Then a whole-chapter bot route on pad events.
+7c. ~~**Remapping**~~ (done 2026-12-11): KEYS in settings (ADR 0036). Left
+   for SHIP-4: a whole-chapter bot route driven by pad events.
 8. **Spec and ADR for splitting `main.gd`** (L, after 7). Move it in this
    order:
     - (a) the prop kit (candelabra, arches, windows) into `levels/props.gd`;
@@ -393,6 +391,18 @@ relief PR, though, the story and level-design pass comes first (spec 012).
     (drift and shear), batched evidence in lesson 09, golden values shared by
     Catch2 and `tests/unit_test.gd` (`tests/golden/motion.txt`), and `-Werror`
     in CI.
+
+## Incident: tests wrote the player's settings (2026-12-11)
+
+Run directly (outside `make test`'s sandbox), the smoke suite opened the title
+as the current scene, which loads and saves the player's real files. The
+text-size test left `"text_size": "largest"` in the player's settings, and
+the remap test wrote `controls.json`. Claude removed `controls.json`, and set
+`text_size` back to `normal`. The other settings values are defaults now. If
+they were changed before, earlier direct runs could have reset them: check
+SETTINGS once. The fix: `PlayerFiles.sandbox()` at the start of every test
+and tool script, and a smoke check that the player's three files are
+unchanged at the end. Without the sandbox, that check fails.
 
 ## Decisions needed
 

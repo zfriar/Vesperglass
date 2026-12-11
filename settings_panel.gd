@@ -17,6 +17,9 @@ var back_button: Button
 ## screen, so BACK always shows.
 var rows_scroll: ScrollContainer
 var grid: GridContainer
+## SHIP-4: the action waiting for its new key, and each action's key button.
+var rebinding := ""
+var key_buttons := {}
 
 
 func _init(changed: Callable = Callable()) -> void:
@@ -56,6 +59,7 @@ func _init(changed: Callable = Callable()) -> void:
 	_switch(grid, "V-SYNC", "vsync")
 	_choice(grid, "QUALITY", "quality")
 	_choice(grid, "TEXT SIZE", "text_size")
+	_key_rows()
 	var note := Label.new()
 	note.text = "Low quality also turns off the stone shader; that applies when a chapter starts."
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -71,6 +75,8 @@ func _init(changed: Callable = Callable()) -> void:
 ## Shows the current values (the file may have changed since it was built).
 func refresh() -> void:
 	fit_to_screen.call_deferred()
+	rebinding = ""
+	_show_keys()
 	for key: String in GameSettings.DEFAULTS:
 		var control := find_child("Setting_" + key, true, false)
 		var value: Variant = GameSettings.get_value(key)
@@ -165,3 +171,72 @@ func fit_to_screen() -> void:
 		return
 	var visible_height := get_viewport_rect().size.y
 	rows_scroll.custom_minimum_size.y = minf(grid.get_combined_minimum_size().y, visible_height - ROOM)
+
+
+# --- Keys (SHIP-4) -------------------------------------------------------------
+
+const ACTION_NAMES := {
+	"move_forward": "MOVE FORWARD", "move_back": "MOVE BACK", "move_left": "MOVE LEFT",
+	"move_right": "MOVE RIGHT", "jump": "JUMP", "shift_down": "SHIFT DOWN IN W", "shift_up": "SHIFT UP IN W",
+	"interact": "USE", "prism": "PARALLAX PRISM", "lure": "HYPERSPHERE LURE", "anchor": "PHASE ANCHOR",
+	"anchor_recall": "RECALL TO ANCHOR", "rotor_xw": "ROTOR XW", "rotor_zw": "ROTOR ZW", "map": "MAP",
+	"field_log": "FIELD LOG", "chart": "DOWNLOAD CHART", "spool": "ECHO SPOOL", "spool_clear": "FORGET SPOOL",
+	"chalk": "FOLD CHALK", "restart": "RESTART FROM CHECKPOINT", "darker": "DARKER", "brighter": "BRIGHTER",
+}
+
+
+func _key_rows() -> void:
+	var heading := _label("KEYS  (click, then press a key; Esc cancels)")
+	grid.add_child(heading)
+	grid.add_child(_label(""))
+	var reset := UiStyle.make_button("DEFAULT KEYS", font, false, 30.0)
+	reset.name = "ResetKeys"
+	reset.pressed.connect(func() -> void:
+		Controls.reset()
+		_save_keys()
+		_show_keys())
+	grid.add_child(reset)
+	for action: String in Controls.REBINDABLE:
+		grid.add_child(_label(ACTION_NAMES.get(action, action.to_upper())))
+		var button := UiStyle.make_button(Controls.key_names(action), font, false, 30.0)
+		button.name = "Key_" + action
+		button.pressed.connect(_start_rebind.bind(action))
+		grid.add_child(button)
+		key_buttons[action] = button
+		grid.add_child(_label(""))
+
+
+func _start_rebind(action: String) -> void:
+	_show_keys()
+	rebinding = action
+	(key_buttons[action] as Button).text = "PRESS A KEY"
+
+
+## While an action waits, the next key is its new key (Esc cancels). A key
+## another action uses is refused, and says which.
+func _input(event: InputEvent) -> void:
+	if rebinding == "" or not event is InputEventKey or not event.pressed or event.echo:
+		return
+	get_viewport().set_input_as_handled()
+	var key := int((event as InputEventKey).physical_keycode)
+	var action := rebinding
+	rebinding = ""
+	_show_keys()
+	if key == KEY_ESCAPE:
+		return
+	if Controls.rebind(action, key):
+		_save_keys()
+		_show_keys()
+	else:
+		var holder := Controls.action_with(key)
+		(key_buttons[action] as Button).text = "TAKEN: %s" % ACTION_NAMES.get(holder, holder.to_upper())
+
+
+func _show_keys() -> void:
+	for action: String in key_buttons:
+		(key_buttons[action] as Button).text = Controls.key_names(action)
+
+
+func _save_keys() -> void:
+	if Controls.loaded:  # real play only; tests never write her keys
+		Controls.save_file()

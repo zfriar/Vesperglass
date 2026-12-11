@@ -46,5 +46,8 @@ Option 2.
   - Start pauses and resumes;
   - the pause menu's restart works.
 - Without the latch, the trigger check fails.
-- Remapping (SHIP-4's last part) can now be built: it changes the events of
-  an action in `InputMap` and saves them with the settings.
+- Remapping (built 2026-12-11): KEYS in settings gives an action one new key
+  and keeps its pad events. A key another action uses is refused and named.
+  Pause and confirm cannot be rebound, so a player cannot lock herself out
+  of the menu. Changed keys are saved to `user://controls.json` in real play
+  only.

@@ -280,6 +280,7 @@ var regions := {}
 
 
 func _initialize() -> void:
+	PlayerFiles.sandbox("capture")  # never the player's own files
 	# Captures are silent: a screenshot run should never play the game's sound
 	# through the speakers of whoever is working (or playing) alongside it.
 	AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), true)
