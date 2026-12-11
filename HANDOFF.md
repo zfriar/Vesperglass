@@ -15,7 +15,7 @@ budget is measured honestly now (ADR 0028): it holds when the laptop is cool
 and is over by up to 1.5 ms in two views when it is warm. The arc is decided
 (ADR 0024) and not built. **The weak points:** no playtests yet, the Chart
 Hall's light budget (ADR 0029). Open decisions are `proposed` ADRs
-(0029-0033); the list is under "Decisions needed".
+(0029-0033, and the fall cost in 0031); the list is under "Decisions needed".
 
 ## Goal for the next milestone (M6: atmosphere and proof)
 
@@ -393,6 +393,11 @@ relief PR, though, the story and level-design pass comes first (spec 012).
 Each open decision is a `proposed` ADR with its options and a
 recommendation. Mark one accepted (or pick another option) and it gets built.
 
+- [ADR 0031](docs/adr/0031-the-hubs-restart-point.md): **how much a fall
+  costs.** Built: a fall keeps what she collected (easier than before in the
+  Prologue and the Index). Claude accepted this alone; it is a difficulty
+  call. Options: keep it, a fall reloads the checkpoint like `R`
+  (recommended: harsher, one line), or the old chapter restart.
 - [ADR 0029](docs/adr/0029-the-chart-halls-light-budget.md): the Chart
   Hall's light budget (no moon shadow indoors, fewer key lights, or a lower
   default preset on integrated GPUs). A look decision.

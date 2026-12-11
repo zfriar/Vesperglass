@@ -37,7 +37,7 @@ function). A note says so. A changed mind is a new record that supersedes the ol
 | [0028](0028-frame-budget-measured-with-vsync-off.md) | The frame budget is the wall-clock p95, measured with vsync really off | accepted |
 | [0029](0029-the-chart-halls-light-budget.md) | The Chart Hall's light budget | proposed |
 | [0030](0030-release-channels-and-signing.md) | Where builds are published, and whether they are signed | proposed |
-| [0031](0031-the-hubs-restart-point.md) | A fall returns her to the checkpoint and keeps her progress; R restarts from the checkpoint | accepted |
+| [0031](0031-the-hubs-restart-point.md) | A fall returns her to the checkpoint and keeps her progress; R restarts from the checkpoint | built, waiting for the maintainer |
 | [0032](0032-a-pull-toward-the-orrery-wing.md) | A pull toward the Orrery Wing before the Heart | proposed |
 | [0033](0033-orrery-difficulty.md) | The Orrery's difficulty | proposed |
 | [0034](0034-level-three-spawn-is-safe.md) | Level Three's spawn is safe until she moves | accepted |

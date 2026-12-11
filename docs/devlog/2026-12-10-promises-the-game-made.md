@@ -33,6 +33,11 @@ ADR 0031 records the fix:
    snapshot. This is the same path as CONTINUE on the title screen, and that
    path has tests at every checkpoint.
 
+One thing here was not ours to decide alone. A fall that keeps everything is
+easier than before, and the game is meant to be hard. The ADR now lists the
+choices for the maintainer, with a harsher one that is one line away: a fall
+that reloads the checkpoint, as `R` does.
+
 We did not restore the snapshot onto the live chapter. A restore only adds what
 the snapshot holds, so a relic taken after the checkpoint would stay taken. A
 new build of the chapter has no such problem.
