@@ -4889,80 +4889,6 @@ func _add_saltbreak_lantern(parent: Node3D, position_3d: Vector3) -> void:
 	_register_flicker(light, 0.12)
 
 
-func _build_level_three() -> void:
-	exit_position = INDEX_THREE_EXIT
-	_add_block("Drowned Index floor", Vector3(26.0, -0.4, 0.0),
-		Vector3(52.0, 0.8, 12.0), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
-	_add_block("Drowned Index north parapet", Vector3(26.0, 1.8, 6.05),
-		Vector3(52.0, 3.6, 0.45), 0.0, 8.0, Color("#41545c"), saltstone_texture)
-	_add_block("Drowned Index south parapet", Vector3(26.0, 1.8, -6.05),
-		Vector3(52.0, 3.6, 0.45), 0.0, 8.0, Color("#41545c"), saltstone_texture)
-	_add_block("Drowned Index west seal", Vector3(-0.2, 1.8, 0.0),
-		Vector3(0.45, 3.6, 12.0), 0.0, 8.0, Color("#41545c"), saltstone_texture)
-	# FUL-4: the east seal has a door now; the archive key opens it.
-	_add_block("Drowned Index east seal", Vector3(52.2, 1.8, 1.7),
-		Vector3(0.45, 3.6, 8.6), 0.0, 8.0, Color("#41545c"), saltstone_texture)
-	_add_block("Drowned Index east seal (south)", Vector3(52.2, 1.8, -5.5),
-		Vector3(0.45, 3.6, 1.0), 0.0, 8.0, Color("#41545c"), saltstone_texture)
-	index_east_door = _add_block("Index east door", Vector3(52.2, 1.8, -3.8),
-		Vector3(0.45, 3.6, 2.4), 0.0, 8.0, VAULT_COLOR, vault_texture)
-
-	for partition_index in range(6):
-		var x := 8.0 + float(partition_index) * 7.0
-		var opens_north := partition_index % 2 == 0
-		var wall_center_z := -1.9 if opens_north else 1.9
-		var wall_length := 8.2
-		_add_block("Index maze partition %d" % (partition_index + 1),
-			Vector3(x, 1.8, wall_center_z), Vector3(0.55, 3.6, wall_length),
-			0.0, 8.0, Color("#6a5360"), saltstone_texture)
-
-	# LD-11: each warden guards a way on. The gaps into the North and Lower
-	# wardens' rooms are phase screens open only in that warden's slice, so
-	# Alis crosses in its sight: on its turned back (North, on patrol), or
-	# behind a Seam Echo cast in its slice (Lower, at its post). The baffles in
-	# the gaps out (tidal, high-water) close the same slices, so she leaves
-	# them before going on. One slice clear of every band no longer carries
-	# her through the maze.
-	_add_gap_screen("Index gap screen 1", 8.0, INDEX_NORTH_W)
-	_add_gap_screen("Index gap screen 3", 22.0, INDEX_LOWER_W)
-	_add_block("Tidal phase baffle", Vector3(15.0, 1.8, -4.0),
-		Vector3(0.7, 3.6, 3.2), 3.1, 4.25, VAULT_COLOR, vault_texture)
-	_add_block("High-water phase baffle", Vector3(29.0, 1.8, -4.0),
-		Vector3(0.7, 3.6, 3.2), 6.0, 7.45, PHASE_COLOR, saltstone_texture)
-	index_moving_gate = SLICE_BLOCK_SCRIPT.new()
-	index_moving_gate.name = "Index oscillating cross-section"
-	add_child(index_moving_gate)
-	index_moving_gate.configure(Vector3(39.0, 1.8, 0.0),
-		Vector3(0.7, 3.6, 4.2), 1.45, 2.65, Color("#6a5360"), vault_texture)
-	index_moving_gate_bounds = index_moving_gate.spatial_bounds
-	slice_blocks.append(index_moving_gate)
-
-	_add_relic("North folio", Vector3(4.0, 0.85, -0.9), 0.6, 1.5, false, "folio")
-	_add_relic("Tidal folio", Vector3(19.0, 0.85, 3.8), 3.35, 4.15, false, "folio")
-	_add_relic("Lower folio", Vector3(40.0, 0.85, -3.8), 6.25, 7.25, false, "folio")
-	# In the room before the Lower warden's: it is the way past its post.
-	_add_seam_echo_pickup(INDEX_ECHO_POSITION, 5.0, 6.1)
-	_add_index_guard("West Index Warden",
-		[Vector3(2.0, 0.0, 0.0), Vector3(6.0, 0.0, 0.0)], 0.45, 1.6, 8.0, 58.0)
-	_add_index_guard("North Index Warden",
-		[Vector3(10.0, 0.0, 3.8), Vector3(13.0, 0.0, 3.8)], INDEX_NORTH_W.x, INDEX_NORTH_W.y, 8.5, 58.0)
-	# At its post inside the third gap, facing it: no turned back to wait for.
-	_add_index_guard("Lower Index Warden",
-		[INDEX_LOWER_POST, INDEX_LOWER_POST + Vector3(-4.0, 0.0, 0.0)], INDEX_LOWER_W.x, INDEX_LOWER_W.y,
-		8.5, 58.0, 0.0)
-	_build_lure_bay()
-	_build_rotor_cradle()
-	_build_turning_gallery()
-	_build_sounding_choir()
-	_build_drift_locks()
-	_build_fold_cradle()
-	_build_index_heart()
-	_build_lure_drill()
-	_build_rotor_drill()
-	_add_extraction_portal()
-	_dress_drowned_index()
-
-
 ## Spec 018 FUL-4, Level Three's third act, beyond the east door.
 const INDEX_THREE_EXIT := Vector3(135.0, 3.0, 0.0)  # on the fold ledge
 var index_east_door: SliceBlock
@@ -4981,36 +4907,6 @@ const GALLERY_START := Vector4(0.0, 0.0, -5.0, 0.0)
 const GALLERY_BRIDGE_HALF_W := 0.5
 const GALLERY_WARDEN_W := Vector2(3.3, 4.7)
 var gallery_cradle: Dictionary = {}
-
-
-func _build_turning_gallery() -> void:
-	var stone := Color("#41545c")
-	_add_block("Turning gallery near floor", Vector3(56.0, -0.4, 0.0), Vector3(7.2, 0.8, 12.0), 0.0, 8.0,
-		FLAG_COLOR, flagstone_texture)
-	_add_block("Turning gallery far floor", Vector3(72.2, -0.4, 0.0), Vector3(7.6, 0.8, 12.0), 0.0, 8.0,
-		FLAG_COLOR, flagstone_texture)
-	for z: float in [-1.0, 1.0]:
-		_add_block("Turning gallery parapet", Vector3(64.2, 1.8, 6.05 * z), Vector3(23.6, 3.6, 0.45), 0.0, 8.0,
-			stone, saltstone_texture)
-		_add_block("Turning gallery chasm wall", Vector3(64.0, -1.2, 4.475 * z), Vector3(8.8, 9.6, 3.15), 0.0, 8.0,
-			stone, saltstone_texture)
-	for z: float in [-1.0, 1.0]:
-		_add_block("Turning gallery end wall", Vector3(76.2, 1.8, 3.6 * z), Vector3(0.45, 3.6, 4.8), 0.0, 8.0,
-			stone, saltstone_texture)
-	var bridge := _add_block("Turning bridge", Vector3(GALLERY_PIVOT.x, GALLERY_PIVOT.y, GALLERY_PIVOT.z),
-		Vector3(9.6, 0.4, 2.4), 0.0, 1.0, Color("#8a7350"), vault_texture)
-	gallery_cradle = _add_block_cradle("Turning gallery cradle", Vector3(57.4, 0.0, 1.9), GALLERY_PIVOT, GALLERY_START,
-		bridge, GALLERY_BRIDGE_HALF_W,
-		"PIVOT: THE CHASM'S NEAR EDGE, ON THE CROSSING LINE, W 4\n"
-		+ "THE BRIDGE HANGS 5 SOUTH OF IT; THE CROSSING WANTS IT 5 EAST\n"
-		+ "Z TURNS  EAST > FAR > WEST > NEAR\n"
-		+ "K TURNS  NORTH > FAR > SOUTH > NEAR")
-	# At its post on the far side, facing the bridge, in the bridge's slice.
-	_add_index_guard("Gallery Index Warden",
-		[Vector3(70.6, 0.0, 1.6), Vector3(66.6, 0.0, 1.6)], GALLERY_WARDEN_W.x, GALLERY_WARDEN_W.y,
-		11.0, 70.0, 0.0)
-
-
 ## The Sounding Choir: two phase screens across the hall, each open only in
 ## the slice of the warden at its post behind it, facing it. A lure thrown
 ## from the top of the high warden's band sinks through his slices (0 to 6 s),
@@ -5024,30 +4920,6 @@ const CHOIR_SCREEN_B_X := 90.0
 const CHOIR_SCREEN_B_OPEN := Vector2(2.8, 4.2)
 const CHOIR_HIGH_W := Vector2(5.8, 7.6)
 const CHOIR_LOW_W := Vector2(2.6, 4.4)
-
-
-func _build_sounding_choir() -> void:
-	var stone := Color("#41545c")
-	_add_block("Sounding choir floor", Vector3(87.3, -0.4, 0.0), Vector3(21.8, 0.8, 12.0), 0.0, 8.0,
-		FLAG_COLOR, flagstone_texture)
-	for z: float in [-1.0, 1.0]:
-		_add_block("Sounding choir parapet", Vector3(87.3, 1.8, 6.05 * z), Vector3(21.8, 3.6, 0.45), 0.0, 8.0,
-			stone, saltstone_texture)
-	for z: float in [-1.0, 1.0]:
-		_add_block("Sounding choir end wall", Vector3(98.4, 1.8, 3.6 * z), Vector3(0.45, 3.6, 4.8), 0.0, 8.0,
-			stone, saltstone_texture)
-	for screen: Array in [["A", CHOIR_SCREEN_A_X, CHOIR_SCREEN_A_OPEN], ["B", CHOIR_SCREEN_B_X, CHOIR_SCREEN_B_OPEN]]:
-		var open: Vector2 = screen[2]
-		_add_block("Choir screen %s (low)" % screen[0], Vector3(screen[1], 1.8, 0.0), Vector3(0.4, 3.6, 11.65),
-			0.0, open.x, stone, saltstone_texture)
-		_add_block("Choir screen %s (high)" % screen[0], Vector3(screen[1], 1.8, 0.0), Vector3(0.4, 3.6, 11.65),
-			open.y, 8.0, stone, saltstone_texture)
-	_add_index_guard("High Choir Warden", [Vector3(86.6, 0.0, 2.6), Vector3(82.6, 0.0, 2.6)],
-		CHOIR_HIGH_W.x, CHOIR_HIGH_W.y, 9.0, 70.0, 0.0)
-	_add_index_guard("Low Choir Warden", [Vector3(94.6, 0.0, -2.6), Vector3(90.6, 0.0, -2.6)],
-		CHOIR_LOW_W.x, CHOIR_LOW_W.y, 9.0, 70.0, 0.0)
-
-
 ## The Drift Locks: four lock walls across the hall, each open only in a
 ## window 1.4 w wide that drifts through w (each its own period). A warden
 ## walks the bays in the middle slices, so the slice she waits in at each lock
@@ -5063,34 +4935,6 @@ const LOCKS := [
 ]
 const LOCK_WINDOW_HALF := 0.7
 const LOCK_WARDEN_W := Vector2(4.0, 5.4)
-
-
-func _build_drift_locks() -> void:
-	var stone := Color("#41545c")
-	_add_block("Drift lock floor", Vector3(109.5, -0.4, 0.0), Vector3(21.8, 0.8, 12.0), 0.0, 8.0,
-		FLAG_COLOR, flagstone_texture)
-	for z: float in [-1.0, 1.0]:
-		_add_block("Drift lock parapet", Vector3(109.5, 1.8, 6.05 * z), Vector3(21.8, 3.6, 0.45), 0.0, 8.0,
-			stone, saltstone_texture)
-	for z: float in [-1.0, 1.0]:
-		_add_block("Drift lock end wall", Vector3(120.6, 1.8, 3.6 * z), Vector3(0.45, 3.6, 4.8), 0.0, 8.0,
-			stone, saltstone_texture)
-	for lock: Array in LOCKS:
-		var centre: float = lock[2]
-		var amplitude: float = lock[3]
-		# Stone below and above the window, drifting together; their far ends
-		# reach past 0 and 8 by the amplitude, so only the window ever opens.
-		var low := _add_block(lock[0] + " (low)", Vector3(lock[1], 1.8, 0.0), Vector3(0.5, 3.6, 11.65),
-			-amplitude - 1.0, centre - LOCK_WINDOW_HALF, VAULT_COLOR, vault_texture)
-		var high := _add_block(lock[0] + " (high)", Vector3(lock[1], 1.8, 0.0), Vector3(0.5, 3.6, 11.65),
-			centre + LOCK_WINDOW_HALF, 8.0 + amplitude + 1.0, VAULT_COLOR, vault_texture)
-		for block: SliceBlock in [low, high]:
-			block.make_dynamic(Vector3.ZERO, amplitude, lock[4], lock[5])
-			dynamic_blocks.append(block)
-	_add_index_guard("Lock Index Warden", [Vector3(117.5, 0.0, 3.0), Vector3(99.5, 0.0, 3.0)],
-		LOCK_WARDEN_W.x, LOCK_WARDEN_W.y, 9.0, 70.0, 1.2)
-
-
 ## The Fold Cradle, the chapter's last room: the fold stands on a ledge 3 m
 ## high, out of a jump. A cradle carries a step 1.5 m high; set flush to the
 ## ledge, it is the way up. The plate gives the step's offset and the turn it
@@ -5106,36 +4950,6 @@ const FOLD_START := Vector4(-2.0, 0.0, 4.0, 5.0)
 const FOLD_STEP_HALF_W := 0.5
 const FOLD_WARDEN_W := Vector2(2.4, 3.6)
 var fold_cradle: Dictionary = {}
-
-
-func _build_fold_cradle() -> void:
-	var stone := Color("#41545c")
-	_add_block("Fold cradle floor", Vector3(126.65, -0.4, 0.0), Vector3(11.7, 0.8, 12.0), 0.0, 8.0,
-		FLAG_COLOR, flagstone_texture)
-	_add_block("Fold ledge", Vector3(134.25, 1.5, 0.0), Vector3(3.5, 3.0, 12.0), 0.0, 8.0,
-		stone, saltstone_texture)
-	for z: float in [-1.0, 1.0]:
-		_add_block("Fold cradle parapet", Vector3(128.4, 3.0, 6.05 * z), Vector3(15.2, 6.0, 0.45), 0.0, 8.0,
-			stone, saltstone_texture)
-	for z: float in [-1.0, 1.0]:
-		_add_block("Fold cradle end wall", Vector3(136.2, 3.0, 3.6 * z), Vector3(0.45, 6.0, 4.8), 0.0, 8.0,
-			stone, saltstone_texture)
-	# The heart's door, in the end wall's gap: open until the catalogue is lifted.
-	heart_door = _add_block("Heart door", Vector3(136.2, 4.5, 0.0), Vector3(0.45, 3.0, 2.4), -2.0, -1.0,
-		VAULT_COLOR, vault_texture)
-	var step := _add_block("Fold step", Vector3(FOLD_PIVOT.x, FOLD_PIVOT.y, FOLD_PIVOT.z),
-		Vector3(2.0, 1.5, 2.4), 0.0, 1.0, Color("#8a7350"), vault_texture)
-	fold_cradle = _add_block_cradle("Fold cradle", Vector3(123.0, 0.0, -4.4), FOLD_PIVOT, FOLD_START,
-		step, FOLD_STEP_HALF_W,
-		"PIVOT: 4 SOUTH OF THE MIDDLE, 6.5 WEST OF THE LEDGE, W 1\n"
-		+ "THE STEP HANGS 2 WEST, 4 NORTH, 5 FAR OF IT\n"
-		+ "THE LEDGE WANTS IT 5 EAST, 4 NORTH\n"
-		+ "Z TURNS  EAST > FAR > WEST > NEAR\n"
-		+ "K TURNS  NORTH > FAR > SOUTH > NEAR")
-	_add_index_guard("Fold Index Warden", [Vector3(122.0, 0.0, 3.4), Vector3(131.0, 0.0, 3.4)],
-		FOLD_WARDEN_W.x, FOLD_WARDEN_W.y, 9.0, 70.0, 1.1)
-
-
 ## The Index's heart, the chapter's climax, past the fold ledge: the
 ## catalogue on a lectern in a reliquary. The reliquary's west wall opens only
 ## in a window drifting through w (extremes w 1 and w 7). A keeper at its post
@@ -5173,245 +4987,40 @@ var catalogue_visual: Node3D
 var heart_door: SliceBlock
 var heart_flood_w := -1.0
 var fold_ledge_checkpoint := false
-
-
-func _build_index_heart() -> void:
-	var stone := Color("#41545c")
-	_add_block("Heart landing", Vector3(137.7, HEART_FLOOR_TOP - 0.4, 0.0), Vector3(2.6, 0.8, 12.0), 0.0, 8.0,
-		FLAG_COLOR, flagstone_texture)
-	_add_block("Heart floor", Vector3(162.9, HEART_FLOOR_TOP - 0.4, 0.0), Vector3(14.2, 0.8, 12.0), 0.0, 8.0,
-		FLAG_COLOR, flagstone_texture)
-	for stone_def: Array in HEART_STONES:
-		var band: Vector2 = stone_def[2]
-		var heart_stone := _add_block(stone_def[0], Vector3(stone_def[1], HEART_FLOOR_TOP - 0.15, 0.0),
-			Vector3(1.6, 0.3, 1.6), band.x, band.y, Color("#8a7350"), vault_texture)
-		heart_stone.set_unwritten(true)
-		if float(stone_def[3]) > 0.0:
-			heart_stone.make_dynamic(Vector3.ZERO, stone_def[3], stone_def[4], 0.0)
-			dynamic_blocks.append(heart_stone)
-	for z: float in [-1.0, 1.0]:
-		_add_block("Heart parapet", Vector3(153.3, HEART_FLOOR_TOP + 1.8, 6.05 * z), Vector3(33.8, 3.6, 0.45), 0.0, 8.0,
-			stone, saltstone_texture)
-		_add_block("Reliquary side", Vector3(164.0, HEART_FLOOR_TOP + 1.5, 1.5 * z), Vector3(3.0, 3.0, 0.3), 0.0, 8.0,
-			VAULT_COLOR, vault_texture)
-	_add_block("Heart end wall", Vector3(170.2, HEART_FLOOR_TOP + 1.8, 0.0), Vector3(0.45, 3.6, 12.0), 0.0, 8.0,
-		stone, saltstone_texture)
-	_add_block("Reliquary back", Vector3(165.35, HEART_FLOOR_TOP + 1.5, 0.0), Vector3(0.3, 3.0, 2.7), 0.0, 8.0,
-		VAULT_COLOR, vault_texture)
-	_add_block("Reliquary roof", Vector3(164.0, HEART_FLOOR_TOP + 3.15, 0.0), Vector3(3.0, 0.3, 3.3), 0.0, 8.0,
-		VAULT_COLOR, vault_texture)
-	var centre: float = RELIQUARY_WINDOW[0]
-	var amplitude: float = RELIQUARY_WINDOW[1]
-	var low := _add_block("Reliquary lock (low)", Vector3(162.65, HEART_FLOOR_TOP + 1.5, 0.0), Vector3(0.3, 3.0, 2.7),
-		-amplitude - 1.0, centre - RELIQUARY_WINDOW_HALF, VAULT_COLOR, vault_texture)
-	var high := _add_block("Reliquary lock (high)", Vector3(162.65, HEART_FLOOR_TOP + 1.5, 0.0), Vector3(0.3, 3.0, 2.7),
-		centre + RELIQUARY_WINDOW_HALF, 8.0 + amplitude + 1.0, VAULT_COLOR, vault_texture)
-	for block: SliceBlock in [low, high]:
-		block.make_dynamic(Vector3.ZERO, amplitude, RELIQUARY_WINDOW[2], RELIQUARY_WINDOW[3])
-		dynamic_blocks.append(block)
-	catalogue_visual = Node3D.new()
-	catalogue_visual.name = "Index catalogue"
-	catalogue_visual.position = CATALOGUE_AT + Vector3(0.0, 1.0, 0.0)
-	add_child(catalogue_visual)
-	var vellum := _make_material(Color("#d9c9a3"), 1.0, true)
-	vellum.emission_enabled = true
-	vellum.emission = Color("#6a5a34")
-	_add_visual_box(catalogue_visual, Vector3.ZERO, Vector3(0.5, 0.12, 0.36), vellum)
-	_add_visual_box(self, CATALOGUE_AT + Vector3(0.0, 0.45, 0.0), Vector3(0.4, 0.9, 0.4),
-		_make_material(Color("#28353a"), 1.0, true))
-	_add_index_guard("Heart Index Warden", [Vector3(153.8, HEART_FLOOR_TOP, -3.2), Vector3(160.8, HEART_FLOOR_TOP, -3.2)],
-		HEART_WARDEN_W.x, HEART_WARDEN_W.y, 9.0, 70.0, 1.3)
-	_add_index_guard("Reliquary keeper", [Vector3(159.2, HEART_FLOOR_TOP, 3.0), Vector3(163.2, HEART_FLOOR_TOP, 3.0)],
-		RELIQUARY_KEEPER_W.x, RELIQUARY_KEEPER_W.y, 9.0, 70.0, 0.0)
-
-
-func _update_index_heart(delta: float) -> void:
-	if campaign_stage != "level_three" or catalogue_visual == null:
-		return
-	var at := player.global_position
-	if not fold_ledge_checkpoint and at.x > FOLD_LEDGE_X + 0.3 and at.y > HEART_FLOOR_TOP - 0.1 and player.is_on_floor():
-		fold_ledge_checkpoint = true
-		checkpoint_position = at
-		checkpoint_w = current_w
-		if audio != null:
-			audio.play("chime_checkpoint", -10.0)
-	if not catalogue_taken and Vector2(at.x - CATALOGUE_AT.x, at.z - CATALOGUE_AT.z).length() < 0.9 \
-			and at.y > HEART_FLOOR_TOP - 0.2:
-		catalogue_taken = true
-		catalogue_visual.visible = false
-		_set_block_band(heart_door, 0.0, 8.0)
-		heart_flood_w = 0.0
-		_hand_gesture("pickup")
-		if audio != null:
-			audio.play("warden_alert", -6.0)
-		_fire_story("l3_heart")
-		_show_notice("The catalogue. The reliquary wakes: the door seals, and the water climbs through the slices.")
-		_update_objective_hud()
-	if heart_flood_w < 0.0:
-		return
-	heart_flood_w = minf(W_MAX + 1.0, heart_flood_w + HEART_FLOOD_RATE * delta)
-	if surge_band != null:
-		surge_band.visible = true
-		surge_band.anchor_right = minf(heart_flood_w, W_MAX) / slice_bar.max_value
-	var in_heart := at.x > 136.5 and absf(at.z) < 6.0 and at.y > HEART_FLOOR_TOP - 1.0
-	if not in_heart:
-		_heart_quiet()  # out of the heart (the recall): the water stays behind the door
-		return
-	if current_w - PLAYER_W_HALF_WIDTH < heart_flood_w:
-		catalogue_taken = false
-		catalogue_visual.visible = true
-		_heart_quiet()
-		_set_block_band(heart_door, -2.0, -1.0)
-		_index_act_three_return("The heart floods your slice. The Index takes back its catalogue.")
-		_update_objective_hud()
-
-
-func _heart_quiet() -> void:
-	heart_flood_w = -1.0
-	if surge_band != null:
-		surge_band.visible = false
-
-
-func _update_index_act_three() -> void:
-	if campaign_stage != "level_three" or index_east_door == null:
-		return
-	if archive_key_taken and index_east_door.base_w_max > 0.0:
-		_set_block_band(index_east_door, -2.0, -1.0)
-		if audio != null:
-			audio.play("bell_toll", -10.0)
-	if index_act_three and player.global_position.x > 121.0:
-		_fire_story("l3_fold")
-	if not index_act_three and player.global_position.x > 53.2:
-		index_act_three = true
-		checkpoint_position = INDEX_EAST_CHECKPOINT
-		checkpoint_w = current_w
-		if audio != null:
-			audio.play("chime_checkpoint", -10.0)
-		_fire_story("l3_gallery")
-
-
-## In Act III a fall or a warden's lantern returns her to the east door, with
-## all she has taken; the act's cradles and marks stay as she left them.
-func _index_act_three_return(text: String) -> void:
-	current_w = checkpoint_w
-	player.global_position = checkpoint_position
-	player.velocity = Vector3.ZERO
-	_sync_slice_objects()
-	_show_notice(text)
-
-
 const INDEX_NORTH_W := Vector2(3.0, 4.2)
 const INDEX_LOWER_W := Vector2(5.8, 7.3)
 const INDEX_LOWER_POST := Vector3(24.6, 0.0, 3.8)
 const INDEX_ECHO_POSITION := Vector3(17.0, 0.9, -1.0)
 
 
-## A phase screen filling a partition's north gap (z 2.2 to the parapet),
-## solid in every slice but the open band.
-func _add_gap_screen(screen_name: String, x: float, open_w: Vector2) -> void:
-	var screen := Color("#41545c")
-	_add_block(screen_name + " (low)", Vector3(x, 1.8, 4.0), Vector3(0.55, 3.6, 3.7),
-		0.0, open_w.x, screen, saltstone_texture)
-	_add_block(screen_name + " (high)", Vector3(x, 1.8, 4.0), Vector3(0.55, 3.6, 3.7),
-		open_w.y, 8.0, screen, saltstone_texture)
+## Chapter Three's build and Act Three live in levels/index.gd (spec 021
+## SPL-5); these keep the calls the rest of the game makes.
+var index_chapter: IndexChapter:
+	get:
+		if _index_chapter == null:
+			_index_chapter = IndexChapter.new(self)
+		return _index_chapter
+var _index_chapter: IndexChapter
 
 
-func _dress_drowned_index() -> void:
-	var architecture := Node3D.new()
-	architecture.name = "DrownedIndexArchitecture"
-	add_child(architecture)
-	var stone := _make_material(KEEP_STONE_COLOR, 1.0, true, saltstone_texture)
-	var brass := _make_weathered_brass_material()
-	var glass := _make_material(Color("#397f87"), 0.72, true)
-	var dark_brass := _make_material(Color("#58616a"), 1.0, true)
+func _build_level_three() -> void:
+	index_chapter._build_level_three()
 
-	# Spec 019: the vault, its ribs and the halls' walls and ends come from
-	# levels/index_nave.gd (after this dressing, at the end of this function).
-	for index in range(9):
-		var x := 3.0 + float(index) * 5.7
-		for side in [-1.0, 1.0]:
-			var z: float = side * 5.25
-			_add_visual_box(architecture, Vector3(x, 1.3, z),
-				Vector3(2.3, 2.6, 0.55), stone)
-			_add_visual_box(architecture, Vector3(x, 2.72, z),
-				Vector3(2.55, 0.16, 0.72), brass)
-			for shelf_y in [0.65, 1.3, 1.95]:
-				_add_visual_box(architecture, Vector3(x, shelf_y, z + side * 0.31),
-					Vector3(2.05, 0.09, 0.1), dark_brass)
-			for book_index in range(3):
-				var book_color := Color("#73546a") if book_index % 2 == 0 else Color("#517f80")
-				_add_visual_box(architecture,
-					Vector3(x - 0.6 + float(book_index) * 0.58, 1.67, z + side * 0.38),
-					Vector3(0.32, 0.58, 0.12), _make_material(book_color, 1.0, true))
-			_add_visual_box(architecture, Vector3(x, 3.02, z),
-				Vector3(1.05, 0.12, 0.78), brass)
-			for shelf_pin in [-0.78, 0.78]:
-				_add_visual_box(architecture, Vector3(x + shelf_pin, 1.38, z + side * 0.34),
-					Vector3(0.08, 2.25, 0.1), brass)
 
-	for x in [6.0, 20.0, 34.0, 48.0]:
-		for side in [-1.0, 1.0]:
-			var column := Node3D.new()
-			column.position = Vector3(x, 0.0, side * 4.85)
-			architecture.add_child(column)
-			_add_visual_box(column, Vector3(0.0, 1.8, 0.0),
-				Vector3(0.55, 3.6, 0.55), stone)
-			_add_visual_box(column, Vector3(0.0, 3.68, 0.0),
-				Vector3(0.9, 0.18, 0.9), brass)
-			var lamp := OmniLight3D.new()
-			lamp.position = Vector3(0.0, 3.1, -side * 0.6)
-			lamp.light_color = Color("#e0a35f")
-			lamp.light_energy = 0.85
-			lamp.omni_range = 6.5
-			lamp.omni_attenuation = 1.4
-			column.add_child(lamp)
-			_register_flicker(lamp, 0.14)
+func _update_index_heart(delta: float) -> void:
+	index_chapter._update_index_heart(delta)
 
-	for pool_x in [11.5, 26.0, 40.5]:
-		_add_visual_box(architecture, Vector3(pool_x, 0.012, 0.0),
-			Vector3(4.2, 0.025, 0.3), glass)
-	for beam_x in [10.5, 24.5, 38.5]:
-		_add_visual_box(architecture, Vector3(beam_x, 5.1, 0.0),
-			Vector3(0.18, 0.18, 10.2), brass)
-		for chain_z in [-3.8, 3.8]:
-			_add_visual_box(architecture, Vector3(beam_x, 3.85, chain_z),
-				Vector3(0.08, 2.5, 0.08), dark_brass)
 
-	for chandelier_x in [4.5, 18.5, 32.5, 46.5]:
-		_add_chandelier(architecture, Vector3(chandelier_x, 6.9, 0.0))
-	_add_index_plaque(architecture, Vector3(4.0, 3.7, -5.77), "TIDE REGISTER")
-	_add_index_plaque(architecture, Vector3(26.0, 3.7, 5.77), "THE DROWNED INDEX")
-	_add_index_plaque(architecture, Vector3(48.0, 3.7, -5.77), "LOWER ARCHIVE")
-	_add_stained_glass_window(architecture,
-		Vector3(17.5, 4.5, -5.72), Vector2(3.4, 4.0))
-	_add_lit_wall_sprite(architecture, BANNER_TEXTURE_PATH,
-		Vector3(35.0, 4.6, 5.72), Vector2(1.7, 3.5))
-	IndexNave.new(self).build()
+func _update_index_act_three() -> void:
+	index_chapter._update_index_act_three()
+
+
+func _index_act_three_return(text: String) -> void:
+	index_chapter._index_act_three_return(text)
 
 
 func _add_index_plaque(parent: Node3D, position_3d: Vector3, inscription: String) -> void:
-	var plaque := Node3D.new()
-	plaque.name = "Carved archive inscription"
-	plaque.position = position_3d
-	if position_3d.z < 0.0:
-		plaque.rotation.y = PI
-	parent.add_child(plaque)
-	_add_visual_box(plaque, Vector3.ZERO, Vector3(3.6, 0.72, 0.12),
-		_make_material(Color("#26343a"), 1.0, true))
-	_add_visual_box(plaque, Vector3(0.0, 0.35, -0.07),
-		Vector3(3.8, 0.055, 0.06), _make_material(KEEP_BRASS_COLOR, 1.0, true))
-	_add_visual_box(plaque, Vector3(0.0, -0.35, -0.07),
-		Vector3(3.8, 0.055, 0.06), _make_material(KEEP_BRASS_COLOR, 1.0, true))
-	var label := Label3D.new()
-	label.name = "Index inscription"
-	label.text = inscription
-	label.position = Vector3(0.0, -0.08, -0.08)
-	label.font_size = 32
-	label.pixel_size = 0.004
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.modulate = Color("#e0c58f")
-	plaque.add_child(label)
+	index_chapter._add_index_plaque(parent, position_3d, inscription)
 
 
 func _add_side_rails(section_name: String, center: Vector3, length: float) -> void:
