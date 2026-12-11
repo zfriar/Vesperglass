@@ -104,6 +104,7 @@ func _run() -> void:
 		_test_wrack_kites,
 		_test_index_spawn_is_safe,
 		_test_level_three_whole,
+		_test_level_three_on_pad,
 		_test_level_three_checkpoints,
 		_test_index_gaps_wrong,
 		_test_lure_bay_shadow,
@@ -208,7 +209,17 @@ func _check(condition: bool, message: String) -> bool:
 
 # --- Input primitives --------------------------------------------------------
 
+## SHIP-4: with pad_mode on, each key the bot presses is sent as the pad
+## button or stick of the same action (`Controls.ACTIONS`), so a route proves
+## that a gamepad can play the chapter.
+var pad_mode := false
+var pad_presses := 0
+
+
 func _key(keycode: Key, pressed: bool) -> void:
+	if pad_mode:
+		_pad_for_key(keycode, pressed)
+		return
 	var event := InputEventKey.new()
 	event.keycode = keycode
 	event.physical_keycode = keycode
@@ -216,6 +227,43 @@ func _key(keycode: Key, pressed: bool) -> void:
 	Input.parse_input_event(event)
 	# Apply now, not next frame, so a release never overshoots by one step.
 	Input.flush_buffered_events()
+
+
+func _pad_for_key(keycode: Key, pressed: bool) -> void:
+	for action: String in Controls.ACTIONS:
+		var entry: Array = Controls.ACTIONS[action]
+		if not keycode in entry[0] or action == "confirm":
+			continue
+		var event: InputEvent
+		if not (entry[1] as Array).is_empty():
+			var button := InputEventJoypadButton.new()
+			button.button_index = entry[1][0]
+			button.pressed = pressed
+			event = button
+		elif not (entry[2] as Array).is_empty():
+			var motion := InputEventJoypadMotion.new()
+			motion.axis = entry[2][0][0]
+			motion.axis_value = float(entry[2][0][1]) if pressed else 0.0
+			event = motion
+		else:
+			_fail("SHIP-4: %s (%s) has no pad control." % [action, OS.get_keycode_string(keycode)])
+			return
+		if pressed:
+			pad_presses += 1
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+		return
+	_fail("SHIP-4: the bot pressed %s, which no action has." % OS.get_keycode_string(keycode))
+
+
+## SHIP-4: the whole of the Drowned Index, every key sent as its pad control.
+func _test_level_three_on_pad() -> void:
+	pad_mode = true
+	pad_presses = 0
+	await _test_level_three_whole()
+	pad_mode = false
+	_release_all()
+	_check(pad_presses > 50, "SHIP-4: the Index was played on pad events (%d presses)." % pad_presses)
 
 
 func _tap(keycode: Key) -> void:

@@ -371,8 +371,8 @@ relief PR, though, the story and level-design pass comes first (spec 012).
    branch of `_build_level`, `_add_vault` and the unused `_dress_keep` parts.
 7b. ~~**Text size**~~ (done 2026-12-11): TEXT SIZE in settings (1.0, 1.15,
    1.3); the title's briefing and the settings rows scroll (SHIP-8 verified).
-7c. ~~**Remapping**~~ (done 2026-12-11): KEYS in settings (ADR 0036). Left
-   for SHIP-4: a whole-chapter bot route driven by pad events.
+7c. ~~**Remapping**~~ (done 2026-12-11): KEYS in settings (ADR 0036). SHIP-4
+   verified: the whole Drowned Index plays on pad events.
 8. **Spec and ADR for splitting `main.gd`** (L, after 7). Move it in this
    order:
     - (a) the prop kit (candelabra, arches, windows) into `levels/props.gd`;
