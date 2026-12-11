@@ -427,6 +427,40 @@ static func wall_mount(parts: Parts, wall: Vector3, out: Vector3, cup: Vector3) 
 	arm(parts, IRON, wall + out * 0.05 + Vector3.DOWN * 0.1, cup, 0.022)
 
 
+## A post lantern (HANDOFF art item 3): a turned iron post with knops from
+## the footing at `base` up to `glass_bottom`, a brass collar, four iron
+## mullions at the corners of a glass box `half` across and `glass_height`
+## tall, and a turned brass cap with a ring finial. The glass is the caller's:
+## it has its own glowing material.
+static func post_lantern(parts: Parts, base: float, glass_bottom: float, glass_height: float,
+		half: float) -> void:
+	var rise := glass_bottom - base
+	lathe(parts, IRON, PackedVector2Array([
+		Vector2(0.0, 0.0), Vector2(half * 0.8, 0.0), Vector2(half * 0.8, 0.05),
+		Vector2(half * 0.5, 0.12), Vector2(half * 0.36, 0.2), Vector2(half * 0.33, rise * 0.45),
+		Vector2(half * 0.52, rise * 0.48), Vector2(half * 0.33, rise * 0.52), Vector2(half * 0.3, rise * 0.9),
+		Vector2(half * 0.5, rise * 0.94), Vector2(0.0, rise * 0.95),
+	]), Transform3D(Basis(), Vector3.UP * base), 10)
+	# The collar the glass stands on: a turned brass dish.
+	lathe(parts, BRASS, PackedVector2Array([
+		Vector2(0.0, -0.06), Vector2(half * 0.3, -0.06), Vector2(half * 1.2, -0.01),
+		Vector2(half * 1.25, 0.02), Vector2(0.0, 0.02),
+	]), Transform3D(Basis(), Vector3.UP * glass_bottom), 12)
+	for corner in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
+		var at := Vector3(corner.x * half, 0.0, corner.y * half)
+		sweep(parts, IRON, PackedVector3Array([at + Vector3.UP * glass_bottom,
+			at + Vector3.UP * (glass_bottom + glass_height)]), half * 0.08, 1.0, 4)
+	# The cap: a brass hip that narrows to a knop, and an iron ring to hang by.
+	var top := glass_bottom + glass_height
+	lathe(parts, BRASS, PackedVector2Array([
+		Vector2(0.0, 0.0), Vector2(half * 1.35, 0.0), Vector2(half * 1.4, 0.03),
+		Vector2(half * 0.95, 0.1), Vector2(half * 0.45, 0.19), Vector2(half * 0.2, 0.24),
+		Vector2(half * 0.3, 0.28), Vector2(0.0, 0.31),
+	]), Transform3D(Basis(), Vector3.UP * top), 12)
+	sweep(parts, IRON, curl(Vector3.UP * (top + 0.36), Vector3.RIGHT, Vector3.UP, half * 0.35, 1.9),
+		half * 0.06, 1.0, 5)
+
+
 ## A floor candelabrum, about 2.3 m: tripod scroll feet, a turned baluster
 ## stem with a cog knop, four scrolled arms and a taller central candle.
 static func candelabrum(parts: Parts, seed: int) -> Array:

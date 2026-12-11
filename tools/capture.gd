@@ -244,6 +244,9 @@ const VIEWPOINTS := [
 	# the soot on the stone above its flame, in the hub and in the Index.
 	{"name": "hub_sconce", "scene": "res://main.tscn",
 		"eye": Vector3(15.3, 5.1, 5.7), "look": Vector3(16.5, 6.3, 7.9), "w": 0.5},
+	# HANDOFF art item 3: a Saltbreak tide lantern up close.
+	{"name": "saltbreak_lantern", "scene": "res://level_two.tscn",
+		"eye": Vector3(2.0, 1.9, 2.0), "look": Vector3(4.0, 2.5, 4.25), "w": 0.5},
 	{"name": "index_sconce", "scene": "res://level_three.tscn",
 		"eye": Vector3(52.5, 1.65, -3.8), "look": Vector3(53.8, 2.8, -5.8), "w": 0.5},
 	{"name": "index_heart", "scene": "res://level_three.tscn",

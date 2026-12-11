@@ -754,7 +754,6 @@ func _add_undertide_lantern(parent: Node3D, position_3d: Vector3) -> void:
 	lantern.add_to_group("undertide_lantern")
 	parent.add_child(lantern)
 	var stone := main._make_material(Color("#34434a"), 1.0, true, main.saltstone_texture)
-	var iron := main._make_material(Color("#202d34"), 1.0, true)
 	var glass := StandardMaterial3D.new()
 	glass.albedo_color = Color("#397d83", 0.6)
 	glass.emission_enabled = true
@@ -763,13 +762,11 @@ func _add_undertide_lantern(parent: Node3D, position_3d: Vector3) -> void:
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	main._add_visual_box(lantern, Vector3(0.0, 0.1, 0.0),
 		Vector3(0.46, 0.2, 0.46), stone)
-	main._add_visual_box(lantern, Vector3(0.0, 0.72, 0.0),
-		Vector3(0.12, 1.05, 0.12), iron)
+	var parts := Fittings.Parts.new()
+	Fittings.post_lantern(parts, 0.2, 1.09, 0.46, 0.17)
+	main._add_mesh_instance(lantern, parts.commit(main._fitting_materials()), Vector3.ZERO, null)
 	main._add_visual_box(lantern, Vector3(0.0, 1.32, 0.0),
-		Vector3(0.34, 0.46, 0.34), glass)
-	for side in [-1.0, 1.0]:
-		main._add_visual_box(lantern, Vector3(side * 0.2, 1.32, 0.0),
-			Vector3(0.045, 0.55, 0.045), iron)
+		Vector3(0.32, 0.44, 0.32), glass)
 	var light := OmniLight3D.new()
 	light.position = Vector3(0.0, 1.35, 0.0)
 	light.light_color = Color("#68aeb0")
@@ -827,9 +824,7 @@ func _add_saltbreak_lantern(parent: Node3D, position_3d: Vector3) -> void:
 	lantern.add_to_group("saltbreak_lantern")
 	parent.add_child(lantern)
 
-	var iron := main._make_material(Color("#25333a"), 1.0, true)
 	var footing := main._make_material(Color("#34434a"), 1.0, true, main.saltstone_texture)
-	var brass := main._make_weathered_brass_material()
 	var glass := StandardMaterial3D.new()
 	glass.albedo_color = Color("#c18f58")
 	glass.emission_enabled = true
@@ -837,14 +832,12 @@ func _add_saltbreak_lantern(parent: Node3D, position_3d: Vector3) -> void:
 	glass.emission_energy_multiplier = 2.4
 	main._add_visual_box(lantern, Vector3(0.0, 0.1, 0.0),
 		Vector3(0.58, 0.2, 0.58), footing)
-	main._add_visual_box(lantern, Vector3(0.0, 1.15, 0.0),
-		Vector3(0.16, 2.3, 0.16), iron)
-	main._add_visual_box(lantern, Vector3(0.0, 2.35, 0.0),
-		Vector3(0.46, 0.14, 0.46), brass)
+	# HANDOFF art item 3: turned and swept like the fittings (levels/fittings.gd).
+	var parts := Fittings.Parts.new()
+	Fittings.post_lantern(parts, 0.2, 2.41, 0.62, 0.16)
+	main._add_mesh_instance(lantern, parts.commit(main._fitting_materials()), Vector3.ZERO, null)
 	main._add_visual_box(lantern, Vector3(0.0, 2.72, 0.0),
-		Vector3(0.32, 0.62, 0.32), glass)
-	main._add_visual_box(lantern, Vector3(0.0, 3.07, 0.0),
-		Vector3(0.54, 0.12, 0.54), brass)
+		Vector3(0.3, 0.6, 0.3), glass)
 	var light := OmniLight3D.new()
 	light.position = Vector3(0.0, 2.7, 0.0)
 	light.light_color = Color("#e6b56f")
