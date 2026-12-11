@@ -162,5 +162,16 @@ nav:
           - "0021 Save the chapter first": adr/0021-save-the-chapter-first.md
           - "0022 Checkpoints save a snapshot": adr/0022-checkpoints-save-a-snapshot.md
           - "0023 Release builds boot before they ship": adr/0023-release-builds-boot-before-they-ship.md
+          - "0024 The arc": adr/0024-the-arc-memory-three-endings.md
+          - "0025 The entrance through the clerestory": adr/0025-the-entrance-through-the-clerestory.md
+          - "0026 The phase baffle's side channel": adr/0026-the-phase-baffle-keeps-its-side-channel.md
+          - "0027 Dev tools on Python 3.12": adr/0027-dev-tools-on-python-3-12.md
+          - "0028 The frame budget, vsync off": adr/0028-frame-budget-measured-with-vsync-off.md
+          - "0029 The Chart Hall's light budget (proposed)": adr/0029-the-chart-halls-light-budget.md
+          - "0030 Release channels and signing (proposed)": adr/0030-release-channels-and-signing.md
+          - "0031 What a fall resets (proposed)": adr/0031-the-hubs-restart-point.md
+          - "0032 A pull toward the Orrery Wing (proposed)": adr/0032-a-pull-toward-the-orrery-wing.md
+          - "0033 The Orrery's difficulty (proposed)": adr/0033-orrery-difficulty.md
+          - "0034 Level Three's spawn is safe (proposed)": adr/0034-level-three-spawn-is-safe.md
           - Template: adr/0000-template.md
       - License: LICENSE.md

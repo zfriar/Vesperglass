@@ -27,5 +27,19 @@ function). A note says so. A changed mind is a new record that supersedes the ol
 | [0018](0018-ward-as-hub-with-a-watch.md) | Level One is a hub with a watch in the world's slice; adversaries rise each chapter | accepted |
 | [0019](0019-wrack-kites-search-in-four-dimensions.md) | The Wrack Kites search with A* over x, y, z and w; a watcher notices before it takes; mark, then catch | accepted |
 | [0020](0020-levels-are-enclosed-buildings.md) | Levels are buildings: a tested roof rule, solid vaults built as meshes, enamel framed by name | accepted |
+| [0021](0021-save-the-chapter-first.md) | Save the chapter first; CONTINUE starts it | accepted |
+| [0022](0022-checkpoints-save-a-snapshot.md) | A checkpoint saves a snapshot of the chapter, found by reflection | accepted |
+| [0023](0023-release-builds-boot-before-they-ship.md) | Release builds are exported by CI and boot every chapter before they ship | accepted |
+| [0024](0024-the-arc-memory-three-endings.md) | The arc: seven chapters, Marenne the client, memory, three endings, no weapons | accepted |
+| [0025](0025-the-entrance-through-the-clerestory.md) | Alis enters through the clerestory roof, not a door | accepted |
+| [0026](0026-the-phase-baffle-keeps-its-side-channel.md) | The Ward's phase baffle keeps its side channel | accepted |
+| [0027](0027-dev-tools-on-python-3-12.md) | The Python dev tools need Python 3.12; floors follow the newest releases | accepted |
+| [0028](0028-frame-budget-measured-with-vsync-off.md) | The frame budget is the wall-clock p95, measured with vsync really off | accepted |
+| [0029](0029-the-chart-halls-light-budget.md) | The Chart Hall's light budget | proposed |
+| [0030](0030-release-channels-and-signing.md) | Where builds are published, and whether they are signed | proposed |
+| [0031](0031-the-hubs-restart-point.md) | What a fall resets, and where she comes back | proposed |
+| [0032](0032-a-pull-toward-the-orrery-wing.md) | A pull toward the Orrery Wing before the Heart | proposed |
+| [0033](0033-orrery-difficulty.md) | The Orrery's difficulty | proposed |
+| [0034](0034-level-three-spawn-is-safe.md) | Level Three's spawn is safe until she moves | proposed |
 
 Template: copy [0000-template.md](0000-template.md).
