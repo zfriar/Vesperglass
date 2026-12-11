@@ -6,8 +6,9 @@ holds the current state only: the history lives in `git log`, the
 
 **Status (2026-12-10).** The Prologue and three chapters are playable end to
 end, and bots play all four. The player's shell is in: save and continue at
-every checkpoint (ADRs 0021, 0022), pause, settings, and a chapter select
-that keeps the save (ADR 0035). Release builds for Linux
+every checkpoint (ADRs 0021, 0022), pause, settings, a chapter select
+that keeps the save (ADR 0035), and credits after the last chapter that say
+how the game is made (SHIP-6). Release builds for Linux
 and Windows boot every chapter in CI and go to a GitHub release on a version
 tag (ADR 0023); the first tag, `v0.5.0`, is the maintainer's call. The frame
 budget is measured honestly now (ADR 0028): it holds when the laptop is cool
