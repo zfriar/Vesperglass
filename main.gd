@@ -842,6 +842,7 @@ func _ready() -> void:
 	audio.configure(campaign_stage)
 	_build_level()
 	_hang_chandeliers()
+	prop_kit._mount_sconces()
 	if stone_shader and GameSettings.quality()["stone"]:
 		StoneMaterial.upgrade(self, [saltstone_texture, flagstone_texture], stone_look())
 	_build_player()

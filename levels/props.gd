@@ -201,41 +201,114 @@ func _fitting_materials() -> Array:
 	return _fitting_material_cache
 
 
+## A wall candle (ATM-10, HANDOFF art item 3): a turned brass cup and a
+## dripping candle, built with the chandeliers' lathe and sweep. Its iron mount
+## and the soot above its flame are added by `_mount_sconces`, once the walls
+## around it are built.
 func _add_wall_candle(parent: Node3D, position_3d: Vector3, wall_side: float) -> void:
 	var sconce := Node3D.new()
 	sconce.name = "Saltglass wall candle"
 	sconce.add_to_group("level_candle_sconce")
 	sconce.position = position_3d
+	sconce.set_meta("wall_side", wall_side)
 	parent.add_child(sconce)
 
-	var iron := main._make_material(Color("#17232c"), 1.0, true)
-	var wax := main._make_material(Color("#d8c99e"), 1.0, true)
-	var flame := main._make_flame_material(Color("#ffc36b"))
-	var plate := BoxMesh.new()
-	plate.size = Vector3(0.34, 0.3, 0.12)
-	_add_mesh_instance(sconce, plate, Vector3(0.0, -0.08, wall_side * 0.18), iron)
-	var arm := BoxMesh.new()
-	arm.size = Vector3(0.09, 0.09, 0.34)
-	_add_mesh_instance(sconce, arm, Vector3(0.0, 0.0, wall_side * 0.09), iron)
-
-	var candle := CylinderMesh.new()
-	candle.top_radius = 0.07
-	candle.bottom_radius = 0.09
-	candle.height = 0.48
-	_add_mesh_instance(sconce, candle, Vector3(0.0, 0.31, 0.0), wax)
-	var fire_mesh := SphereMesh.new()
-	fire_mesh.radius = 0.05
-	fire_mesh.height = 0.26
-	_add_mesh_instance(sconce, fire_mesh, Vector3(0.0, 0.62, 0.0), flame)
+	var parts := Fittings.Parts.new()
+	var flame := Fittings.candle(parts, SCONCE_CUP, 0.36, 0.05, Fittings.seed_of(position_3d))
+	var candle := _add_mesh_instance(sconce, parts.commit(_fitting_materials()), Vector3.ZERO, null)
+	candle.name = "Candle"
 
 	var light := OmniLight3D.new()
-	light.position = Vector3(0.0, 0.64, 0.0)
+	light.position = flame + Vector3.UP * 0.02
 	light.light_color = Color("#f0a85e")
 	light.light_energy = 1.5
 	light.omni_range = 7.5
 	light.omni_attenuation = 1.5
 	sconce.add_child(light)
 	main._register_flicker(light, 0.16)
+
+
+## Where a wall candle's cup sits, in the sconce's own space.
+const SCONCE_CUP := Vector3(0.0, 0.12, 0.0)
+## How far behind a wall candle its wall may be; past that it gets the old
+## short bracket and no soot, so nothing floats in the air.
+const SCONCE_WALL_REACH := 1.0
+const SCONCE_SHORT_BRACKET := 0.18
+## How far above the cup the soot's center is.
+const SOOT_RISE := 0.62
+
+
+## After the level is built: each wall candle gets an iron mount on its wall,
+## and soot on the stone above its flame (HANDOFF art item 3: soot where a
+## flame is, not an even streak across the wall).
+func _mount_sconces() -> void:
+	for sconce: Node3D in main.get_tree().get_nodes_in_group("level_candle_sconce"):
+		if not main.is_ancestor_of(sconce) or sconce.has_node("Mount"):
+			continue
+		var into := Vector3(0.0, 0.0, float(sconce.get_meta("wall_side", 1.0)))
+		var at := sconce.global_transform * SCONCE_CUP
+		var global_into := (sconce.global_basis * into).normalized()
+		var wall := Fittings.surface_along(main, at, global_into, sconce, SCONCE_WALL_REACH, -1.0)
+		var reach := wall if wall > 0.0 else SCONCE_SHORT_BRACKET
+		var parts := Fittings.Parts.new()
+		Fittings.wall_mount(parts, SCONCE_CUP + into * reach, -into, SCONCE_CUP)
+		var mount := _add_mesh_instance(sconce, parts.commit(_fitting_materials()), Vector3.ZERO, null)
+		mount.name = "Mount"
+		if wall > 0.0 and _wall_above(sconce, global_into, wall):
+			_add_soot(sconce, SCONCE_CUP + into * (wall - 0.012), into)
+
+
+## Soot only where the wall goes on above the flame: not over a window, a
+## doorway or the top of a parapet.
+func _wall_above(sconce: Node3D, into: Vector3, wall: float) -> bool:
+	for rise: float in [SOOT_RISE, SOOT_RISE + 0.45]:
+		var at := sconce.global_transform * (SCONCE_CUP + Vector3.UP * rise)
+		var found := Fittings.surface_along(main, at, into, sconce, wall + 0.1, -1.0)
+		if found < 0.0 or absf(found - wall) > 0.05:
+			return false
+	return true
+
+
+## A soft dark plume on the wall, laid over the stone: darkest just above the
+## flame, fading to nothing before the edge of its quad.
+func _add_soot(sconce: Node3D, on_wall: Vector3, into: Vector3) -> void:
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.56, 1.15)
+	var soot := MeshInstance3D.new()
+	soot.name = "Soot"
+	soot.mesh = quad
+	soot.material_override = _soot_material()
+	soot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# A QuadMesh faces +z: turn it to face out of the wall.
+	soot.rotation.y = PI if into.z > 0.0 else 0.0
+	soot.position = on_wall + Vector3.UP * SOOT_RISE
+	sconce.add_child(soot)
+
+
+var _soot_material_cache: StandardMaterial3D
+
+
+func _soot_material() -> StandardMaterial3D:
+	if _soot_material_cache == null:
+		var gradient := Gradient.new()
+		gradient.offsets = PackedFloat32Array([0.0, 0.4, 1.0])
+		# Soot is a dark color whose alpha fades out from the flame.
+		gradient.colors = PackedColorArray([Color(1, 1, 1, 0.68), Color(1, 1, 1, 0.42), Color(1, 1, 1, 0.0)])
+		var texture := GradientTexture2D.new()
+		texture.gradient = gradient
+		texture.fill = GradientTexture2D.FILL_RADIAL
+		texture.fill_from = Vector2(0.5, 0.62)
+		texture.fill_to = Vector2(0.5, 0.14)
+		texture.width = 64
+		texture.height = 128
+		var material := StandardMaterial3D.new()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		material.albedo_color = Color(0.07, 0.06, 0.05)
+		material.albedo_texture = texture
+		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+		_soot_material_cache = material
+	return _soot_material_cache
 
 
 func _add_visual_box(

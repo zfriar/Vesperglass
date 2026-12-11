@@ -857,6 +857,7 @@ func _run_tests() -> void:
 	await _test_credits()
 	await _test_gamepad()
 	await _test_remap_ui()
+	await _test_sconce_mounts()
 	await _test_detail_range()
 	await _test_text_size()
 	await _test_pause_menu()
@@ -2239,6 +2240,35 @@ func _test_credits() -> void:
 
 
 ## SHIP-10: small decoration stops far away, and nothing she plays with does.
+## ATM-10b: every wall candle in the hub and the Index is mounted, and soot
+## lies only on stone: never floating. A candle under an opening (one in the
+## hub) gets no soot, so the soot minimum is below the candle count.
+func _test_sconce_mounts() -> void:
+	for entry in [["res://main.tscn", 12, 11], ["res://level_three.tscn", 4, 4]]:
+		var chapter: Node3D = (load(entry[0]) as PackedScene).instantiate()
+		root.add_child(chapter)
+		await process_frame
+		var sconces := chapter.get_tree().get_nodes_in_group("level_candle_sconce")
+		var mounted := 0
+		var sooted := 0
+		var floating: Array[String] = []
+		for sconce: Node3D in sconces:
+			if sconce.has_node("Mount"):
+				mounted += 1
+			if not sconce.has_node("Soot"):
+				continue
+			sooted += 1
+			var soot := sconce.get_node("Soot") as Node3D
+			var into := (sconce.global_basis * Vector3(0.0, 0.0, float(sconce.get_meta("wall_side")))).normalized()
+			if Fittings.surface_along(chapter, soot.global_position, into, sconce, 0.05, -1.0) < 0.0:
+				floating.append(str(chapter.get_path_to(sconce)))
+		_check(sconces.size() >= entry[1] and mounted == sconces.size() and sooted >= entry[2] and floating.is_empty(),
+			"ATM-10b: %s: every wall candle is mounted, with soot on its wall (%d candles, %d mounted, %d with soot; floating: %s)."
+			% [entry[0], sconces.size(), mounted, sooted, floating])
+		chapter.queue_free()
+		await process_frame
+
+
 func _test_detail_range() -> void:
 	for scene_path in ["res://main.tscn", "res://level_one.tscn", "res://level_two.tscn", "res://level_three.tscn"]:
 		var chapter: Node3D = (load(scene_path) as PackedScene).instantiate()
