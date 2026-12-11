@@ -120,6 +120,7 @@ test: check-godot
 	$(call godot_clean,--headless --path . res://level_one.tscn --quit-after 300)
 	$(call godot_clean,--headless --path . res://level_two.tscn --quit-after 300)
 	$(call godot_clean,--headless --path . res://level_three.tscn --quit-after 300)
+	$(call godot_clean,--headless --path . res://credits.tscn --quit-after 300)
 	$(call godot_clean,--headless --path . --script tests/unit_test.gd)
 	$(call godot_clean,--headless --path . --script tests/level_graph_test.gd)
 	$(call godot_clean,--headless --path . --script tests/property_test.gd)

@@ -841,6 +841,7 @@ func _run_tests() -> void:
 	await _test_level_two()
 	await _test_level_three()
 	await _test_save_and_continue()
+	await _test_credits()
 	await _test_pause_menu()
 	await _test_settings_apply()
 	if failures == 0:
@@ -2182,6 +2183,35 @@ func _test_chapter_select(chapter: Node3D) -> void:
 	SaveGame.replaying = false  # as the title does when she returns to it
 	_check(SaveGame.chapter() == "level_two" and SaveGame.progress("level_two").get("values", {}).get("saltbreak_lens") == true,
 		"SHIP-5: a replay keeps her save: the Saltbreak at its checkpoint (%s)." % SaveGame.chapter())
+
+
+## SHIP-6: the last chapter's win leads to the credits, which say plainly how
+## the game was made, and the credits lead back to the title.
+func _test_credits() -> void:
+	change_scene_to_file("res://level_three.tscn")
+	for i in 6:
+		await process_frame
+	var chapter: Node3D = current_scene
+	chapter.won = true
+	var enter := InputEventKey.new()
+	enter.keycode = KEY_ENTER
+	enter.pressed = true
+	chapter._unhandled_key_input(enter)
+	for i in 6:
+		await process_frame
+	var credits: Node = current_scene
+	_check(credits != null and credits.name == "Credits",
+		"SHIP-6: Enter after the last chapter shows the credits (%s)." % [credits.name if credits != null else "none"])
+	if credits == null or credits.name != "Credits":
+		return
+	var text := " ".join(credits.sections().map(func(s: Array) -> String: return s[0] + " " + s[1]))
+	_check(text.contains("one person and an AI") and text.contains("Claude") and text.contains("maintainer")
+		and text.contains("Godot Engine contributors") and credits.back_button.has_focus(),
+		"SHIP-6: the credits say how the game was made, credit Godot, and focus RETURN.")
+	credits.back_button.pressed.emit()
+	for i in 6:
+		await process_frame
+	_check(current_scene != null and current_scene.name == "TitleScreen", "SHIP-6: the credits return to the title.")
 
 
 func _check(condition: bool, message: String) -> void:

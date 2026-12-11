@@ -1396,6 +1396,15 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		var error := get_tree().change_scene_to_file("res://level_three.tscn")
 		if error != OK:
 			push_error("Could not start Level Three: %s" % error_string(error))
+	elif (
+		won
+		and campaign_stage == "level_three"
+		and (event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER)
+	):
+		# SHIP-6: the last chapter built so far ends in the credits.
+		var error := get_tree().change_scene_to_file("res://credits.tscn")
+		if error != OK:
+			push_error("Could not show the credits: %s" % error_string(error))
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed \
@@ -10313,7 +10322,8 @@ func _check_extraction() -> void:
 			+ "The three folios describe a district that was not destroyed, but deliberately "
 			+ "removed from every ordinary map. Their margins name Alis as the witness who "
 			+ "will one day choose whether the hidden routes are restored.\n\n"
-			+ "The client did not merely know the Index was here. They knew what it had recorded."
+			+ "The client did not merely know the Index was here. They knew what it had recorded.\n\n"
+			+ "Press Enter for the credits."
 		)
 	if campaign_stage == "prologue":
 		win_label.text = win_label.text.replace(
