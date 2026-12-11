@@ -826,11 +826,11 @@ func _run_tests() -> void:
 	_check(demo.specimens_collected == 1, "The optional specimen should be collectible.")
 
 	demo.player.global_position.y = -20.0
-	_check(demo._handle_fall_death(), "Falling below the level should trigger a death restart.")
-	_check(demo.player.global_position.is_equal_approx(Vector3(1.0, 0.02, 0.0)),
-		"Death should return the thief to the entrance.")
-	_check(demo.relics_collected == 0 and demo.specimens_collected == 0,
-		"Death should restart the heist and reset its objectives.")
+	_check(demo._handle_fall_death(), "Falling below the level should return her to the checkpoint.")
+	_check(demo.player.global_position.is_equal_approx(demo.checkpoint_position),
+		"A fall returns the thief to the last checkpoint (here the entrance).")
+	_check(demo.specimens_collected == 1,
+		"ADR 0031: a fall keeps what she has collected (specimens %d)." % demo.specimens_collected)
 
 	demo.queue_free()
 	await process_frame
@@ -2142,6 +2142,17 @@ func _test_save_and_continue() -> void:
 		and back.player.global_position.distance_to(Vector3(21.8, 1.37, 0.0)) < 0.5
 		and is_equal_approx(back.current_w, 3.37),
 		"SHIP-1b: CONTINUE restores the checkpoint, the lens taken (at %s)." % back.player.global_position)
+	# ADR 0031: R restarts from the checkpoint: what she did since is undone.
+	back.saltbreak_wick = true
+	back.player.global_position = Vector3(40.0, 1.0, 0.0)
+	back._restart_from_checkpoint()
+	for i in 8:
+		await process_frame
+	var again: Node3D = current_scene
+	_check(again != back and again.saltbreak_lens and not again.saltbreak_wick
+		and again.player.global_position.distance_to(Vector3(21.8, 1.37, 0.0)) < 0.5,
+		"ADR 0031: R restarts from the checkpoint: the lens kept, the wick back (wick %s, at %s)."
+		% [again.saltbreak_wick, again.player.global_position])
 	SaveGame.clear()
 
 

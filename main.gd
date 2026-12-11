@@ -1362,7 +1362,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		tool_panel_timer = TOOL_PANEL_HOLD
 		_recall_phase_anchor()
 	elif event.keycode == KEY_R:
-		_reset_demo()
+		_restart_from_checkpoint()
 	elif event.keycode == KEY_F and campaign_stage == "level_one" and not won:
 		if not _try_lift_registry_bar():
 			_try_activate_echo_latch()
@@ -10369,8 +10369,16 @@ func _handle_fall_death() -> bool:
 		_sync_slice_objects()
 		_show_notice("The tide returns you to the last island. The Orrery Wing remembers where you stood.")
 		return true
-	_reset_demo()
-	_show_notice("You fell out of the museum. The heist restarts from the entrance.")
+	# ADR 0031: as in the other chapters, a fall returns her to the last
+	# checkpoint with everything she has; nothing replays out of order.
+	current_w = checkpoint_w
+	player.global_position = checkpoint_position
+	player.velocity = Vector3.ZERO
+	watch_grace = WATCH_GRACE
+	_sync_slice_objects()
+	_hold_index_wardens()
+	_update_objective_hud()
+	_show_notice("The tide returns you to your last foothold. What you carry is still yours.")
 	return true
 
 
@@ -10426,6 +10434,17 @@ func _dress_gallery_pit() -> void:
 		_add_visual_box(node, Vector3(x, -depth * 0.5, r.get_center().y), Vector3(0.1, depth, r.size.y), stone)
 	for z: float in [r.position.y, r.end.y]:
 		_add_visual_box(node, Vector3(r.get_center().x, -depth * 0.5, z), Vector3(r.size.x, depth, 0.1), stone)
+
+
+## ADR 0031, part 2: R restarts from the checkpoint. In play the chapter is
+## built again and the last checkpoint's snapshot restored onto it (the
+## CONTINUE path), so what she did since is undone. A test fixture, which
+## saves nothing, restarts the chapter.
+func _restart_from_checkpoint() -> void:
+	if _real_play():
+		get_tree().reload_current_scene()
+	else:
+		_reset_demo()
 
 
 func _reset_demo() -> void:
