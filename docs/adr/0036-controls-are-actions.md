@@ -46,6 +46,8 @@ Option 2.
   - Start pauses and resumes;
   - the pause menu's restart works.
 - Without the latch, the trigger check fails.
+- `_test_level_three_on_pad` (traversal) plays the whole Drowned Index with
+  every key the bot presses sent as its pad button or stick.
 - Remapping (built 2026-12-11): KEYS in settings gives an action one new key
   and keeps its pad events. A key another action uses is refused and named.
   Pause and confirm cannot be rebound, so a player cannot lock herself out
