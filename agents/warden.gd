@@ -301,12 +301,16 @@ func _build_body() -> void:
 	add_child(_sight)
 
 
+## The lantern tells her the warden's state. SHIP-8: each pair stays apart
+## under simulated color blindness (tests/unit_test.gd `_test_cue_colors`).
+const LANTERN_COLORS := {"patrol": Color("#d9c99f"), "searching": Color("#e0b070"), "found": Color("#c4485e")}
+
 ## In Alis's slice the warden is solid and its lantern shines; out of it the
 ## warden is a ghost in teal glass, like any other structure in another slice.
 func _update_look(alis_w: float) -> void:
 	if _robe == null:
 		return
-	var colour: Color = {"patrol": Color("#d9c99f"), "searching": Color("#e0b070"), "found": Color("#c4485e")}[mode]
+	var colour: Color = LANTERN_COLORS[mode]
 	_flame.albedo_color = colour
 	_lantern_light.light_color = colour
 	_sight.light_color = colour

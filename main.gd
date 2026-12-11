@@ -145,6 +145,9 @@ const RECORD_REACH := 2.6
 const LATCH_REACH := 1.8
 const SLUICE_REACH := 1.8
 const PROMPT_COLOR := Color("#f0d9a0")
+## The w gauge: her slice (fill) against the rest (track). SHIP-8 checks them.
+const GAUGE_FILL_COLOR := Color("#47b9b0")
+const GAUGE_TRACK_COLOR := Color("#101924")
 const PROMPT_FLASH_TIME := 0.25
 const ORRERY_RECORDS := [
 	{
@@ -8508,9 +8511,9 @@ func _build_hud() -> void:
 	slice_bar.show_percentage = false
 	slice_bar.custom_minimum_size = Vector2(370, 17)
 	slice_bar.add_theme_stylebox_override("background",
-		_make_gauge_style(Color("#101924"), Color("#506272")))
+		_make_gauge_style(GAUGE_TRACK_COLOR, Color("#506272")))
 	slice_bar.add_theme_stylebox_override("fill",
-		_make_gauge_style(Color("#47b9b0"), Color("#9be8d5")))
+		_make_gauge_style(GAUGE_FILL_COLOR, Color("#9be8d5")))
 	content.add_child(slice_bar)
 	# Spec 017 SIX-5: the band the watch walks, marked on the gauge where it has one.
 	slice_watch_band = ColorRect.new()
