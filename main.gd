@@ -3349,83 +3349,13 @@ const UNDERTIDE_DRIFT := 1.4
 const UNDERTIDE_PERIOD := 12.0
 
 
-func _build_saltbreak() -> void:
-	# FUL-3: the chapter ends at the Index's sea door, down the Tide Stair; the
-	# plinth (GAD-3, GAD-5) now lights the beacon.
-	exit_position = INDEX_EXIT
-	chalk_drill_slab = _add_block("Chalk drill slab", CHALK_DRILL_SLAB, Vector3(1.6, 0.5, 1.6), 6.6, 7.4,
-		Color("#c9c2b0"), saltstone_texture)
-	_build_anchor_drill()
-	_add_block("Saltbreak departure pier", Vector3(4.0, -0.4, 0.0),
-		Vector3(8.0, 0.8, 10.0), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
-	_add_block("Saltbreak approach step", Vector3(9.0, 0.28, 0.0),
-		Vector3(3.2, 0.55, 4.4), 0.2, 2.0, PLATFORM_COLOR, saltstone_texture)
-	_add_block("Saltbreak west phase span", Vector3(14.5, 0.70, 1.35),
-		Vector3(3.4, 0.48, 3.2), 2.8, 4.1, PHASE_COLOR, saltstone_texture)
-	_add_block("Saltbreak tide isle", Vector3(21.8, 1.0, 0.0),
-		Vector3(5.8, 0.7, 8.0), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
-	_add_block("Farshore memory plinth", Vector3(22.5, 2.1, 4.6),
-		Vector3(2.4, 0.45, 2.4), 5.4, 7.7, Color("#6a7cbb"), saltstone_texture)
-	_add_block("Beacon crown stair one", Vector3(25.0, 3.5, 3.4),
-		Vector3(2.2, 0.42, 2.0), 5.8, 7.8, Color("#547a7e"), saltstone_texture)
-	_add_block("Beacon crown stair two", Vector3(28.8, 5.0, 3.4),
-		Vector3(2.4, 0.42, 2.0), 3.2, 5.0, Color("#59666e"), saltstone_texture)
-	_add_block("Beacon crown lookout", Vector3(32.8, 5.0, 3.4),
-		Vector3(2.4, 0.42, 2.0), 0.8, 2.5, Color("#647a79"), saltstone_texture)
-	_add_block("Beacon crown descent", Vector3(36.2, 3.8, 1.4),
-		Vector3(2.8, 0.42, 2.6), 2.8, 4.5, Color("#5b7275"), saltstone_texture)
-	_add_block("Undertide entry landing", Vector3(24.5, -0.35, 0.0),
-		Vector3(3.0, 0.4, 2.4), 0.0, 8.0, Color("#3d555d"), saltstone_texture)
-	_add_block("Undertide walk one", Vector3(28.0, -1.9, 0.0),
-		Vector3(3.0, 0.4, 1.7), 0.0, 8.0, Color("#405961"), saltstone_texture)
-	# LD-11: the undertide is a tide walk, not a free way under the helix. Its
-	# four middle walks alternate low and high bands, so every crossing is a
-	# midair shift, and the tide carries all four bands together, so she
-	# shifts with it to keep her footing: two ideas at once.
-	var tide_walks := [
-		["Undertide walk two", Vector3(31.6, -5.1, 0.0), UNDERTIDE_LOW_W, Color("#394f57")],
-		["Undertide record gallery", Vector3(36.2, -3.9, 0.0), UNDERTIDE_HIGH_W, Color("#435c61")],
-		["Undertide walk four", Vector3(40.4, -3.2, 0.0), UNDERTIDE_LOW_W, Color("#394f57")],
-		["Undertide walk five", Vector3(44.6, -1.6, 0.0), UNDERTIDE_HIGH_W, Color("#405961")],
-	]
-	for walk: Array in tide_walks:
-		var band: Vector2 = walk[2]
-		# Walk two is short and low, so walk four is out of reach from it.
-		var walk_size := Vector3(2.4, 0.4, 1.7) if walk[0] == "Undertide walk two" else Vector3(3.2, 0.4, 1.7)
-		var tide_walk := _add_block(walk[0], walk[1], walk_size, band.x, band.y,
-			walk[3], saltstone_texture)
-		tide_walk.make_dynamic(Vector3.ZERO, UNDERTIDE_DRIFT, UNDERTIDE_PERIOD, 0.0)
-		dynamic_blocks.append(tide_walk)
-	_add_block("Undertide ascent one", Vector3(47.0, -0.4, 0.0),
-		Vector3(2.8, 0.4, 2.4), 0.0, 8.0, Color("#4b6468"), saltstone_texture)
-	_add_block("Undertide ascent two", Vector3(49.2, 1.0, 0.0),
-		Vector3(2.6, 0.4, 3.0), 0.0, 8.0, Color("#536d70"), saltstone_texture)
-	_add_block("Fourfold helix span one", Vector3(27.8, 1.45, 0.0),
-		Vector3(3.4, 0.5, 3.2), 4.8, 6.2, Color("#668b91"), saltstone_texture)
-	_add_block("Fourfold helix span two", Vector3(32.0, 2.25, 2.8),
-		Vector3(3.4, 0.5, 3.2), 2.8, 4.1, Color("#a08069"), saltstone_texture)
-	_add_block("Fourfold helix span three", Vector3(36.2, 3.05, 0.0),
-		Vector3(3.4, 0.5, 3.2), 0.5, 1.8, Color("#7389a0"), saltstone_texture)
-	_add_block("Fourfold helix span four", Vector3(40.4, 2.25, -2.8),
-		Vector3(3.4, 0.5, 3.2), 4.2, 5.6, Color("#668b91"), saltstone_texture)
-	_add_block("Fourfold helix span five", Vector3(44.6, 1.65, 0.0),
-		Vector3(3.4, 0.5, 3.2), 2.3, 3.6, Color("#a08069"), saltstone_texture)
-	_add_block("Saltbreak beacon deck", Vector3(50.0, 1.75, 0.0),
-		Vector3(6.0, 0.7, 8.0), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
-	_add_relic("The Saltbreak Ledger", Vector3(22.5, 2.9, 4.6),
-		5.6, 7.7, true, "folio")
-	_add_relic("Undertide tally", Vector3(36.2, -2.85, 0.0),
-		0.5, 1.8, true, "folio")
-	_build_sluice_cistern()
-	_build_beacon_gallery()
-	_build_tide_stair()
-	_build_tide_surge()
-	_build_wreckers_loft()
-	_dress_saltbreak()
-	SaltbreakBuildings.new(self).build()  # spec 019: roofs and footings
-	_build_saltbreak_skyline()
-	_build_wrack_kites()
-	_add_extraction_portal()
+## Moves a static block's band (lighting opens the wall; the seal opens the door).
+func _set_block_band(block: SliceBlock, lo: float, hi: float) -> void:
+	block.w_min = lo
+	block.w_max = hi
+	block.base_w_min = lo
+	block.base_w_max = hi
+	block.update_slice(current_w, PLAYER_W_HALF_WIDTH)
 
 
 ## Spec 017 SIX-13: the Wrack Kites. Two kites hunt the causeway from above,
@@ -3469,152 +3399,6 @@ var wrack_kites: Array[WrackKite] = []
 var flight_graph: FlightGraph
 var kite_mark := 0.0
 var kite_took_her := false
-
-
-func _build_wrack_kites() -> void:
-	# The shelter: a roof on posts, solid in every slice.
-	var shelters: Array = [["Beacon-keeper's shelter", ISLE_SHELTER, 1.35], ["Keeper's lean-to", DECK_SHELTER, 2.1]]
-	for i in LOFT_RACKS.size():
-		shelters.append(["Kite rack %d" % (i + 1), LOFT_RACKS[i], LOFT_FLOOR_TOP])
-	for shelter: Array in shelters:
-		var roof: AABB = shelter[1]
-		var floor_y: float = shelter[2]
-		_add_block(shelter[0] + " roof", roof.get_center(), roof.size, 0.0, 8.0, Color("#3b3029"), vault_texture)
-		var tall := roof.position.y - floor_y
-		for corner in [Vector2(0.1, 0.1), Vector2(roof.size.x - 0.1, 0.1),
-				Vector2(0.1, roof.size.z - 0.1), Vector2(roof.size.x - 0.1, roof.size.z - 0.1)]:
-			_add_block(shelter[0] + " post",
-				Vector3(roof.position.x + corner.x, floor_y + tall * 0.5, roof.position.z + corner.y),
-				Vector3(0.14, tall, 0.14), 0.0, 8.0, Color("#3b3029"), vault_texture)
-	# The flight grid sees only what stands tall enough to meet a kite.
-	var tall: Array[SliceBlock] = []
-	for block in slice_blocks:
-		if block.spatial_bounds.end.y > KITE_ALTITUDES[0] - 1.5:
-			tall.append(block)
-	flight_graph = FlightGraph.new()
-	var ws := PackedFloat32Array([0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5])
-	flight_graph.build(KITE_BOUNDS, KITE_CELL, PackedFloat32Array(KITE_ALTITUDES), ws,
-		func(at: Vector3, w: float) -> bool:
-			for block in tall:
-				if block.spatial_bounds.grow(1.2).has_point(at) and block.w_intersects(w, 0.5):
-					return true
-			return false)
-	var area := [Rect2(KITE_BOUNDS.position.x, KITE_BOUNDS.position.z, KITE_BOUNDS.size.x, KITE_BOUNDS.size.z)]
-	for i in KITES.size():
-		var spec: Array = KITES[i]
-		var kite := WrackKite.new()
-		kite.name = spec[0]
-		add_child(kite)
-		var route: Array[Vector3] = []
-		route.assign(spec[3])
-		kite.configure(flight_graph, ParticleBelief.new(area, ["causeway"], 300, 17 + i), spec[1], spec[2],
-			route, _kite_can_see)
-		kite.build_body(_kite_material(Color("#2a2622"), 0.85), _kite_material(Color("#a07a3c"), 0.45),
-			_kite_lens_material(), _kite_ghost_material())
-		kite.telegraphed.connect(_on_kite_telegraphed)
-		kite.sounded.connect(_on_kite_sounded)
-		wrack_kites.append(kite)
-	# The causeway's watch: a beacon-keeper on the deck, in the world's slice.
-	_add_index_guard("Beacon keeper", BEACON_KEEPER_ROUND,
-		WATCH_W.x, WATCH_W.y, WATCH_RANGE, WATCH_ANGLE, 1.0, WATCH_LANTERN)
-
-
-## A kite's sight is a ray: walls, roofs and decks hide her.
-func _kite_can_see(from: Vector3, to: Vector3) -> bool:
-	var query := PhysicsRayQueryParameters3D.create(from, to)
-	query.exclude = [player.get_rid()]
-	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
-
-
-func _kite_material(color: Color, roughness: float) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = roughness
-	material.metallic = 0.6 if roughness < 0.6 else 0.0
-	return material
-
-
-func _kite_lens_material() -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color("#f0a040")
-	material.emission_enabled = true
-	material.emission = Color("#f0a040")
-	material.emission_energy_multiplier = 2.0
-	return material
-
-
-func _kite_ghost_material() -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.albedo_color = Color(0.37, 0.83, 0.82, 0.16)
-	return material
-
-
-## True if a kite took her this frame.
-func _update_wrack_kites(delta: float) -> bool:
-	if campaign_stage != "level_two" or wrack_kites.is_empty():
-		return false
-	var was_marked := kite_mark > 0.0
-	kite_mark = maxf(0.0, kite_mark - delta)
-	kite_took_her = false
-	var at := player.global_position
-	for kite in wrack_kites:
-		kite.tick(delta, at, current_w, PLAYER_W_HALF_WIDTH)
-		if kite_took_her:
-			return true
-		if kite.position.distance_to(at) < 14.0 and kite.in_band(current_w, PLAYER_W_HALF_WIDTH):
-			_fire_story("l2_kite")
-	if was_marked:
-		_update_objective_hud()
-	return false
-
-
-func _on_kite_telegraphed(at: Vector3) -> void:
-	if audio != null:
-		audio.play("bell_toll", -16.0, 2.2)
-
-
-func _on_kite_sounded(at: Vector3, hit: bool) -> void:
-	if not hit or watch_grace > 0.0:
-		if audio != null:
-			audio.play("prism_ping", -14.0, 0.6)
-		return
-	if kite_mark > 0.0:
-		kite_took_her = true
-		_saltbreak_taken("A Wrack Kite's line finds you a second time and drags you off the road.")
-		return
-	kite_mark = KITE_MARK_TIME
-	if audio != null:
-		audio.play("warden_alert", -8.0, 1.2)
-	_show_notice("MARKED. A kite's line has found you. Break its sight before it sounds again.")
-	for guard: Dictionary in index_guards:
-		guard["called_to"] = player.global_position
-		guard["call_timer"] = WATCH_CALL_TIME * 2.0
-	_update_objective_hud()
-
-
-## Level Two's cost of being taken: back to the checkpoint, as a fall, and an
-## unsecured wick goes back to the cistern.
-func _saltbreak_taken(reason: String) -> void:
-	kite_mark = 0.0
-	if audio != null:
-		audio.play("warden_alert", -2.0)
-	var lost_wick := saltbreak_wick and not saltbreak_wick_secured
-	if lost_wick:
-		saltbreak_wick = false
-		saltbreak_wick_visual.visible = true
-		_update_exit_visual()
-	current_w = checkpoint_w
-	player.global_position = checkpoint_position
-	player.velocity = Vector3.ZERO
-	watch_grace = WATCH_GRACE
-	_sync_slice_objects()
-	_sync_index_guards()
-	_update_objective_hud()
-	_show_notice(reason + (" The wick is gone with it." if lost_wick else ""))
-
-
 ## GAD-2/GAD-3 (Level One): the Unwritten Approach, the Echo Spool's room.
 ## An ink span slides east as Alis shifts up through its band (shear). Beyond
 ## it wait three slabs, each in its own slice. At the top of the ride the one
@@ -3634,6 +3418,10 @@ const UNWRITTEN_DECOYS := [
 	[Vector3(33.3, 1.6, 0.0), 2.2, 3.4],
 	[Vector3(33.3, 1.6, 3.2), 1.0, 2.0],
 ]
+
+
+
+
 
 
 func _build_unwritten_approach() -> void:
@@ -3869,130 +3657,16 @@ const LAMP_WATCH_ROUND: Array[Vector3] = [Vector3(51.5, LAMP_WALK_TOP, 0.0), Vec
 var lamp_walk_checkpoint := false
 
 
-func _build_lamp_walk() -> void:
-	var wall_color := Color("#3e4c5c")
-	var walk_length := LAMP_WALK_END_X - 40.4
-	_add_block("Lamp-walk", Vector3(40.4 + walk_length * 0.5, LAMP_WALK_TOP - 0.4, 0.0),
-		Vector3(walk_length, 0.8, 3.2), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
-	# The wall itself, down to the sea, in every water.
-	_add_block("Sea wall", Vector3(40.4 + walk_length * 0.5, -0.8, 0.0),
-		Vector3(walk_length, 6.0, 3.0), 0.0, 8.0, wall_color, saltstone_texture)
-	for side in [-1, 1]:
-		_add_block("Lamp-walk parapet %d" % side,
-			Vector3(40.4 + (walk_length - 0.5) * 0.5, LAMP_WALK_TOP + 0.35, float(side) * 1.75),
-			Vector3(walk_length - 0.5, 0.7, 0.3), 0.0, 8.0, wall_color, saltstone_texture)
-	# The gate: a tower across the walk, wider than the wall, so no jump goes
-	# round its ends over the sea, and higher than a jump.
-	_add_block("Lamp-walk gate", Vector3(LAMP_GATE_X, LAMP_WALK_TOP + 1.75, 0.0), Vector3(0.5, 3.5, 6.0),
-		LAMP_GATE_W.x, LAMP_GATE_W.y, Color("#2b2620"), vault_texture)
-	for side in [-1, 1]:
-		_add_block("Lamp-walk gate pier %d" % side,
-			Vector3(LAMP_GATE_X, LAMP_WALK_TOP + 1.2, float(side) * 2.6), Vector3(1.2, 6.0, 0.8),
-			0.0, 8.0, wall_color, saltstone_texture)
-	var one := _add_block("Lamp bracket one", LAMP_BRACKET_ONE, Vector3(1.6, 0.3, 1.6),
-		LAMP_BRACKET_ONE_W.x, LAMP_BRACKET_ONE_W.y, KEEP_BRASS_COLOR, saltstone_texture)
-	one.set_unwritten(true)
-	var two := _add_block("Lamp bracket two", LAMP_BRACKET_TWO, Vector3(1.6, 0.3, 1.6),
-		LAMP_BRACKET_TWO_W.x, LAMP_BRACKET_TWO_W.y, KEEP_BRASS_COLOR, saltstone_texture)
-	two.set_unwritten(true)
-	two.make_dynamic(Vector3.ZERO, LAMP_BRACKET_TWO_DRIFT, LAMP_BRACKET_TWO_PERIOD, 0.0)
-	dynamic_blocks.append(two)
-	_add_block("Lamp-walk fallen coping", LAMP_COPING, Vector3(1.8, 0.3, 1.4),
-		0.0, 0.9, wall_color, saltstone_texture)
-	_add_block("Lamp-walk post", LAMP_POST, Vector3(5.6, 0.8, 5.0),
-		LAMP_POST_W.x, LAMP_POST_W.y, FLAG_COLOR, flagstone_texture)
-	_add_block("Lamp-walk post wall", Vector3(LAMP_POST.x, -1.0, 0.0), Vector3(5.6, 6.4, 5.0),
-		0.0, 8.0, wall_color, saltstone_texture)
-	# The watch's lamp, lit, on the post; the walk's lamps are out.
-	var lamp := OmniLight3D.new()
-	lamp.name = "Lamp-walk post lamp"
-	lamp.light_color = Color("#f1c987")
-	lamp.light_energy = 1.6
-	lamp.omni_range = 9.0
-	lamp.position = LAMP_POST + Vector3(1.8, 2.6, 2.0)
-	add_child(lamp)
-	_register_flicker(lamp, 0.08)
-	_add_index_guard("Lamp-walk watchman", LAMP_WATCH_ROUND,
-		WATCH_W.x, WATCH_W.y, WATCH_RANGE, WATCH_ANGLE, 1.1, WATCH_LANTERN)
-
-
-func _update_lamp_walk_checkpoint() -> void:
-	if campaign_stage != "level_one" or lamp_walk_checkpoint or not player.is_on_floor():
-		return
-	var at := player.global_position
-	if at.x < LAMP_GATE_X + 0.8 or at.x > LAMP_WALK_END_X or absf(at.z) > 1.6:
-		return
-	for guard: Dictionary in index_guards:
-		if _guard_can_see_player(guard):
-			return
-	lamp_walk_checkpoint = true
-	checkpoint_position = at
-	checkpoint_w = current_w
-	if audio != null:
-		audio.play("chime_checkpoint", -10.0)
-	_fire_story("l1_lampwalk")
-
-
 ## GAD-5: Fold Chalk is found on the beacon deck, after every other Level Two
 ## puzzle, so it cannot flatten the helix or the cistern's drifting lip.
 const CHALK_CASE_POSITION := Vector3(49.0, 2.55, 1.6)
 var chalk_case_visual: Node3D
-
-
-func _update_chalk_case() -> void:
-	if campaign_stage != "level_two" or chalk_case_visual == null or has_tool("chalk"):
-		return
-	if player.global_position.distance_to(CHALK_CASE_POSITION) > 1.4:
-		return
-	earned_tools.append("chalk")
-	chalk_case_visual.visible = false
-	chalk_sticks_left = CHALK_STICKS_PER_CHAPTER
-	_rebuild_controls_text()
-	_start_chalk_drill()
-	if audio != null:
-		audio.play("chime_checkpoint", -4.0)
-	_show_notice("FOUND: Fold Chalk, two sticks. V marks the block you look at, solid or ghost, solid in every slice; V on it again lifts the mark.")
-
-
 ## GAD-2/GAD-5 (Level Two): the Fold Chalk's room. The beacon's lamp stands in
 ## a walled gallery across a chasm too wide to jump. The only causeway exists
 ## in w 1.0 to 2.2, and in those slices a portcullis fills the gallery door.
 ## Chalk the causeway and cross in a slice where the portcullis is not.
 const BEACON_CAUSEWAY_W := Vector2(1.0, 2.2)
 const BEACON_PORTCULLIS_W := Vector2(0.6, 3.0)
-
-
-func _build_beacon_gallery() -> void:
-	var wall := Color("#2f3d44")
-	chalk_case_visual = Node3D.new()
-	chalk_case_visual.name = "Fold chalk case"
-	chalk_case_visual.position = CHALK_CASE_POSITION
-	add_child(chalk_case_visual)
-	var brass := _make_material(Color("#927b59"), 1.0, true)
-	brass.metallic = 0.5
-	_add_visual_box(chalk_case_visual, Vector3.ZERO, Vector3(0.42, 0.12, 0.26), brass)
-	var chalk := _make_material(Color("#f2efe4"), 1.0, false)
-	for i in 2:
-		_add_visual_box(chalk_case_visual, Vector3(-0.08 + 0.16 * i, 0.08, 0.0), Vector3(0.05, 0.05, 0.22), chalk)
-	_add_block("Beacon causeway", Vector3(57.05, 1.75, 0.0), Vector3(8.1, 0.7, 2.0),
-		BEACON_CAUSEWAY_W.x, BEACON_CAUSEWAY_W.y, PHASE_COLOR, saltstone_texture)
-	_add_block("Beacon gallery floor", Vector3(63.5, 1.75, 0.0), Vector3(4.8, 0.7, 6.0), 0.0, 8.0,
-		FLAG_COLOR, flagstone_texture)
-	for z: float in [-3.2, 3.2]:
-		_add_block("Beacon gallery side wall", Vector3(63.5, 4.1, z), Vector3(5.2, 4.0, 0.4), 0.0, 8.0,
-			wall, saltstone_texture)
-	beacon_east_wall = _add_block("Beacon gallery east wall", Vector3(66.1, 4.1, 0.0), Vector3(0.4, 4.0, 6.8), 0.0, 8.0,
-		wall, saltstone_texture)
-	for z: float in [-2.2, 2.2]:
-		_add_block("Beacon gallery west wall", Vector3(61.1, 4.1, z), Vector3(0.4, 4.0, 2.0), 0.0, 8.0,
-			wall, saltstone_texture)
-	_add_block("Beacon gallery lintel", Vector3(61.1, 5.35, 0.0), Vector3(0.4, 1.5, 2.4), 0.0, 8.0,
-		wall, saltstone_texture)
-	_add_block("Beacon portcullis", Vector3(61.1, 3.35, 0.0), Vector3(0.3, 2.5, 2.4),
-		BEACON_PORTCULLIS_W.x, BEACON_PORTCULLIS_W.y, VAULT_COLOR, vault_texture)
-	_build_beacon_stair(wall)
-
-
 ## GAD-3 (Fold Chalk's wrong use): the beacon stands on a plinth, too high to
 ## jump, that exists only in the fold's slices, in a niche under a lintel. Two
 ## ghost stairs slide through w by shear. Chalk holds a block in every slice,
@@ -4002,28 +3676,6 @@ func _build_beacon_gallery() -> void:
 const BEACON_STAIR_SPOT := Vector3(63.55, 2.8, 0.0)
 const BEACON_STAIR_SIZE := Vector3(1.4, 1.4, 1.4)
 const BEACON_PLINTH_W := Vector2(6.4, 8.0)
-
-
-func _build_beacon_stair(wall: Color) -> void:
-	_add_block("Beacon plinth", Vector3(65.15, 3.5, 0.0), Vector3(1.5, 2.8, 1.6),
-		BEACON_PLINTH_W.x, BEACON_PLINTH_W.y, FLAG_COLOR, flagstone_texture)
-	for z: float in [-1.9, 1.9]:
-		_add_block("Beacon niche pillar", Vector3(65.15, 4.65, z), Vector3(1.5, 5.1, 2.2), 0.0, 8.0,
-			wall, saltstone_texture)
-	_add_block("Beacon niche lintel", Vector3(65.15, 7.4, 0.0), Vector3(1.5, 0.4, 1.6), 0.0, 8.0,
-		wall, saltstone_texture)
-	# A starts tucked in the north corner and slides onto the stair spot.
-	var stair_a := _add_block("Beacon stair A", BEACON_STAIR_SPOT + Vector3(0.0, 0.0, 2.2),
-		BEACON_STAIR_SIZE, 1.0, 3.0, PHASE_COLOR, saltstone_texture)
-	stair_a.make_dynamic(Vector3(0.0, 0.0, -1.1))
-	dynamic_blocks.append(stair_a)
-	# B starts on the stair spot and slides up into the niche, onto the plinth.
-	var stair_b := _add_block("Beacon stair B", BEACON_STAIR_SPOT, BEACON_STAIR_SIZE, 4.0, 6.0,
-		PHASE_COLOR, saltstone_texture)
-	stair_b.make_dynamic(Vector3(0.8, 1.4, 0.0))
-	dynamic_blocks.append(stair_b)
-
-
 ## Spec 018 FUL-3: the Wreckers' Loft, north of the tide isle, where the
 ## wreckers moored their sounding kites. The beacon's lens hangs on the mooring
 ## post in the open middle of the yard; the plinth lights only with the wick
@@ -4048,42 +3700,6 @@ const LOFT_RACKS := [
 ]
 var saltbreak_lens := false
 var loft_lens_visual: Node3D
-
-
-func _build_wreckers_loft() -> void:
-	_add_block("Loft gangway", LOFT_GANGWAY, Vector3(2.0, 0.7, 6.0), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
-	_add_block("Loft yard", LOFT_YARD, Vector3(16.0, 0.7, 12.0), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
-	for side: Array in [[Vector3(21.0, 1.9, 22.2), Vector3(16.4, 1.1, 0.4)],
-			[Vector3(12.8, 1.9, 16.0), Vector3(0.4, 1.1, 12.4)], [Vector3(29.2, 1.9, 16.0), Vector3(0.4, 1.1, 12.4)]]:
-		_add_block("Loft parapet", side[0], side[1], 0.0, 8.0, Color("#3e4c5c"), saltstone_texture)
-	_add_block("Loft mooring post", Vector3(21.0, 2.6, 16.0), Vector3(0.4, 2.5, 0.4), 0.0, 8.0,
-		Color("#3b3029"), vault_texture)
-	loft_lens_visual = Node3D.new()
-	loft_lens_visual.name = "Beacon lens"
-	loft_lens_visual.position = LOFT_LENS + Vector3(0.0, 0.0, -0.3)
-	add_child(loft_lens_visual)
-	var glass := _make_material(Color("#c2fff0"), 0.55, true)
-	_add_visual_box(loft_lens_visual, Vector3.ZERO, Vector3(0.6, 0.6, 0.1), glass)
-	var brass := _make_material(KEEP_BRASS_COLOR, 1.0, true)
-	_add_visual_box(loft_lens_visual, Vector3(0.0, 0.33, 0.0), Vector3(0.7, 0.06, 0.14), brass)
-
-
-func _update_wreckers_loft() -> void:
-	if campaign_stage != "level_two" or saltbreak_lens or loft_lens_visual == null:
-		return
-	var at := player.global_position
-	if at.z > 10.0 and absf(at.y - LOFT_FLOOR_TOP) < 0.5:
-		_fire_story("l2_loft")
-	if Vector2(at.x - LOFT_LENS.x, at.z - LOFT_LENS.z).length() > 1.0 or absf(at.y - LOFT_FLOOR_TOP) > 0.5:
-		return
-	saltbreak_lens = true
-	loft_lens_visual.visible = false
-	if audio != null:
-		audio.play("chime_checkpoint", -4.0)
-	_show_notice("FOUND: the Outer Beacon's lens, cut for four notes. The wick and the lens: now it can be lit.")
-	_update_objective_hud()
-
-
 ## Spec 018 FUL-3: Level Two's third act, the Tide Stair. On the plinth with the
 ## wick she lights the beacon (it no longer ends the chapter): its light turns
 ## down, and the gallery's east wall stands only in the low and middle slices.
@@ -4120,73 +3736,6 @@ var index_door: SliceBlock
 var beacon_east_wall: SliceBlock
 var beacon_east_upper: SliceBlock  # spec 019: the beacon tower's wall over it, opening with it
 var beacon_lamp: OmniLight3D
-
-
-func _build_tide_stair() -> void:
-	var wall := Color("#2f3d44")
-	_add_block("Tide stair head", TIDE_HEAD, Vector3(4.0, 0.7, 3.2), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
-	_add_block("Sluice flight plank", FLIGHT_PLANK, Vector3(8.2, 0.7, 2.0),
-		FLIGHT_PLANK_W.x, FLIGHT_PLANK_W.y, PHASE_COLOR, saltstone_texture)
-	# The grate in its frame: pillars to each side past the shelf's edges and a
-	# lintel over it higher than a jump, so the way is through, not round.
-	_add_block("Sluice flight grate", Vector3(FLIGHT_GRATE_X, TIDE_STAIR_TOP + 1.25, 0.0), Vector3(0.3, 2.5, 2.4),
-		FLIGHT_GRATE_W.x, FLIGHT_GRATE_W.y, VAULT_COLOR, vault_texture)
-	for z: float in [-2.0, 2.0]:
-		_add_block("Sluice flight pillar", Vector3(FLIGHT_GRATE_X, 1.6, z), Vector3(0.8, 9.6, 1.6), 0.0, 8.0,
-			wall, saltstone_texture)
-	_add_block("Sluice flight lintel", Vector3(FLIGHT_GRATE_X, TIDE_STAIR_TOP + 3.5, 0.0), Vector3(0.8, 2.0, 2.4),
-		0.0, 8.0, wall, saltstone_texture)
-	var shelf := _add_block("Tide shelf", TIDE_SHELF, Vector3(4.8, 0.7, 5.0),
-		TIDE_SHELF_W.x, TIDE_SHELF_W.y, PLATFORM_COLOR, saltstone_texture)
-	shelf.make_dynamic(Vector3.ZERO, TIDE_SHELF_DRIFT, TIDE_SHELF_PERIOD, 0.0)
-	dynamic_blocks.append(shelf)
-	# The seal shaft, south of the shelf: walls in every slice, too deep to climb.
-	_add_block("Seal shaft floor", Vector3(81.4, SEAL_SHAFT_FLOOR - 0.35, -4.7), Vector3(4.8, 0.7, 4.4), 0.0, 8.0,
-		FLAG_COLOR, flagstone_texture)
-	for x: float in [78.8, 84.0]:
-		_add_block("Seal shaft side wall", Vector3(x, 1.0, -4.7), Vector3(0.4, 6.0, 4.4), 0.0, 8.0,
-			wall, saltstone_texture)
-	_add_block("Seal shaft south wall", Vector3(81.4, 1.0, -7.1), Vector3(5.6, 6.0, 0.4), 0.0, 8.0,
-		wall, saltstone_texture)
-	tide_seal_visual = Node3D.new()
-	tide_seal_visual.name = "Tide seal"
-	tide_seal_visual.position = TIDE_SEAL
-	add_child(tide_seal_visual)
-	var brass := _make_material(KEEP_BRASS_COLOR, 1.0, true)
-	brass.metallic = 0.6
-	_add_visual_box(tide_seal_visual, Vector3.ZERO, Vector3(0.5, 0.5, 0.12), brass)
-	var seal_light := OmniLight3D.new()
-	seal_light.light_color = Color("#8fd0c0")
-	seal_light.light_energy = 0.8
-	seal_light.omni_range = 3.0
-	tide_seal_visual.add_child(seal_light)
-	# The outer stair, down in the open; two arches over it for cover.
-	var tops := [3.4, 2.7, 2.0, 1.3]
-	for i in tops.size():
-		_add_block("Outer stair %d" % (i + 1), Vector3(85.0 + 2.4 * i, float(tops[i]) - 0.35, 0.0),
-			Vector3(2.4, 0.7, 3.2), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
-	_add_block("Sea door landing", Vector3(95.2, 0.25, 0.0), Vector3(3.6, 0.7, 4.0), 0.0, 8.0,
-		FLAG_COLOR, flagstone_texture)
-	for at: Vector3 in [Vector3(89.8, 4.6, 0.0), Vector3(94.2, 3.9, 0.0)]:
-		_add_block("Outer stair arch", at, Vector3(1.6, 0.4, 3.6), 0.0, 8.0, wall, saltstone_texture)
-		for z: float in [-1.7, 1.7]:
-			_add_block("Outer stair arch pier", Vector3(at.x, at.y * 0.5, z), Vector3(0.6, at.y - 0.2, 0.3), 0.0, 8.0,
-				wall, saltstone_texture)
-	# The Index's sea door: shut in every slice until the tide seal opens it.
-	index_door = _add_block("Index sea door", Vector3(INDEX_DOOR_X, 2.1, 0.0), Vector3(0.4, 3.0, 2.8), 0.0, 8.0,
-		VAULT_COLOR, vault_texture)
-	for z: float in [-1.8, 1.8]:
-		_add_block("Sea door post", Vector3(INDEX_DOOR_X, 2.6, z), Vector3(0.8, 5.0, 0.8), 0.0, 8.0,
-			wall, saltstone_texture)
-	beacon_lamp = OmniLight3D.new()
-	beacon_lamp.name = "Outer Beacon lamp"
-	beacon_lamp.light_color = Color("#f1c987")
-	beacon_lamp.light_energy = 0.0
-	beacon_lamp.omni_range = 18.0
-	beacon_lamp.position = Vector3(65.15, 6.4, 0.0)
-	add_child(beacon_lamp)
-
-
 ## Spec 018 FUL-3, the chapter's climax: the surge. The sea door lets the sea
 ## into the Index's antechamber, and the tide (Level Two's enemy, spec 015)
 ## rises through w: from the first float on, every slice below `surge_w` is
@@ -4260,176 +3809,6 @@ var surge_pins_pulled: Array[bool] = []
 var surge_pin_visuals: Array[Node3D] = []
 var surge_band: ColorRect
 var surge_water: MeshInstance3D
-
-
-func _build_tide_surge() -> void:
-	var wall := Color("#2f3d44")
-	for f: Array in SURGE_FLOATS:
-		var band: Vector2 = f[2]
-		_add_block(f[0], f[1], Vector3(2.4, 0.3, 2.4), band.x, band.y, PLATFORM_COLOR, saltstone_texture)
-	for z: float in [-3.4, 3.4]:
-		# From the sea door to the end wall: the sea entrance is one building.
-		_add_block("Antechamber wall", Vector3(121.0, (SURGE_WALL_TOP - 2.0) * 0.5, z),
-			Vector3(53.2, SURGE_WALL_TOP + 2.0, 0.4), 0.0, 8.0, wall, saltstone_texture)
-	for rung: Array in SURGE_RUNGS:
-		var rung_band: Vector2 = rung[2]
-		_add_block(rung[0], rung[1], Vector3(1.6, 0.3, 1.6), rung_band.x, rung_band.y, PLATFORM_COLOR,
-			saltstone_texture)
-	for shelf: Array in STACK_SHELVES:
-		var shelf_band: Vector2 = shelf[2]
-		_add_block(shelf[0], shelf[1], Vector3(2.4, 0.3, 2.0), shelf_band.x, shelf_band.y,
-			Color("#6b5040"), saltstone_texture)
-	_add_block("Index reading floor", READING_FLOOR, Vector3(3.0, 0.4, 6.4), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
-	_add_block("Index reading hall", READING_HALL, Vector3(19.5, 0.4, 6.4), 0.0, 8.0, FLAG_COLOR, flagstone_texture)
-	for case: Array in READING_CASES:
-		var case_band: Vector2 = case[2]
-		_add_block(case[0], Vector3(case[1], 5.1, READING_CASE_Z), Vector3(3.2, 2.6, 0.4),
-			case_band.x, case_band.y, Color("#5a4234"), saltstone_texture)
-	_add_index_guard("Index archivist", ARCHIVIST_ROUND, 0.0, 8.0, WATCH_RANGE, 90.0, 1.1, WATCH_LANTERN)
-	_add_block("Antechamber end wall", Vector3(147.6, 2.5, 0.0), Vector3(0.4, 9.0, 7.2), 0.0, 8.0,
-		wall, saltstone_texture)
-	surge_gate = _add_block("Surge gate", Vector3(SURGE_GATE_X, (SURGE_WALL_TOP - 2.0) * 0.5, 0.0),
-		Vector3(0.4, SURGE_WALL_TOP + 2.0, 6.4), 0.0, 8.0, VAULT_COLOR, vault_texture)
-	var tether_band: Vector2 = SURGE_PINS[0][2]
-	_add_block("Tether ledge", Vector3(102.4, 1.45, -2.2), Vector3(1.8, 0.3, 1.6),
-		tether_band.x, tether_band.y, PLATFORM_COLOR, saltstone_texture)
-	surge_pins_pulled.clear()
-	surge_pin_visuals.clear()
-	for pin: Array in SURGE_PINS:
-		var visual := _add_visual_box(self, (pin[1] as Vector3) + Vector3(0.0, 0.2, 0.0),
-			Vector3(0.12, 0.6, 0.12), _make_material(Color("#b08d57"), 1.0, true))
-		visual.name = String(pin[0]).capitalize()
-		surge_pin_visuals.append(visual)
-		surge_pins_pulled.append(false)
-	surge_water = MeshInstance3D.new()
-	surge_water.name = "Surge water"
-	var plane := BoxMesh.new()
-	plane.size = Vector3(31.0, 0.05, 6.4)
-	surge_water.mesh = plane
-	surge_water.material_override = _make_material(Color("#24535b"), 0.7, true)
-	surge_water.position = Vector3(112.8, -1.0, 0.0)
-	add_child(surge_water)
-	IndexNave.new(self, IndexNave.SEA_ENTRANCE).build()
-
-
-func _update_tide_surge(delta: float) -> void:
-	if campaign_stage != "level_two" or surge_gate == null or surge_done:
-		return
-	var at := player.global_position
-	if surge_w >= 0.0 and at.x > 124.8 and at.y > 3.7 and player.is_on_floor():
-		surge_done = true  # above the water: the reading room
-		surge_band.visible = false
-		checkpoint_position = at
-		checkpoint_w = current_w
-		if audio != null:
-			audio.play("chime_checkpoint", -10.0)
-		_fire_story("l2_reading")
-		return
-	var inside := at.x > INDEX_DOOR_X + 0.6 and absf(at.z) < 3.4
-	if surge_w < 0.0:
-		if inside and at.x > SURGE_START_X and tide_seal_taken:
-			surge_w = 0.0
-			if audio != null:
-				audio.play("fall_splash", -2.0)
-			_fire_story("l2_surge")
-		return
-	surge_w = minf(W_MAX, surge_w + SURGE_RATE * delta)
-	surge_water.position.y = -1.0 + surge_w * 0.35
-	if surge_band != null:
-		surge_band.visible = true
-		surge_band.anchor_right = surge_w / slice_bar.max_value
-	for i in SURGE_PINS.size():
-		var pin: Array = SURGE_PINS[i]
-		var pin_band: Vector2 = pin[2]
-		if not surge_pins_pulled[i] and at.distance_to(pin[1]) < 1.1 \
-				and absf(current_w - (pin_band.x + pin_band.y) * 0.5) < (pin_band.y - pin_band.x) * 0.5 + PLAYER_W_HALF_WIDTH:
-			surge_pins_pulled[i] = true
-			surge_pin_visuals[i].visible = false
-			if audio != null:
-				audio.play("pickup", -6.0)
-			_show_notice("You pull the %s. %s" % [pin[0], "Only the water holds the gate now."
-				if _surge_pins_all_pulled() else "One pin still holds the gate."])
-	if surge_gate.base_w_max > 0.0 and surge_w >= SURGE_LOCK_W and _surge_pins_all_pulled():
-		_set_block_band(surge_gate, -2.0, -1.0)  # the lock floats free
-		if audio != null:
-			audio.play("bell_toll", -10.0)
-		surge_w = SURGE_AFTER_GATE_W  # the water pours down into the stacks
-		_fire_story("l2_stacks")
-		_show_notice("The lock lets go. The water pours through into the stacks below, and starts to climb again.")
-	if inside and current_w - PLAYER_W_HALF_WIDTH < surge_w:
-		_surge_reset()
-		current_w = 7.2
-		player.global_position = Vector3(93.9, 0.65, 0.0)
-		player.velocity = Vector3.ZERO
-		_sync_slice_objects()
-		_show_notice("The surge fills your slice and throws you back through the sea door.")
-
-
-func _surge_pins_all_pulled() -> bool:
-	return not surge_pins_pulled.is_empty() and not surge_pins_pulled.has(false)
-
-
-func _surge_reset() -> void:
-	surge_w = -1.0
-	for i in surge_pins_pulled.size():
-		surge_pins_pulled[i] = false
-		surge_pin_visuals[i].visible = true
-	if surge_gate != null:
-		_set_block_band(surge_gate, 0.0, 8.0)
-	if surge_water != null:
-		surge_water.position.y = -1.0
-	if surge_band != null:
-		surge_band.visible = false
-
-
-## Moves a static block's band (lighting opens the wall; the seal opens the door).
-func _set_block_band(block: SliceBlock, lo: float, hi: float) -> void:
-	block.w_min = lo
-	block.w_max = hi
-	block.base_w_min = lo
-	block.base_w_max = hi
-	block.update_slice(current_w, PLAYER_W_HALF_WIDTH)
-
-
-func _update_tide_stair() -> void:
-	if campaign_stage != "level_two":
-		return
-	if not beacon_lit and saltbreak_wick and saltbreak_lens and player.is_on_floor() \
-			and player.global_position.y > 4.7 and absf(player.global_position.x - 65.15) < 0.9 \
-			and absf(player.global_position.z) < 0.9:
-		beacon_lit = true
-		saltbreak_wick_secured = true
-		beacon_lamp.light_energy = 3.0
-		_set_block_band(beacon_east_wall, 0.0, 6.0)
-		if beacon_east_upper != null:
-			_set_block_band(beacon_east_upper, 0.0, 6.0)
-		checkpoint_position = player.global_position
-		checkpoint_w = current_w
-		if audio != null:
-			audio.play("bell_toll", -6.0)
-		_fire_story("l2_lit")
-		_update_objective_hud()
-	if beacon_lit and not tide_seal_taken and player.global_position.distance_to(TIDE_SEAL) < 1.3:
-		tide_seal_taken = true
-		tide_seal_visual.visible = false
-		if audio != null:
-			audio.play("chime_checkpoint", -4.0)
-		_show_notice("FOUND: the tide seal. A brass disc, cold, cut with the Index's mark.")
-		_fire_story("l2_seal")
-		_update_objective_hud()
-	if index_door != null and index_door.base_w_max > 0.0 \
-			and absf(player.global_position.x - INDEX_DOOR_X) < 2.2 and absf(player.global_position.z) < 2.0:
-		if tide_seal_taken:
-			_set_block_band(index_door, -2.0, -1.0)  # in no slice: open
-			checkpoint_position = Vector3(93.9, 0.65, 0.0)
-			checkpoint_w = current_w
-			if audio != null:
-				audio.play("bell_toll", -12.0)
-			_show_notice("The tide seal turns in the door. The Index lets the sea in, and her.")
-		elif notice_timer <= 0.0:
-			_show_notice("The Index's sea door is sealed. The mark on it is cut for a seal.")
-
-
 ## The Sluice Cistern, south of the tide isle. A gangway (every slice) runs out
 ## to the sluice lip, whose band drifts; the cistern lies under the lip, its
 ## walls too high to climb. The wrong answer that looks right: mark the lip,
@@ -4443,450 +3822,68 @@ const SLUICE_TIDE_PERIOD := 11.0
 var saltbreak_wick_secured := false
 
 
-func _build_sluice_cistern() -> void:
-	var stone := FLAG_COLOR
-	# LD-11: the tide sluice. The gangway and the lip ride one tide through w,
-	# so a mark on either holds ground only when the tide brings it back to the
-	# mark's slice: anchor, tide and spool at once. Spool the mark's slice and
-	# the gangway shows amber from the cistern when it is there.
-	var gangway := _add_block("Sluice gangway", Vector3(SLUICE_X, 1.0, -5.5), Vector3(2.0, 0.7, 3.0),
-		SLUICE_TIDE_W.x, SLUICE_TIDE_W.y, stone, flagstone_texture)
-	gangway.make_dynamic(Vector3.ZERO, SLUICE_TIDE_DRIFT, SLUICE_TIDE_PERIOD, 0.0)
-	dynamic_blocks.append(gangway)
-	var lip := _add_block("Sluice lip", Vector3(SLUICE_X, 1.0, -8.0), Vector3(2.0, 0.7, 2.0),
-		SLUICE_TIDE_W.x, SLUICE_TIDE_W.y, PHASE_COLOR, saltstone_texture)
-	lip.make_dynamic(Vector3.ZERO, SLUICE_TIDE_DRIFT, SLUICE_TIDE_PERIOD, 0.0)
-	dynamic_blocks.append(lip)
-	# The cistern: floor at y -2, sheer walls; its north wall stops under the lip.
-	var wall := Color("#2f3d44")
-	_add_block("Cistern floor", Vector3(21.8, -2.3, -11.0), Vector3(5.6, 0.6, 8.0), 0.0, 8.0,
-		Color("#3d555d"), flagstone_texture)
-	_add_block("Cistern west wall", Vector3(18.8, 0.75, -11.0), Vector3(0.4, 5.5, 8.4), 0.0, 8.0,
-		wall, saltstone_texture)
-	_add_block("Cistern east wall", Vector3(24.8, 0.75, -11.0), Vector3(0.4, 5.5, 8.4), 0.0, 8.0,
-		wall, saltstone_texture)
-	_add_block("Cistern south wall", Vector3(21.8, 0.75, -15.2), Vector3(6.4, 5.5, 0.4), 0.0, 8.0,
-		wall, saltstone_texture)
-	_add_block("Cistern north wall", Vector3(21.8, -0.7, -6.8), Vector3(5.6, 2.6, 0.4), 0.0, 8.0,
-		wall, saltstone_texture)
-	# The wick: a brass spool with a lit tip, on the cistern floor.
-	saltbreak_wick_visual = Node3D.new()
-	saltbreak_wick_visual.name = "Beacon wick"
-	saltbreak_wick_visual.position = WICK_POSITION
-	add_child(saltbreak_wick_visual)
-	_add_visual_box(saltbreak_wick_visual, Vector3.ZERO, Vector3(0.3, 0.4, 0.3), _make_weathered_brass_material())
-	var flame := _make_material(Color("#f2b45a"), 1.0, false)
-	_add_visual_box(saltbreak_wick_visual, Vector3(0.0, 0.3, 0.0), Vector3(0.08, 0.2, 0.08), flame)
-	# The sluice wheel: the way out that costs the wick (LD-6: failing is safe).
-	var wheel := Node3D.new()
-	wheel.name = "Sluice wheel"
-	wheel.position = SLUICE_WHEEL_POSITION
-	add_child(wheel)
-	_add_world_prompt(wheel, Vector3(0.0, 0.9, 0.0), func() -> String:
-		return "F  TURN THE SLUICE" if _sluice_in_reach() else "")
-	var ring := TorusMesh.new()
-	ring.inner_radius = 0.4
-	ring.outer_radius = 0.5
-	var rim := _add_mesh_instance(wheel, ring, Vector3.ZERO, _make_weathered_brass_material()) as Node3D
-	rim.rotation.z = PI * 0.5
 
 
-## The wick, the hint at the gangway, and nothing else: the recall is the tool.
+## Chapter Two's build and updates live in levels/saltbreak.gd (spec 021
+## SPL-5); these keep the calls the rest of the game and the tests make.
+var saltbreak_chapter: SaltbreakChapter:
+	get:
+		if _saltbreak_chapter == null:
+			_saltbreak_chapter = SaltbreakChapter.new(self)
+		return _saltbreak_chapter
+var _saltbreak_chapter: SaltbreakChapter
+
+
+func _build_saltbreak() -> void:
+	saltbreak_chapter._build_saltbreak()
+
+
+func _update_wrack_kites(delta: float) -> bool:
+	return saltbreak_chapter._update_wrack_kites(delta)
+
+
+func _kite_can_see(from: Vector3, to: Vector3) -> bool:
+	return saltbreak_chapter._kite_can_see(from, to)
+
+
+func _saltbreak_taken(reason: String) -> void:
+	saltbreak_chapter._saltbreak_taken(reason)
+
+
+func _build_lamp_walk() -> void:
+	saltbreak_chapter._build_lamp_walk()
+
+
+func _update_lamp_walk_checkpoint() -> void:
+	saltbreak_chapter._update_lamp_walk_checkpoint()
+
+
+func _update_chalk_case() -> void:
+	saltbreak_chapter._update_chalk_case()
+
+
+func _update_wreckers_loft() -> void:
+	saltbreak_chapter._update_wreckers_loft()
+
+
+func _update_tide_surge(delta: float) -> void:
+	saltbreak_chapter._update_tide_surge(delta)
+
+
+func _surge_reset() -> void:
+	saltbreak_chapter._surge_reset()
+
+
+func _update_tide_stair() -> void:
+	saltbreak_chapter._update_tide_stair()
+
+
 func _update_sluice_cistern() -> void:
-	if campaign_stage != "level_two" or saltbreak_wick_visual == null:
-		return
-	var at := player.global_position
-	if not seen_cistern_hint and at.z < -4.5 and at.y > 1.0 and absf(at.x - SLUICE_X) < 1.5:
-		seen_cistern_hint = true
-		_show_notice("SLUICE CISTERN: the beacon's wick lies below. Its walls are sheer.")
-	if not saltbreak_wick and at.distance_to(WICK_POSITION) < 1.2:
-		saltbreak_wick = true
-		saltbreak_wick_visual.visible = false
-		_fire_story("l2_beacon")
-		_hand_gesture("pickup")
-		if audio != null:
-			audio.play("chime_checkpoint", -4.0)
-		_show_notice("Beacon wick recovered. Now get out of the cistern.")
-		_update_objective_hud()
-		_update_exit_visual()
-	if saltbreak_wick and not saltbreak_wick_secured and player.is_on_floor() and at.y > 1.0:
-		saltbreak_wick_secured = true
-
-
-## The sluice floods the cistern and lifts Alis to the tide isle. The wick goes
-## back to the floor and the surge recharges the Anchor's coil: the cost of a
-## wrong mark is time, never a dead end.
-func _sluice_in_reach() -> bool:
-	return player.global_position.distance_to(SLUICE_WHEEL_POSITION) <= SLUICE_REACH
+	saltbreak_chapter._update_sluice_cistern()
 
 
 func _try_turn_sluice() -> void:
-	if not _sluice_in_reach():
-		return
-	saltbreak_wick = false
-	saltbreak_wick_secured = false
-	saltbreak_wick_visual.visible = true
-	anchor_recalls_left = ANCHOR_RECALLS_PER_CHAPTER
-	current_w = checkpoint_w
-	player.global_position = Vector3(21.8, 1.37, 0.0)
-	player.velocity = Vector3.ZERO
-	_sync_slice_objects()
-	if audio != null:
-		audio.play("fall_splash", -3.0)
-	_show_notice("The sluice floods the cistern and lifts you to the tide isle. The wick sank back; the surge recharged your Anchor.")
-	_update_objective_hud()
-	_update_exit_visual()
-
-
-func _dress_saltbreak() -> void:
-	var architecture := Node3D.new()
-	architecture.name = "SaltbreakArchitecture"
-	add_child(architecture)
-
-	var stone := _make_material(Color("#53636a"), 1.0, true, saltstone_texture)
-	var shadow_stone := _make_material(Color("#26343b"), 1.0, true)
-	var brass := _make_weathered_brass_material()
-	var tide_glass := _make_material(Color("#4b9696"), 0.72, true)
-	var arch_positions: Array[float] = [
-		4.0, 9.0, 14.5, 21.8, 27.8, 32.0, 36.2, 40.4, 44.6, 50.0
-	]
-	for arch_index in range(arch_positions.size()):
-		var arch_x: float = arch_positions[arch_index]
-		var arch := Node3D.new()
-		arch.name = "Saltbreak pointed bridge frame"
-		arch.position = Vector3(arch_x, -1.65, 0.0)
-		arch.add_to_group("saltbreak_arch")
-		architecture.add_child(arch)
-		_add_pointed_arch(arch, Vector3.ZERO, 10.8, 7.5, 0.68, stone)
-		_add_visual_box(arch, Vector3(0.0, 7.4, 0.0),
-			Vector3(0.42, 0.12, 0.46), shadow_stone)
-		for side in [-1.0, 1.0]:
-			_add_saltbreak_arch_sconce(arch, side, shadow_stone, tide_glass)
-		if arch_index == 0 or arch_index == arch_positions.size() - 1:
-			var rose_relief := Node3D.new()
-			rose_relief.name = "Flush Fourfold arch inlay"
-			rose_relief.add_to_group("saltbreak_rose_relief")
-			arch.add_child(rose_relief)
-			_add_saltbreak_arch_inlay(
-				rose_relief, Vector3(0.0, 7.08, 0.38), shadow_stone
-			)
-
-	var pier_xs: Array[float] = [
-		4.0, 9.0, 14.5, 21.8, 27.8, 32.0, 36.2, 40.4, 44.6, 50.0
-	]
-	var pier_z_centers: Array[float] = [
-		0.0, 0.0, 1.35, 0.0, 0.0, 2.8, 0.0, -2.8, 0.0, 0.0
-	]
-	var pier_deck_bottoms: Array[float] = [
-		-0.8, 0.005, 0.46, 0.65, 1.2, 2.0, 2.8, 2.0, 1.4, 1.4
-	]
-	var pier_offsets: Array[float] = [4.2, 1.8, 1.3, 3.2, 1.3, 1.3, 1.3, 1.3, 1.3, 3.2]
-	for index in range(pier_xs.size()):
-		var capital_top := pier_deck_bottoms[index] - 0.04
-		var pier_top := capital_top - 0.16
-		var pier_height := pier_top + 10.4
-		for side in [-1.0, 1.0]:
-			var z: float = pier_z_centers[index] + side * pier_offsets[index]
-			_add_visual_box(architecture,
-				Vector3(pier_xs[index], (pier_top - 10.4) * 0.5, z),
-				Vector3(0.78, pier_height, 0.78), shadow_stone)
-			var capital := _add_visual_box(architecture,
-				Vector3(pier_xs[index], capital_top - 0.08, z),
-				Vector3(1.05, 0.16, 1.05), brass)
-			capital.name = "Saltbreak pier capital"
-			capital.add_to_group("saltbreak_pier_capital")
-			_add_visual_box(architecture, Vector3(pier_xs[index], -10.25, z),
-				Vector3(1.35, 0.3, 1.35), stone)
-		_add_visual_box(architecture,
-			Vector3(pier_xs[index], pier_deck_bottoms[index] - 0.32, pier_z_centers[index]),
-			Vector3(0.9, 0.28, pier_offsets[index] * 2.0 + 1.05), shadow_stone)
-		if pier_offsets[index] <= 1.4:
-			for side in [-1.0, 1.0]:
-				var brace_rise := 0.65
-				var brace_length := sqrt(
-					pier_offsets[index] * pier_offsets[index] + brace_rise * brace_rise
-				)
-				var brace := _add_visual_box(
-					architecture,
-					Vector3(
-						pier_xs[index],
-						pier_deck_bottoms[index] - 0.2 - brace_rise * 0.5,
-						pier_z_centers[index] + side * pier_offsets[index] * 0.5
-					),
-					Vector3(0.34, brace_length, 0.38),
-					shadow_stone,
-					Vector3(side * atan2(pier_offsets[index], brace_rise), 0.0, 0.0)
-				)
-				brace.add_to_group("saltbreak_underbrace")
-
-	var inlay_glass := _make_material(Color("#347c7d"), 1.0, true)
-	inlay_glass.metallic = 0.08
-	inlay_glass.roughness = 0.82
-	inlay_glass.emission_enabled = false
-	var inlay_enamel := _make_material(Color("#70414c"), 1.0, true)
-	inlay_enamel.roughness = 0.88
-	inlay_enamel.emission_enabled = false
-	var inlay_deep_glass := _make_material(Color("#24535b"), 1.0, true)
-	inlay_deep_glass.roughness = 0.86
-	inlay_deep_glass.emission_enabled = false
-	var rose_materials: Array[Material] = [
-		inlay_glass, inlay_enamel, brass, inlay_deep_glass
-	]
-	for block in slice_blocks:
-		if not block.name.begins_with("Fourfold helix span"):
-			continue
-		var bounds: AABB = block.spatial_bounds
-		var center := bounds.get_center()
-		var deck_top := bounds.end.y
-		for side in [-1.0, 1.0]:
-			var edge_inlay := _add_visual_box(
-				architecture,
-				Vector3(center.x, deck_top + 0.014,
-					center.z + side * (bounds.size.z * 0.5 - 0.12)),
-				Vector3(bounds.size.x - 0.28, 0.025, 0.045),
-				inlay_glass
-			)
-			edge_inlay.add_to_group("saltbreak_wayfinding_inlay")
-		for petal_index in range(4):
-			var petal_offset := Vector3.ZERO
-			match petal_index:
-				0:
-					petal_offset.x = -0.24
-				1:
-					petal_offset.x = 0.24
-				2:
-					petal_offset.z = -0.24
-				3:
-					petal_offset.z = 0.24
-			var petal := _add_visual_box(
-				architecture,
-				Vector3(center.x + petal_offset.x, deck_top + 0.014,
-					center.z + petal_offset.z),
-				Vector3(0.15, 0.025, 0.15),
-				rose_materials[petal_index],
-				Vector3(0.0, PI * 0.25, 0.0)
-			)
-			petal.add_to_group("saltbreak_wayfinding_inlay")
-
-	for lantern_position in [
-		Vector3(4.0, 0.0, -4.25),
-		Vector3(4.0, 0.0, 4.25),
-		Vector3(21.8, 1.35, -3.2),
-		Vector3(21.8, 1.35, 3.2),
-		Vector3(36.2, 3.3, 1.0),
-		Vector3(50.0, 2.1, 3.25)
-	]:
-		_add_saltbreak_lantern(architecture, lantern_position)
-
-	var beacon_foundation := Node3D.new()
-	beacon_foundation.name = "Outer Beacon Foundation"
-	beacon_foundation.position = Vector3(50.0, 0.0, -2.35)
-	architecture.add_child(beacon_foundation)
-	_add_farshore_beacon(
-		beacon_foundation, 2.1, 11.0, Color("#e1b977"), stone, brass
-	)
-	_dress_saltbreak_undercroft(architecture, stone, shadow_stone, tide_glass)
-	_disable_decorative_shadows(architecture)
-
-
-func _add_saltbreak_arch_sconce(
-	parent: Node3D,
-	side: float,
-	frame_material: Material,
-	glass_material: Material
-) -> void:
-	var sconce := Node3D.new()
-	sconce.name = "Mounted tide-glass arch sconce"
-	sconce.position = Vector3(0.0, 3.0, side * 3.47)
-	sconce.add_to_group("saltbreak_arch_sconce")
-	parent.add_child(sconce)
-	_add_visual_box(
-		sconce, Vector3.ZERO, Vector3(0.46, 0.88, 0.12), frame_material
-	)
-	_add_visual_box(
-		sconce, Vector3(0.0, 0.0, -side * 0.075),
-		Vector3(0.16, 0.58, 0.025), glass_material
-	)
-	for cap_y in [-0.39, 0.39]:
-		_add_visual_box(
-			sconce, Vector3(0.0, cap_y, -side * 0.085),
-			Vector3(0.3, 0.08, 0.035), frame_material
-		)
-
-
-func _dress_saltbreak_undercroft(
-	parent: Node3D,
-	stone: Material,
-	shadow_stone: Material,
-	tide_glass: Material
-) -> void:
-	var undercroft := Node3D.new()
-	undercroft.name = "Undertide Undercroft"
-	undercroft.add_to_group("saltbreak_undercroft")
-	parent.add_child(undercroft)
-
-	for block in slice_blocks:
-		if not block.name.begins_with("Undertide"):
-			continue
-		var bounds: AABB = block.spatial_bounds
-		var center := bounds.get_center()
-		var deck_top := bounds.end.y
-		var underbrace := _add_visual_box(
-			undercroft, Vector3(center.x, bounds.position.y - 0.14, center.z),
-			Vector3(bounds.size.x - 0.34, 0.18, bounds.size.z + 0.18),
-			shadow_stone
-		)
-		underbrace.add_to_group("undertide_structural_detail")
-		for side in [-1.0, 1.0]:
-			var rail_z: float = center.z + side * (bounds.size.z * 0.5 - 0.06)
-			var parapet := _add_visual_box(
-				undercroft, Vector3(center.x, deck_top + 0.32, rail_z),
-				Vector3(bounds.size.x - 0.2, 0.64, 0.12), stone
-			)
-			parapet.add_to_group("undertide_structural_detail")
-			var coping := _add_visual_box(
-				undercroft, Vector3(center.x, deck_top + 0.66, rail_z),
-				Vector3(bounds.size.x - 0.28, 0.055, 0.16), tide_glass
-			)
-			coping.add_to_group("undertide_structural_detail")
-		if block.name == "Undertide walk one" \
-			or block.name == "Undertide record gallery" \
-			or block.name == "Undertide walk five":
-			var lantern_position := Vector3(
-				center.x, deck_top, center.z - bounds.size.z * 0.5 - 0.25
-			)
-			_add_visual_box(
-				undercroft,
-				lantern_position + Vector3(0.0, 0.22, 0.2),
-				Vector3(0.42, 0.12, 0.55), shadow_stone
-			)
-			_add_undertide_lantern(undercroft, lantern_position)
-
-	var record_plaque := _add_visual_box(
-		undercroft, Vector3(36.2, -2.95, -1.02),
-		Vector3(1.05, 0.9, 0.12), shadow_stone
-	)
-	record_plaque.name = "Undertide tally plaque"
-	record_plaque.add_to_group("undertide_story_detail")
-	var record_text := Label3D.new()
-	record_text.name = "Undertide register inscription"
-	record_text.text = "UNDERTIDE\nREGISTER III"
-	record_text.position = Vector3(36.2, -2.95, -0.94)
-	record_text.font_size = 28
-	record_text.pixel_size = 0.008
-	record_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	record_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	record_text.modulate = Color("#a9bcba")
-	record_text.add_to_group("undertide_story_detail")
-	undercroft.add_child(record_text)
-
-
-func _add_undertide_lantern(parent: Node3D, position_3d: Vector3) -> void:
-	var lantern := Node3D.new()
-	lantern.name = "Undertide tideglass lantern"
-	lantern.position = position_3d
-	lantern.add_to_group("undertide_lantern")
-	parent.add_child(lantern)
-	var stone := _make_material(Color("#34434a"), 1.0, true, saltstone_texture)
-	var iron := _make_material(Color("#202d34"), 1.0, true)
-	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color("#397d83", 0.6)
-	glass.emission_enabled = true
-	glass.emission = Color("#397d83")
-	glass.emission_energy_multiplier = 1.3
-	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_add_visual_box(lantern, Vector3(0.0, 0.1, 0.0),
-		Vector3(0.46, 0.2, 0.46), stone)
-	_add_visual_box(lantern, Vector3(0.0, 0.72, 0.0),
-		Vector3(0.12, 1.05, 0.12), iron)
-	_add_visual_box(lantern, Vector3(0.0, 1.32, 0.0),
-		Vector3(0.34, 0.46, 0.34), glass)
-	for side in [-1.0, 1.0]:
-		_add_visual_box(lantern, Vector3(side * 0.2, 1.32, 0.0),
-			Vector3(0.045, 0.55, 0.045), iron)
-	var light := OmniLight3D.new()
-	light.position = Vector3(0.0, 1.35, 0.0)
-	light.light_color = Color("#68aeb0")
-	light.light_energy = 0.48
-	light.omni_range = 5.0
-	lantern.add_child(light)
-
-
-func _add_saltbreak_arch_inlay(
-	parent: Node3D,
-	center: Vector3,
-	dark_stone: Material
-) -> void:
-	var petal_materials: Array[Material] = [
-		_make_material(Color("#317b82"), 1.0, true),
-		_make_material(Color("#70414c"), 1.0, true),
-		_make_material(Color("#718b88"), 1.0, true),
-		_make_material(Color("#294c55"), 1.0, true)
-	]
-	for face in [-1.0, 1.0]:
-		var plaque := _add_visual_box(
-			parent, Vector3(face * 0.35, center.y, center.z),
-			Vector3(0.06, 0.78, 0.78), dark_stone
-		)
-		plaque.name = "Recessed slate rose plaque"
-		plaque.add_to_group("saltbreak_rose_plaque")
-		var offsets: Array[Vector2] = [
-			Vector2(0.2, 0.0), Vector2(-0.2, 0.0),
-			Vector2(0.0, 0.2), Vector2(0.0, -0.2)
-		]
-		for petal_index in range(offsets.size()):
-			var petal := _add_visual_box(
-				parent,
-				Vector3(
-					face * 0.39,
-					center.y + offsets[petal_index].x,
-					center.z + offsets[petal_index].y
-				),
-				Vector3(0.035, 0.16, 0.22),
-				petal_materials[petal_index],
-				Vector3(face * 0.18, 0.0, 0.0)
-			)
-			petal.add_to_group("saltbreak_rose_plaque")
-		var center_glyph := _add_visual_box(
-			parent, Vector3(face * 0.4, center.y, center.z),
-			Vector3(0.035, 0.1, 0.1), dark_stone
-		)
-		center_glyph.add_to_group("saltbreak_rose_plaque")
-
-
-func _add_saltbreak_lantern(parent: Node3D, position_3d: Vector3) -> void:
-	var lantern := Node3D.new()
-	lantern.name = "Saltbreak tide lantern"
-	lantern.position = position_3d
-	lantern.add_to_group("saltbreak_lantern")
-	parent.add_child(lantern)
-
-	var iron := _make_material(Color("#25333a"), 1.0, true)
-	var footing := _make_material(Color("#34434a"), 1.0, true, saltstone_texture)
-	var brass := _make_weathered_brass_material()
-	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color("#c18f58")
-	glass.emission_enabled = true
-	glass.emission = Color("#e0a35f")
-	glass.emission_energy_multiplier = 2.4
-	_add_visual_box(lantern, Vector3(0.0, 0.1, 0.0),
-		Vector3(0.58, 0.2, 0.58), footing)
-	_add_visual_box(lantern, Vector3(0.0, 1.15, 0.0),
-		Vector3(0.16, 2.3, 0.16), iron)
-	_add_visual_box(lantern, Vector3(0.0, 2.35, 0.0),
-		Vector3(0.46, 0.14, 0.46), brass)
-	_add_visual_box(lantern, Vector3(0.0, 2.72, 0.0),
-		Vector3(0.32, 0.62, 0.32), glass)
-	_add_visual_box(lantern, Vector3(0.0, 3.07, 0.0),
-		Vector3(0.54, 0.12, 0.54), brass)
-	var light := OmniLight3D.new()
-	light.position = Vector3(0.0, 2.7, 0.0)
-	light.light_color = Color("#e6b56f")
-	light.light_energy = 0.55
-	light.omni_range = 5.5
-	light.omni_attenuation = 1.4
-	lantern.add_child(light)
-	_register_flicker(light, 0.12)
+	saltbreak_chapter._try_turn_sluice()
 
 
 ## Spec 018 FUL-4, Level Three's third act, beyond the east door.
