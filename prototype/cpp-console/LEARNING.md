@@ -1,4 +1,4 @@
-# Learning track: four dimensions in nine lessons
+# Learning track: four dimensions in ten lessons
 
 The console prototype is the smallest complete model of Vesperglass. Each
 lesson in `tests/lessons/` is a Catch2 file that teaches one idea by asserting
@@ -20,7 +20,15 @@ make learn                                   # configure, build, run every lesso
 | 06 level | A level is data you can check | `buildLevel` | `_add_block` vs. decoration |
 | 07 properties | State a rule, check it on generated cases | `rotateInPlane`, `World::step` | `tests/property_test.gd` |
 | 08 value iteration | Plan by backing up value until it stops changing (a contraction) | `agents.h`: `backup`, `valueIteration` | `agents/patrol_planner.gd` (the Lamplighter's rounds) |
-| 09 belief | Track what you cannot see: particles, Bayes' rule, resampling | `agents.h`: `Belief` | `agents/belief.gd` (the Lamplighter's belief over w) |
+| 09 belief | Track what you cannot see: particles, Bayes' rule, resampling; which evidence batches | `agents.h`: `Belief` | `agents/belief.gd` (the Lamplighter's belief over w); `agents/wrack_kite.gd` (batched at 20 Hz) |
+| 10 drift and shear | A band that slides over time (a tide); a block slanted into w that carries you | `motion.h` | `SliceBlock.w_range_at`, `SliceBlock.shear_offset` |
+
+Lesson 10 checks the golden values in `tests/golden/motion.txt`. The Godot unit
+test checks the same file, so the model and the game cannot drift apart.
+
+Warnings: the build uses `-Wall -Wextra -pedantic`. CI adds `-Werror`
+(`make learn WERROR=ON`); a local `make learn` does not, so a half-done
+exercise still builds.
 
 Requires CMake >= 3.16 and a C++17 compiler. Catch2 v3 is used if installed,
 otherwise fetched at the pinned tag v3.7.1. Build output lives in `build/` and

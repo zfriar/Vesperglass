@@ -1,0 +1,16 @@
+# Golden values for drift and shear (C++ lesson 10 and tests/unit_test.gd).
+# Both the C++ model (prototype/cpp-console/motion.h) and the game
+# (SliceBlock.w_range_at, SliceBlock.shear_offset) must give these numbers.
+# drift lo hi amplitude period phase t -> lo(t) hi(t)
+# shear sx sy sz lo hi w -> x y z
+drift 2.0 3.0 1.5 8.0 0.0 0.0 2 3
+drift 2.0 3.0 1.5 8.0 0.0 2.0 3.5 4.5
+drift 2.0 3.0 1.5 8.0 0.0 6.0 0.5 1.5
+drift 0.6 2.0 0.9 6.5 1.2 3.3 -0.253611663102708 1.14638833689729
+drift 4.0 5.7 2.2 11.0 -0.7 17.25 4.59020300484094 6.29020300484094
+drift 1.0 1.8 0.4 0.3 0.0 0.1 1.38042260651806 2.18042260651806
+shear 1.2 0.0 0.0 2.0 4.0 3.0 1.2 0 0
+shear 1.2 0.0 0.0 2.0 4.0 1.0 0 0 0
+shear 1.2 0.0 0.0 2.0 4.0 5.0 2.4 0 0
+shear 0.0 0.35 -0.8 0.5 3.25 2.71 0 0.7735 -1.768
+shear -2.5 0.0 0.6 4.6 7.1 6.0 -3.5 0 0.84

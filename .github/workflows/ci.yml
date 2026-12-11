@@ -47,14 +47,14 @@ jobs:
       - run: make test
 
   cpp:
-    # specs/100-cpp-learning-track.md: prototype and Catch2 lessons, warnings as found.
+    # specs/100-cpp-learning-track.md: prototype and Catch2 lessons, warnings as errors (CPP-1).
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: make prototype-test
-      - run: make learn
+      - run: make prototype-test CXXFLAGS="-std=c++17 -Wall -Wextra -pedantic -Werror"
+      - run: make learn WERROR=ON
 
   python:
     # Python tool unit and Hypothesis property tests (the strict docs build runs in docs.yml),

@@ -165,6 +165,17 @@ public:
         }
     }
 
+    // Looked at a disc and did not see her: every guess inside it is scaled by
+    // factor. n misses in a row multiply to factor^n, so the Godot kites apply
+    // them as one call (agents/wrack_kite.gd, lesson 09's batching tests).
+    void observeUnseenDisc(double ox, double oz, double radius, double factor = 0.05) {
+        for (Particle& p : particles) {
+            if (std::hypot(p.x - ox, p.z - oz) < radius) {
+                p.weight *= factor;
+            }
+        }
+    }
+
     // Back to a distribution; if every guess was ruled out, start over.
     bool normalize() {
         double total = 0.0;

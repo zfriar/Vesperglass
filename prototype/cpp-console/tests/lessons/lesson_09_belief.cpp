@@ -14,6 +14,11 @@
 // In the Godot game: agents/belief.gd is the Lamplighter's belief; its sight
 // only works inside its lantern's band of w, so shifting really does hide you.
 //
+// Batching: the Godot kites update their belief at 20 Hz, not every frame.
+// Misses batch exactly: n misses scale a guess by factor^n, in one call.
+// Sightings do not: each likelihood is floor + exp(...), and a product of
+// sums is not one sum, so each sighting is applied by itself.
+//
 // Exercise: add observeUnseenCone (the lantern lit a cone and found nothing)
 // and a test that it drains the lit room. Compare with agents/belief.gd.
 
@@ -92,4 +97,39 @@ TEST_CASE("A belief stays a distribution, whatever it is told", "[lesson-09][pro
         CHECK(belief.effectiveSampleSize() >= 1.0 - 1e-9);
         CHECK(belief.effectiveSampleSize() <= belief.particles.size() + 1e-9);
     }
+}
+
+TEST_CASE("Batching misses: n misses one by one equal one miss of factor^n", "[lesson-09]") {
+    Belief oneByOne(kTwoRooms, 500, 7);
+    Belief batched = oneByOne;  // the same guesses and the same random state
+    const int misses = GENERATE(1, 3, 6);
+    for (int i = 0; i < misses; ++i) {
+        oneByOne.observeUnseenDisc(5, 5, 3.0);
+    }
+    batched.observeUnseenDisc(5, 5, 3.0, std::pow(0.05, misses));
+    oneByOne.normalize();
+    batched.normalize();
+    for (std::size_t i = 0; i < oneByOne.particles.size(); ++i) {
+        CHECK(batched.particles[i].weight == Catch::Approx(oneByOne.particles[i].weight).epsilon(1e-9));
+    }
+}
+
+TEST_CASE("Sightings do not batch: the floor makes two sightings differ from one sharper one",
+          "[lesson-09]") {
+    // Two sightings at sigma give exp(-d2/sigma2) squared, plus floor terms;
+    // one sighting at sigma / sqrt(2) gives the same exponential, but only one
+    // floor. Far from her, where the exponential is gone, they differ: the
+    // floor is squared in one, not in the other.
+    Belief twice(kTwoRooms, 500, 9);
+    Belief sharper = twice;
+    twice.observeSeen(15, 5, 6.0);
+    twice.observeSeen(15, 5, 6.0);
+    sharper.observeSeen(15, 5, 6.0, 0.6 / std::sqrt(2.0), 0.3 / std::sqrt(2.0));
+    twice.normalize();
+    sharper.normalize();
+    double largestGap = 0.0;
+    for (std::size_t i = 0; i < twice.particles.size(); ++i) {
+        largestGap = std::max(largestGap, std::abs(twice.particles[i].weight - sharper.particles[i].weight));
+    }
+    CHECK(largestGap > 1e-6);
 }

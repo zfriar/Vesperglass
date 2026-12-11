@@ -12,6 +12,12 @@ endif()
 add_library(jewel4d_core STATIC game.cpp level.cpp)
 target_include_directories(jewel4d_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(jewel4d_core PUBLIC -Wall -Wextra -pedantic)
+# CPP-1: CI builds with warnings as errors; a learner's half-done exercise
+# still builds by default.
+option(JEWEL4D_WERROR "Treat warnings as errors" OFF)
+if(JEWEL4D_WERROR)
+  target_compile_options(jewel4d_core PUBLIC -Werror)
+endif()
 
 add_executable(jewel4d main.cpp)
 target_link_libraries(jewel4d PRIVATE jewel4d_core)
@@ -38,8 +44,12 @@ if(JEWEL4D_LESSONS)
     tests/lessons/lesson_06_level.cpp
     tests/lessons/lesson_07_properties.cpp
     tests/lessons/lesson_08_value_iteration.cpp
-    tests/lessons/lesson_09_belief.cpp)
+    tests/lessons/lesson_09_belief.cpp
+    tests/lessons/lesson_10_drift_and_shear.cpp)
   target_link_libraries(lessons PRIVATE jewel4d_core Catch2::Catch2WithMain)
+  # Lesson 10 checks the same golden values as the Godot unit test.
+  target_compile_definitions(lessons PRIVATE
+    GOLDEN_MOTION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../../tests/golden/motion.txt")
 
   enable_testing()
   include(Catch)

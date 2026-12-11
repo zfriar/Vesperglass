@@ -250,8 +250,11 @@ prototype-test: $(PROTOTYPE)
 
 LEARN_BUILD := $(PROTOTYPE_DIR)/build
 
+# WERROR=ON (CI) makes any warning fail the build (spec 100 CPP-1).
+WERROR ?= OFF
+
 learn:
-	cmake -S $(PROTOTYPE_DIR) -B $(LEARN_BUILD)
+	cmake -S $(PROTOTYPE_DIR) -B $(LEARN_BUILD) -DJEWEL4D_WERROR=$(WERROR)
 	cmake --build $(LEARN_BUILD) -j
 	ctest --test-dir $(LEARN_BUILD) --output-on-failure
 
