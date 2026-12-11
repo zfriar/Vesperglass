@@ -173,12 +173,18 @@ func step_motion(clock: float, w_center: float, w_half_width: float, player_boun
 	w_min = band.x
 	w_max = band.y
 	if shear != Vector3.ZERO:
-		_offset = shear * (clampf(w_center, band.x, band.y) - band.x)
+		_offset = shear_offset(shear, band, w_center)
 	position = _offset
 	spatial_bounds = AABB(_base_bounds.position + _offset, _base_bounds.size)
 	var would_overlap := not _active and overlaps_player_column_at(player_bounds, w_center, w_half_width)
 	update_slice(w_center, w_half_width, would_overlap)
 	return _offset - previous
+
+
+## Shear: the block's offset in space when seen at w, held inside its band,
+## so it stops sliding at either end (C++ lesson 10, `motion::shearOffset`).
+static func shear_offset(shear_per_w: Vector3, band: Vector2, w: float) -> Vector3:
+	return shear_per_w * (clampf(w, band.x, band.y) - band.x)
 
 
 func update_slice(w_center: float, w_half_width: float, blocked: bool = false) -> void:

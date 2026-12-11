@@ -25,6 +25,7 @@ func _run() -> void:
 	_test_notices_never_say_where()
 	_test_flight_graph_4d()
 	_test_kite_belief_batching()
+	_test_golden_motion()
 	_test_belief_disc_and_peak()
 	_test_save_game()
 	_test_launch_chapter()
@@ -530,6 +531,37 @@ func _test_notices_never_say_where() -> void:
 ## at the same strength: 3 empty soundings at 0.05 are one at 0.05^3. (Its
 ## sightings are applied one by one: with the likelihood floor, 3 sightings
 ## are not one narrower one.)
+## Drift and shear against golden values that the C++ model (lesson 10,
+## motion.h) checks too, so the game and the learning track agree exactly.
+func _test_golden_motion() -> void:
+	var file := FileAccess.open("res://tests/golden/motion.txt", FileAccess.READ)
+	_check(file != null, "Golden motion: tests/golden/motion.txt opens.")
+	if file == null:
+		return
+	var checked := 0
+	var block := SliceBlock.new()
+	while not file.eof_reached():
+		var line := file.get_line().strip_edges()
+		if line.is_empty() or line.begins_with("#"):
+			continue
+		var f := Array(line.split(" ")).slice(1).map(func(v: String) -> float: return v.to_float())
+		if line.begins_with("drift"):
+			block.base_w_min = f[0]
+			block.base_w_max = f[1]
+			block.drift_amplitude = f[2]
+			block.drift_period = maxf(f[3], 0.5)
+			block.drift_phase = f[4]
+			var band := block.w_range_at(f[5])
+			_check(absf(band.x - f[6]) < 1e-5 and absf(band.y - f[7]) < 1e-5,
+				"Golden drift: %s gives %s." % [line, band])
+		else:
+			var got := SliceBlock.shear_offset(Vector3(f[0], f[1], f[2]), Vector2(f[3], f[4]), f[5])
+			_check(got.distance_to(Vector3(f[6], f[7], f[8])) < 1e-5, "Golden shear: %s gives %s." % [line, got])
+		checked += 1
+	block.free()
+	_check(checked >= 10, "Golden motion: %d rows checked." % checked)
+
+
 func _test_kite_belief_batching() -> void:
 	var rooms := [Rect2(0, 0, 10, 10), Rect2(10, 0, 10, 10)]
 	var names := ["west", "east"]

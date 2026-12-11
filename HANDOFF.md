@@ -378,12 +378,10 @@ relief PR, though, the story and level-design pass comes first (spec 012).
    `specs/playtests/` and run three. Then tune the Orrery (TRV-9) and the
    warden (band 0.6, retune 0.45 w/s, hearing 7/11 m are guesses), and add one
    route proof with the warden **on**.
-10. **Keep the learning track in step** (S-M):
-    - Add a lesson on drift and shear (the Orrery and both tides depend on
-      them; `the-math.md` has rows for them but no lesson).
-    - Add golden-value tests that feed the same inputs to Catch2 and the
-      GDScript property tests.
-    - Enforce CPP-1's "no warnings" with `-Werror` in CI.
+10. ~~**Keep the learning track in step**~~ (done 2026-12-10): lesson 10
+    (drift and shear), batched evidence in lesson 09, golden values shared by
+    Catch2 and `tests/unit_test.gd` (`tests/golden/motion.txt`), and `-Werror`
+    in CI.
 
 ## Decisions needed
 
