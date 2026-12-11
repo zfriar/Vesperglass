@@ -1362,7 +1362,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		tool_panel_timer = TOOL_PANEL_HOLD
 		_recall_phase_anchor()
 	elif event.keycode == KEY_R:
-		_reset_demo()
+		_restart_from_checkpoint()
 	elif event.keycode == KEY_F and campaign_stage == "level_one" and not won:
 		if not _try_lift_registry_bar():
 			_try_activate_echo_latch()
@@ -10434,6 +10434,17 @@ func _dress_gallery_pit() -> void:
 		_add_visual_box(node, Vector3(x, -depth * 0.5, r.get_center().y), Vector3(0.1, depth, r.size.y), stone)
 	for z: float in [r.position.y, r.end.y]:
 		_add_visual_box(node, Vector3(r.get_center().x, -depth * 0.5, z), Vector3(r.size.x, depth, 0.1), stone)
+
+
+## ADR 0031, part 2: R restarts from the checkpoint. In play the chapter is
+## built again and the last checkpoint's snapshot restored onto it (the
+## CONTINUE path), so what she did since is undone. A test fixture, which
+## saves nothing, restarts the chapter.
+func _restart_from_checkpoint() -> void:
+	if _real_play():
+		get_tree().reload_current_scene()
+	else:
+		_reset_demo()
 
 
 func _reset_demo() -> void:

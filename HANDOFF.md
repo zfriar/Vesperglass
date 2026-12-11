@@ -12,8 +12,7 @@ tag (ADR 0023); the first tag, `v0.5.0`, is the maintainer's call. The frame
 budget is measured honestly now (ADR 0028): it holds when the laptop is cool
 and is over by up to 1.5 ms in two views when it is warm. The arc is decided
 (ADR 0024) and not built. **The weak points:** no playtests yet, the Chart
-Hall's light budget (ADR 0029), and `R`, which still restarts the whole chapter
-(ADR 0031, part 2). Open decisions are `proposed` ADRs
+Hall's light budget (ADR 0029). Open decisions are `proposed` ADRs
 (0029-0033); the list is under "Decisions needed".
 
 ## Goal for the next milestone (M6: atmosphere and proof)
@@ -407,8 +406,7 @@ recommendation. Mark one accepted (or pick another option) and it gets built.
 
 Built and accepted, the maintainer can reverse them: Level Three's wardens
 hold their posts until she moves ([ADR 0034](docs/adr/0034-level-three-spawn-is-safe.md));
-a fall returns her to the checkpoint with her progress ([ADR 0031](docs/adr/0031-the-hubs-restart-point.md);
-`R` restarting from the checkpoint is its part 2, next).
+a fall returns her to the checkpoint with her progress ([ADR 0031](docs/adr/0031-the-hubs-restart-point.md), and `R` restarts from the checkpoint).
 Recorded as accepted: the entrance through
 the clerestory ([ADR 0025](docs/adr/0025-the-entrance-through-the-clerestory.md))
 and the phase baffle's side channel

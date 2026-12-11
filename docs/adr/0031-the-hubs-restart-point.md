@@ -46,4 +46,7 @@ stay taken), so it would need a full reset to the built state first.
   fails in both.
 - A fall keeps progress made after the checkpoint, so a later checkpoint
   must never assume that she has lost it.
-- `R` (part 2) is built in its own change.
+- `R` reloads the chapter in play (`_restart_from_checkpoint`); a test
+  fixture, which saves nothing, still restarts the chapter. The smoke test
+  takes the wick after a checkpoint, presses `R`, and requires the lens kept
+  and the wick back; with the old reset it fails.
