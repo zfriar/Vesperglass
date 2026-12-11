@@ -104,13 +104,13 @@ func observe_unseen_cone(origin: Vector2, facing: Vector2, half_angle: float, re
 
 ## Negative sounding (spec 017, SIX-13): a Wrack Kite tested this disc in this
 ## band of w and found nothing. Guesses inside it lose most of their weight.
-func observe_unseen_disc(center: Vector2, radius: float, w_lo: float, w_hi: float) -> void:
+func observe_unseen_disc(center: Vector2, radius: float, w_lo: float, w_hi: float, factor: float = 0.05) -> void:
 	var r2 := radius * radius
 	for i in count:
 		if pw[i] < w_lo or pw[i] > w_hi:
 			continue
 		if Vector2(px[i], pz[i]).distance_squared_to(center) <= r2:
-			weight[i] *= 0.05
+			weight[i] *= factor
 
 
 ## Where the belief is densest: the weighted mean of the guesses within

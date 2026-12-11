@@ -29,6 +29,13 @@ const REPLAN := 0.5
 const FRESH := 5.0                # seconds a sighting keeps it hunting
 const OVER := 1.2                 # meters from its target to start a sounding
 const SOUND_AFTER := 1.5          # it sounds only this soon after a sighting
+## SHIP-10: the belief updates every BELIEF_EVERY ticks (20 Hz), not every
+## tick: 5 kites x 300 particles cost up to 1.5 ms a tick. Sight stays every
+## tick. An update holds the window's evidence at the same strength: n empty
+## ticks weigh 0.05^n in one pass, each sighting is applied as it was, and the
+## random walk's steps add (its spread grows with the square root of time).
+const BELIEF_EVERY := 3
+const UNSEEN_FACTOR := 0.05
 ## On patrol it sweeps its whole range in w, like a lamp turning in w.
 
 enum State { PATROL, HUNT, TELEGRAPH, COOLDOWN }
@@ -54,6 +61,12 @@ var body: Node3D
 var ghost: Node3D
 var plumb: Node3D
 var shadow: MeshInstance3D
+var belief_every := BELIEF_EVERY   # a var, so the profiler's A/B can set 1
+var belief_ticks := 0
+var belief_dt := 0.0
+var sightings: Array[Vector3] = []   # this window's: (x, z, w) where it saw her
+var unseen_ticks := 0
+var belief_peak := Vector3.ZERO   # (x, z, w), from the last update
 
 
 func configure(flight: FlightGraph, prior: ParticleBelief, home_band: Vector2, altitude: float,
@@ -67,6 +80,7 @@ func configure(flight: FlightGraph, prior: ParticleBelief, home_band: Vector2, a
 	route = patrol
 	sight_check(sight)
 	position = Vector3(patrol[0].x, cruise_y, patrol[0].z)
+	belief_peak = belief.peak(3.0)
 
 
 ## Back to the start of its round, knowing nothing (a restart).
@@ -76,6 +90,11 @@ func reset() -> void:
 	route_index = 0
 	since_seen = INF
 	belief.reset_uniform()
+	belief_ticks = 0
+	belief_dt = 0.0
+	sightings.clear()
+	unseen_ticks = 0
+	belief_peak = belief.peak(3.0)
 	_set_state(State.PATROL)
 
 
@@ -99,11 +118,11 @@ func in_band(alis_w: float, half: float) -> bool:
 ## One step. `alis` is her feet; `half` her w half-width.
 func tick(delta: float, alis: Vector3, alis_w: float, half: float) -> void:
 	since_seen += delta
-	belief.predict(delta, 1.2, 0.5)
 	_look(alis, alis_w, half)
-	belief.normalize()
-	if belief.effective_sample_size() < belief.count * 0.5:
-		belief.resample()
+	belief_dt += delta
+	belief_ticks += 1
+	if belief_ticks >= belief_every:
+		_update_belief()
 	match state:
 		State.PATROL:
 			if since_seen < FRESH:
@@ -133,12 +152,31 @@ func _look(alis: Vector3, alis_w: float, half: float) -> void:
 		and can_see.call(position, chest)
 	if seen:
 		since_seen = 0.0
-		belief.observe_seen(Vector2(alis.x, alis.z), alis_w, 0.6, 0.3)
+		sightings.append(Vector3(alis.x, alis.z, alis_w))
 		target = alis
 		target_w = alis_w
 	else:
+		unseen_ticks += 1
+
+
+## The window's evidence: the random walk over its time, each sighting, and
+## the empty ticks in one pass (from where it is now).
+func _update_belief() -> void:
+	belief.predict(belief_dt, 1.2, 0.5)
+	for seen in sightings:
+		belief.observe_seen(Vector2(seen.x, seen.y), seen.z, 0.6, 0.3)
+	if unseen_ticks > 0:
 		var reach := sqrt(maxf(SIGHT_RANGE * SIGHT_RANGE - cruise_y * cruise_y, 1.0))
-		belief.observe_unseen_disc(Vector2(position.x, position.z), reach, w - BAND_HALF, w + BAND_HALF)
+		belief.observe_unseen_disc(Vector2(position.x, position.z), reach, w - BAND_HALF, w + BAND_HALF,
+			pow(UNSEEN_FACTOR, unseen_ticks))
+	belief.normalize()
+	if belief.effective_sample_size() < belief.count * 0.5:
+		belief.resample()
+	belief_peak = belief.peak(3.0)
+	belief_ticks = 0
+	belief_dt = 0.0
+	sightings.clear()
+	unseen_ticks = 0
 
 
 func _patrol(delta: float) -> void:
@@ -154,9 +192,8 @@ func _patrol(delta: float) -> void:
 func _hunt(delta: float) -> void:
 	# In sight, it goes for her; out of sight, for where the belief says.
 	if since_seen > 0.0:
-		var peak := belief.peak(3.0)
-		target = Vector3(peak.x, target.y, peak.y)
-		target_w = peak.z
+		target = Vector3(belief_peak.x, target.y, belief_peak.y)
+		target_w = belief_peak.z
 	target_w = clampf(target_w, band_lo(), band_hi())
 	replan_timer -= delta
 	if replan_timer <= 0.0 or path.is_empty():

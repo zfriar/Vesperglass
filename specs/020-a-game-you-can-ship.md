@@ -77,10 +77,20 @@ square. Small meshes with no moon shadow: 0.0 ms (not worth it). Chart Hall:
 the local lights cost about 2.6 ms GPU and the moon's shadow about 1.7 ms
 GPU and 1.5 ms CPU.
 
-Next, one PR each, each with a paired A/B: the kites' belief at 20 Hz (sight
-stays every tick); a detail range for small meshes, with a look check; and
-the Chart Hall's light budget, which is a look decision (fewer lights, or
-the moon's shadow off indoors).
+Next, one PR each, each with a paired A/B: a detail range for small meshes,
+with a look check; and the Chart Hall's light budget, which is a look
+decision (fewer lights, or the moon's shadow off indoors).
+
+**Done: the kites' belief at 20 Hz** (`agents/wrack_kite.gd`). Sight stays
+every tick; the belief updates every 3rd tick with the same evidence: the
+random walk over the window's time, each sighting as it was, and the empty
+ticks as one pass at 0.05^n. (A first try narrowed sigma by sqrt(n) for n
+sightings; the unit test found that the likelihood floor makes that wrong by
+0.92 in weight, so each sighting is applied.) `_test_kite_belief_batching`
+checks a real kite against a hand-made update from the same seed, and fails
+on 0.05 for 0.05^n and on an update every tick. Paired A/B (`--ab=kite_belief`,
+10 pairs): beacon tower frame p95 15.8 -> 14.4 ms (paired mean -0.27 ms);
+the look-back, with no kite in view, about 0.
 
 ## Order
 
