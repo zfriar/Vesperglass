@@ -100,6 +100,7 @@ func _run() -> void:
 		_test_level_two_whole,
 		_test_level_two_checkpoints,  # after the whole run: it reads its checkpoints
 		_test_wrack_kites,
+		_test_index_spawn_is_safe,
 		_test_level_three_whole,
 		_test_level_three_checkpoints,
 		_test_index_gaps_wrong,
@@ -3493,6 +3494,29 @@ func _walk_path(points: Array, label: String, tolerance := 0.3) -> bool:
 ## folio's band only where a wall hides her, or, for the North folio, which
 ## lies in the West warden's own slice, behind its back. Then the Lure bay, the
 ## rotor cradle and the fold.
+## ADR 0034: a player who stands still at the Index's threshold for a minute
+## (reading, looking round) is not caught; the wardens hold their posts. Her
+## first step starts their rounds.
+func _test_index_spawn_is_safe() -> void:
+	await _load_prologue("res://level_three.tscn")
+	var west := _index_guard("West Index Warden")
+	var post: Vector3 = west["root"].position
+	var caught := [false]
+	var start_notice: String = demo.notice_text
+	for i in int(60.0 / STEP):
+		await _frames(1)
+		if demo.notice_text != start_notice and demo.notice_text.contains("spotted"):
+			caught[0] = true
+			break
+	_check(not caught[0] and west["root"].position.distance_to(post) < 0.01,
+		"ADR 0034: standing still at the threshold for 60 s, she is not caught and the West warden holds (caught %s, moved %.2f m)"
+		% [caught[0], west["root"].position.distance_to(post)])
+	if not await _walk_to(_position() + Vector3(0.6, 0.0, 0.0), "index: a first step", 0.2): return
+	await _frames(int(1.0 / STEP))
+	_check(not demo.index_wardens_waiting and west["root"].position.distance_to(post) > 0.5,
+		"ADR 0034: her first step starts the wardens' rounds (moved %.2f m)" % west["root"].position.distance_to(post))
+
+
 func _test_level_three_whole() -> void:
 	await _load_prologue("res://level_three.tscn")
 	_record_checkpoints("res://level_three.tscn")

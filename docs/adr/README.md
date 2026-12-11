@@ -40,6 +40,6 @@ function). A note says so. A changed mind is a new record that supersedes the ol
 | [0031](0031-the-hubs-restart-point.md) | What a fall resets, and where she comes back | proposed |
 | [0032](0032-a-pull-toward-the-orrery-wing.md) | A pull toward the Orrery Wing before the Heart | proposed |
 | [0033](0033-orrery-difficulty.md) | The Orrery's difficulty | proposed |
-| [0034](0034-level-three-spawn-is-safe.md) | Level Three's spawn is safe until she moves | proposed |
+| [0034](0034-level-three-spawn-is-safe.md) | Level Three's spawn is safe until she moves | accepted |
 
 Template: copy [0000-template.md](0000-template.md).
