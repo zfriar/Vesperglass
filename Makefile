@@ -74,8 +74,10 @@ import: check-godot
 	@$(GODOT) --headless --path . --editor --quit >/dev/null 2>&1 || true
 
 # Regenerate every procedural texture, the sky, window, banner and title art.
-art:
-	cd tools && python3 gen_textures.py && python3 gen_sky.py && python3 gen_glass_banner.py && python3 gen_title.py && python3 gen_audio.py && python3 write_imports.py
+art: venv
+	@# Each playwright release pins its own Chromium; this is quick when it is there.
+	$(PY) -m playwright install --only-shell chromium
+	cd tools && $(abspath $(PY)) gen_textures.py && $(abspath $(PY)) gen_sky.py && $(abspath $(PY)) gen_glass_banner.py && $(abspath $(PY)) gen_title.py && $(abspath $(PY)) gen_audio.py && $(abspath $(PY)) write_imports.py
 
 godot: import
 	$(GODOT) --path .
@@ -127,11 +129,16 @@ test: check-godot
 
 VENV ?= .venv
 PY := $(VENV)/bin/python
+# The dev tools need Python 3.12 or newer (`uv python install 3.12` gives one).
+PYTHON ?= python3.12
 
-# Local Python dev environment (goldfish: .venv is never committed).
+# Local Python dev environment (goldfish: .venv is never committed). A venv
+# made by an older Python is made again.
 venv: $(VENV)/.installed
 $(VENV)/.installed: requirements-dev.txt
-	test -d $(VENV) || python3 -m venv $(VENV) || virtualenv -q $(VENV)
+	@$(PY) -c 'import sys; sys.exit(sys.version_info < (3, 12))' 2>/dev/null || { \
+		command -v $(PYTHON) >/dev/null || { echo "Python 3.12 not found (looked for $(PYTHON)); install it, e.g. uv python install 3.12"; exit 1; }; \
+		rm -rf $(VENV) && $(PYTHON) -m venv $(VENV); }
 	$(PY) -m pip install -q -r requirements-dev.txt
 	touch $@
 
@@ -215,11 +222,11 @@ ci: test prototype-test learn tools-test docs
 SHOTS ?= shots/current
 
 # Fixed-viewpoint screenshots at 720p (all) and 1080p (HUD set), then image stats.
-shots: import
+shots: import venv
 	rm -rf $(SHOTS)
 	$(GODOT) --audio-driver Dummy --path . --script tools/capture.gd -- --out=$(SHOTS)
 	$(GODOT) --audio-driver Dummy --path . --script tools/capture.gd -- --out=$(SHOTS) --res=1920x1080 --hud-only
-	python3 tools/shot_stats.py $(SHOTS) --strict
+	$(PY) tools/shot_stats.py $(SHOTS) --strict
 
 $(PROTOTYPE): $(PROTOTYPE_SOURCES) $(PROTOTYPE_HEADERS)
 	$(CXX) $(CXXFLAGS) $(PROTOTYPE_SOURCES) -o $@

@@ -113,6 +113,9 @@ make godot GODOT=godot4 # if your executable has another name
 make release-check      # export the builds and boot each chapter
 ```
 
+The Python dev tools (art generators, tool tests, docs) need Python 3.12 or
+newer, for example from `uv python install 3.12`; `make venv` sets them up.
+
 ## The math is real
 
 The fourth dimension is not a visual effect. The Keep is built from 4D shapes.
