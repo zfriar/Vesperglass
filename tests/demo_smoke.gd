@@ -842,6 +842,7 @@ func _run_tests() -> void:
 	await _test_level_three()
 	await _test_save_and_continue()
 	await _test_credits()
+	await _test_gamepad()
 	await _test_detail_range()
 	await _test_text_size()
 	await _test_pause_menu()
@@ -1076,6 +1077,7 @@ func _test_level_one() -> void:
 	await _stand_at_latch(level, level.echo_latches[0])
 	var interact := InputEventKey.new()
 	interact.keycode = KEY_F
+	interact.physical_keycode = KEY_F
 	interact.pressed = true
 	level._unhandled_key_input(interact)
 	_check(level.echo_latches[0]["activated"],
@@ -1920,6 +1922,7 @@ func _find_block(demo: Node, block_name: String):
 func _press_key(target: Node, keycode: Key) -> void:
 	var event := InputEventKey.new()
 	event.keycode = keycode
+	event.physical_keycode = keycode
 	event.pressed = true
 	target.call("_unhandled_key_input", event)
 
@@ -2007,6 +2010,7 @@ func _test_pause_menu() -> void:
 		await physics_frame
 	var esc := InputEventKey.new()
 	esc.keycode = KEY_ESCAPE
+	esc.physical_keycode = KEY_ESCAPE
 	esc.pressed = true
 	level._unhandled_key_input(esc)
 	var menu: PauseMenu = level.pause_menu
@@ -2019,7 +2023,7 @@ func _test_pause_menu() -> void:
 	menu.title_button.pressed.emit()
 	_check(menu.title_button.text.contains("RESTARTS") and paused and menu.visible,
 		"SHIP-2: quitting to the title asks first.")
-	menu._unhandled_key_input(esc)
+	menu._unhandled_input(esc)
 	_check(not paused and not menu.visible, "SHIP-2: Esc on the menu resumes.")
 	for i in 30:
 		await physics_frame
@@ -2066,8 +2070,9 @@ func _test_settings_apply() -> void:
 		"SHIP-3: a settings slider applies live.")
 	var esc := InputEventKey.new()
 	esc.keycode = KEY_ESCAPE
+	esc.physical_keycode = KEY_ESCAPE
 	esc.pressed = true
-	level.pause_menu._unhandled_key_input(esc)
+	level.pause_menu._unhandled_input(esc)
 	_check(not level.pause_menu.settings.visible and level.pause_menu.visible,
 		"SHIP-3: Esc leaves the settings for the pause menu.")
 	level.pause_menu.close()
@@ -2197,6 +2202,7 @@ func _test_credits() -> void:
 	chapter.won = true
 	var enter := InputEventKey.new()
 	enter.keycode = KEY_ENTER
+	enter.physical_keycode = KEY_ENTER
 	enter.pressed = true
 	chapter._unhandled_key_input(enter)
 	for i in 6:
@@ -2269,8 +2275,93 @@ func _test_text_size() -> void:
 		_check(rows >= minf(all_rows, screen.size.y * 0.5) - 1.0 and (size != "normal" or rows >= all_rows - 1.0),
 			"SHIP-8: at %s the settings rows show (%.0f of %.0f px; all of them at normal)." % [size, rows, all_rows])
 		title.free()
+		# The pause menu, with its controls text open (its tallest).
+		var level: Node3D = (load("res://level_one.tscn") as PackedScene).instantiate()
+		root.add_child(level)
+		for i in 2:
+			await process_frame
+		level.pause_menu.open()
+		level.pause_menu._toggle_controls()
+		for i in 4:
+			await process_frame
+		var menu_screen: Rect2 = level.pause_menu.get_viewport().get_visible_rect()
+		_check(menu_screen.encloses(level.pause_menu.column_scroll.get_global_rect())
+			and level.pause_menu.column_scroll.size.y >= minf(level.pause_menu.pause_column.get_combined_minimum_size().y, 200.0),
+			"SHIP-8: at %s the pause menu fits and shows its buttons (%s in %s)." % [size, level.pause_menu.column_scroll.get_global_rect(), menu_screen])
+		level.pause_menu.close()
+		level.free()
 	GameSettings.reset()
 	GameSettings.apply_display()
+
+
+## SHIP-4: a gamepad plays the game through the same actions as the keys.
+func _test_gamepad() -> void:
+	var level: Node3D = (load("res://level_three.tscn") as PackedScene).instantiate()
+	root.add_child(level)
+	for i in 4:
+		await physics_frame
+	level.index_wardens_waiting = true  # no catch while the test stands still
+	var start: Vector3 = level.player.global_position
+	var yaw: float = level.camera_yaw
+	_pad_axis(JOY_AXIS_LEFT_Y, -1.0)
+	_pad_axis(JOY_AXIS_RIGHT_X, 1.0)
+	for i in 20:
+		await physics_frame
+	_pad_axis(JOY_AXIS_LEFT_Y, 0.0)
+	_pad_axis(JOY_AXIS_RIGHT_X, 0.0)
+	_check(level.player.global_position.distance_to(start) > 0.5 and not is_equal_approx(level.camera_yaw, yaw),
+		"SHIP-4: the left stick moves her and the right stick turns the view (moved %.2f m, yaw %.2f -> %.2f)."
+		% [level.player.global_position.distance_to(start), yaw, level.camera_yaw])
+	var w_before: float = level.current_w
+	_pad_button(JOY_BUTTON_RIGHT_SHOULDER, true)
+	for i in 20:
+		await physics_frame
+	_pad_button(JOY_BUTTON_RIGHT_SHOULDER, false)
+	_check(level.current_w > w_before + 0.1, "SHIP-4: RB shifts her up in w (%.2f -> %.2f)." % [w_before, level.current_w])
+	# A trigger sends motion while held: one pull is one rotor turn.
+	level.notice_text = ""
+	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)
+	_check(level.notice_text.contains("ROTOR GAUNTLET"), "SHIP-4: the left trigger turns the rotor (%s)." % level.notice_text)
+	level.notice_text = ""
+	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 0.9)
+	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)
+	_check(level.notice_text == "", "SHIP-4: a held trigger turns the rotor once, not once per motion event.")
+	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
+	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)
+	_check(level.notice_text.contains("ROTOR GAUNTLET"), "SHIP-4: a second pull turns it again.")
+	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
+	_pad_button(JOY_BUTTON_START, true)
+	_pad_button(JOY_BUTTON_START, false)
+	_check(level.pause_menu.visible and paused, "SHIP-4: Start pauses.")
+	_pad_button(JOY_BUTTON_START, true)
+	_pad_button(JOY_BUTTON_START, false)
+	_check(not level.pause_menu.visible and not paused, "SHIP-4: Start on the menu resumes.")
+	level.pause_menu.open()
+	level.pause_menu.restart_button.pressed.emit()
+	_check(level.pause_menu.visible and level.pause_menu.restart_button.text.contains("LOST"),
+		"SHIP-4: RESTART asks first (%s)." % level.pause_menu.restart_button.text)
+	level.relics_collected = 2
+	level.pause_menu.restart_button.pressed.emit()
+	_check(not level.pause_menu.visible and not paused and level.relics_collected == 0,
+		"SHIP-4: RESTART from the pause menu restarts (a test fixture restarts the chapter).")
+	level.queue_free()
+	await process_frame
+
+
+func _pad_axis(axis: JoyAxis, value: float) -> void:
+	var event := InputEventJoypadMotion.new()
+	event.axis = axis
+	event.axis_value = value
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func _pad_button(button: JoyButton, pressed: bool) -> void:
+	var event := InputEventJoypadButton.new()
+	event.button_index = button
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
 
 
 func _check(condition: bool, message: String) -> void:

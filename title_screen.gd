@@ -25,6 +25,7 @@ var display_font: SystemFont
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	Controls.ensure()  # SHIP-4
 	saved_chapter = SaveGame.chapter()
 	SaveGame.replaying = false  # back at the title, saving is normal again
 	# SHIP-3: the player's settings apply from the title onward (real play only).
