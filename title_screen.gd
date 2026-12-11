@@ -11,6 +11,9 @@ var saved_chapter := ""
 ## A new heist over a save asks twice.
 var confirm_new := false
 var settings: SettingsPanel  # SHIP-3
+## SHIP-5: the finished chapters, to play again; shown in place of the briefing.
+var chapter_select: Control
+var chapter_buttons: Array[Button] = []
 var briefing: Control
 var is_starting := false
 var background_rect: TextureRect
@@ -20,6 +23,7 @@ var display_font: SystemFont
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	saved_chapter = SaveGame.chapter()
+	SaveGame.replaying = false  # back at the title, saving is normal again
 	# SHIP-3: the player's settings apply from the title onward (real play only).
 	GameSettings.ensure_loaded(self)
 	GameSettings.apply_display()
@@ -61,6 +65,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif event.keycode == KEY_ESCAPE:
 		if settings != null and settings.visible:
 			_close_settings()
+		elif chapter_select != null and chapter_select.visible:
+			_close_chapters()
 		else:
 			get_tree().quit()
 
@@ -239,6 +245,12 @@ func _build_screen() -> void:
 	settings_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	settings_button.pressed.connect(_open_settings)
 	row.add_child(settings_button)
+	if not SaveGame.finished().is_empty():
+		var chapters_button := UiStyle.make_button("CHAPTERS", display_font, false, 36.0)
+		chapters_button.name = "OpenChapters"
+		chapters_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		chapters_button.pressed.connect(_open_chapters)
+		row.add_child(chapters_button)
 	var exit_button := UiStyle.make_button("EXIT", display_font, false, 36.0)
 	exit_button.name = "ExitGame"
 	exit_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -275,6 +287,70 @@ func _open_settings() -> void:
 	settings.visible = true
 	briefing.visible = false
 	settings.back_button.grab_focus()
+
+
+## SHIP-5: a list of the chapters she has finished. Playing one again starts
+## it fresh and does not touch her save (SaveGame.replaying).
+func _open_chapters() -> void:
+	if chapter_select == null:
+		var centre := CenterContainer.new()
+		centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		add_child(centre)
+		var panel := PanelContainer.new()
+		panel.name = "ChapterSelect"
+		panel.custom_minimum_size = Vector2(460.0, 0.0)
+		panel.add_theme_stylebox_override("panel", _panel_style())
+		centre.add_child(panel)
+		chapter_select = panel
+		var list := VBoxContainer.new()
+		list.add_theme_constant_override("separation", 10)
+		panel.add_child(list)
+		var heading := Label.new()
+		heading.text = "PLAY A CHAPTER AGAIN"
+		heading.add_theme_font_override("font", display_font)
+		heading.add_theme_font_size_override("font_size", 18)
+		heading.add_theme_color_override("font_color", Color("#e8dfc7"))
+		list.add_child(heading)
+		var note := Label.new()
+		note.text = "A chapter played again starts at its beginning. Your save is kept."
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		note.add_theme_font_size_override("font_size", 13)
+		note.add_theme_color_override("font_color", Color("#9fb7b4"))
+		list.add_child(note)
+		for stage in SaveGame.finished():
+			var button := UiStyle.make_button(SaveGame.title_for(stage), display_font, false, 40.0)
+			button.name = "Replay_" + stage
+			button.pressed.connect(_replay_chapter.bind(stage))
+			list.add_child(button)
+			chapter_buttons.append(button)
+		var back := UiStyle.make_button("BACK", display_font, false, 34.0)
+		back.name = "CloseChapters"
+		back.pressed.connect(_close_chapters)
+		list.add_child(back)
+	chapter_select.visible = true
+	briefing.visible = false
+	chapter_buttons[0].grab_focus()
+
+
+func _close_chapters() -> void:
+	chapter_select.visible = false
+	briefing.visible = true
+	if continue_button != null:
+		continue_button.grab_focus()
+	else:
+		begin_button.grab_focus()
+
+
+func _replay_chapter(stage: String) -> void:
+	if is_starting:
+		return
+	is_starting = true
+	SaveGame.replaying = true
+	var error := get_tree().change_scene_to_file(SaveGame.scene_for(stage))
+	if error != OK:
+		is_starting = false
+		SaveGame.replaying = false
+		push_error("Could not replay %s: %s" % [stage, error_string(error)])
 
 
 func _close_settings() -> void:

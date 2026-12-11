@@ -1,7 +1,7 @@
 class_name SaveGame
 extends RefCounted
 ## The player's progress between runs (spec 020, SHIP-1a): the chapter she has
-## reached. CONTINUE on the title screen starts that chapter from its start,
+## reached, and (SHIP-5) the furthest one, which the chapter select reads. CONTINUE on the title screen starts that chapter from its start,
 ## with the tools it gives (main.gd `TOOLS_BY_STAGE`). Checkpoints inside a
 ## chapter, with the chapter's gates, are SHIP-1b.
 ##
@@ -19,6 +19,11 @@ const VERSION := 2
 ## Version 1 saves (the chapter only) still continue.
 const READABLE := [1, 2]
 
+## SHIP-5: set by the chapter select. A replay starts the chapter fresh and
+## writes no save, so her furthest checkpoint is kept, until she goes past
+## the furthest chapter she has reached.
+static var replaying := false
+
 ## Tests point this at a file of their own. JSON, not ConfigFile: a corrupt
 ## ConfigFile prints an engine error; `JSON.parse` only returns one.
 static var path := "user://save.json"
@@ -26,54 +31,84 @@ static var path := "user://save.json"
 
 ## Records that she has reached `stage`. Returns false if it cannot be written.
 static func store(stage: String) -> bool:
+	return _write(stage, null)
+
+
+## SHIP-5: the furthest chapter she has reached; never lowered by a save.
+static func furthest() -> String:
+	var data := _read()
+	var stage: Variant = data.get("furthest", data.get("chapter", ""))
+	if not stage is String or not CHAPTERS.has(stage):
+		return chapter()
+	return stage
+
+
+## SHIP-5: the chapters she has finished (every one before the furthest), in
+## play order: the chapter select offers these.
+static func finished() -> Array[String]:
+	var done: Array[String] = []
+	var last := furthest()
+	for stage: String in CHAPTERS:
+		if stage == last:
+			break
+		done.append(stage)
+	return done if last != "" else [] as Array[String]
+
+
+static func order_of(stage: String) -> int:
+	return CHAPTERS.keys().find(stage)
+
+
+## `progress_data` is null for a chapter reached, a Dictionary at a checkpoint.
+static func _write(stage: String, progress_data: Variant) -> bool:
 	if not CHAPTERS.has(stage):
 		return false
+	var before := furthest()
+	if replaying and order_of(stage) <= order_of(before):
+		return true  # a replay keeps the save she has
+	replaying = false
+	var top := stage if order_of(stage) > order_of(before) else before
+	var data := {"version": VERSION, "chapter": stage, "furthest": top,
+		"saved_at": Time.get_datetime_string_from_system(true)}
+	if progress_data is Dictionary:
+		data["progress"] = progress_data
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
 		return false
-	file.store_string(JSON.stringify({"version": VERSION, "chapter": stage,
-		"saved_at": Time.get_datetime_string_from_system(true)}, "\t"))
+	file.store_string(JSON.stringify(data, "\t"))
 	file.close()
 	return true
 
 
-## The chapter to continue, or "" when there is no usable save.
-static func chapter() -> String:
+static func _read() -> Dictionary:
 	if not FileAccess.file_exists(path):
-		return ""
+		return {}
 	var json := JSON.new()
 	if json.parse(FileAccess.get_file_as_string(path)) != OK or not json.data is Dictionary:
-		return ""
-	var data: Dictionary = json.data
-	var version: Variant = data.get("version", 0)
+		return {}
+	var version: Variant = (json.data as Dictionary).get("version", 0)
 	if not (version is float or version is int) or not (int(version) in READABLE):
-		return ""
-	var stage: Variant = data.get("chapter", "")
+		return {}
+	return json.data
+
+
+## The chapter to continue, or "" when there is no usable save.
+static func chapter() -> String:
+	var stage: Variant = _read().get("chapter", "")
 	return stage if stage is String and CHAPTERS.has(stage) else ""
 
 
 ## SHIP-1b: the chapter and her progress in it at a checkpoint
 ## (main.gd `capture_progress`). JSON-safe values only.
 static func store_checkpoint(stage: String, progress: Dictionary) -> bool:
-	if not CHAPTERS.has(stage):
-		return false
-	var file := FileAccess.open(path, FileAccess.WRITE)
-	if file == null:
-		return false
-	file.store_string(JSON.stringify({"version": VERSION, "chapter": stage, "progress": progress,
-		"saved_at": Time.get_datetime_string_from_system(true)}, "\t"))
-	file.close()
-	return true
+	return _write(stage, progress)
 
 
 ## The progress saved for `stage`, or {} when the save holds none for it.
 static func progress(stage: String) -> Dictionary:
-	if chapter() != stage:
+	if replaying or chapter() != stage:
 		return {}
-	var json := JSON.new()
-	if json.parse(FileAccess.get_file_as_string(path)) != OK:
-		return {}
-	var saved: Variant = (json.data as Dictionary).get("progress", {})
+	var saved: Variant = _read().get("progress", {})
 	return saved if saved is Dictionary else {}
 
 
