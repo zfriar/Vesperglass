@@ -23,6 +23,11 @@ the warden is taught in the C++ learning track and on the docs site.
 | PRO-8 | Morning handoff: HANDOFF says how to play the new build and what feedback is wanted; the first devlog entry is on the docs site (PUB-4). | `HANDOFF.md`, `make docs` | verified (HANDOFF: play guide, feedback questions, overnight commits; devlog entry "A night on the roof") |
 ## PRO-7 findings (2026-12-02)
 
+**Note (2026-12-10, SHIP-10):** the absolute frame times below and in the
+PRO-7 row were taken with the desktop's vsync still on (Wayland), which also
+clocks the GPU down. The paired differences stand. Current numbers: spec 020,
+"SHIP-10 findings".
+
 Run-to-run drift on the reference laptop is about 2-4 ms (heat), larger than
 most single changes, so a before-run and an after-run prove nothing. What
 works: compare old and new settings in the same process, alternating every

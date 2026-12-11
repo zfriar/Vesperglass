@@ -39,4 +39,6 @@ Commit the contact sheet (elephant). The capture folders are goldfish.
 
 ### 6. Check the cost
 If you added lights or meshes, run `tools/light_audit.gd` (no surface over the
-per-object cap) and `make profile` (60 fps at both viewpoints).
+per-object cap) and `make profile`: every view must show `ok`, which is a p95
+frame time at or under 16.7 ms (SHIP-10). If a view's average stays at
+16.7 ms, vsync is still on and the numbers are not valid.
