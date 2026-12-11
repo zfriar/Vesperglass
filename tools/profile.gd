@@ -18,8 +18,8 @@ extends SceneTree
 ## Features: stone_shader (A: StandardMaterial3D, B: shaders/stone.gdshader);
 ## fittings (A: the fittings' meshes hidden, B: shown; their lights stay on);
 ## relief (A: the hub's interior relief hidden, B: shown); kite_belief (A: the
-## kites' belief every tick, B: every 3rd); detail_range (B: meshes
-## under 1 m are not drawn past 20 m). The A/B also pairs the wall-clock frame
+## kites' belief every tick, B: every 3rd); detail_range (A: the game's
+## small-decoration range off, B: on; levels/detail_range.gd). The A/B also pairs the wall-clock frame
 ## time, for views bound by the CPU and not the GPU.
 
 const EYE_HEIGHT := 1.56
@@ -54,8 +54,6 @@ var ab_pairs := 30
 var over_budget: Array[String] = []
 var only := ""   # --only=<text>: profile just the views whose name has it
 const AB_BLOCK_FRAMES := 120
-const SMALL_MESH_M := 1.0
-const DETAIL_RANGE_M := 20.0
 
 
 func _initialize() -> void:
@@ -207,19 +205,16 @@ func _ab_switch(scene: Node) -> Callable:
 				for kite: WrackKite in kites:
 					kite.belief_every = WrackKite.BELIEF_EVERY if on else 1
 		"detail_range":
-			# SHIP-10 candidate: meshes under SMALL_MESH_M across are not drawn
-			# past DETAIL_RANGE_M (B). Their moon shadows cost nothing worth
-			# saving (paired A/B at the beacon tower: 0.0 ms), so only range.
-			var small: Array[GeometryInstance3D] = []
+			# SHIP-10: the game ranges small decoration (levels/detail_range.gd).
+			# A turns it off, B leaves the game's range on.
+			var ranged: Array[GeometryInstance3D] = []
 			for node in scene.find_children("*", "MeshInstance3D", true, false):
-				var geometry := node as GeometryInstance3D
-				if geometry.get_aabb().get_longest_axis_size() * geometry.global_basis.get_scale().abs().x < SMALL_MESH_M:
-					small.append(geometry)
-			var before := small.map(func(g: GeometryInstance3D) -> float: return g.visibility_range_end)
-			print("%s: %d small meshes switch" % [ab_feature, small.size()])
+				if (node as GeometryInstance3D).visibility_range_end == DetailRange.DETAIL_RANGE_M:
+					ranged.append(node)
+			print("%s: %d ranged meshes switch" % [ab_feature, ranged.size()])
 			return func(on: bool) -> void:
-				for i in small.size():
-					small[i].visibility_range_end = DETAIL_RANGE_M if on else before[i]
+				for geometry in ranged:
+					geometry.visibility_range_end = DetailRange.DETAIL_RANGE_M if on else 0.0
 	failures += 1
 	push_error("unknown --ab feature: %s" % ab_feature)
 	return func(_on: bool) -> void: pass
