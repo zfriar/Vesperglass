@@ -4,17 +4,17 @@ Where the project stands, what is next, and what needs a human. This file
 holds the current state only: the history lives in `git log`, the
 [ADRs](docs/adr/README.md) and the devlog (`docs/devlog/`).
 
-**Status (2026-12-05).** The Prologue is the hub, from the roof arrival to the
-sea gate, and three chapters follow it, each earning a new 4D tool. Bots play
-all four end to end. The game is desktop-only
-([ADR 0015](docs/adr/0015-desktop-only.md)); the docs site deploys from
-`main`. Specs PRO-1..6 and PRO-8 are verified. PRO-7 (60 fps every
-frame) is still partial after the candle clusters ([ADR 0010](docs/adr/0010-candle-clusters.md)).
-The repository is hardened: reviewed, checked squash merges and pinned
-actions ([ADR 0009](docs/adr/0009-feature-branches-and-local-gates.md)).
-**The weak points are the look and the lack of playtests.** The maintainer
-found it cartoony and repetitive before the art round; nobody has played the
-new puzzles yet.
+**Status (2026-12-10).** The Prologue and three chapters are playable end to
+end, and bots play all four. The player's shell is in: save and continue at
+every checkpoint (ADRs 0021, 0022), pause, settings. Release builds for Linux
+and Windows boot every chapter in CI and go to a GitHub release on a version
+tag (ADR 0023); the first tag, `v0.5.0`, is the maintainer's call. The frame
+budget is measured honestly now (ADR 0028): it holds when the laptop is cool
+and is over by up to 1.5 ms in two views when it is warm. The arc is decided
+(ADR 0024) and not built. **The weak points:** no playtests yet, the Chart
+Hall's light budget (ADR 0029), and a fall in the Prologue or the Index that
+restarts the chapter (ADR 0031). Open decisions are `proposed` ADRs
+(0029-0034); the list is under "Decisions needed".
 
 ## Goal for the next milestone (M6: atmosphere and proof)
 
@@ -330,7 +330,7 @@ relief PR, though, the story and level-design pass comes first (spec 012).
       opens a final level; a very hard final 4D lock; a blitz out; bosses
       that are outthought, not fought.
 
-1. **Roofs and vaults** (M, next). Wall relief has landed (ATM-13): every
+1. **Roofs and vaults** (done by spec 019 and ADR 0020: every level is a roofed building, tested; the notes below are older). Wall relief has landed (ATM-13): every
    built hub wall has plinths, a cornice, door frames, pilasters at most
    4.8 m apart and string courses, in dressed limestone. It costs +0.3-0.4 ms,
    close to ATM-6's limit, so further dressing must be cheap. Still to do:
@@ -356,7 +356,7 @@ relief PR, though, the story and level-design pass comes first (spec 012).
 5. **Art review against the board.** After each of 1-4, a contact sheet of
    every hub viewpoint beside the board, and the maintainer's verdict. Repeat
    passes until both say it matches.
-6. **Calibration jump** (S-M, decided). Slice stairs A (`w` 0-2.7) and B
+6. **Calibration jump** (superseded on 2026-12-05 by WS-3, spec 014: the mid-air shift between the stairs is now the mandatory test, so the stairs stay apart). Slice stairs A (`w` 0-2.7) and B
    (3.3-5.7) share no `w` at all (`main.gd` `_build_calibration_gallery`), which
    breaks TRV-4's ≥0.4 overlap. Widen the overlap so the first jump needs no
    shift. Then teach the mid-air shift in a safe beat (a fall under 1 m) before
@@ -388,47 +388,42 @@ relief PR, though, the story and level-design pass comes first (spec 012).
 
 ## Decisions needed
 
-- **The Ward's phase baffle** (spec 014 WS-4): the level-design review found
-  you can walk round its end in its own slice. The smoke test keeps that side
-  channel on purpose ("reward shifting slices or using its narrow side
-  channel"), so it stays; say if it should span rail to rail instead.
-- **The arc** ([spec 015](specs/015-the-arc.md), decided 2026-12-09): three new
-  chapters and a finale, Marenne the client, memory not a loop, three endings,
-  no weapons, the lock prototyped first. Still open: the third ending's shape
-  and the Wreck's place in the Keep, when chapter 5 is specced.
-- **Releases** ([spec 020](specs/020-a-game-you-can-ship.md) SHIP-7, built
-  for GitHub releases, Linux and Windows): itch.io too, or not; and whether to
-  sign a macOS build (an Apple developer account). The builds are not signed,
-  so Windows SmartScreen can warn.
+Each open decision is a `proposed` ADR with its options and a
+recommendation. Mark one accepted (or pick another option) and it gets built.
 
-0. **The entrance** (spec 012, built as STO-4): the Keep is barred to anyone
-   who walks in three dimensions, so the client's skiff and line put Alis on
-   the clerestory roof, and the tide-glass pane is her way in. She shifts and
-   falls into the gallery. The line, the skiff and the barred stair door are
-   in `_dress_entrance` (`levels/hub_builder.gd`): veto or change it there.
+- [ADR 0029](docs/adr/0029-the-chart-halls-light-budget.md): the Chart
+  Hall's light budget (no moon shadow indoors, fewer key lights, or a lower
+  default preset on integrated GPUs). A look decision.
+- [ADR 0030](docs/adr/0030-release-channels-and-signing.md): itch.io or not,
+  macOS signing, Windows signing; and when to push `v0.5.0`.
+- [ADR 0031](docs/adr/0031-the-hubs-restart-point.md): a fall restores the
+  last checkpoint, not the whole chapter (recommended; can be built).
+- [ADR 0032](docs/adr/0032-a-pull-toward-the-orrery-wing.md): a pull toward
+  the Orrery Wing before the Heart (sound and light).
+- [ADR 0033](docs/adr/0033-orrery-difficulty.md): the Orrery's difficulty
+  (needs a playtest).
+- [ADR 0034](docs/adr/0034-level-three-spawn-is-safe.md): Level Three's
+  wardens catch a player who stands still at the spawn in 3.7 s (recommended
+  fix: they hold their posts until she moves; can be built).
+- [ADR 0024](docs/adr/0024-the-arc-memory-three-endings.md), still open: the
+  third ending's shape and the Wreck's place, when chapter 5 is specced.
+- Minimum GPU ([ADR 0016](docs/adr/0016-renderer-spike-keep-compatibility.md)):
+  if it becomes a discrete GPU, Forward+ already draws a matching frame.
 
-1. **Minimum GPU:** the spike kept Compatibility because the reference
-   machine is an iGPU (ADR 0016). If the minimum spec becomes a discrete GPU,
-   Forward+ already draws a matching frame; say so and it can be reopened.
-2. **Orrery difficulty** (TRV-9): the bot needs 23 s, so a careful player
-   might take 3-6 minutes. Accept it, add a third tide crossing, or narrow the
-   overlap window? Needs a playtest.
-3. **Level 3 warden at spawn:** delay its first patrol until the player moves,
-   or move the patrol out of the spawn slice? Low priority, since Level 3 is
-   outside the Prologue.
-
-Decided on 2026-12-02: one light per candle cluster; widen the calibration
-jump; the Lamplighter wakes at the first seal; the Prologue is a compact hub.
+Recorded as accepted, the maintainer can reverse them: the entrance through
+the clerestory ([ADR 0025](docs/adr/0025-the-entrance-through-the-clerestory.md))
+and the phase baffle's side channel
+([ADR 0026](docs/adr/0026-the-phase-baffle-keeps-its-side-channel.md)).
 
 ## Stale or at risk
 
 - **Specs verified on the corridor, not the hub:**
-    - PERF-2: corridor numbers; the hub measured 12.1 ms avg / 17.7 ms p95 at
-      the gallery before the candle clusters; re-measure.
+    - PERF-2: corridor numbers. Re-measured with `make profile` (ADR 0028,
+      2026-12-10): the gallery is 14.1 ms p95 cool, 16.7 warm.
     - TRV-1: describes the corridor route.
     - LOOK-2..5.
-    - REN-3: "max 28 lights", but the hub now has 40; re-run
-      `tools/light_audit.gd`.
+    - REN-3: re-run 2026-12-10: the Prologue has 61 of 64 lights, and 19
+      large surfaces pass the 16-per-object cap (ADR 0029).
 - **Spec 009:** the "sees" fields in LD-3 are authored, not measured with
   rays.
 - **Exterior pieces (from the relief PR's reviews, unchanged on main):**
@@ -438,18 +433,8 @@ jump; the Lamplighter wakes at the first seal; the Prologue is a compact hub.
     - the loft's west buttresses dip into the top of the gallery;
     - the tide engine has no south merlons where nothing stands beyond it.
     Nothing tests the exterior MultiMeshes; fix with the roofs pass.
-- **Fall restart in the hub** (found reviewing PR #18): `_reset_demo` puts
-  Alis on the gallery floor, not the roof, and keeps `story_seen` and the
-  opened wards while the seals and the Heart reset. A fall from the roof before
-  the first shift skips the entrance, and the seals' and Heart's beats do not
-  replay; a retaken Heart gives no direction, as its ward is already open.
-  Decide the hub's restart point and what a fall resets.
-- **The Orrery Wing looks optional but is required** (maintainer, 2026-12-05).
-  The gallery route gives both seals and the Heart without the wing, and only
-  after the Heart does Alis say the dome is the key. STO-5 (the HUD says
-  `EXIT  WARDED`) and STO-6 (the Orrery wakes by stages, lit lecterns) help
-  once she is in the wing. Still open: a pull toward the wing before the
-  Heart, without giving the answer away.
+- **Fall restart in the hub:** see ADR 0031.
+- **The Orrery Wing looks optional but is required:** see ADR 0032.
 - **HUD:** the directive panel covers about 15-20% of every hub frame.
 - **HUD shots at 1920x1080:** the reference laptop's screen cannot fit the
   window, so `make shots` takes them at 1850x1040 (`capture.gd` now says so).

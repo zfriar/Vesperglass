@@ -5,6 +5,7 @@ did, what worked, and what went wrong. Newest first. No personal data.
 
 | Date | Entry |
 | --- | --- |
+| 2026-12-10 | [A game you can download](2026-12-10-a-game-you-can-download.md): save at every checkpoint, pause and settings, release builds that boot every chapter, and frame times measured honestly |
 | 2026-12-07 | [Six lenses, and the kites](2026-12-07-six-lenses-and-the-kites.md): six reviewers on Level One; a watch you can read; flying kites that search with A* in four dimensions |
 | 2026-12-05 | [The Ward wakes](2026-12-05-the-ward-wakes.md): Level One becomes a district with a Night Watch, and the belfry stops repeating the Approach |
 | 2026-12-03 | [The glow in the stone](2026-12-03-the-glow-in-the-stone.md): a renderer spike finds a hidden glow, then keeps Compatibility on the numbers |

@@ -4,7 +4,7 @@
 questions; see "Decisions" below. Where the draft and the decisions differ,
 the decisions win.
 
-## Decisions (maintainer, 2026-12-09)
+## Decisions (maintainer, 2026-12-09; ADR 0024)
 
 | Question | Decision |
 |---|---|
