@@ -1,0 +1,63 @@
+# 021 Split main.gd
+
+**Ask (HANDOFF item 8, SHIP-12):** "Spec and ADR for splitting `main.gd`."
+`main.gd` holds the shared game and every chapter's build code. It is the
+place where every change happens, and the place where changes collide.
+
+## What it is now (2026-12-11)
+
+- 10,797 lines, 317 functions, 264 member variables.
+- The largest parts:
+
+  | Part | Functions | About |
+  | --- | --- | --- |
+  | HUD | `_build_hud` and its updates | 365 + 300 lines |
+  | Player | `_build_player`, the hands | 226 lines |
+  | Save | `_save_progress`, `restore_progress` and the fingerprint | 450 lines |
+  | Ward | `_build_level_one`, `_dress_ward_district` and the rest | 900 lines |
+  | Saltbreak | `_build_saltbreak`, `_dress_saltbreak`, `_build_tide_stair` | 1,100 lines |
+  | Index | `_build_level_three` and the rest | 1,200 lines |
+  | Prologue | `_build_level`, `_dress_keep`, `_build_orrery_wing`, `_build_parallax_annex` | 1,500 lines |
+
+- 18 builders in `levels/` already show the pattern: a `RefCounted` class
+  that holds `main` and builds into it (`HubBuilder`, `KeepVista`,
+  `IndexNave`).
+
+## Requirements
+
+| ID | Requirement | Evidence | Status |
+| --- | --- | --- | --- |
+| SPL-1 | Each move changes no behavior. The tests are not changed, except in the paths they name. | `make ci` on each PR | proposed |
+| SPL-2 | The bots play the same route: each chapter's LD-9 beat count is the same, and the bot time is within 1 s. | traversal output before and after each PR | proposed |
+| SPL-3 | The captures do not change past their own noise: the changed pixels in each view are under the noise of two identical runs (0.04-0.78% in the SHIP-10 look check). | `tools/capture.gd` before and after, for each chapter's views | proposed |
+| SPL-4 | The HUD is `hud.gd`: its build, its updates and its panels. | line count; `_test_text_size`, HUD-1 to HUD-3 | proposed |
+| SPL-5 | Each chapter's build and dressing is in `levels/<chapter>.gd`: `ward.gd`, `saltbreak.gd`, `index.gd` and `prologue.gd`. | line count | proposed |
+| SPL-6 | Save and restore (`capture_progress`, `restore_progress`, `progress_fingerprint`) are in `progress.gd`. | SHIP-1b tests | proposed |
+| SPL-7 | `main.gd` is under 4,000 lines (SHIP-12), then under 3,000. | `wc -l main.gd` | proposed |
+
+## Order
+
+One PR for each step. Each PR moves code without changing it, and each
+leaves the game playable.
+
+1. **`progress.gd`** (SPL-6). It is the smallest move. Its tests prove it
+   at every checkpoint.
+2. **`hud.gd`** (SPL-4). The HUD reads state and writes nothing back, so the
+   seam is clean.
+2b. **The prop kit** (candelabra, arches, windows, `_add_*`) into
+   `levels/props.gd`. Every chapter uses it, so it moves before the chapters.
+3. **The chapters,** one PR each (SPL-5): the Index, then the Saltbreak,
+   then the Ward. Each is mostly build code that runs once.
+4. **The Prologue** (SPL-5). It is last because of the corridor fixture
+   (HANDOFF item 7). Its corridor branch moves with it, and is deleted when
+   the fixture is retired.
+
+## Out of scope
+
+- **Moving state out of `main.gd`.** See ADR 0037. The 264 variables stay;
+  the builders read and write them through `main`.
+- **Changes in behavior.** A bug found during a move gets its own PR.
+- **The three hub rooms built by hand** (the gallery, the annex, the Orrery).
+  ADR 0006 says they should come from the room table. That changes how they
+  are built, not only where the code is, so it is its own PR, with SPL-3's
+  look check.

@@ -59,4 +59,5 @@ Requirements that need a design decision (not a bug fix) are marked
 | [018-full-length-chapters.md](018-full-length-chapters.md) | Full-length chapters: a third act for each chapter, a drill for each tool |
 | [019-each-level-a-place.md](019-each-level-a-place.md) | Each level a place in the keep: roofs, character, gates in brass |
 | [020-a-game-you-can-ship.md](020-a-game-you-can-ship.md) | A game you can ship: save, pause, settings, builds, playtests, the arc |
+| [021-split-main.md](021-split-main.md) | Split main.gd: move code into `levels/`, `hud.gd` and `progress.gd`, not state |
 | [100-cpp-learning-track.md](100-cpp-learning-track.md) | C++ prototype as a tested learning track |

@@ -373,16 +373,11 @@ relief PR, though, the story and level-design pass comes first (spec 012).
    1.3); the title's briefing and the settings rows scroll (SHIP-8 verified).
 7c. ~~**Remapping**~~ (done 2026-12-11): KEYS in settings (ADR 0036). SHIP-4
    verified: the whole Drowned Index plays on pad events.
-8. **Spec and ADR for splitting `main.gd`** (L, after 7). Move it in this
-   order:
-    - (a) the prop kit (candelabra, arches, windows) into `levels/props.gd`;
-    - (b) the three hub rooms still built by hand (gallery, annex, Orrery),
-      which ADR 0006 says should come from the table;
-    - (c) the HUD into `hud.gd`;
-    - (d) levels 1-3 last.
-
-   Hold the bot route time to ±1 s and the per-viewpoint pixel diffs under a
-   threshold, and get `main.gd` under 3,000 lines.
+8. **Split `main.gd`** (L): the spec and ADR are written
+   ([spec 021](specs/021-split-main.md), [ADR 0037](docs/adr/0037-split-main-by-moving-code-not-state.md):
+   move code, not state). Next: the PRs in spec 021's order, `progress.gd`
+   first, then `hud.gd`, then one chapter at a time; the Prologue last, after
+   item 7.
 9. **Uncoached playtests** (S each, repeated after 1-4). Create
    `specs/playtests/` and run three. Then tune the Orrery (TRV-9) and the
    warden (band 0.6, retune 0.45 w/s, hearing 7/11 m are guesses), and add one

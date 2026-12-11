@@ -131,6 +131,7 @@ nav:
       - Full-length chapters: specs/018-full-length-chapters.md
       - Each level a place: specs/019-each-level-a-place.md
       - A game you can ship: specs/020-a-game-you-can-ship.md
+      - Split main.gd: specs/021-split-main.md
       - C++ learning track: specs/100-cpp-learning-track.md
   - Reference:
       - reference/index.md
@@ -175,5 +176,6 @@ nav:
           - "0034 Level Three's spawn is safe": adr/0034-level-three-spawn-is-safe.md
           - "0035 A chapter played again keeps the save": adr/0035-chapter-select-keeps-the-save.md
           - "0036 Every control is an action": adr/0036-controls-are-actions.md
+          - "0037 Split main.gd by moving code": adr/0037-split-main-by-moving-code-not-state.md
           - Template: adr/0000-template.md
       - License: LICENSE.md
