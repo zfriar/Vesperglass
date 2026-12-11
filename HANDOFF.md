@@ -375,8 +375,8 @@ relief PR, though, the story and level-design pass comes first (spec 012).
    verified: the whole Drowned Index plays on pad events.
 8. **Split `main.gd`** (L): the spec and ADR are written
    ([spec 021](specs/021-split-main.md), [ADR 0037](docs/adr/0037-split-main-by-moving-code-not-state.md):
-   move code, not state). Next: the PRs in spec 021's order, `progress.gd`
-   first, then `hud.gd`, then one chapter at a time; the Prologue last, after
+   move code, not state). `progress.gd` is done (SPL-6). Next, in spec 021's
+   order: `hud.gd`, then one chapter at a time; the Prologue last, after
    item 7.
 9. **Uncoached playtests** (S each, repeated after 1-4). Create
    `specs/playtests/` and run three. Then tune the Orrery (TRV-9) and the

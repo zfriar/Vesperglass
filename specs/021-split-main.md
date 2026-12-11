@@ -32,7 +32,7 @@ place where every change happens, and the place where changes collide.
 | SPL-3 | The captures do not change past their own noise: the changed pixels in each view are under the noise of two identical runs (0.04-0.78% in the SHIP-10 look check). | `tools/capture.gd` before and after, for each chapter's views | proposed |
 | SPL-4 | The HUD is `hud.gd`: its build, its updates and its panels. | line count; `_test_text_size`, HUD-1 to HUD-3 | proposed |
 | SPL-5 | Each chapter's build and dressing is in `levels/<chapter>.gd`: `ward.gd`, `saltbreak.gd`, `index.gd` and `prologue.gd`. | line count | proposed |
-| SPL-6 | Save and restore (`capture_progress`, `restore_progress`, `progress_fingerprint`) are in `progress.gd`. | SHIP-1b tests | proposed |
+| SPL-6 | Save and restore (`capture_progress`, `restore_progress`, `progress_fingerprint`) are in `progress.gd`. | SHIP-1b tests | verified (2026-12-11): 259 lines moved into `Progress` (a `RefCounted` that holds `main`); `main.gd` keeps three one-line forwarders, so no test changed. With `main.` taken out, the moved code is byte-identical to the old block, except `self` -> `main`. `make test` passes; the LD-9 beat counts and bot times are the same as on `main` (SPL-2). |
 | SPL-7 | `main.gd` is under 4,000 lines (SHIP-12), then under 3,000. | `wc -l main.gd` | proposed |
 
 ## Order
