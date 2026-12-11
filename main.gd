@@ -1082,6 +1082,7 @@ func _ready() -> void:
 	_build_player()
 	if warden != null:
 		warden.exclude_from_sight(player.get_rid())
+	DetailRange.apply(self, gameplay_visuals())  # SHIP-10; before the hands
 	_build_camera()
 	_build_hud()
 	_sync_slice_objects()
@@ -1090,6 +1091,23 @@ func _ready() -> void:
 	_update_objective_hud()
 	_open_chapter()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## The pickups and markers she must see from afar: never ranged by
+## DetailRange (SHIP-10). A test checks each one.
+func gameplay_visuals() -> Array[Node]:
+	var keep: Array[Node] = []
+	for node: Node in [lure_visual, phase_anchor_visual, latch_gate_visual, saltbreak_wick_visual,
+			ward_sweep_open_visual, ward_sweep_active_visual, seam_echo_holder, seam_echo_visual,
+			hub_return_visual, exit_active_visual, exit_ghost_visual, chalk_case_visual, loft_lens_visual,
+			tide_seal_visual, catalogue_visual, rotor_key_visual, player]:
+		if node != null:
+			keep.append(node)
+	for node: Node in surge_pin_visuals:
+		keep.append(node)
+	for relic: Dictionary in relics:
+		keep.append(relic["holder"])
+	return keep
 
 
 func _physics_process(delta: float) -> void:

@@ -842,6 +842,7 @@ func _run_tests() -> void:
 	await _test_level_three()
 	await _test_save_and_continue()
 	await _test_credits()
+	await _test_detail_range()
 	await _test_pause_menu()
 	await _test_settings_apply()
 	if failures == 0:
@@ -2212,6 +2213,33 @@ func _test_credits() -> void:
 	for i in 6:
 		await process_frame
 	_check(current_scene != null and current_scene.name == "TitleScreen", "SHIP-6: the credits return to the title.")
+
+
+## SHIP-10: small decoration stops far away, and nothing she plays with does.
+func _test_detail_range() -> void:
+	for scene_path in ["res://main.tscn", "res://level_one.tscn", "res://level_two.tscn", "res://level_three.tscn"]:
+		var chapter: Node3D = (load(scene_path) as PackedScene).instantiate()
+		root.add_child(chapter)
+		for i in 2:
+			await process_frame
+		var ranged := 0
+		var wrong: Array[String] = []
+		for node in chapter.find_children("*", "MeshInstance3D", true, false):
+			if (node as MeshInstance3D).visibility_range_end != DetailRange.DETAIL_RANGE_M:
+				continue
+			ranged += 1
+			if DetailRange.is_gameplay(node, chapter.gameplay_visuals()):
+				wrong.append(str(chapter.get_path_to(node)))
+		var keep: Array[Node] = chapter.gameplay_visuals()
+		for visual in keep:
+			for node in visual.find_children("*", "MeshInstance3D", true, false):
+				if (node as MeshInstance3D).visibility_range_end > 0.0:
+					wrong.append(str(chapter.get_path_to(node)))
+		_check(ranged >= 50, "SHIP-10: %s ranges its small decoration (%d meshes)." % [scene_path.get_file(), ranged])
+		_check(wrong.is_empty() and keep.size() >= 3,
+			"SHIP-10: %s never ranges a gameplay mesh (%d kept; wrong: %s)." % [scene_path.get_file(), keep.size(), wrong.slice(0, 4)])
+		chapter.queue_free()
+		await process_frame
 
 
 func _check(condition: bool, message: String) -> void:

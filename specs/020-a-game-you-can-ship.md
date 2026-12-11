@@ -77,9 +77,21 @@ square. Small meshes with no moon shadow: 0.0 ms (not worth it). Chart Hall:
 the local lights cost about 2.6 ms GPU and the moon's shadow about 1.7 ms
 GPU and 1.5 ms CPU.
 
-Next, one PR each, each with a paired A/B: a detail range for small meshes,
-with a look check; and the Chart Hall's light budget, which is a look
-decision (fewer lights, or the moon's shadow off indoors).
+Next: the Chart Hall's light budget, which is a look decision (ADR 0029:
+fewer lights, or the moon's shadow off indoors).
+
+**Done: a detail range for small decoration** (`levels/detail_range.gd`).
+Meshes under 1 m stop at 20 m, fading over 3 m. Never ranged: anything in a
+slice block, a warden or kite, an interactable (a parent with a collider,
+area or prompt), or a chapter's named gameplay visuals
+(`gameplay_visuals()`). It ranges 380 (Prologue) to 616 (Index) meshes.
+`_test_detail_range` (smoke) checks every chapter. It fails when the
+gameplay rule is removed: latches, folios and stair supports. Paired A/B
+(`--ab=detail_range`, 10 pairs): beacon tower frame p95 14.17 -> 13.95 ms
+(paired median -0.53 ms), GPU -0.24 ms. Look check: 8 wide views, before
+and after; the changed pixels (0.01-0.31%) are under the capture's own
+noise (0.04-0.78% between two identical runs). Contact sheet
+`shots/contact_52_detail_range.jpg`.
 
 **Done: the kites' belief at 20 Hz** (`agents/wrack_kite.gd`). Sight stays
 every tick; the belief updates every 3rd tick with the same evidence: the
