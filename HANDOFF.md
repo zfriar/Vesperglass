@@ -375,9 +375,10 @@ relief PR, though, the story and level-design pass comes first (spec 012).
    verified: the whole Drowned Index plays on pad events.
 8. **Split `main.gd`** (L): the spec and ADR are written
    ([spec 021](specs/021-split-main.md), [ADR 0037](docs/adr/0037-split-main-by-moving-code-not-state.md):
-   move code, not state). `progress.gd` is done (SPL-6). Next, in spec 021's
-   order: `hud.gd`, then one chapter at a time; the Prologue last, after
-   item 7.
+   move code, not state). `progress.gd` and `hud.gd` are done (SPL-6, SPL-4;
+   `main.gd` 9,954 lines). Next, in spec 021's order: the prop kit into
+   `levels/props.gd`, then one chapter at a time (the Index, the Saltbreak,
+   the Ward); the Prologue last, after item 7.
 9. **Uncoached playtests** (S each, repeated after 1-4). Create
    `specs/playtests/` and run three. Then tune the Orrery (TRV-9) and the
    warden (band 0.6, retune 0.45 w/s, hearing 7/11 m are guesses), and add one
