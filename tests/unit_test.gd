@@ -26,6 +26,7 @@ func _run() -> void:
 	_test_flight_graph_4d()
 	_test_kite_belief_batching()
 	_test_golden_motion()
+	_test_chapter_select_save()
 	_test_belief_disc_and_peak()
 	_test_save_game()
 	_test_launch_chapter()
@@ -122,6 +123,35 @@ func _write_save(text: String) -> void:
 	var file := FileAccess.open(SaveGame.path, FileAccess.WRITE)
 	file.store_string(text)
 	file.close()
+
+
+## SHIP-5: the save keeps the furthest chapter, and a replay does not
+## write over it until she goes past it.
+func _test_chapter_select_save() -> void:
+	SaveGame.path = "user://test_unit_select.json"
+	SaveGame.clear()
+	_check(SaveGame.finished().is_empty(), "SHIP-5: no save, nothing to replay.")
+	_write_save('{"version": 2, "chapter": "level_two"}')
+	_check(SaveGame.finished() == (["prologue", "level_one"] as Array[String]),
+		"SHIP-5: a save from before SHIP-5 counts its chapter as the furthest (%s)." % [SaveGame.finished()])
+	SaveGame.store_checkpoint("level_two", {"blocks": 3})
+	SaveGame.store("prologue")  # BEGIN AGAIN: the chapter goes back, the furthest does not
+	_check(SaveGame.chapter() == "prologue" and SaveGame.furthest() == "level_two",
+		"SHIP-5: a new heist does not lower the furthest chapter (%s)." % SaveGame.furthest())
+	SaveGame.store_checkpoint("level_two", {"blocks": 3})
+	SaveGame.replaying = true
+	_check(SaveGame.progress("level_two").is_empty(), "SHIP-5: a replay restores no checkpoint.")
+	SaveGame.store("level_one")
+	SaveGame.store_checkpoint("level_two", {"blocks": 9})
+	SaveGame.replaying = false
+	_check(SaveGame.chapter() == "level_two" and SaveGame.progress("level_two").get("blocks") == 3.0,
+		"SHIP-5: a replay keeps the save she has (%s, %s)." % [SaveGame.chapter(), SaveGame.progress("level_two")])
+	SaveGame.replaying = true
+	SaveGame.store("level_three")
+	_check(not SaveGame.replaying and SaveGame.chapter() == "level_three" and SaveGame.furthest() == "level_three",
+		"SHIP-5: a replay that goes past the furthest chapter saves again.")
+	SaveGame.clear()
+	SaveGame.path = "user://test_unit_save.json"
 
 
 func _test_launch_chapter() -> void:

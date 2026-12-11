@@ -2153,7 +2153,35 @@ func _test_save_and_continue() -> void:
 		and again.player.global_position.distance_to(Vector3(21.8, 1.37, 0.0)) < 0.5,
 		"ADR 0031: R restarts from the checkpoint: the lens kept, the wick back (wick %s, at %s)."
 		% [again.saltbreak_wick, again.player.global_position])
+	await _test_chapter_select(again)
 	SaveGame.clear()
+
+
+## SHIP-5: from the title, a finished chapter plays again from its start,
+## and her save (the Saltbreak, at its checkpoint) is kept.
+func _test_chapter_select(chapter: Node3D) -> void:
+	change_scene_to_file("res://title_screen.tscn")
+	for i in 4:
+		await process_frame
+	var title: Control = current_scene
+	var open_chapters := title.find_child("OpenChapters", true, false) as Button
+	_check(open_chapters != null, "SHIP-5: with a chapter finished, the title offers CHAPTERS.")
+	if open_chapters == null:
+		return
+	open_chapters.pressed.emit()
+	var names: Array = title.chapter_buttons.map(func(b: Button) -> String: return b.name)
+	_check(names == ["Replay_prologue", "Replay_level_one"] and title.chapter_buttons[0].has_focus()
+		and not title.briefing.visible, "SHIP-5: the select lists the finished chapters (%s)." % [names])
+	title.chapter_buttons[1].pressed.emit()
+	for i in 8:
+		await process_frame
+	var replay: Node3D = current_scene
+	_check(replay != chapter and replay.campaign_stage == "level_one"
+		and replay.player.global_position.distance_to(replay.spawn_position) < 0.5,
+		"SHIP-5: a replay starts the chapter at its beginning (at %s)." % replay.player.global_position)
+	SaveGame.replaying = false  # as the title does when she returns to it
+	_check(SaveGame.chapter() == "level_two" and SaveGame.progress("level_two").get("values", {}).get("saltbreak_lens") == true,
+		"SHIP-5: a replay keeps her save: the Saltbreak at its checkpoint (%s)." % SaveGame.chapter())
 
 
 func _check(condition: bool, message: String) -> void:

@@ -173,5 +173,6 @@ nav:
           - "0032 A pull toward the Orrery Wing (proposed)": adr/0032-a-pull-toward-the-orrery-wing.md
           - "0033 The Orrery's difficulty (proposed)": adr/0033-orrery-difficulty.md
           - "0034 Level Three's spawn is safe": adr/0034-level-three-spawn-is-safe.md
+          - "0035 A chapter played again keeps the save": adr/0035-chapter-select-keeps-the-save.md
           - Template: adr/0000-template.md
       - License: LICENSE.md
