@@ -14,7 +14,7 @@ and is over by up to 1.5 ms in two views when it is warm. The arc is decided
 (ADR 0024) and not built. **The weak points:** no playtests yet, the Chart
 Hall's light budget (ADR 0029), and a fall in the Prologue or the Index that
 restarts the chapter (ADR 0031). Open decisions are `proposed` ADRs
-(0029-0034); the list is under "Decisions needed".
+(0029-0033); the list is under "Decisions needed".
 
 ## Goal for the next milestone (M6: atmosphere and proof)
 
@@ -402,15 +402,14 @@ recommendation. Mark one accepted (or pick another option) and it gets built.
   the Orrery Wing before the Heart (sound and light).
 - [ADR 0033](docs/adr/0033-orrery-difficulty.md): the Orrery's difficulty
   (needs a playtest).
-- [ADR 0034](docs/adr/0034-level-three-spawn-is-safe.md): Level Three's
-  wardens catch a player who stands still at the spawn in 3.7 s (recommended
-  fix: they hold their posts until she moves; can be built).
 - [ADR 0024](docs/adr/0024-the-arc-memory-three-endings.md), still open: the
   third ending's shape and the Wreck's place, when chapter 5 is specced.
 - Minimum GPU ([ADR 0016](docs/adr/0016-renderer-spike-keep-compatibility.md)):
   if it becomes a discrete GPU, Forward+ already draws a matching frame.
 
-Recorded as accepted, the maintainer can reverse them: the entrance through
+Built and accepted, the maintainer can reverse them: Level Three's wardens
+hold their posts until she moves ([ADR 0034](docs/adr/0034-level-three-spawn-is-safe.md)).
+Recorded as accepted: the entrance through
 the clerestory ([ADR 0025](docs/adr/0025-the-entrance-through-the-clerestory.md))
 and the phase baffle's side channel
 ([ADR 0026](docs/adr/0026-the-phase-baffle-keeps-its-side-channel.md)).

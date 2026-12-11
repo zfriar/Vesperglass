@@ -1,6 +1,6 @@
 # ADR 0034: Level Three's spawn is safe until she moves
 
-- **Status:** proposed (to be built and proven in this goal run)
+- **Status:** accepted (built 2026-12-10; the maintainer can change it)
 - **Date:** 2026-12-10 (raised 2026-12-02)
 - **Specs:** 013, 018 (LD-11)
 
@@ -18,10 +18,14 @@ anything.
 2. Move the West warden's route away from the threshold slice.
 3. A grace time at the chapter's start (the existing `watch_grace`).
 
-## Recommendation
+## Decision
 Option 1: the bot routes are unchanged once she moves, and no layout
 changes. Option 3 only delays the problem.
 
 ## Consequences
-A test: standing still for 60 s at the spawn must not be caught; then the
-whole-chapter bot run still finishes.
+- `index_wardens_waiting` holds the wardens (no move, no sight) until she
+  moves 0.25 m or shifts from where the chapter, or a reset, put her.
+- `_test_index_spawn_is_safe`: 60 s still at the threshold, not caught and
+  the West warden at its post; her first step starts the rounds. Without the
+  hold it fails as the probe did ("caught true").
+- The whole-chapter run and its checkpoint tests still finish (98 s).

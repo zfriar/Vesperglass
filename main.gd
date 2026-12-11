@@ -439,7 +439,17 @@ var progress_names: Array[String] = []
 
 ## After the chapter is built: in real play, continue from a saved checkpoint
 ## in this chapter if there is one, or save the chapter's start.
+## ADR 0034: in the Index, the wardens wait for her first move from here.
+func _hold_index_wardens() -> void:
+	if campaign_stage != "level_three" or player == null:
+		return
+	index_wardens_waiting = true
+	var here := player.global_position
+	index_wait_from = Vector4(here.x, here.y, here.z, current_w)
+
+
 func _begin_progress() -> void:
+	_hold_index_wardens()
 	if _real_play():
 		# One line for bug reports and the release boot check (SHIP-7).
 		print("Vesperglass %s: %s ready" % [ProjectSettings.get_setting("application/config/version", ""), campaign_stage])
@@ -2935,6 +2945,11 @@ const WATCH_CALL_TIME := 3.5
 ## shifts in a watcher's sight (as the Prologue's Lamplighter hears a shift).
 const WATCH_SHIFT_FLASH := 3.0
 var watch_last_w := W_WORLD
+## ADR 0034: the Index's wardens hold their posts, and do not look, until
+## she first moves (WARDENS_WAIT_RADIUS) or shifts from where she began.
+const WARDENS_WAIT_RADIUS := 0.25
+var index_wardens_waiting := false
+var index_wait_from := Vector4.ZERO
 
 
 func _build_level_one() -> void:
@@ -7134,6 +7149,13 @@ func _update_seam_echo(delta: float) -> void:
 func _update_index_guards(delta: float) -> bool:
 	if campaign_stage != "level_three" and campaign_stage != "level_one" and campaign_stage != "level_two":
 		return false
+	if index_wardens_waiting:
+		var here := player.global_position
+		if Vector2(here.x - index_wait_from.x, here.z - index_wait_from.z).length() < WARDENS_WAIT_RADIUS \
+				and absf(current_w - index_wait_from.w) < 0.05:
+			watch_last_w = current_w
+			return false
+		index_wardens_waiting = false
 	watch_grace = maxf(0.0, watch_grace - delta)
 	var shifting := absf(current_w - watch_last_w) > 0.0005
 	watch_last_w = current_w
@@ -10548,6 +10570,7 @@ func _reset_demo() -> void:
 	_update_parallax_prism(0.0)
 	_update_objective_hud()
 	_update_dome_inscriptions()
+	_hold_index_wardens()
 	_open_chapter()
 
 
