@@ -519,265 +519,28 @@ func _watch_checkpoint() -> void:
 		push_warning("SHIP-1b: could not save the checkpoint to %s" % SaveGame.path)
 
 
-## Her progress in this chapter, JSON-safe: every progress variable, the
-## stories told, the relics and latches taken, the bands that moved, the
-## chalk, and the checkpoint.
+## Save and restore live in progress.gd (spec 021 SPL-6); these keep the
+## chapter's own API, which the tests and the title use.
+var progress_store: Progress:
+	get:
+		if _progress_store == null:
+			_progress_store = Progress.new(self)
+		return _progress_store
+var _progress_store: Progress
+
+
 func capture_progress() -> Dictionary:
-	var values := {}
-	for name: String in progress_names:
-		var value: Variant = get(name)
-		if value is bool or value is int \
-				or (value is Array and (value as Array).get_typed_builtin() in PROGRESS_ARRAY_TYPES):
-			values[name] = (value as Array).duplicate() if value is Array else value
-	var bands := {}
-	var chalked: Array[String] = []
-	for i in slice_blocks.size():
-		var block := slice_blocks[i]
-		var key := _block_key(i)
-		var band := Vector2(block.base_w_min, block.base_w_max)
-		if progress_baseline.get(key, band) != band:
-			bands[key] = [band.x, band.y]
-		if block.chalked:
-			chalked.append(key)
-	var taken: Array[int] = []
-	for i in relics.size():
-		if relics[i]["taken"]:
-			taken.append(i)
-	var tuned: Array[int] = []
-	for i in echo_latches.size():
-		if echo_latches[i]["activated"]:
-			tuned.append(i)
-	return {
-		"blocks": progress_build_blocks,
-		"values": values,
-		"stories": story_seen.keys(),
-		"relics": taken,
-		"latches": tuned,
-		"bands": bands,
-		"chalked": chalked,
-		"checkpoint": [checkpoint_position.x, checkpoint_position.y, checkpoint_position.z, checkpoint_w],
-		"wing": [wing_checkpoint_position.x, wing_checkpoint_position.y, wing_checkpoint_position.z,
-			wing_checkpoint_w] if wing_checkpoint_set else [],
-		"at_wing": progress_at_wing,
-		# The tools' marks: a mark set before a checkpoint can be the way on
-		# (the Index's Heart is left by a recall to a mark below its ledge).
-		"anchor": [phase_anchor_position.x, phase_anchor_position.y, phase_anchor_position.z,
-			phase_anchor_w] if phase_anchor_set else [],
-		"spool_w": echo_spool_w,
-		# Turned things: the Index's rotor and its block cradles (they move
-		# blocks; the Fold step is set flush to the ledge by one).
-		"rotor": [rotor_offset.x, rotor_offset.y, rotor_offset.z, rotor_offset.w],
-		"cradles": rotor_cradles.map(func(cradle: Dictionary) -> Array:
-			var offset: Vector4 = cradle["offset"]
-			return [offset.x, offset.y, offset.z, offset.w, cradle["turns"]]),
-	}
+	return progress_store.capture_progress()
 
 
-## Puts her back at a saved checkpoint with the chapter as it was. Returns
-## false, and changes nothing, if the save does not fit this chapter's build
-## (a game update changed it): she then starts the chapter.
-func restore_progress(progress: Dictionary) -> bool:
-	var at: Variant = progress.get("checkpoint")
-	var built := progress_build_blocks if progress_build_blocks > 0 else slice_blocks.size()
-	if int(progress.get("blocks", -1)) != built or not at is Array or (at as Array).size() != 4:
-		return false
-	var values: Dictionary = progress.get("values", {})
-	# What play added to the chapter, made again by the game's own code first,
-	# so its blocks take the same places.
-	if values.get("ward_awake") == true and campaign_stage == "level_one":
-		_wake_the_ward()
-	var by_key := {}
-	for i in slice_blocks.size():
-		by_key[_block_key(i)] = slice_blocks[i]
-	for name: String in values:
-		if not name in progress_names:
-			continue
-		var current: Variant = get(name)
-		var saved: Variant = values[name]
-		if current is bool and saved is bool:
-			set(name, saved)
-		elif current is int and (saved is float or saved is int):
-			set(name, int(saved))
-		elif current is Array and saved is Array:
-			_restore_array(current, saved)
-	story_seen.clear()
-	for beat: Variant in progress.get("stories", []):
-		story_seen[String(beat)] = true
-	for i: Variant in progress.get("relics", []):
-		if int(i) < relics.size():
-			relics[int(i)]["taken"] = true
-			relics[int(i)]["holder"].visible = false
-	for i: Variant in progress.get("latches", []):
-		if int(i) < echo_latches.size():
-			echo_latches[int(i)]["activated"] = true
-	var bands: Dictionary = progress.get("bands", {})
-	for key: String in bands:
-		if by_key.has(key):
-			_set_block_band(by_key[key], float(bands[key][0]), float(bands[key][1]))
-	for key: Variant in progress.get("chalked", []):
-		if by_key.has(String(key)):
-			(by_key[String(key)] as SliceBlock).set_chalked(true)
-	var anchor: Variant = progress.get("anchor", [])
-	if phase_anchor_set and anchor is Array and (anchor as Array).size() == 4:
-		phase_anchor_position = Vector3(float(anchor[0]), float(anchor[1]), float(anchor[2]))
-		phase_anchor_w = float(anchor[3])
-		_show_phase_anchor()
-	else:
-		phase_anchor_set = false
-	echo_spool_w = float(progress.get("spool_w", 0.0))
-	var rotor: Variant = progress.get("rotor", [])
-	if rotor is Array and (rotor as Array).size() == 4:
-		rotor_offset = Vector4(float(rotor[0]), float(rotor[1]), float(rotor[2]), float(rotor[3]))
-	var cradles: Variant = progress.get("cradles", [])
-	if cradles is Array and (cradles as Array).size() == rotor_cradles.size():
-		for i in rotor_cradles.size():
-			var turned: Array = cradles[i]
-			rotor_cradles[i]["offset"] = Vector4(float(turned[0]), float(turned[1]), float(turned[2]), float(turned[3]))
-			rotor_cradles[i]["turns"] = int(turned[4])
-			_place_cradle_block(rotor_cradles[i])
-	_restore_chapter_effects()
-	checkpoint_position = Vector3(float(at[0]), float(at[1]), float(at[2]))
-	checkpoint_w = float(at[3])
-	current_w = checkpoint_w
-	player.global_position = checkpoint_position
-	var wing: Variant = progress.get("wing", [])
-	if wing is Array and (wing as Array).size() == 4:
-		wing_checkpoint_position = Vector3(float(wing[0]), float(wing[1]), float(wing[2]))
-		wing_checkpoint_w = float(wing[3])
-		if progress.get("at_wing", false) == true:
-			current_w = wing_checkpoint_w
-			player.global_position = wing_checkpoint_position
-	player.velocity = Vector3.ZERO
-	progress_saved_at = _checkpoint_mark()
-	progress_wing_saved_at = _wing_mark()
-	progress_at_wing = progress.get("at_wing", false) == true and wing is Array and (wing as Array).size() == 4
-	_sync_slice_objects()
-	_update_camera(0.0)
-	_update_objective_hud()
-	_update_exit_visual()
-	return true
+func restore_progress(saved: Dictionary) -> bool:
+	return progress_store.restore_progress(saved)
 
 
-## Fills a typed progress array from a save (JSON gives numbers as floats).
-## A bool array is one slot per thing the build made, so its size must agree.
-func _restore_array(current: Array, saved: Array) -> void:
-	var kind := current.get_typed_builtin()
-	if not kind in PROGRESS_ARRAY_TYPES or (kind == TYPE_BOOL and saved.size() != current.size()):
-		return
-	current.clear()
-	for value: Variant in saved:
-		if kind == TYPE_BOOL:
-			current.append(bool(value))
-		elif kind == TYPE_INT:
-			current.append(int(value))
-		else:
-			current.append(str(value))
-
-
-## The visuals a chapter's progress values drive, which a restore sets from
-## the values (bands, relics and chalk are restored for every chapter).
-func _restore_chapter_effects() -> void:
-	if campaign_stage == "level_two":
-		if loft_lens_visual != null:
-			loft_lens_visual.visible = not saltbreak_lens
-		if saltbreak_wick_visual != null:
-			saltbreak_wick_visual.visible = not saltbreak_wick
-		if tide_seal_visual != null:
-			tide_seal_visual.visible = not tide_seal_taken
-		if beacon_lamp != null:
-			beacon_lamp.light_energy = 3.0 if beacon_lit else 0.0
-		for i in surge_pins_pulled.size():
-			surge_pin_visuals[i].visible = not surge_pins_pulled[i]
-		if chalk_case_visual != null:
-			chalk_case_visual.visible = not has_tool("chalk")
-	elif campaign_stage == "level_one":
-		_sync_echo_latches()
-		if echo_latches_activated >= 3 and latch_gate_collision != null:
-			latch_gate_collision.disabled = true  # not in a physics step: no need to defer
-			latch_gate_visual.visible = false
-		if ward_sweep_armed:
-			# The sweep runs on its clock: a load starts it at rest.
-			ward_sweep_clock = WARD_SWEEP_REST_DURATION
-			_update_ward_sweep(0.0)
-	elif campaign_stage == "level_three":
-		if rotor_key_visual != null:
-			_sync_rotor_key()
-		if seam_echo_holder != null:
-			seam_echo_holder.visible = not seam_echo_taken
-	_restore_drills()
-	_rebuild_controls_text()  # the tools she has earned
-
-
-## The chapter starts its tool drills when it is built; a drill she finished
-## before the checkpoint does not run again.
-func _restore_drills() -> void:
-	tool_drill_queue = tool_drill_queue.filter(func(entry: Array) -> bool: return not entry[0] in tool_drills_done)
-	if tool_drill != "" and tool_drill in tool_drills_done:
-		tool_drill = ""
-		tool_drill_steps = []
-		tool_drill_step = 0
-		if not tool_drill_queue.is_empty():
-			var next: Array = tool_drill_queue.pop_front()
-			_start_tool_drill(next[0], next[1], next[2])
-
-
-## SHIP-1b's test: the chapter's whole state, seen in the checkpoint's slice:
-## progress values, stories, relics, latches, every block's band, every other
-## collider's switch and 3D node's visibility (by place in the tree, as
-## the build is the same), and lamp levels.
 func progress_fingerprint() -> Dictionary:
-	var live_w := current_w
-	current_w = wing_checkpoint_w if progress_at_wing else checkpoint_w
-	_sync_slice_objects()
-	var progress := capture_progress()
-	var print_out := {"values": progress["values"], "stories": (progress["stories"] as Array).duplicate(),
-		"relics": progress["relics"], "latches": progress["latches"], "chalked": progress["chalked"]}
-	(print_out["stories"] as Array).sort()
-	# Its own reflection, not the save's: an array of plain values the save
-	# skips (an untyped list of progress) still differs here.
-	for name: String in progress_names:
-		var value: Variant = get(name)
-		if value is Array and (value as Array).all(func(v: Variant) -> bool:
-				return v is bool or v is int or v is float or v is String):
-			print_out["list " + name] = (value as Array).duplicate()
-	for i in slice_blocks.size():
-		var block := slice_blocks[i]
-		print_out["band " + _block_key(i)] = Vector2(block.base_w_min, block.base_w_max)
-		# Where it stands (a cradle moves it), unless it slides with her slice
-		# or drifts with the clock.
-		if not block.is_dynamic() and block != index_moving_gate:
-			print_out["place " + _block_key(i)] = block.spatial_bounds.position.snapped(Vector3.ONE * 0.01)
-	_fingerprint_nodes(self, "", print_out)
-	current_w = live_w
-	_sync_slice_objects()
-	return print_out
+	return progress_store.progress_fingerprint()
 
 
-func _fingerprint_nodes(node: Node, path: String, print_out: Dictionary) -> void:
-	for i in node.get_child_count():
-		var child := node.get_child(i)
-		var label := String(child.name)
-		# Sibling names are unique: a named node is keyed by name (a lazily made
-		# one, like the Anchor's model, may come in another order); one the
-		# engine named, by its place.
-		var here := "%s/%d" % [path, i] if label.begins_with("@") else "%s/%s" % [path, label]
-		if child is SliceBlock or child is WrackKite or child == lure_visual or child == dome_body \
-				or (ward_sweep_open_visual != null and child == ward_sweep_open_visual.get_parent()):
-			continue  # bands are compared; slices follow the clock; a Lure is in flight
-		if label == "Key prompt":
-			continue  # shown by her distance, not her progress
-		if child is CollisionShape3D:
-			print_out["off " + here] = (child as CollisionShape3D).disabled
-		elif child is Light3D and not child.has_meta("flicker_phase"):
-			print_out["lamp " + here] = snappedf((child as Light3D).light_energy, 0.01)
-		if child is Node3D:
-			print_out["seen " + here] = (child as Node3D).visible
-		_fingerprint_nodes(child, here, print_out)
-
-
-## Saves that she has reached `stage`, in real play only: a chapter the game
-## changed to is the tree's current scene; tests and captures add the scene
-## under the root, so they never touch the player's save.
 func _save_progress(stage: String) -> void:
 	if not _real_play():
 		return
