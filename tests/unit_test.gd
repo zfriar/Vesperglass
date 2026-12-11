@@ -3,6 +3,7 @@ extends SceneTree
 ## Run: godot --headless --path . --script tests/unit_test.gd
 
 const TitleScreenScript := preload("res://title_screen.gd")
+const MainScript := preload("res://main.gd")
 
 var failures := 0
 
@@ -26,6 +27,7 @@ func _run() -> void:
 	_test_flight_graph_4d()
 	_test_kite_belief_batching()
 	_test_golden_motion()
+	_test_cue_colors()
 	_test_chapter_select_save()
 	_test_belief_disc_and_peak()
 	_test_save_game()
@@ -563,6 +565,59 @@ func _test_notices_never_say_where() -> void:
 ## are not one narrower one.)
 ## Drift and shear against golden values that the C++ model (lesson 10,
 ## motion.h) checks too, so the game and the learning track agree exactly.
+## SHIP-8: the colors that carry meaning stay apart for players with color
+## blindness. Each pair is simulated for protanopia, deuteranopia and
+## tritanopia (Machado, Oliveira and Fernandes 2009, severity 1.0, linear RGB)
+## and must keep a CIE76 color difference of at least CUE_MIN_DELTA_E.
+const CUE_MIN_DELTA_E := 15.0
+const CVD := {
+	"protanopia": [Vector3(0.152286, 1.052583, -0.204868), Vector3(0.114503, 0.786281, 0.099216), Vector3(-0.003882, -0.048116, 1.051998)],
+	"deuteranopia": [Vector3(0.367322, 0.860646, -0.227968), Vector3(0.280085, 0.672501, 0.047413), Vector3(-0.011820, 0.042940, 0.968881)],
+	"tritanopia": [Vector3(1.255528, -0.076749, -0.178779), Vector3(-0.078411, 0.930809, 0.147602), Vector3(0.004733, 0.691367, 0.303900)],
+}
+
+
+func _test_cue_colors() -> void:
+	var lantern: Dictionary = Warden.LANTERN_COLORS
+	var pairs := {
+		"warden patrol / searching": [lantern["patrol"], lantern["searching"]],
+		"warden searching / found": [lantern["searching"], lantern["found"]],
+		"warden patrol / found": [lantern["patrol"], lantern["found"]],
+		"ghost Prism / Spool": [SliceBlock.PRISM_TINT, SliceBlock.SPOOL_TINT],
+		"w gauge fill / track": [MainScript.GAUGE_FILL_COLOR, MainScript.GAUGE_TRACK_COLOR],
+	}
+	# The test must be able to fail: pure red and green merge for a deuteranope.
+	_check(_cue_delta(Color("#cc3333"), Color("#669933"), CVD["deuteranopia"]) < CUE_MIN_DELTA_E,
+		"SHIP-8: the simulation merges red and green for a deuteranope (the check can fail).")
+	for name: String in pairs:
+		var a: Color = pairs[name][0]
+		var b: Color = pairs[name][1]
+		for kind: String in CVD:
+			var delta := _cue_delta(a, b, CVD[kind])
+			_check(delta >= CUE_MIN_DELTA_E, "SHIP-8: %s stay apart for %s (delta E %.1f)." % [name, kind, delta])
+
+
+func _cue_delta(a: Color, b: Color, matrix: Array) -> float:
+	return _lab(_simulate(a, matrix)).distance_to(_lab(_simulate(b, matrix)))
+
+
+func _simulate(color: Color, matrix: Array) -> Vector3:
+	var linear := Vector3(color.srgb_to_linear().r, color.srgb_to_linear().g, color.srgb_to_linear().b)
+	return Vector3(clampf((matrix[0] as Vector3).dot(linear), 0.0, 1.0),
+		clampf((matrix[1] as Vector3).dot(linear), 0.0, 1.0), clampf((matrix[2] as Vector3).dot(linear), 0.0, 1.0))
+
+
+## Linear sRGB to CIE Lab (D65).
+func _lab(rgb: Vector3) -> Vector3:
+	var xyz := Vector3(rgb.dot(Vector3(0.4124, 0.3576, 0.1805)) / 0.95047, rgb.dot(Vector3(0.2126, 0.7152, 0.0722)),
+		rgb.dot(Vector3(0.0193, 0.1192, 0.9505)) / 1.08883)
+	var f := func(t: float) -> float: return pow(t, 1.0 / 3.0) if t > 0.008856 else 7.787 * t + 16.0 / 116.0
+	var fx: float = f.call(xyz.x)
+	var fy: float = f.call(xyz.y)
+	var fz: float = f.call(xyz.z)
+	return Vector3(116.0 * fy - 16.0, 500.0 * (fx - fy), 200.0 * (fy - fz))
+
+
 func _test_golden_motion() -> void:
 	var file := FileAccess.open("res://tests/golden/motion.txt", FileAccess.READ)
 	_check(file != null, "Golden motion: tests/golden/motion.txt opens.")

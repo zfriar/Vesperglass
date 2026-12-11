@@ -302,6 +302,9 @@ relief PR, though, the story and level-design pass comes first (spec 012).
       faint grind) or just feels unfair;
     - whether the Lure bay's sluice pier reads as the place to shift unseen
       (shifting up in the open there still restarts the chapter);
+    - whether a warden's searching lantern (amber) reads apart from its
+      patrol lantern (cream): the closest of the cue colors, delta E about
+      20 for everyone (SHIP-8 color test);
     - and anywhere "hard" became "unfair".
    Risks from LD-10:
     - shift and drift guards now test where Alis will be this frame as well

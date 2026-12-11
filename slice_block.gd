@@ -252,12 +252,18 @@ func _ghost_shown() -> bool:
 	return not unwritten or spool_highlighted or prism_highlighted
 
 
+## A ghost the Prism tagged, and one the Echo Spool holds. SHIP-8: they stay
+## apart under simulated color blindness (`_test_cue_colors`).
+const PRISM_TINT := Color("#c2fff0", 0.58)
+const SPOOL_TINT := Color("#f1c987", 0.48)
+
+
 func _refresh_ghost_tint() -> void:
 	_ghost.visible = _ghost_shown()
 	if prism_highlighted:
-		_ghost_material.set_shader_parameter("tint", Color("#c2fff0", 0.58))
+		_ghost_material.set_shader_parameter("tint", PRISM_TINT)
 	elif spool_highlighted:
-		_ghost_material.set_shader_parameter("tint", Color("#f1c987", 0.48))
+		_ghost_material.set_shader_parameter("tint", SPOOL_TINT)
 	else:
 		_ghost_material.set_shader_parameter("tint", _ghost_base_color)
 
