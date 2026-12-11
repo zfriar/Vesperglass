@@ -78,23 +78,27 @@ dressed to the Prologue's standard.
 
 ## Controls
 
-| Key | Action |
-| --- | --- |
-| Mouse, WASD | Look, move |
-| **Q / E** | Shift down / up in `w` |
-| Space or J | Jump |
-| F | Use what is in front of you: read a record, tune a latch, turn a sluice, cast the Seam Echo |
-| G | Parallax Prism: tag nearby off-slice ghosts with their `w`-bands |
-| T, Backspace | Echo Spool: remember the slice you stand in, forget it |
-| C, X | Phase Anchor: mark safe ground, recall to it |
-| V | Fold Chalk: a block solid in every slice (V again lifts it) |
-| B | Hypersphere Lure: throw it |
-| Z, K | Rotor Gauntlet: turn a cradle in the `xw` or `zw` plane |
-| M, N | Map; download the full chart at a cartography station |
-| H | Field log: the controls you have earned, the brief, earlier messages |
-| R | Restart from the checkpoint |
-| [ / ] | Darker / brighter |
-| Esc | Pause: resume, settings, quit to title |
+| Keys | Gamepad | Action |
+| --- | --- | --- |
+| Mouse, WASD | Right stick, left stick | Look, move |
+| **Q / E** | **LB / RB** | Shift down / up in `w` |
+| Space or J | A | Jump |
+| F | X | Use what is in front of you: read a record, tune a latch, turn a sluice, cast the Seam Echo |
+| G | Y | Parallax Prism: tag nearby off-slice ghosts with their `w`-bands |
+| T, Backspace | D-pad left, Guide | Echo Spool: remember the slice you stand in, forget it |
+| C, X | Right stick click, left stick click | Phase Anchor: mark safe ground, recall to it |
+| V | D-pad right | Fold Chalk: a block solid in every slice (V again lifts it) |
+| B | B | Hypersphere Lure: throw it |
+| Z, K | LT, RT | Rotor Gauntlet: turn a cradle in the `xw` or `zw` plane |
+| M, N | Back, D-pad down | Map; download the full chart at a cartography station |
+| H | D-pad up | Field log: the controls you have earned, the brief, earlier messages |
+| R | (pause menu) | Restart from the checkpoint |
+| [ / ] | (settings) | Darker / brighter |
+| Esc | Start | Pause: resume, settings, quit to title |
+| Enter | A | After a chapter: go on |
+
+Every control is an action (`controls.gd`), so the keys and the gamepad do
+the same things.
 
 ## Play a build
 

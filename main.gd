@@ -1051,6 +1051,7 @@ var exit_ghost_visual: Node3D
 
 
 func _ready() -> void:
+	Controls.ensure()  # SHIP-4
 	earned_tools.assign(TOOLS_BY_STAGE.get(campaign_stage, ["prism"]) as Array)
 	_begin_progress.call_deferred()
 	get_viewport().scaling_3d_scale = GameSettings.quality()["scale"]
@@ -1127,10 +1128,10 @@ func _physics_process(delta: float) -> void:
 	blocked_notice_cooldown = maxf(0.0, blocked_notice_cooldown - delta)
 	notice_timer = maxf(0.0, notice_timer - delta)
 
-	var strafe := int(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT))
-	strafe -= int(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
-	var forward := int(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))
-	forward -= int(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))
+	_stick_look(delta)
+	# SHIP-4: actions, so a stick moves her as the keys do.
+	var strafe := Input.get_axis("move_left", "move_right")
+	var forward := Input.get_axis("move_back", "move_forward")
 	var camera_forward := -follow_camera.global_basis.z
 	camera_forward.y = 0.0
 	camera_forward = camera_forward.normalized()
@@ -1144,7 +1145,7 @@ func _physics_process(delta: float) -> void:
 	player.velocity.x = move_direction.x * MOVE_SPEED
 	player.velocity.z = move_direction.z * MOVE_SPEED
 	if player.is_on_floor():
-		if Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_J):
+		if Input.is_action_pressed("jump"):
 			player.velocity.y = JUMP_SPEED
 	else:
 		player.velocity.y -= GRAVITY * delta
@@ -1170,7 +1171,7 @@ func _physics_process(delta: float) -> void:
 			if warden_enabled:
 				_show_notice("Below the gallery a lantern is lit. The Keep has a Lamplighter.", 5.0)
 		if warden != null and warden.tick(delta, player.global_position, current_w,
-				Input.is_key_pressed(KEY_Q) or Input.is_key_pressed(KEY_E)):
+				Input.is_action_pressed("shift_down") or Input.is_action_pressed("shift_up")):
 			_warden_caught()
 	_story_tick(delta)
 	_update_seam_echo(delta)
@@ -1299,6 +1300,22 @@ func _register_flicker(light: Light3D, amount: float = 0.1) -> void:
 
 ## SHIP-3: how far a mouse move turns the view (yaw, pitch), with the
 ## player's sensitivity and invert-Y.
+func _turn_camera(look: Vector2) -> void:
+	camera_yaw = wrapf(camera_yaw - look.x, -PI, PI)
+	camera_pitch = clampf(camera_pitch - look.y, CAMERA_PITCH_MIN, CAMERA_PITCH_MAX)
+
+
+## SHIP-4: the right stick turns the view like a mouse moving this many pixels
+## a second at full tilt (about 2.5 rad/s at sensitivity 100%).
+const STICK_LOOK_PIXELS := 1000.0
+
+
+func _stick_look(delta: float) -> void:
+	var stick := Input.get_vector("look_left", "look_right", "look_up", "look_down")
+	if stick != Vector2.ZERO:
+		_turn_camera(_mouse_look(stick * STICK_LOOK_PIXELS * delta))
+
+
 func _mouse_look(relative: Vector2) -> Vector2:
 	var turn := CAMERA_TURN_SPEED * float(GameSettings.get_value("mouse_sensitivity"))
 	var pitch_sign := -1.0 if GameSettings.get_value("invert_y") else 1.0
@@ -1330,18 +1347,38 @@ func _adjust_brightness(step: int) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not event is InputEventKey or not event.pressed or event.echo:
+	_handle_action(event)
+
+
+## SHIP-4: a pad trigger is an axis: it sends events while held. It counts as
+## one press each time it passes the deadzone.
+var pad_axes_down := {}
+
+
+func _pressed(event: InputEvent, action: String) -> bool:
+	if event is InputEventJoypadMotion:
+		if not event.is_action(action):
+			return false
+		var down := event.get_action_strength(action) >= Controls.TRIGGER_DEADZONE
+		var was: bool = pad_axes_down.get(action, false)
+		pad_axes_down[action] = down
+		return down and not was
+	return event.is_action_pressed(action)
+
+
+## Keys (from `_unhandled_key_input`) and pad buttons and triggers (from
+## `_unhandled_input`) all arrive here as actions.
+func _handle_action(event: InputEvent) -> void:
+	if (event is InputEventKey or event is InputEventJoypadButton) and (not event.is_pressed() or event.is_echo()):
 		return
 	if message_history_panel != null and message_history_panel.visible:
-		if event.keycode == KEY_ESCAPE or event.keycode == KEY_H:
+		if _pressed(event, "pause") or _pressed(event, "field_log"):
 			_toggle_message_history()
 		return
 	if map_panel != null and map_panel.visible \
-		and event.keycode != KEY_ESCAPE \
-		and event.keycode != KEY_M \
-		and event.keycode != KEY_H:
+		and not event.is_action("pause") and not event.is_action("map") and not event.is_action("field_log"):
 		return
-	if event.keycode == KEY_ESCAPE:
+	if _pressed(event, "pause"):
 		if record_panel != null and record_panel.visible:
 			_close_record()
 		elif map_panel != null and map_panel.visible:
@@ -1350,53 +1387,53 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			# SHIP-2: Esc pauses; it no longer quits the game.
 			pause_menu.open()
 			get_viewport().set_input_as_handled()
-	elif event.keycode == KEY_BRACKETLEFT:
+	elif _pressed(event, "darker"):
 		_adjust_brightness(-1)
-	elif event.keycode == KEY_BRACKETRIGHT:
+	elif _pressed(event, "brighter"):
 		_adjust_brightness(1)
-	elif event.keycode == KEY_G and not won and has_tool("prism"):
+	elif _pressed(event, "prism") and not won and has_tool("prism"):
 		tool_panel_timer = TOOL_PANEL_HOLD
 		_pulse_parallax_prism()
-	elif event.keycode == KEY_M and not won:
+	elif _pressed(event, "map") and not won:
 		_toggle_tactical_map()
-	elif event.keycode == KEY_H:
+	elif _pressed(event, "field_log"):
 		_toggle_message_history()
-	elif event.keycode == KEY_N and not won:
+	elif _pressed(event, "chart") and not won:
 		_download_local_map()
-	elif event.keycode == KEY_T and not won and has_tool("spool"):
+	elif _pressed(event, "spool") and not won and has_tool("spool"):
 		tool_panel_timer = TOOL_PANEL_HOLD
 		_record_echo_spool()
-	elif event.keycode == KEY_BACKSPACE and echo_spool_set:
+	elif _pressed(event, "spool_clear") and echo_spool_set:
 		_clear_echo_spool()
-	elif event.keycode == KEY_C and not won and has_tool("anchor"):
+	elif _pressed(event, "anchor") and not won and has_tool("anchor"):
 		tool_panel_timer = TOOL_PANEL_HOLD
 		_place_phase_anchor()
-	elif (event.keycode == KEY_Z or event.keycode == KEY_K) and not won and has_tool("rotor"):
-		_turn_rotor("xw" if event.keycode == KEY_Z else "zw")
-	elif event.keycode == KEY_B and not won and has_tool("lure"):
+	elif (_pressed(event, "rotor_xw") or _pressed(event, "rotor_zw")) and not won and has_tool("rotor"):
+		_turn_rotor("xw" if event.is_action("rotor_xw") else "zw")
+	elif _pressed(event, "lure") and not won and has_tool("lure"):
 		tool_panel_timer = TOOL_PANEL_HOLD  # the satchel shows what is left
 		_throw_lure()
-	elif event.keycode == KEY_V and not won and has_tool("chalk"):
+	elif _pressed(event, "chalk") and not won and has_tool("chalk"):
 		tool_panel_timer = TOOL_PANEL_HOLD
 		_use_fold_chalk()
-	elif event.keycode == KEY_X and not won and has_tool("anchor"):
+	elif _pressed(event, "anchor_recall") and not won and has_tool("anchor"):
 		tool_panel_timer = TOOL_PANEL_HOLD
 		_recall_phase_anchor()
-	elif event.keycode == KEY_R:
+	elif _pressed(event, "restart"):
 		_restart_from_checkpoint()
-	elif event.keycode == KEY_F and campaign_stage == "level_one" and not won:
+	elif _pressed(event, "interact") and campaign_stage == "level_one" and not won:
 		if not _try_lift_registry_bar():
 			_try_activate_echo_latch()
-	elif event.keycode == KEY_F and campaign_stage == "level_two" and not won:
+	elif _pressed(event, "interact") and campaign_stage == "level_two" and not won:
 		_try_turn_sluice()
-	elif event.keycode == KEY_F and campaign_stage == "level_three" and not won:
+	elif _pressed(event, "interact") and campaign_stage == "level_three" and not won:
 		_use_seam_echo()
-	elif event.keycode == KEY_F and campaign_stage == "prologue" and not won:
+	elif _pressed(event, "interact") and campaign_stage == "prologue" and not won:
 		_try_read_record()
 	elif (
 		won
 		and campaign_stage == "prologue"
-		and (event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER)
+		and _pressed(event, "confirm")
 	):
 		var error := get_tree().change_scene_to_file("res://level_one.tscn")
 		if error != OK:
@@ -1404,7 +1441,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif (
 		won
 		and campaign_stage == "level_one"
-		and (event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER)
+		and _pressed(event, "confirm")
 	):
 		var error := get_tree().change_scene_to_file("res://level_two.tscn")
 		if error != OK:
@@ -1412,7 +1449,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif (
 		won
 		and campaign_stage == "level_two"
-		and (event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER)
+		and _pressed(event, "confirm")
 	):
 		var error := get_tree().change_scene_to_file("res://level_three.tscn")
 		if error != OK:
@@ -1420,13 +1457,16 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif (
 		won
 		and campaign_stage == "level_three"
-		and (event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER)
+		and _pressed(event, "confirm")
 	):
 		# SHIP-6: the last chapter built so far ends in the credits.
 		var error := get_tree().change_scene_to_file("res://credits.tscn")
 		if error != OK:
 			push_error("Could not show the credits: %s" % error_string(error))
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		_handle_action(event)
+		return
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed \
 			and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE \
@@ -1435,13 +1475,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		var look := _mouse_look(event.relative)
-		camera_yaw = wrapf(camera_yaw - look.x, -PI, PI)
-		camera_pitch = clampf(
-			camera_pitch - look.y,
-			CAMERA_PITCH_MIN,
-			CAMERA_PITCH_MAX
-		)
+		_turn_camera(_mouse_look(event.relative))
 		_update_camera(0.0)
 		get_viewport().set_input_as_handled()
 
@@ -8411,7 +8445,7 @@ func _animate_view_model(delta: float) -> void:
 	last_look = Vector2(camera_yaw, camera_pitch)
 	var shifting := 0.0
 	if not won:
-		shifting = (1.0 if Input.is_key_pressed(KEY_E) else 0.0) - (1.0 if Input.is_key_pressed(KEY_Q) else 0.0)
+		shifting = (1.0 if Input.is_action_pressed("shift_up") else 0.0) - (1.0 if Input.is_action_pressed("shift_down") else 0.0)
 	if not hand_motion_frozen:
 		hand_motion.step(delta, speed, player.is_on_floor(), player.velocity.y, look_rate, shifting)
 	for i in 2:
@@ -9368,7 +9402,7 @@ func _story_advance(delta: float) -> void:
 
 
 func _try_shift_w(delta: float) -> void:
-	var direction := int(Input.is_key_pressed(KEY_E)) - int(Input.is_key_pressed(KEY_Q))
+	var direction := int(Input.is_action_pressed("shift_up")) - int(Input.is_action_pressed("shift_down"))
 	if direction == 0:
 		return
 	var candidate := clampf(current_w + float(direction) * W_SPEED * delta, W_MIN, W_MAX)

@@ -371,6 +371,10 @@ relief PR, though, the story and level-design pass comes first (spec 012).
    branch of `_build_level`, `_add_vault` and the unused `_dress_keep` parts.
 7b. ~~**Text size**~~ (done 2026-12-11): TEXT SIZE in settings (1.0, 1.15,
    1.3); the title's briefing and the settings rows scroll (SHIP-8 verified).
+7c. **Remapping (SHIP-4's last part)** (M). The controls are actions now
+   (ADR 0036, gamepad done). Add a CONTROLS page in settings: press a key to
+   rebind an action, saved with the settings and applied by
+   `Controls.ensure()`. Then a whole-chapter bot route on pad events.
 8. **Spec and ADR for splitting `main.gd`** (L, after 7). Move it in this
    order:
     - (a) the prop kit (candelabra, arches, windows) into `levels/props.gd`;

@@ -19,6 +19,10 @@ var resume_button: Button
 var brightness_label: Label
 var controls_label: Label
 var title_button: Button
+## SHIP-4: R on the keys; here for the gamepad and the mouse (ADR 0031).
+var restart_button: Button
+var column_scroll: ScrollContainer
+var pause_column: VBoxContainer
 var exit_button: Button
 var mouse_before := Input.MOUSE_MODE_CAPTURED
 var confirming: Button = null
@@ -52,9 +56,17 @@ func _build(chapter_title: String) -> void:
 	panel.custom_minimum_size = Vector2(420.0, 0.0)
 	panel.add_theme_stylebox_override("panel", UiStyle.panel())
 	centre.add_child(panel)
+	# SHIP-8: the menu scrolls when a large text size (or the controls text)
+	# makes it taller than the screen.
+	column_scroll = ScrollContainer.new()
+	column_scroll.name = "PauseScroll"
+	column_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	panel.add_child(column_scroll)
 	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", 10)
-	panel.add_child(column)
+	column_scroll.add_child(column)
+	pause_column = column
 	var heading := Label.new()
 	heading.text = "THE HEIST WAITS"
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -75,6 +87,10 @@ func _build(chapter_title: String) -> void:
 	resume_button.name = "Resume"
 	resume_button.pressed.connect(close)
 	column.add_child(resume_button)
+	restart_button = UiStyle.make_button("RESTART FROM CHECKPOINT", font)
+	restart_button.name = "RestartCheckpoint"
+	restart_button.pressed.connect(_ask_then.bind(restart_button, "RESTART", _restart, "  ?  SINCE THE CHECKPOINT IS LOST"))
+	column.add_child(restart_button)
 
 	var brightness := HBoxContainer.new()
 	brightness.add_theme_constant_override("separation", 8)
@@ -140,6 +156,16 @@ func open() -> void:
 	host.get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	resume_button.grab_focus()
+	fit_to_screen.call_deferred()
+
+
+## SHIP-8: the column takes its full height when it fits, and scrolls when
+## it does not (a large text size, or the controls text shown).
+func fit_to_screen() -> void:
+	if not is_inside_tree():
+		return
+	column_scroll.custom_minimum_size.y = minf(pause_column.get_combined_minimum_size().y,
+		get_viewport().get_visible_rect().size.y - 60.0)
 
 
 func close() -> void:
@@ -150,21 +176,21 @@ func close() -> void:
 	Input.mouse_mode = mouse_before
 
 
-func _unhandled_key_input(event: InputEvent) -> void:
-	if not visible or not event is InputEventKey or not event.pressed or event.echo:
+## SHIP-4: Esc or the pad's Start closes the menu (or its settings).
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible or event.is_echo() or not event.is_pressed():
 		return
-	match event.keycode:
-		KEY_ESCAPE:
-			if settings.visible:
-				_close_settings()
-			else:
-				close()
-		KEY_BRACKETLEFT:
-			_brighten(-1)
-		KEY_BRACKETRIGHT:
-			_brighten(1)
-		_:
-			return
+	if event.is_action_pressed("pause"):
+		if settings.visible:
+			_close_settings()
+		else:
+			close()
+	elif event.is_action_pressed("darker"):
+		_brighten(-1)
+	elif event.is_action_pressed("brighter"):
+		_brighten(1)
+	else:
+		return
 	get_viewport().set_input_as_handled()
 
 
@@ -194,20 +220,27 @@ func _show_brightness() -> void:
 func _toggle_controls() -> void:
 	controls_label.text = String(host.controls_text)
 	controls_label.visible = not controls_label.visible
+	fit_to_screen.call_deferred()
 
 
 ## The first press asks; the second does it.
-func _ask_then(button: Button, label: String, action: Callable) -> void:
+func _ask_then(button: Button, label: String, action: Callable, warning: String = LEAVE_WARNING) -> void:
 	if confirming == button:
 		action.call()
 		return
 	_reset_confirm()
 	confirming = button
-	button.text = label + LEAVE_WARNING
+	button.text = label + warning
+
+
+func _restart() -> void:
+	close()
+	host._restart_from_checkpoint()
 
 
 func _reset_confirm() -> void:
 	confirming = null
+	restart_button.text = "RESTART FROM CHECKPOINT"
 	title_button.text = "QUIT TO TITLE"
 	exit_button.text = "EXIT GAME"
 
