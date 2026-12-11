@@ -46,6 +46,9 @@ leaves the game playable.
    seam is clean.
 2b. **The prop kit** (candelabra, arches, windows, `_add_*`) into
    `levels/props.gd`. Every chapter uses it, so it moves before the chapters.
+   Done (2026-12-11): 559 lines, 18 functions, with generated forwarders in
+   `main.gd` (the builders in `levels/` call them through `main`). The kit's
+   private material cache moved with it.
 3. **The chapters,** one PR each (SPL-5): the Index, then the Saltbreak,
    then the Ward. Each is mostly build code that runs once.
 4. **The Prologue** (SPL-5). It is last because of the corridor fixture
