@@ -32,6 +32,6 @@ updates:
       - dependency-name: pillow
         versions: [">=13"]
       - dependency-name: hypothesis
-        versions: [">=6.170"]
+        versions: [">=6.169"]
       - dependency-name: mkdocs-material
         versions: [">=9.8"]
