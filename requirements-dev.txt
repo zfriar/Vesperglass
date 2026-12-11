@@ -1,7 +1,7 @@
 # Python dev tools for Vesperglass: image/audio tools, tests and docs.
 # Install into a local venv: make venv
 # Floors must install on Python 3.10 (CI job python-min). numpy 2.3+, scipy
-# 1.16+, pillow 13+, hypothesis 6.170+ and mkdocs-material 9.8+ need 3.11:
+# 1.16+, pillow 13+, hypothesis 6.169+ and mkdocs-material 9.8+ need 3.11:
 # newer Pythons still get them; 3.10 gets the last release that supports it.
 numpy>=2.2.6
 scipy>=1.15.3
