@@ -17,7 +17,8 @@ extends SceneTree
 ##   godot --path . --script tools/profile.gd -- --ab=stone_shader [--pairs=30]
 ## Features: stone_shader (A: StandardMaterial3D, B: shaders/stone.gdshader);
 ## fittings (A: the fittings' meshes hidden, B: shown; their lights stay on);
-## relief (A: the hub's interior relief hidden, B: shown); detail_range (B: meshes
+## relief (A: the hub's interior relief hidden, B: shown); kite_belief (A: the
+## kites' belief every tick, B: every 3rd); detail_range (B: meshes
 ## under 1 m are not drawn past 20 m). The A/B also pairs the wall-clock frame
 ## time, for views bound by the CPU and not the GPU.
 
@@ -198,6 +199,13 @@ func _ab_switch(scene: Node) -> Callable:
 			return func(on: bool) -> void:
 				for node in nodes:
 					node.visible = on
+		"kite_belief":
+			# SHIP-10: the Wrack Kites' belief every tick (A) or every 3rd (B).
+			var kites: Array = scene.get("wrack_kites") if "wrack_kites" in scene else []
+			print("%s: %d kites switch" % [ab_feature, kites.size()])
+			return func(on: bool) -> void:
+				for kite: WrackKite in kites:
+					kite.belief_every = WrackKite.BELIEF_EVERY if on else 1
 		"detail_range":
 			# SHIP-10 candidate: meshes under SMALL_MESH_M across are not drawn
 			# past DETAIL_RANGE_M (B). Their moon shadows cost nothing worth

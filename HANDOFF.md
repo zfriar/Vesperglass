@@ -87,7 +87,8 @@ on the release build. SHIP-10 is partial: `make profile` now measures
 every chapter honestly (X11, Mesa `vblank_mode=0`; under Wayland the old
 numbers were the desktop's vsync). Cool, all 16 views pass; warm, the Chart
 Hall (18.2 ms p95) and the beacon tower (17.6) are over. The findings and the
-next three fixes are in spec 020, "SHIP-10 findings". Decision needed: the
+next fixes are in spec 020, "SHIP-10 findings". Done: the kites' belief at
+20 Hz (beacon tower p95 -1.4 ms). Decision needed: the
 Chart Hall's light budget (fewer candle lights, or no moon shadow indoors).
 The Python dev tools need 3.12 or newer (maintainer, 2026-12-10: the floors
 now follow the newest releases; `uv python install 3.12` on a 22.04 machine).

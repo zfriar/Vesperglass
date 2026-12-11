@@ -24,6 +24,7 @@ func _run() -> void:
 	_test_hands()
 	_test_notices_never_say_where()
 	_test_flight_graph_4d()
+	_test_kite_belief_batching()
 	_test_belief_disc_and_peak()
 	_test_save_game()
 	_test_launch_chapter()
@@ -523,6 +524,51 @@ func _test_notices_never_say_where() -> void:
 	]:
 		_check(not source.contains(forbidden),
 			"SIX-2: a notice still says where or contradicts the route: '%s'." % forbidden)
+
+
+## SHIP-10: a kite's belief updates every 3 ticks, with the window's evidence
+## at the same strength: 3 empty soundings at 0.05 are one at 0.05^3. (Its
+## sightings are applied one by one: with the likelihood floor, 3 sightings
+## are not one narrower one.)
+func _test_kite_belief_batching() -> void:
+	var rooms := [Rect2(0, 0, 10, 10), Rect2(10, 0, 10, 10)]
+	var names := ["west", "east"]
+	var largest := func(a: ParticleBelief, b: ParticleBelief) -> float:
+		var most := 0.0
+		for i in a.count:
+			most = maxf(most, absf(a.weight[i] - b.weight[i]))
+		return most
+	var each := ParticleBelief.new(rooms, names, 300, 11)
+	var batched := ParticleBelief.new(rooms, names, 300, 11)
+	for i in 3:
+		each.observe_unseen_disc(Vector2(12, 5), 4.0, 2.0, 6.0)
+	batched.observe_unseen_disc(Vector2(12, 5), 4.0, 2.0, 6.0, pow(WrackKite.UNSEEN_FACTOR, 3))
+	each.normalize()
+	batched.normalize()
+	_check(largest.call(each, batched) < 1e-9,
+		"SHIP-10: one batched empty sounding weighs as three (largest gap %s)" % largest.call(each, batched))
+	# The kite itself: three ticks out of sight are one update, the walk over
+	# the three ticks' time and the empty disc at 0.05^3 from where it is.
+	var kite := WrackKite.new()
+	var mine := ParticleBelief.new(rooms, names, 300, 13)
+	var reference := ParticleBelief.new(rooms, names, 300, 13)
+	var round: Array[Vector3] = [Vector3(5, 0, 5), Vector3(15, 0, 5)]
+	kite.configure(FlightGraph.new(), mine, Vector2(2.0, 4.0), 6.0, round,
+		func(_from: Vector3, _to: Vector3) -> bool: return false)
+	var step := 1.0 / 60.0
+	for i in 3:
+		kite.tick(step, Vector3(18, 0, 8), 3.0, 0.2)
+	reference.predict(3.0 * step, 1.2, 0.5)
+	var reach := sqrt(WrackKite.SIGHT_RANGE * WrackKite.SIGHT_RANGE - 36.0)
+	reference.observe_unseen_disc(Vector2(kite.position.x, kite.position.z), reach,
+		kite.w - WrackKite.BAND_HALF, kite.w + WrackKite.BAND_HALF, pow(0.05, 3))
+	reference.normalize()
+	if reference.effective_sample_size() < reference.count * 0.5:
+		reference.resample()
+	_check(kite.belief_ticks == 0 and largest.call(mine, reference) < 1e-6,
+		"SHIP-10: a kite's 3 unseen ticks are one update of the same strength (ticks %d, largest gap %s)"
+		% [kite.belief_ticks, largest.call(mine, reference)])
+	kite.free()
 
 
 ## spec: SIX-13. A* over x, y, z and w: a wall solid below w 6 stands across
