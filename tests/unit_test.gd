@@ -9,6 +9,7 @@ var failures := 0
 
 
 func _initialize() -> void:
+	PlayerFiles.sandbox("unit")  # never the player's own files
 	call_deferred("_run")
 
 
@@ -29,6 +30,7 @@ func _run() -> void:
 	_test_golden_motion()
 	_test_cue_colors()
 	_test_reduce_motion()
+	_test_remap_keys()
 	_test_chapter_select_save()
 	_test_belief_disc_and_peak()
 	_test_save_game()
@@ -173,6 +175,31 @@ func _test_reduce_motion() -> void:
 	_check(title.drift_tween != null, "SHIP-8: by default the title's key art drifts (the check can fail).")
 	title.free()
 	GameSettings.reset()
+
+
+## SHIP-4: keys can be rebound; pads stay; clashes and fixed actions are
+## refused; the file round-trips; a bad file leaves the defaults.
+func _test_remap_keys() -> void:
+	Controls.path = "user://test_unit_controls.json"
+	Controls.reset()
+	_check(Controls.rebind("jump", KEY_U) and Controls.keys_of("jump") == ([KEY_U] as Array[int]),
+		"SHIP-4: jump rebinds to U (%s)." % [Controls.keys_of("jump")])
+	var pads := InputMap.action_get_events("jump").filter(func(e: InputEvent) -> bool: return e is InputEventJoypadButton)
+	_check(pads.size() == 1, "SHIP-4: a rebind keeps the pad's A on jump.")
+	_check(not Controls.rebind("prism", KEY_U) and Controls.keys_of("prism") == ([KEY_G] as Array[int]),
+		"SHIP-4: a key another action uses is refused.")
+	_check(not Controls.rebind("pause", KEY_P), "SHIP-4: pause cannot be rebound (no lock-out).")
+	_check(Controls.save_file(), "SHIP-4: the keys save.")
+	Controls.reset()
+	_check(Controls.keys_of("jump") == ([KEY_SPACE, KEY_J] as Array[int]), "SHIP-4: reset gives the default keys.")
+	Controls.load_file()
+	_check(Controls.keys_of("jump") == ([KEY_U] as Array[int]), "SHIP-4: a saved key loads (%s)." % [Controls.keys_of("jump")])
+	_write_text(Controls.path, "{not json")
+	Controls.load_file()
+	_check(Controls.keys_of("jump") == ([KEY_SPACE, KEY_J] as Array[int]), "SHIP-4: a bad file leaves the defaults.")
+	_remove(Controls.path)
+	Controls.reset()
+	Controls.loaded = false
 
 
 func _test_launch_chapter() -> void:

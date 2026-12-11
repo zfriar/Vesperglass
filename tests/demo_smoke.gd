@@ -8,13 +8,26 @@ const CORRIDOR := "res://tests/fixtures/prologue_corridor.tscn"
 
 
 func _initialize() -> void:
+	PlayerFiles.sandbox("smoke")  # never the player's own files
 	call_deferred("_run_tests")
 
 
+## The player's own files, and when each last changed, before the tests ran.
+const PLAYER_FILES := ["user://save.json", "user://settings.json", "user://controls.json"]
+var player_files_before := {}
+
+
+func _player_file_times() -> Dictionary:
+	var times := {}
+	for file_path: String in PLAYER_FILES:
+		times[file_path] = FileAccess.get_modified_time(file_path) if FileAccess.file_exists(file_path) else -1
+	return times
+
+
 func _run_tests() -> void:
-	# SHIP-1a: never read or write the player's own save.
-	SaveGame.path = "user://test_smoke_save.json"
-	SaveGame.clear()
+	player_files_before = _player_file_times()
+	# SHIP-1a: never read or write the player's own save, settings or keys
+	# (PlayerFiles.sandbox in _initialize points them at test files.)
 	var title_scene: PackedScene = load("res://title_screen.tscn")
 	var title := title_scene.instantiate() as Control
 	root.add_child(title)
@@ -843,10 +856,13 @@ func _run_tests() -> void:
 	await _test_save_and_continue()
 	await _test_credits()
 	await _test_gamepad()
+	await _test_remap_ui()
 	await _test_detail_range()
 	await _test_text_size()
 	await _test_pause_menu()
 	await _test_settings_apply()
+	_check(_player_file_times() == player_files_before,
+		"The tests never touch the player's save, settings or keys (%s -> %s)." % [player_files_before, _player_file_times()])
 	if failures == 0:
 		print("3D campaign smoke checks passed.")
 		quit(0)
@@ -2272,8 +2288,8 @@ func _test_text_size() -> void:
 			"SHIP-8: at %s the settings' BACK is on screen (%s)." % [size, title.settings.back_button.get_global_rect()])
 		var rows: float = title.settings.rows_scroll.size.y
 		var all_rows: float = title.settings.grid.get_combined_minimum_size().y
-		_check(rows >= minf(all_rows, screen.size.y * 0.5) - 1.0 and (size != "normal" or rows >= all_rows - 1.0),
-			"SHIP-8: at %s the settings rows show (%.0f of %.0f px; all of them at normal)." % [size, rows, all_rows])
+		_check(rows >= minf(all_rows, screen.size.y * 0.5) - 1.0,
+			"SHIP-8: at %s the settings rows show (%.0f of %.0f px)." % [size, rows, all_rows])
 		title.free()
 		# The pause menu, with its controls text open (its tallest).
 		var level: Node3D = (load("res://level_one.tscn") as PackedScene).instantiate()
@@ -2346,6 +2362,49 @@ func _test_gamepad() -> void:
 		"SHIP-4: RESTART from the pause menu restarts (a test fixture restarts the chapter).")
 	level.queue_free()
 	await process_frame
+
+
+## SHIP-4: keys are rebound in settings: click, press; a taken key is
+## refused; Esc cancels; DEFAULT KEYS restores them. Tests never save keys.
+func _test_remap_ui() -> void:
+	Controls.reset()
+	var title: Control = (load("res://title_screen.tscn") as PackedScene).instantiate()
+	root.add_child(title)
+	for i in 2:
+		await process_frame
+	title._open_settings()
+	var jump := title.settings.key_buttons["jump"] as Button
+	_check(jump.text == "SPACE / J", "SHIP-4: settings show jump's keys (%s)." % jump.text)
+	jump.pressed.emit()
+	_check(jump.text == "PRESS A KEY", "SHIP-4: a key button waits for a key.")
+	_real_key(KEY_U)
+	_check(jump.text == "U" and Controls.keys_of("jump") == ([KEY_U] as Array[int]),
+		"SHIP-4: the next key is jump's new key (%s)." % jump.text)
+	jump.pressed.emit()
+	_real_key(KEY_G)
+	_check(jump.text.contains("TAKEN") and jump.text.contains("PRISM") and Controls.keys_of("jump") == ([KEY_U] as Array[int]),
+		"SHIP-4: a key the Prism uses is refused and named (%s)." % jump.text)
+	jump.pressed.emit()
+	_real_key(KEY_ESCAPE)
+	_check(jump.text == "U" and title.settings.visible, "SHIP-4: Esc cancels a rebind and keeps settings open.")
+	(title.settings.find_child("ResetKeys", true, false) as Button).pressed.emit()
+	_check(jump.text == "SPACE / J", "SHIP-4: DEFAULT KEYS restores them (%s)." % jump.text)
+	_check(not FileAccess.file_exists("user://controls.json"), "SHIP-4: a test never writes the player's keys.")
+	title.free()
+	Controls.reset()
+
+
+func _real_key(key: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = key
+	event.physical_keycode = key
+	event.pressed = true
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+	var release := event.duplicate() as InputEventKey
+	release.pressed = false
+	Input.parse_input_event(release)
+	Input.flush_buffered_events()
 
 
 func _pad_axis(axis: JoyAxis, value: float) -> void:

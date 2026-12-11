@@ -57,6 +57,7 @@ const AB_BLOCK_FRAMES := 120
 
 
 func _initialize() -> void:
+	PlayerFiles.sandbox("profile")  # never the player's own files
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--frames="):
 			measure_frames = int(argument.trim_prefix("--frames="))

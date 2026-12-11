@@ -30,6 +30,7 @@ func _ready() -> void:
 	SaveGame.replaying = false  # back at the title, saving is normal again
 	# SHIP-3: the player's settings apply from the title onward (real play only).
 	GameSettings.ensure_loaded(self)
+	Controls.ensure_loaded(self)  # SHIP-4: her keys
 	GameSettings.apply_display()
 	GameSettings.apply_audio()
 	_build_screen()
