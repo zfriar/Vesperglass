@@ -83,7 +83,13 @@ SHIP-1a each boot wrote the player's own `save.json` (and could restore from
 it). The boots now use `build/test-userdata`.
 Decision needed: push the tag `v0.5.0` when you want the first release
 (`git tag v0.5.0 && git push origin v0.5.0`). Next: SHIP-10, performance
-on the release build. `make shots --strict`
+on the release build. SHIP-10 is partial: `make profile` now measures
+every chapter honestly (X11, Mesa `vblank_mode=0`; under Wayland the old
+numbers were the desktop's vsync). Cool, all 16 views pass; warm, the Chart
+Hall (18.2 ms p95) and the beacon tower (17.6) are over. The findings and the
+next three fixes are in spec 020, "SHIP-10 findings". Decision needed: the
+Chart Hall's light budget (fewer candle lights, or no moon shadow indoors).
+`make shots --strict`
 passes for the whole game; run it before each look PR.
 Playtest: does the Index read as one building, and each hall as its own room?
 Does the sea entrance read as the Index's door from the outer stair? Is the

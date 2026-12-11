@@ -3,9 +3,13 @@ extends SceneTree
 ## a real-run master-bus peak check (specs/006-audio.md AUD-6).
 ##
 ## Needs a real window (not --headless). Vsync is off and the frame cap removed,
-## so the numbers are what the GPU and CPU can do, not the display rate.
-##   godot --path . --script tools/profile.gd [-- --frames=600]
-## `make profile` runs it.
+## so the numbers are what the GPU and CPU can do, not the display rate. On
+## Linux the desktop can still hold vsync on (Wayland) or throttle a covered
+## window: `make profile` runs it under X11 with Mesa's vblank_mode=0, and a
+## view whose average is pinned at 16.7 ms means vsync is still on.
+##   godot --path . --script tools/profile.gd [-- --frames=600] [-- --only=ward_]
+## The Prologue's views and the chapters' busiest views (SHIP-10, from
+## tools/capture.gd) are measured; a view with p95 over 16.7 ms is listed.
 ##
 ## A/B mode compares two versions of a feature in one run, alternating every
 ## 2 s so heat and clocks affect both alike, and reports the paired GPU-time
@@ -13,7 +17,9 @@ extends SceneTree
 ##   godot --path . --script tools/profile.gd -- --ab=stone_shader [--pairs=30]
 ## Features: stone_shader (A: StandardMaterial3D, B: shaders/stone.gdshader);
 ## fittings (A: the fittings' meshes hidden, B: shown; their lights stay on);
-## relief (A: the hub's interior relief hidden, B: shown).
+## relief (A: the hub's interior relief hidden, B: shown); detail_range (B: meshes
+## under 1 m are not drawn past 20 m). The A/B also pairs the wall-clock frame
+## time, for views bound by the CPU and not the GPU.
 
 const EYE_HEIGHT := 1.56
 const WARMUP_FRAMES := 120
@@ -27,6 +33,15 @@ const VIEWPOINTS := [
 	{"name": "orrery_chamber", "scene": "res://main.tscn",
 		"eye": Vector3(4.7, 3.7, 57.8), "look": Vector3(4.7, 4.7, 64.5), "w": 4.0},
 ]
+# SHIP-10: the chapters' busiest views, by name from tools/capture.gd (one
+# place for each view): wide streets and roofs, the sea, the tallest halls.
+const CHAPTER_VIEWS := [
+	"ward_arrival", "ward_square", "ward_roofs", "ward_lamp_walk",
+	"saltbreak_look_back", "saltbreak_beacon_tower", "index_surge", "index_stacks",
+	"drowned_index", "index_turning_gallery", "index_fold_cradle", "index_heart",
+]
+const CAPTURE := preload("res://tools/capture.gd")
+const FRAME_BUDGET_MS := 1000.0 / 60.0   # PRO-7, SHIP-10: 60 fps
 # Coincident one-shots: the loudest moment the Prologue can produce (heart taken
 # as the bell tolls while landing), on top of score, ambience and hum.
 const WORST_CASE_BURST := [["bell_toll", -3.0], ["chime_heart", -2.0], ["land_thud", 0.0], ["chime_seal", -2.0]]
@@ -35,7 +50,11 @@ var measure_frames := 600
 var failures := 0
 var ab_feature := ""
 var ab_pairs := 30
+var over_budget: Array[String] = []
+var only := ""   # --only=<text>: profile just the views whose name has it
 const AB_BLOCK_FRAMES := 120
+const SMALL_MESH_M := 1.0
+const DETAIL_RANGE_M := 20.0
 
 
 func _initialize() -> void:
@@ -46,6 +65,8 @@ func _initialize() -> void:
 			ab_feature = argument.trim_prefix("--ab=")
 		elif argument.begins_with("--pairs="):
 			ab_pairs = int(argument.trim_prefix("--pairs="))
+		elif argument.begins_with("--only="):
+			only = argument.trim_prefix("--only=")
 	call_deferred("_run")
 
 
@@ -54,15 +75,30 @@ func _run() -> void:
 	Engine.max_fps = 0
 	print("GPU: %s (%s)" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_current_rendering_method()])
 	if not ab_feature.is_empty():
-		for viewpoint in VIEWPOINTS:
+		for viewpoint in _views():
 			await _ab(viewpoint)
 		quit(1 if failures else 0)
 		return
-	print("%-16s %8s %8s %8s %7s %7s" % ["viewpoint", "avg ms", "p95 ms", "max ms", "fps", "draws"])
-	for viewpoint in VIEWPOINTS:
+	print("%-22s %8s %8s %8s %8s %8s %7s" % ["viewpoint", "avg ms", "p95 ms", "max ms", "gpu avg", "gpu p95", "draws"])
+	for viewpoint in _views():
 		await _profile(viewpoint)
-	await _mix_check()
+	if not over_budget.is_empty():
+		print("SHIP-10: p95 over %.1f ms: %s" % [FRAME_BUDGET_MS, ", ".join(over_budget)])
+	if only.is_empty():
+		await _mix_check()
 	quit(1 if failures else 0)
+
+
+## The Prologue's views, then the chapters' (SHIP-10), filtered by --only.
+func _views() -> Array:
+	var views: Array = VIEWPOINTS.duplicate()
+	for view: Dictionary in CAPTURE.VIEWPOINTS:
+		if view["name"] in CHAPTER_VIEWS:
+			views.append(view)
+	if views.size() != VIEWPOINTS.size() + CHAPTER_VIEWS.size():
+		failures += 1
+		push_error("SHIP-10: a chapter view is not in tools/capture.gd")
+	return views.filter(func(view: Dictionary) -> bool: return only.is_empty() or only in view["name"])
 
 
 func _load(path: String) -> Node:
@@ -93,7 +129,12 @@ func _profile(viewpoint: Dictionary) -> void:
 	for i in WARMUP_FRAMES:
 		await process_frame
 		_pose(scene, viewpoint)  # hold the view; the scene keeps animating
+	# The GPU time is shown to find the cause; the verdict is on the wall-clock
+	# p95, which is honest only with vsync really off (`make profile` sets it).
+	var viewport := root.get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(viewport, true)
 	var times: Array[float] = []
+	var gpu_times: Array[float] = []
 	var draws := 0
 	var last := Time.get_ticks_usec()
 	for i in measure_frames:
@@ -101,14 +142,16 @@ func _profile(viewpoint: Dictionary) -> void:
 		var now := Time.get_ticks_usec()
 		times.append((now - last) / 1000.0)
 		last = now
+		var gpu := RenderingServer.viewport_get_measured_render_time_gpu(viewport)
+		if gpu > 0.0 and gpu < 1000.0:   # skip wrapped samples
+			gpu_times.append(gpu)
 		draws = maxi(draws, int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
-	times.sort()
-	var total := 0.0
-	for t in times:
-		total += t
-	var average := total / times.size()
-	print("%-16s %8.2f %8.2f %8.2f %7.0f %7d" % [viewpoint["name"], average,
-		times[int(times.size() * 0.95)], times.back(), 1000.0 / average, draws])
+	RenderingServer.viewport_set_measure_render_time(viewport, false)
+	var p95 := _p95(times)
+	if p95 > FRAME_BUDGET_MS:
+		over_budget.append(viewpoint["name"])
+	print("%-22s %8.2f %8.2f %8.2f %8.2f %8.2f %7d %s" % [viewpoint["name"], _mean(times), p95,
+		times.max(), _mean(gpu_times), _p95(gpu_times), draws, "ok" if p95 <= FRAME_BUDGET_MS else "OVER"])
 	scene.queue_free()
 	await process_frame
 
@@ -155,6 +198,20 @@ func _ab_switch(scene: Node) -> Callable:
 			return func(on: bool) -> void:
 				for node in nodes:
 					node.visible = on
+		"detail_range":
+			# SHIP-10 candidate: meshes under SMALL_MESH_M across are not drawn
+			# past DETAIL_RANGE_M (B). Their moon shadows cost nothing worth
+			# saving (paired A/B at the beacon tower: 0.0 ms), so only range.
+			var small: Array[GeometryInstance3D] = []
+			for node in scene.find_children("*", "MeshInstance3D", true, false):
+				var geometry := node as GeometryInstance3D
+				if geometry.get_aabb().get_longest_axis_size() * geometry.global_basis.get_scale().abs().x < SMALL_MESH_M:
+					small.append(geometry)
+			var before := small.map(func(g: GeometryInstance3D) -> float: return g.visibility_range_end)
+			print("%s: %d small meshes switch" % [ab_feature, small.size()])
+			return func(on: bool) -> void:
+				for i in small.size():
+					small[i].visibility_range_end = DETAIL_RANGE_M if on else before[i]
 	failures += 1
 	push_error("unknown --ab feature: %s" % ab_feature)
 	return func(_on: bool) -> void: pass
@@ -184,26 +241,40 @@ func _ab(viewpoint: Dictionary) -> void:
 		_pose(scene, viewpoint)
 	var a_all: Array[float] = []
 	var b_all: Array[float] = []
+	var a_wall: Array[float] = []
+	var b_wall: Array[float] = []
 	var diffs: Array[float] = []
+	var wall_diffs: Array[float] = []
 	for pair in maxi(1, ab_pairs):
 		var means := [0.0, 0.0]
+		var wall_means := [0.0, 0.0]
 		# ABBA: alternate which goes first, so order effects cancel.
 		for on in ([false, true] if pair % 2 == 0 else [true, false]):
 			switch.call(on)
 			var block: Array[float] = []
+			var wall_block: Array[float] = []
+			var last := Time.get_ticks_usec()
 			for i in AB_BLOCK_FRAMES:
 				await process_frame
 				_pose(scene, viewpoint)
+				var now := Time.get_ticks_usec()
 				var gpu := RenderingServer.viewport_get_measured_render_time_gpu(viewport)
 				if i >= 20 and gpu > 0.0 and gpu < 1000.0:   # skip the switch frames and wrapped samples
 					block.append(gpu)
+				if i >= 20:
+					wall_block.append((now - last) / 1000.0)
+				last = now
 			(b_all if on else a_all).append_array(block)
+			(b_wall if on else a_wall).append_array(wall_block)
 			means[1 if on else 0] = _mean(block)
+			wall_means[1 if on else 0] = _mean(wall_block)
 		diffs.append(means[1] - means[0])
+		wall_diffs.append(wall_means[1] - wall_means[0])
 	diffs.sort()
-	print("%-16s A avg %.2f p95 %.2f | B avg %.2f p95 %.2f | paired B-A median %+.2f ms (min %+.2f max %+.2f)" % [
-		viewpoint["name"], _mean(a_all), _p95(a_all), _mean(b_all), _p95(b_all),
-		diffs[diffs.size() / 2], diffs.front(), diffs.back()])
+	wall_diffs.sort()
+	print("%-22s GPU A %.2f B %.2f, paired B-A median %+.2f ms | frame p95 A %.2f B %.2f, paired B-A median %+.2f ms (min %+.2f max %+.2f)" % [
+		viewpoint["name"], _mean(a_all), _mean(b_all), diffs[diffs.size() / 2],
+		_p95(a_wall), _p95(b_wall), wall_diffs[wall_diffs.size() / 2], wall_diffs.front(), wall_diffs.back()])
 	scene.queue_free()
 	await process_frame
 

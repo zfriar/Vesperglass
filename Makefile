@@ -170,7 +170,7 @@ reference: venv check-godot
 
 # Frame times at the gallery and Orrery chamber, and the master-bus peak (needs a window).
 profile: import
-	$(GODOT) --path . --script tools/profile.gd
+	vblank_mode=0 $(GODOT) --display-driver x11 --path . --script tools/profile.gd
 
 # REN-1: each environment feature visibly changes the frame (needs a window).
 renderer-check: import

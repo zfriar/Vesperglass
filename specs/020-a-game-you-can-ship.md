@@ -40,9 +40,47 @@ gives the order.
 | SHIP-7 | Release builds for Linux and Windows (macOS when it can be signed): export presets, and a CI job on a version tag that exports, boots each build headless, and attaches it to a GitHub release. | `make release-check` and `release.yml` (each build boots headless into the title and each chapter: exit 0, no error, the chapter's ready line; the Windows build on a Windows runner); `_test_launch_chapter`; mutation-checked (a missing folder, an unknown chapter); ADR 0023 | verified (2026-12-10); the `v0.5.0` tag is the maintainer's |
 | SHIP-8 | Accessibility: subtitles for every spoken line, reduced camera motion, a text-size option, and slice cues that do not depend on red against green. | captures; a color-blind simulation of the slice gauge | proposed |
 | SHIP-9 | Three uncoached players finish the Prologue and at least one chapter from a release build; their notes go in `specs/playtests/`. (This is M6's goal, from a build and not the editor.) Deferred: no players are lined up, so this waits until the arc is built. | the notes | deferred |
-| SHIP-10 | PRO-7 holds after the art passes: p95 at or under 16.7 ms on the reference iGPU in every level. | `make profile` per level | proposed |
+| SHIP-10 | PRO-7 holds after the art passes: p95 at or under 16.7 ms on the reference iGPU in every level. | `make profile` per level: the Prologue's 4 views and 12 chapter views (from `tools/capture.gd`), under X11 with vsync really off; a view over budget is listed | partial (2026-12-10): all 16 views pass on a cool laptop (worst p95 15.4 ms, the Drowned Index); a warm pass puts the Chart Hall (18.2) and the beacon tower (17.6) over. See "SHIP-10 findings" |
 | SHIP-11 | The whole arc: chapters past Level Three, the Chart of Four Waters opening the final level, the final 4D lock, the blitz out and the last minds to outwit, as [spec 015](015-the-arc.md) drafts it. Built a chapter at a time: the lock's two-cell prototype first, then chapters 4 to 6 and the finale (015's decisions, 2026-12-09). | spec 015 rows verified, chapter by chapter | proposed |
 | SHIP-12 | Each level's build code lives in `levels/`, and `main.gd` holds the shared game: under 4,000 lines. | line count; tests unchanged | proposed |
+
+## SHIP-10 findings (2026-12-10)
+
+**The old numbers were the desktop's, not the game's.** On this Wayland
+desktop the profiler's "vsync off" was ignored: views sat at 16.7 ms, and a
+covered window was throttled to one frame a second. A capped GPU also clocks
+down, so its own times read high (the Ward's arrival: 12 ms GPU with vsync,
+7 ms without). `make profile` now runs under X11 with Mesa's `vblank_mode=0`.
+PRO-7's paired A/B results stay valid (both arms had the same cap); its
+absolute frame times may be too high.
+
+Two passes, all 16 views (p95 ms, cool / warm): keep gallery 14.1 / 16.7,
+roof 12.0 / 16.2, Chart Hall 15.3 / **18.2**, Orrery 11.1 / 12.4, Ward
+arrival 12.7 / 13.1, Ward square 15.2 / 13.9, roofs 12.2 / 12.5, Lamp-walk
+9.5 / 9.3, beacon tower 15.2 / **17.6**, surge 14.7 / 14.8, stacks 14.3 /
+14.1, Turning Gallery 14.5 / 16.0, Fold Cradle 12.3 / 12.3, Heart 11.2 /
+11.3, the Saltbreak look-back 11.7 / 11.4, the Drowned Index 15.4 / 15.8.
+
+Where a warm frame goes (probes, real window):
+
+| Cost | Beacon tower | Chart Hall |
+| --- | --- | --- |
+| Render CPU (draw submission; draws include the moon's 2 cascades) | ~4 ms | ~7 ms |
+| GPU | ~5 ms | ~10.5 ms |
+| A frame with a physics tick, over one without | +3 to 6 ms | +3 ms |
+| Of that tick: the Wrack Kites (5 x 300-particle beliefs, every tick) | 0.7 median, 1.5 p95 | none |
+| `move_and_slide` (box colliders) | 0.1 | 0.1 |
+
+Paired A/B (`--ab`, wall-clock and GPU): small meshes (under 1 m) not drawn
+past 20 m: -0.7 ms frame p95 at the beacon tower, -0.4 ms GPU at the Ward
+square. Small meshes with no moon shadow: 0.0 ms (not worth it). Chart Hall:
+the local lights cost about 2.6 ms GPU and the moon's shadow about 1.7 ms
+GPU and 1.5 ms CPU.
+
+Next, one PR each, each with a paired A/B: the kites' belief at 20 Hz (sight
+stays every tick); a detail range for small meshes, with a look check; and
+the Chart Hall's light budget, which is a look decision (fewer lights, or
+the moon's shadow off indoors).
 
 ## Order
 
@@ -74,3 +112,6 @@ Each step is one or more small PRs, and each leaves the game playable.
 - Whether to sign the macOS build (it needs an Apple developer account), or
   ship Linux and Windows only.
 - Spec 015's third ending and the Wreck's place, when chapter 5 is specced.
+- SHIP-10: the Chart Hall's light budget. It is over 16.7 ms when the laptop
+  is warm. Fewer candle lights, or no moon shadow indoors, or a lower
+  default quality preset on integrated GPUs.
