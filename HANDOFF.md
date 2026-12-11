@@ -348,10 +348,13 @@ relief PR, though, the story and level-design pass comes first (spec 012).
    (ATM-11, ADR 0012). The mosaic now appears only in the Chart Hall, the vault and
    the Ward's archive, but up close it still reads as a fine pixel grid. Give
    it larger tesserae, uneven grout and a compass-rose design for the hall.
-3. **Sconces, lanterns and soot** (S). The chandeliers and candelabra are
-   ornate now (ATM-10). Give the wall candles and lanterns the same lathe and
-   sweep treatment, and add soot above each flame on the stone (rather than
-   the even streaks across the walls).
+3. **Sconces, lanterns and soot** (S). The wall candles are done (ATM-10b,
+   2026-12-11, `shots/contact_53_sconces_and_soot.jpg`): a turned cup and a
+   dripping candle, an iron rosette and arm fixed to the wall, and soot above
+   each flame. Next: the lanterns (`_add_saltbreak_lantern`,
+   `_add_undertide_lantern`) with the same tools. For the maintainer's eye:
+   the new candle's flame is smaller than the old glowing sphere, so a wall
+   candle reads dimmer up close (the ATM-4 warm figures held).
 4. **First-person hands** (S, ATM-12): rebuilt (ADR 0014), and partial; they
    move now (ATM-14). Next,
    an asymmetric pose: the left hand raising the Seamfinder, the right holding

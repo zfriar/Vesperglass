@@ -343,6 +343,20 @@ static func _in_slice_block(node: Node) -> bool:
 	return false
 
 
+## True for a node in a slice block that is there in every slice and never
+## moves: HubBuilder's permanent architecture (band 0 to 8, no drift, no
+## shear). Something fixed to it can never be left floating.
+static func _in_every_slice(node: Node) -> bool:
+	var at := node.get_parent()
+	while at != null:
+		if at is SliceBlock:
+			var block := at as SliceBlock
+			return block.base_w_min <= 0.0 and block.base_w_max >= 8.0 \
+					and block.drift_amplitude == 0.0 and block.shear == Vector3.ZERO
+		at = at.get_parent()
+	return true
+
+
 ## Glass and other see-through surfaces hold nothing up.
 static func _see_through(instance: MeshInstance3D) -> bool:
 	var material := instance.material_override as BaseMaterial3D
@@ -373,6 +387,44 @@ static func ceiling_above(root: Node, at: Vector3, skip: Node, reach: float, fal
 		if y > 0.0 and y < best:
 			best = y
 	return best if best < reach else fallback
+
+
+## How far from `at` along `dir` the nearest surface under `root` is, or
+## `fallback` if nothing is within `reach`. Skips anything under `skip`, the
+## slice blocks and see-through surfaces, as `ceiling_above` does.
+static func surface_along(root: Node, at: Vector3, dir: Vector3, skip: Node, reach: float,
+		fallback: float) -> float:
+	var best := reach
+	var span := AABB(at, Vector3.ZERO).expand(at + dir * reach)
+	for node in root.find_children("*", "MeshInstance3D", true, false):
+		var instance := node as MeshInstance3D
+		if instance.mesh == null or skip == instance or skip.is_ancestor_of(instance) \
+				or not instance.is_visible_in_tree() or not _in_every_slice(instance) or _see_through(instance):
+			continue
+		var box := instance.global_transform * instance.get_aabb()
+		if not box.grow(0.01).intersects(span.grow(0.01)):
+			continue
+		var inverse := instance.global_transform.affine_inverse()
+		var hit := instance.mesh.generate_triangle_mesh().intersect_ray(inverse * at, (inverse.basis * dir).normalized())
+		if hit.is_empty():
+			continue
+		var d: float = ((instance.global_transform * (hit["position"] as Vector3)) - at).dot(dir)
+		if d > 0.0 and d < best:
+			best = d
+	return best if best < reach else fallback
+
+
+## A wall sconce's iron mount (ATM-10, HANDOFF art item 3): a turned rosette
+## flat on the wall at `wall`, its face toward `out`, and an S-scroll arm from
+## it to the candle cup at `cup`, with a curl under it.
+static func wall_mount(parts: Parts, wall: Vector3, out: Vector3, cup: Vector3) -> void:
+	var across := Vector3.UP.cross(out).normalized()
+	var facing := Basis(across, out, across.cross(out))
+	lathe(parts, IRON, PackedVector2Array([
+		Vector2(0.0, 0.0), Vector2(0.12, 0.0), Vector2(0.13, 0.012), Vector2(0.11, 0.026),
+		Vector2(0.065, 0.034), Vector2(0.045, 0.058), Vector2(0.0, 0.064),
+	]), Transform3D(facing, wall), 14)
+	arm(parts, IRON, wall + out * 0.05 + Vector3.DOWN * 0.1, cup, 0.022)
 
 
 ## A floor candelabrum, about 2.3 m: tripod scroll feet, a turned baluster

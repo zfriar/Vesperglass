@@ -240,6 +240,12 @@ const VIEWPOINTS := [
 		"eye": Vector3(99.5, 2.0, -4.0), "look": Vector3(110.0, 1.2, 1.0), "w": 1.6},
 	{"name": "index_fold_cradle", "scene": "res://level_three.tscn",
 		"eye": Vector3(121.5, 2.4, -4.5), "look": Vector3(133.0, 2.0, 1.0), "w": 3.0},
+	# ATM-10 (HANDOFF art item 3): a wall candle up close, its iron mount and
+	# the soot on the stone above its flame, in the hub and in the Index.
+	{"name": "hub_sconce", "scene": "res://main.tscn",
+		"eye": Vector3(15.3, 5.1, 5.7), "look": Vector3(16.5, 6.3, 7.9), "w": 0.5},
+	{"name": "index_sconce", "scene": "res://level_three.tscn",
+		"eye": Vector3(52.5, 1.65, -3.8), "look": Vector3(53.8, 2.8, -5.8), "w": 0.5},
 	{"name": "index_heart", "scene": "res://level_three.tscn",
 		"eye": Vector3(136.0, 5.0, -1.0), "look": Vector3(160.0, 3.0, 0.5), "w": 2.4},
 	# SIX-11: from the pier, looking back west at the Ward and the Keep.
