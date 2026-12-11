@@ -7,7 +7,7 @@ PROTOTYPE := $(PROTOTYPE_DIR)/jewel4d
 PROTOTYPE_SOURCES := $(PROTOTYPE_DIR)/main.cpp $(PROTOTYPE_DIR)/game.cpp $(PROTOTYPE_DIR)/level.cpp
 PROTOTYPE_HEADERS := $(PROTOTYPE_DIR)/game.h $(PROTOTYPE_DIR)/vec4.h
 
-.PHONY: all help run godot level-one level-two level-three check-godot import art test prototype prototype-run prototype-demo prototype-lab prototype-test learn shots ci reference profile renderer-check hooks venv tools-test docs clean
+.PHONY: all help run godot level-one level-two level-three check-godot import art test prototype prototype-run prototype-demo prototype-lab prototype-test learn shots ci reference profile renderer-check hooks venv tools-test docs clean templates release release-check
 
 all: help
 
@@ -32,6 +32,9 @@ help:
 		'  hub               Walk the Prologue hub rebuild in progress' \
 		'  profile           Frame times and master-bus peak (needs a window)' \
 		'  renderer-check    Toggle each renderer feature and check it shows (needs a window)' \
+		'  release           Export the Linux and Windows builds into build/release' \
+		'  release-check     Export, then boot the Linux build into the title and each chapter' \
+		'  templates         Download the Godot export templates (checksum checked)' \
 		'  hooks             Install the git hooks: leak scan, CI checks, commit format' \
 		'  shots             Capture the viewpoint screenshots and image stats (needs a display)' \
 		'  prototype         Compile the original C++ terminal prototype' \
@@ -102,7 +105,12 @@ define godot_clean
 	rm -f "$$log"
 endef
 
+# The boots below are real play, which saves (SHIP-1a): user:// goes to a fresh
+# folder in build/, so tests never read or write the player's own save.
+TEST_USER_DATA := $(CURDIR)/build/test-userdata
+test: export XDG_DATA_HOME := $(TEST_USER_DATA)
 test: check-godot
+	rm -rf $(TEST_USER_DATA) && mkdir -p $(TEST_USER_DATA)
 	$(call godot_clean,--headless --path . --editor --quit)
 	$(call godot_clean,--headless --path . res://title_screen.tscn --quit-after 300)
 	$(call godot_clean,--headless --path . res://main.tscn --quit-after 300)
@@ -167,6 +175,32 @@ profile: import
 # REN-1: each environment feature visibly changes the frame (needs a window).
 renderer-check: import
 	$(GODOT) --path . --script tools/renderer_check.gd
+
+# SHIP-7 (ADR 0023): the release builds. The export templates must match the
+# editor's version; the archive is checked against Godot's published SHA-512.
+TEMPLATES_VERSION := 4.7.2-stable
+TEMPLATES_SHA512 := ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079
+TEMPLATES_DIR := $(or $(XDG_DATA_HOME),$(HOME)/.local/share)/godot/export_templates/$(subst -,.,$(TEMPLATES_VERSION))
+RELEASE_DIR := build/release
+
+templates:
+	@if [ -f "$(TEMPLATES_DIR)/linux_release.x86_64" ] && [ -f "$(TEMPLATES_DIR)/windows_release_x86_64.exe" ]; then \
+		echo "Export templates present in $(TEMPLATES_DIR)"; \
+	else \
+		mkdir -p build "$(TEMPLATES_DIR)" && \
+		curl -sSfL -o build/templates.tpz "https://github.com/godotengine/godot/releases/download/$(TEMPLATES_VERSION)/Godot_v$(TEMPLATES_VERSION)_export_templates.tpz" && \
+		echo "$(TEMPLATES_SHA512)  build/templates.tpz" | sha512sum -c - && \
+		unzip -o -j -q build/templates.tpz templates/linux_release.x86_64 templates/windows_release_x86_64.exe templates/version.txt -d "$(TEMPLATES_DIR)" && \
+		rm build/templates.tpz; \
+	fi
+
+release: import templates
+	rm -rf $(RELEASE_DIR) && mkdir -p $(RELEASE_DIR)
+	$(GODOT) --headless --path . --export-release Linux $(RELEASE_DIR)/vesperglass.x86_64
+	$(GODOT) --headless --path . --export-release Windows $(RELEASE_DIR)/vesperglass.exe
+
+release-check: release
+	tools/release_boot_check.sh $(RELEASE_DIR)/vesperglass.x86_64
 
 # Point git at the versioned hooks: pre-commit (leak scan + affected checks),
 # commit-msg (conventional one-liner), pre-push (make ci on the pushed commit).

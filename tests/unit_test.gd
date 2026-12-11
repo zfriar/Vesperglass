@@ -2,6 +2,8 @@ extends SceneTree
 ## Unit tests for the slice math in slice_block.gd (specs/008-quality.md, QA-1).
 ## Run: godot --headless --path . --script tests/unit_test.gd
 
+const TitleScreenScript := preload("res://title_screen.gd")
+
 var failures := 0
 
 
@@ -24,6 +26,7 @@ func _run() -> void:
 	_test_flight_graph_4d()
 	_test_belief_disc_and_peak()
 	_test_save_game()
+	_test_launch_chapter()
 	_test_game_settings()
 	if failures == 0:
 		print("Unit tests passed.")
@@ -117,6 +120,16 @@ func _write_save(text: String) -> void:
 	var file := FileAccess.open(SaveGame.path, FileAccess.WRITE)
 	file.store_string(text)
 	file.close()
+
+
+func _test_launch_chapter() -> void:
+	var launch := func(arguments: Array) -> String:
+		return TitleScreenScript.launch_chapter(PackedStringArray(arguments))
+	_check(launch.call([]) == "", "SHIP-7: no --chapter starts no chapter.")
+	_check(launch.call(["--chapter", "level_two"]) == "level_two", "SHIP-7: --chapter <stage> names a chapter.")
+	_check(launch.call(["--x", "--chapter=level_three"]) == "level_three", "SHIP-7: --chapter=<stage> names a chapter.")
+	_check(launch.call(["--chapter", "the_wreck"]) == "", "SHIP-7: an unknown chapter is refused.")
+	_check(launch.call(["--chapter"]) == "", "SHIP-7: --chapter with no stage is ignored.")
 
 
 func _check(condition: bool, message: String) -> void:

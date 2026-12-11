@@ -1,0 +1,84 @@
+name: release
+
+# SHIP-7 (ADR 0023): a version tag exports the Linux and Windows builds, boots
+# each one headless into the title and every chapter, and attaches them to a
+# GitHub release. A pull request that changes the export runs the same build
+# and boot check, without a release.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - export_presets.cfg
+      - project.godot
+      - tools/release_boot_check.sh
+      - .github/workflows/release.yml
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: 4.7.2-stable
+  GODOT_SHA256: cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4
+
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The tag matches the game's version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          version="$(sed -n 's/^config\/version="\(.*\)"$/\1/p' project.godot)"
+          if [ "v${version}" != "${GITHUB_REF_NAME}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match config/version ${version}"; exit 1
+          fi
+      - name: Install Godot ${{ env.GODOT_VERSION }}
+        run: |
+          curl -sSfL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          echo "${GODOT_SHA256}  godot.zip" | sha256sum -c -
+          unzip -q godot.zip && sudo install "Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot && rm godot.zip
+      - run: make release-check
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: builds
+          path: build/release/
+          if-no-files-found: error
+
+  windows-boot:
+    needs: export
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: builds
+          path: build/release/
+      - name: Boot the Windows build
+        shell: bash
+        run: tools/release_boot_check.sh build/release/vesperglass.exe
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [export, windows-boot]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write   # to create the release
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: builds
+          path: builds/
+      - name: Zip and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          chmod +x builds/vesperglass.x86_64
+          name="vesperglass-${GITHUB_REF_NAME}"
+          (cd builds && zip -q "../${name}-linux-x86_64.zip" vesperglass.x86_64 && zip -q "../${name}-windows-x86_64.zip" vesperglass.exe)
+          gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --title "Vesperglass ${GITHUB_REF_NAME}" --generate-notes \
+            "${name}-linux-x86_64.zip" "${name}-windows-x86_64.zip"

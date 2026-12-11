@@ -94,7 +94,14 @@ dressed to the Prologue's standard.
 | H | Field log: the controls you have earned, the brief, earlier messages |
 | R | Restart from the checkpoint |
 | [ / ] | Darker / brighter |
-| Esc | Release the mouse (click to recapture) |
+| Esc | Pause: resume, settings, quit to title |
+
+## Play a build
+
+Each version tag (from `v0.5.0`) has Linux and Windows builds on the
+[Releases](https://github.com/zfriar/Vesperglass/releases) page. Unzip and run
+`vesperglass.x86_64` or `vesperglass.exe`. The builds are not signed, so
+Windows can ask you to confirm.
 
 ## Run it locally
 
@@ -103,6 +110,7 @@ Install [Godot 4.7](https://godotengine.org/) and put it on your `PATH`, then:
 ```sh
 make godot              # title screen, then the Prologue
 make godot GODOT=godot4 # if your executable has another name
+make release-check      # export the builds and boot each chapter
 ```
 
 ## The math is real
