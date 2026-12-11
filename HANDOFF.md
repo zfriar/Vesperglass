@@ -369,11 +369,8 @@ relief PR, though, the story and level-design pass comes first (spec 012).
    smoke checks still use `tests/fixtures/prologue_corridor.tscn`.
    Port the shots, then the checks, then delete `prologue_layout`, the corridor
    branch of `_build_level`, `_add_vault` and the unused `_dress_keep` parts.
-7b. **Text size (SHIP-8's last part)** (M). A UI scale (`content_scale_factor`
-   1.2) is the simple way, but at 1.2 the canvas is 1067x600 and the title's
-   briefing panel (660 px, fixed offsets) clips. Relayout the title so it fits
-   at 600 px tall (a scroll or a shorter briefing), then add the setting and
-   capture every HUD panel at 1.2.
+7b. ~~**Text size**~~ (done 2026-12-11): TEXT SIZE in settings (1.0, 1.15,
+   1.3); the title's briefing and the settings rows scroll (SHIP-8 verified).
 8. **Spec and ADR for splitting `main.gd`** (L, after 7). Move it in this
    order:
     - (a) the prop kit (candelabra, arches, windows) into `levels/props.gd`;

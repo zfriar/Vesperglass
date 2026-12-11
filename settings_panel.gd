@@ -13,6 +13,10 @@ var on_change: Callable
 var font: SystemFont
 var value_labels := {}
 var back_button: Button
+## SHIP-8: the rows scroll when a large text size makes them taller than the
+## screen, so BACK always shows.
+var rows_scroll: ScrollContainer
+var grid: GridContainer
 
 
 func _init(changed: Callable = Callable()) -> void:
@@ -31,11 +35,16 @@ func _init(changed: Callable = Callable()) -> void:
 	heading.add_theme_font_size_override("font_size", 22)
 	heading.add_theme_color_override("font_color", UiStyle.PARCHMENT)
 	column.add_child(heading)
-	var grid := GridContainer.new()
+	rows_scroll = ScrollContainer.new()
+	rows_scroll.name = "SettingsRows"
+	rows_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	column.add_child(rows_scroll)
+	grid = GridContainer.new()
 	grid.columns = 3
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("h_separation", 14)
 	grid.add_theme_constant_override("v_separation", 8)
-	column.add_child(grid)
+	rows_scroll.add_child(grid)
 	for key: String in PERCENT:
 		_slider(grid, key.to_upper() + " VOLUME", key, 0.0, 100.0, 5.0, 100.0)
 	_slider(grid, "MOUSE SENSITIVITY", "mouse_sensitivity", 25.0, 300.0, 5.0, 100.0)
@@ -46,6 +55,7 @@ func _init(changed: Callable = Callable()) -> void:
 	_choice(grid, "WINDOW", "window_mode")
 	_switch(grid, "V-SYNC", "vsync")
 	_choice(grid, "QUALITY", "quality")
+	_choice(grid, "TEXT SIZE", "text_size")
 	var note := Label.new()
 	note.text = "Low quality also turns off the stone shader; that applies when a chapter starts."
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -60,6 +70,7 @@ func _init(changed: Callable = Callable()) -> void:
 
 ## Shows the current values (the file may have changed since it was built).
 func refresh() -> void:
+	fit_to_screen.call_deferred()
 	for key: String in GameSettings.DEFAULTS:
 		var control := find_child("Setting_" + key, true, false)
 		var value: Variant = GameSettings.get_value(key)
@@ -121,6 +132,7 @@ func _store(key: String, value: Variant) -> void:
 	GameSettings.set_value(key, value)
 	if on_change.is_valid():
 		on_change.call()
+	fit_to_screen.call_deferred()  # a new text size changes the room
 
 
 func _show(key: String, shown: float) -> void:
@@ -141,3 +153,15 @@ func _label(text: String) -> Label:
 	label.add_theme_font_size_override("font_size", 13)
 	label.add_theme_color_override("font_color", UiStyle.PARCHMENT)
 	return label
+
+
+## The rows take their full height when it fits, and scroll when it does not
+## (the heading, note and BACK keep ROOM px of the visible canvas).
+const ROOM := 190.0
+
+
+func fit_to_screen() -> void:
+	if not is_inside_tree():
+		return
+	var visible_height := get_viewport_rect().size.y
+	rows_scroll.custom_minimum_size.y = minf(grid.get_combined_minimum_size().y, visible_height - ROOM)
