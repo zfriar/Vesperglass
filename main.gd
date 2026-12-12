@@ -4677,6 +4677,8 @@ func _guard_distraction(guard: Dictionary) -> Vector3:
 ## stands watch over the exit in exactly that band. From a slice behind the
 ## screen the Seam Echo cannot reach the warden's band; the Lure's 4D radius
 ## can, if it is thrown from above the band, so that it sinks through it.
+## ADR 0039: the West warden's post, 4 m from the threshold (1, 0, 0).
+const INDEX_WEST_POST := Vector3(5.0, 0.0, 0.0)
 const LURE_BAY_GAP_W := Vector2(3.0, 4.2)
 const LURE_BAY_PIER_CENTRE := Vector3(45.5, 1.8, -4.5)
 const LURE_BAY_PIER_SIZE := Vector3(0.6, 3.6, 2.6)
@@ -4721,8 +4723,7 @@ func _handle_index_guard_spotted(guard_name: String) -> void:
 	if campaign_stage == "level_three" and index_act_three:
 		_index_act_three_return("%s spotted you. The Index folds you back to its east door." % guard_name)
 		return
-	_reset_demo()
-	_show_notice("%s spotted Alis. The Index resets; the job starts again at the drowned threshold." % guard_name)
+	index_chapter._index_spotted_return(guard_name)
 
 
 func _sync_index_guards() -> void:
@@ -6758,6 +6759,21 @@ func _restart_from_checkpoint() -> void:
 		_reset_demo()
 
 
+## The job starts again, and so do the tools' charges: a reset, or an Index
+## sighting (ADR 0039), must never leave a chapter unwinnable (two wasted
+## Lures, a spent coil, chalk left on the wrong blocks).
+func _refill_chapter_tools() -> void:
+	lures_left = LURES_PER_CHAPTER
+	lure_active = false
+	if lure_visual != null:
+		lure_visual.visible = false
+	for block in slice_blocks:
+		if block.chalked:
+			block.set_chalked(false)
+	chalk_sticks_left = CHALK_STICKS_PER_CHAPTER
+	anchor_recalls_left = ANCHOR_RECALLS_PER_CHAPTER
+
+
 func _reset_demo() -> void:
 	current_w = W_WORLD
 	wing_checkpoint_set = false
@@ -6831,18 +6847,7 @@ func _reset_demo() -> void:
 	for guard: Dictionary in index_guards:
 		guard["suspicion"] = 0.0
 		guard["call_timer"] = 0.0
-	# The job starts again, and so do the tools' charges: a reset must never
-	# leave a chapter unwinnable (two wasted Lures, a spent coil, chalk left on
-	# the wrong blocks).
-	lures_left = LURES_PER_CHAPTER
-	lure_active = false
-	if lure_visual != null:
-		lure_visual.visible = false
-	for block in slice_blocks:
-		if block.chalked:
-			block.set_chalked(false)
-	chalk_sticks_left = CHALK_STICKS_PER_CHAPTER
-	anchor_recalls_left = ANCHOR_RECALLS_PER_CHAPTER
+	_refill_chapter_tools()
 	saltbreak_wick = false
 	saltbreak_wick_secured = false
 	if saltbreak_wick_visual != null:

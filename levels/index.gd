@@ -67,8 +67,12 @@ func _build_level_three() -> void:
 	main._add_relic("Lower folio", Vector3(40.0, 0.85, -3.8), 6.25, 7.25, false, "folio")
 	# In the room before the Lower warden's: it is the way past its post.
 	main._add_seam_echo_pickup(main.INDEX_ECHO_POSITION, 5.0, 6.1)
+	# ADR 0039: his post is 4 m from the threshold, he starts with his back to
+	# it, and his band begins just above her starting slice (w 0.5 reaches
+	# 0.85): she meets him first as a ghost, and only a shift up brings her into
+	# his lantern. The North folio (w 0.6 to 1.5) is still in his slice.
 	main._add_index_guard("West Index Warden",
-		[Vector3(2.0, 0.0, 0.0), Vector3(6.0, 0.0, 0.0)], 0.45, 1.6, 8.0, 58.0)
+		[main.INDEX_WEST_POST, main.INDEX_WEST_POST + Vector3(2.3, 0.0, 0.0)], 0.9, 1.6, 8.0, 58.0)
 	main._add_index_guard("North Index Warden",
 		[Vector3(10.0, 0.0, 3.8), Vector3(13.0, 0.0, 3.8)], main.INDEX_NORTH_W.x, main.INDEX_NORTH_W.y, 8.5, 58.0)
 	# At its post inside the third gap, facing it: no turned back to wait for.
@@ -320,6 +324,25 @@ func _index_act_three_return(text: String) -> void:
 	main.player.velocity = Vector3.ZERO
 	main._sync_slice_objects()
 	main._show_notice(text)
+
+
+## ADR 0039: a sighting before the east door returns her to her last
+## checkpoint (the threshold until she reaches one), as a fall does. She keeps
+## what she carries, the tools' charges refill (no dead end with no Lures),
+## and every warden forgets her and holds until she moves.
+func _index_spotted_return(guard_name: String) -> void:
+	for guard in main.index_guards:
+		guard["suspicion"] = 0.0
+		guard["call_timer"] = 0.0
+	main._refill_chapter_tools()
+	main.current_w = main.checkpoint_w
+	main.player.global_position = main.checkpoint_position
+	main.player.velocity = Vector3.ZERO
+	main.watch_grace = main.WATCH_GRACE
+	main._sync_slice_objects()
+	main._hold_index_wardens()
+	main._update_objective_hud()
+	main._show_notice("%s spotted you. You slip back to your last foothold; what you carry is still yours." % guard_name)
 
 
 

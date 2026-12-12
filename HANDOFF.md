@@ -31,10 +31,11 @@ Hall's light budget (ADR 0029). Open decisions are `proposed` ADRs
 (captures, one probe, the code; no live input). The maintainer decided its
 four questions in ADRs 0039 to 0042. Build order:
 1. **Index spawn and catch** ([ADR 0039](docs/adr/0039-an-index-sighting-returns-to-a-latch.md)):
-   the West warden starts 1 m from the spawn, in her slice; one step and she
-   is caught in 3.7 s and the chapter restarts. Move the route; a sighting
-   returns her to a latch. Also: show only the place title and one line at
-   a chapter spawn (three panels cover up to 40% of the frame).
+   built (spec 018 FUL-7). The West warden's post is 4 m from the threshold,
+   in a band above her starting slice; a sighting returns her to her last
+   checkpoint with what she carries, and the tools refill. **Still open:**
+   show only the place title and one line at a chapter spawn (three panels
+   cover up to 40% of the frame; review finding B2).
 2. **Ghost colors** ([ADR 0040](docs/adr/0040-ghosts-are-one-teal-family.md)):
    `_ghost_base_color` uses the block's albedo, so wood ghosts are the
    Spool's amber.
