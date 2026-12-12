@@ -5,6 +5,7 @@ did, what worked, and what went wrong. Newest first. No personal data.
 
 | Date | Entry |
 | --- | --- |
+| 2026-12-12 | [The Keep at its true size](2026-12-12-the-keep-at-its-true-size.md): the far Keep built from the real Keep's numbers, the copied arcade removed, pilasters under the Index's ribs, and a 1.6 m skin on the outer walls |
 | 2026-12-12 | [Wear that follows the world](2026-12-12-wear-that-follows-the-world.md): the directive folds away, lost stones, damp, soot and footpaths per place, rendered probes as evidence, and two new guides |
 | 2026-12-12 | [A rock under the Keep](2026-12-12-a-rock-under-the-keep.md): two-line chapter arrivals, foundations and footings down to the sea, a rock under the Keep, twins without names, and the Turning Gallery's engraved plate |
 | 2026-12-11 | [Two reviews and eight decisions](2026-12-11-two-reviews-and-eight-decisions.md): a player review and an architecture review by agents, the Index catch fixed, teal ghosts, moon glints and weathered stone, the adversaries dressed, and ADRs 0039 to 0046 |
