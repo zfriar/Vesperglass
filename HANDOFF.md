@@ -467,9 +467,14 @@ relief PR, though, the story and level-design pass comes first (spec 012).
    and vault, bell_throat and orrery_chamber look at the real rooms
    (`shots/contact_86_look1_on_the_hub.jpg`). `shot_stats.py --strict`
    passes; the ATM misses fell from 7 to 4 (candles now passes ATM-1, 3
-   and 4). Still missed: gallery_start (the red enamel, as before) and the
-   real Orrery chamber (p10 3, p90 36; warm 0.4%): it is darker than the
-   fixture's. Next: the smoke checks that still load CORRIDOR, then delete
+   and 4). Still missed: gallery_start (the red enamel, as before). The real
+   Orrery chamber was darker than the fixture's (p10 3, p90 36; warm 0.4%);
+   it now has a chandelier over the orrery with a warm throw to the floor,
+   and wall candles on its end walls (2026-12-12,
+   `shots/contact_88_orrery_chamber_light.jpg`): warm 1.1% (ATM-4 passes),
+   range 48 (ATM-3 wants 50). The throw is strong (energy 14) because it
+   hangs 3.5 m above the floor with a 9 m reach. Look question: does the
+   pool read as the chandelier's, or as too bright for one fitting? Next: the smoke checks that still load CORRIDOR, then delete
    `prologue_layout`, the corridor branch of `_build_level`, `_add_vault`
    and the unused `_dress_keep` parts.
    - **Triage of the smoke checks (2026-12-12).** Three tests load CORRIDOR:
