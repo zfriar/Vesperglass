@@ -458,7 +458,7 @@ func _sync_rotor_key() -> void:
 
 
 func _add_block_cradle(cradle_name: String, control: Vector3, pivot: Vector4, start: Vector4,
-		block: SliceBlock, half_w: float, plate_text: String, engraved := false) -> Dictionary:
+		block: SliceBlock, half_w: float, plate_text: String, want := Vector4.ZERO, edges: Array = []) -> Dictionary:
 	var cradle := {"name": cradle_name, "control": control, "pivot": pivot, "start": start,
 		"offset": start, "block": block, "half_w": half_w, "turns": 0}
 	main.rotor_cradles.append(cradle)
@@ -481,12 +481,13 @@ func _add_block_cradle(cradle_name: String, control: Vector3, pivot: Vector4, st
 		ring.position = Vector3(0.0, 1.35, 0.0)
 		ring.rotation = Vector3(0.0, 0.0, PI * 0.5) if plane_axis.x > 0.0 else Vector3(PI * 0.5, 0.0, 0.0)
 		post.add_child(ring)
+	var engraved := want != Vector4.ZERO
 	if engraved:
 		# ADR 0042: a diagram engraved on a lectern plate, readable up close; the
 		# exact values go to the field log when she reaches the cradle.
 		cradle["note"] = plate_text
 		cradle["near"] = false
-		_engrave_cradle_plate(post, cradle_name + " plate", brass)
+		_engrave_cradle_plate(post, cradle_name + " plate", brass, start, want, edges)
 		main._add_world_prompt(post, Vector3(0.0, 2.6, 0.0), func() -> String:
 			return "Z / K  TURN THE CRADLE" if _block_cradle_in_reach() == cradle else "")
 		return cradle
@@ -506,11 +507,14 @@ func _add_block_cradle(cradle_name: String, control: Vector3, pivot: Vector4, st
 
 
 ## The plate on a lectern by the post, tilted toward her approach from the
-## west. Seen from there: north to the left, east away up the slant. Brass
-## lines: the chasm's two edges, the pivot at the near one, the bridge where
-## it hangs (south), a quarter arc, and in verdigris where the crossing wants
-## it (east). No words.
-func _engrave_cradle_plate(post: Node3D, plate_name: String, brass: Material) -> void:
+## west. A plan drawn from the cradle's own numbers (+x east, +z north; seen
+## from the west, north is to the right): the pivot, a brass bar to where the
+## block hangs (a ring at its end if it hangs in another slice), a quarter arc,
+## and verdigris dashes to where it is wanted (a ring there too if it is
+## wanted in another slice). Optional brass lines mark
+## edges (x offsets from the pivot). No words.
+func _engrave_cradle_plate(post: Node3D, plate_name: String, brass: Material, hang: Vector4, want: Vector4,
+		edges: Array) -> void:
 	var lectern := Node3D.new()
 	lectern.name = plate_name
 	lectern.position = Vector3(-0.35, 0.0, -0.75)
@@ -527,30 +531,73 @@ func _engrave_cradle_plate(post: Node3D, plate_name: String, brass: Material) ->
 	main._add_visual_box(face, Vector3.ZERO, Vector3(0.38, 0.03, 0.52), iron)
 	main._add_visual_box(face, Vector3(0.0, 0.004, 0.0), Vector3(0.40, 0.024, 0.54), brass)
 	main._add_visual_box(face, Vector3(0.0, 0.017, 0.0), Vector3(0.36, 0.006, 0.50), iron)
+	# Fit the pivot, the hang and the want (and the edges) in the plate.
+	var points: Array[Vector2] = [Vector2.ZERO, Vector2(hang.x, hang.z), Vector2(want.x, want.z)]
+	for edge: float in edges:
+		points.append(Vector2(edge, 0.0))
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for point in points:
+		lo = lo.min(point)
+		hi = hi.max(point)
+	var span := (hi - lo).max(Vector2(1.0, 1.0))
+	var scale := minf(0.26 / span.x, 0.38 / span.y)
+	var middle := (lo + hi) * 0.5
 	var y := 0.022
-	var pivot := Vector3(-0.08, y, 0.0)
-	for edge_x: float in [-0.08, 0.12]:
-		main._add_visual_box(face, Vector3(edge_x, y, 0.0), Vector3(0.008, 0.004, 0.46), brass)
+	var plot := func(point: Vector2) -> Vector3:
+		return Vector3((point.x - middle.x) * scale, y, (point.y - middle.y) * scale)
+	var pivot: Vector3 = plot.call(Vector2.ZERO)
+	for edge: float in edges:
+		main._add_visual_box(face, Vector3(plot.call(Vector2(edge, 0.0)).x, y, 0.0), Vector3(0.008, 0.004, 0.46), brass)
 	var stud := CylinderMesh.new()
 	stud.top_radius = 0.02
 	stud.bottom_radius = 0.02
 	stud.height = 0.008
 	stud.radial_segments = 12
 	main._add_mesh_instance(face, stud, pivot, brass)
-	main._add_visual_box(face, pivot + Vector3(0.0, 0.0, 0.08), Vector3(0.022, 0.006, 0.15), brass)
-	for i in 3:
-		main._add_visual_box(face, pivot + Vector3(0.04 + 0.05 * i, 0.0, 0.0), Vector3(0.03, 0.006, 0.018), verdigris)
+	var hang_end: Vector3 = plot.call(Vector2(hang.x, hang.z))
+	var bar := _engraved_line(face, "Hang bar", pivot, hang_end, 0.022, brass)
+	bar.set_meta("plan", Vector2(hang.x, hang.z))
+	if not is_zero_approx(hang.w):
+		var ring := TorusMesh.new()
+		ring.inner_radius = 0.016
+		ring.outer_radius = 0.026
+		main._add_mesh_instance(face, ring, hang_end, brass)
+	var want_end: Vector3 = plot.call(Vector2(want.x, want.z))
+	if not is_zero_approx(want.w):
+		var far_ring := TorusMesh.new()
+		far_ring.inner_radius = 0.016
+		far_ring.outer_radius = 0.026
+		main._add_mesh_instance(face, far_ring, want_end, verdigris)
+	var dashes := 4
+	for i in dashes:
+		var t0 := (float(i) + 0.15) / float(dashes)
+		var t1 := (float(i) + 0.75) / float(dashes)
+		_engraved_line(face, "Want dash", pivot.lerp(want_end, t0), pivot.lerp(want_end, t1), 0.018, verdigris)
+	# A quarter arc from the hang's bearing toward the want's, the short way.
+	var from := atan2(hang_end.x - pivot.x, hang_end.z - pivot.z)
+	var to := atan2(want_end.x - pivot.x, want_end.z - pivot.z)
+	var sweep := wrapf(to - from, -PI, PI)
+	var radius := 0.6 * minf(pivot.distance_to(hang_end), pivot.distance_to(want_end))
 	for i in 5:
-		var angle := PI * 0.5 * (float(i) + 0.5) / 5.0
-		var mark := pivot + Vector3(sin(angle), 0.0, cos(angle)) * 0.11
-		var dash := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(0.006, 0.004, 0.026)
-		dash.mesh = box
-		dash.material_override = brass
-		dash.position = mark
-		dash.rotation.y = angle + PI * 0.5
-		face.add_child(dash)
+		var a := from + sweep * (float(i) + 0.5) / 5.0
+		var mark := pivot + Vector3(sin(a), 0.0, cos(a)) * radius
+		var tangent := Vector3(cos(a), 0.0, -sin(a)) * 0.012
+		_engraved_line(face, "Arc dash", mark - tangent, mark + tangent, 0.006, brass)
+
+
+func _engraved_line(face: Node3D, line_name: String, from: Vector3, to: Vector3, width: float,
+		material: Material) -> MeshInstance3D:
+	var line := MeshInstance3D.new()
+	line.name = line_name
+	var box := BoxMesh.new()
+	box.size = Vector3(width, 0.006, maxf(from.distance_to(to), 0.001))
+	line.mesh = box
+	line.material_override = material
+	line.position = (from + to) * 0.5
+	line.rotation.y = atan2(to.x - from.x, to.z - from.z)
+	face.add_child(line)
+	return line
 
 
 ## ADR 0042: when she comes into reach of an engraved cradle, Alis copies its

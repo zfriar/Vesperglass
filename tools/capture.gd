@@ -249,6 +249,8 @@ const VIEWPOINTS := [
 	# ADR 0042: the engraved plate by the Turning Gallery's cradle, up close.
 	{"name": "index_gallery_plate", "scene": "res://level_three.tscn",
 		"eye": Vector3(56.35, 1.6, 1.15), "look": Vector3(57.05, 0.95, 1.15), "w": 4.0},
+	{"name": "index_fold_plate", "scene": "res://level_three.tscn",
+		"eye": Vector3(121.95, 1.6, -5.15), "look": Vector3(122.65, 0.95, -5.15), "w": 1.0},
 	{"name": "index_sounding_choir", "scene": "res://level_three.tscn",
 		"eye": Vector3(78.0, 2.0, -2.0), "look": Vector3(90.0, 1.0, 1.0), "w": 6.7},
 	{"name": "index_drift_locks", "scene": "res://level_three.tscn",
