@@ -98,6 +98,28 @@ static func footpaths(spots: Array[Vector4]) -> Dictionary:
 	return {"wear_spots": packed, "wear_count": count}
 
 
+## The shader's array size (SHELTER_MAX in shaders/stone.gdshader).
+const SHELTER_MAX := 32
+
+
+## The rooms' volumes, where the weather does not reach (#112 darkened all
+## stone over `weather_base`, the Bell Tower's lit walls too): from
+## `KeepModel.parts()`, [Rect2 (x, z), floor, roof]. Each grows 5 cm out (the
+## inner wall faces are on the rect's edge) and stops 5 cm under the roof
+## (the roof's top weathers).
+static func shelters(parts: Array) -> Dictionary:
+	var lows := PackedVector4Array()
+	var highs := PackedVector4Array()
+	for part: Array in parts.slice(0, SHELTER_MAX):
+		var r: Rect2 = (part[0] as Rect2).grow(0.05)
+		lows.append(Vector4(r.position.x, float(part[1]) - 0.5, r.position.y, 0.0))
+		highs.append(Vector4(r.end.x, float(part[2]) - 0.05, r.end.y, 0.0))
+	var count := lows.size()
+	lows.resize(SHELTER_MAX)
+	highs.resize(SHELTER_MAX)
+	return {"shelter_min": lows, "shelter_max": highs, "shelter_count": count}
+
+
 ## Upgrades every stone material under `root` whose albedo is one of `stones`,
 ## with the look named `look` (a key of LOOKS); returns how many slots changed.
 static func upgrade(root: Node, stones: Array, look: String = "", extra: Dictionary = {}) -> int:

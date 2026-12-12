@@ -2467,6 +2467,9 @@ func _test_compass_rose() -> void:
 	var stones := 0
 	var moonless := 0
 	var unweathered := 0
+	var unsheltered := 0
+	var shelter_lows := PackedVector4Array()
+	var shelter_highs := PackedVector4Array()
 	var moon: Vector3 = hub.moonlight.global_basis.z
 	for node in hub.find_children("*", "GeometryInstance3D", true, false):
 		var material := (node as GeometryInstance3D).material_override as ShaderMaterial
@@ -2480,6 +2483,27 @@ func _test_compass_rose() -> void:
 		var weather_base: Variant = material.get_shader_parameter("weather_base")
 		if weather == null or weather_base == null or float(weather) <= 0.0 or float(weather_base) < 8.0:
 			unweathered += 1
+		var shelter_count: Variant = material.get_shader_parameter("shelter_count")
+		if not (shelter_count is int and int(shelter_count) == KeepModel.parts().size()):
+			unsheltered += 1
+		elif shelter_lows.is_empty():
+			shelter_lows = material.get_shader_parameter("shelter_min")
+			shelter_highs = material.get_shader_parameter("shelter_max")
+	# The weather is outside only (#112 darkened the Bell Tower's lit walls):
+	# high in the tower is sheltered; the roof walk, the loft's outer face and
+	# its roof's top are not.
+	var sheltered := func(p: Vector3) -> bool:
+		for i in shelter_lows.size():
+			var lo := shelter_lows[i]
+			var hi := shelter_highs[i]
+			if p.x > lo.x and p.y > lo.y and p.z > lo.z and p.x < hi.x and p.y < hi.y and p.z < hi.z:
+				return true
+		return false
+	_check(unsheltered == 0 and sheltered.call(Vector3(22.5, 15.0, 0.0))
+		and sheltered.call(Vector3(15.06, 14.0, 0.0))
+		and not sheltered.call(Vector3(3.5, 9.3, -7.7)) and not sheltered.call(Vector3(22.5, 12.0, 8.7))
+		and not sheltered.call(Vector3(22.5, 17.45, 0.0)),  # on the loft's roof (17.4)
+		"Review B5: the Keep weathers only under the open sky, not inside its tall rooms (%d stones without the shelters)." % unsheltered)
 	_check(stones > 0 and moonless == 0 and unweathered == 0,
 		"Review B5: every stone surface has the moon's direction and the Keep's weathering (%d stones, %d without the moon, %d unweathered)."
 		% [stones, moonless, unweathered])

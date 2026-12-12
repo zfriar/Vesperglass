@@ -75,6 +75,12 @@ uniform float footpath = 0.0;
 // board's black stone (the review: moonlit merlons read as pale limestone).
 uniform float weather = 0.0;
 uniform float weather_base = 0.0;
+// ...but not inside a room: each shelter is a room's volume (min, max), so a
+// tall interior (the Bell Tower, the clerestory) does not weather (#112).
+const int SHELTER_MAX = 32;
+uniform vec4 shelter_min[SHELTER_MAX];
+uniform vec4 shelter_max[SHELTER_MAX];
+uniform int shelter_count = 0;
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -291,7 +297,15 @@ void fragment() {
 		vec2 q = world_pos.xz * 0.15;
 		float ragged = (textureGrad(macro_map, q, wdx.xz * 0.15, wdy.xz * 0.15).a - 0.25) * 2.2;
 		float line = weather_base + ragged + 0.6 * sin(world_pos.x * 0.7 + world_pos.z * 0.45);
-		albedo *= 1.0 - weather * smoothstep(line - 1.2, line + 1.2, world_pos.y);
+		float open_sky = 1.0;
+		for (int i = 0; i < SHELTER_MAX; i++) {
+			if (i >= shelter_count) break;
+			if (all(greaterThan(world_pos, shelter_min[i].xyz)) && all(lessThan(world_pos, shelter_max[i].xyz))) {
+				open_sky = 0.0;
+				break;
+			}
+		}
+		albedo *= 1.0 - weather * open_sky * smoothstep(line - 1.2, line + 1.2, world_pos.y);
 	}
 	if (soot > 0.0 && soot_count > 0) {
 		float plume = 0.0;
