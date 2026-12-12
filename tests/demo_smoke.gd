@@ -2435,6 +2435,17 @@ func _test_compass_rose() -> void:
 		and HubBuilder.FOUNDATION_BOTTOM < hub.HUB_TIDE_LEVEL and KeepBuildings.SEA_FOOT < hub.HUB_TIDE_LEVEL,
 		"ADR 0044: the Keep's foundations and the wing's walls go down below the tide (bottoms above it: %s)." % [shallow])
 	_check_skin(hub, "the Prologue", 10)
+	# Finding 8: the sea gate's ward has an iron portcullis behind it, down
+	# in the doorway until the Heart is taken, then drawn up and gone.
+	var gates := hub.get_tree().get_nodes_in_group("ward_portcullis").filter(func(n): return hub.is_ancestor_of(n))
+	var gate: Node3D = gates[0] if gates.size() == 1 else null
+	var down_y := gate.global_position.y if gate != null else 0.0
+	_check(gate != null and gate.visible, "Finding 8: the sea gate's ward has one portcullis, standing down.")
+	hub.heart_stolen = true
+	hub._update_hub()
+	await create_timer(2.8).timeout
+	_check(gate != null and not gate.visible and gate.global_position.y > down_y + 3.0,
+		"Finding 8: the Heart draws the sea gate's portcullis up into the masonry.")
 	# Finding 8: the tide engine's 14 m roof is carried on segmental arches (12
 	# stones each, one per pair of wall piers), and its machine hangs from
 	# them: a walking beam, and two piston rods solid in the open room.

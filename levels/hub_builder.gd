@@ -1737,7 +1737,41 @@ func _build_wards() -> void:
 		var ward: SliceBlock = main._add_block("Ward: %s-%s (%s)" % [site["link"]["from"], site["link"]["to"], gate],
 			centre, size, ALWAYS.x, ALWAYS.y, Color("#4fb8b4"), null)
 		_seam_look(ward, Color("#5fd3d0", 0.2))
-		main.hub_wards.append({"gate": gate, "block": ward, "open": false})
+		var entry := {"gate": gate, "block": ward, "open": false}
+		if site["link"]["to"] == "sea_gate":
+			entry["portcullis"] = _ward_portcullis(ward, site, tall)
+		main.hub_wards.append(entry)
+
+
+## The architecture review (finding 8): the sea gate was a glass panel in a
+## box. Its ward keeps the seam look all wards share, and an iron portcullis
+## stands down just behind it, on the sea gate's side; it draws up into the
+## masonry when the Heart opens the ward (main._update_hub). Visual: the ward
+## block keeps the collision. While shut it is a child of the ward, part of the
+## gate (LD-7 lets a closed ward stand in a doorway, never loose dressing);
+## main hands it to the level when the ward opens, and it lifts away.
+func _ward_portcullis(ward: SliceBlock, site: Dictionary, tall: float) -> Node3D:
+	var beyond: Vector2 = _rect(rooms[site["link"]["to"]]).get_center()
+	var across: float = site["across"]
+	var toward := signf((beyond.x if site["east_west"] else beyond.y) - across)
+	var gate := Node3D.new()
+	gate.name = "Sea gate portcullis"
+	gate.add_to_group("ward_portcullis")
+	gate.position = Vector3(toward * 0.35, 0.0, 0.0) if site["east_west"] else Vector3(0.0, 0.0, toward * 0.35)
+	if site["east_west"]:
+		gate.rotation.y = PI * 0.5  # build across x, then turn to span z
+	ward.add_child(gate)
+	var iron: Material = main._make_material(Color("#33393a"), 1.0, true)
+	var brass: Material = main._make_material(main.KEEP_BRASS_COLOR, 1.0, true, main.brass_texture)
+	var x := -DOOR_WIDTH * 0.5 + 0.15
+	while x < DOOR_WIDTH * 0.5:
+		main._add_visual_box(gate, Vector3(x, 0.0, 0.0), Vector3(0.08, tall, 0.08), iron)
+		var spike := main._add_visual_box(gate, Vector3(x, -tall * 0.5 + 0.08, 0.0), Vector3(0.11, 0.11, 0.11), iron) as Node3D
+		spike.rotation.z = PI * 0.25
+		x += 0.32
+	for band: float in [-0.3, 0.05, 0.4]:
+		main._add_visual_box(gate, Vector3(0.0, band * tall, 0.0), Vector3(DOOR_WIDTH - 0.1, 0.1, 0.12), brass)
+	return gate
 
 
 # A ward is a seam held shut, not a slab: translucent, faintly luminous, the
