@@ -22,7 +22,11 @@ const BEACON_TOWER := {"name": "The beacon tower", "rect": Rect2(60.9, -3.4, 5.4
 ## the sea.
 const FOOTED := ["Cistern south wall", "Cistern west wall", "Cistern east wall", "Cistern north wall",
 	"Beacon gallery floor", "Seal shaft side wall", "Seal shaft south wall", "Seal shaft floor",
-	"Sluice flight pillar", "Outer stair arch pier", "Sea door landing", "Tide stair head"]
+	"Sluice flight pillar south", "Sluice flight pillar north", "Outer stair arch 1 pier south",
+	"Outer stair arch 1 pier north", "Outer stair arch 2 pier south", "Outer stair arch 2 pier north",
+	"Sea door landing", "Tide stair head",
+	# ADR 0044 (the architecture review): these stood on nothing.
+	"Outer stair 1", "Outer stair 2", "Loft yard"]
 
 var main: Node3D
 var root: Node3D

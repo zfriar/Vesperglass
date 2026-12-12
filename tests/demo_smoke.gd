@@ -862,6 +862,7 @@ func _run_tests() -> void:
 	await _test_remap_ui()
 	await _test_sconce_mounts()
 	await _test_compass_rose()
+	await _test_footings()
 	await _test_cobwebs()
 	await _test_detail_range()
 	await _test_text_size()
@@ -2311,6 +2312,35 @@ func _test_cobwebs() -> void:
 
 ## Art item 2: the Chart Hall's compass lies centred under the map table, just
 ## above a real floor, and reaches at least a metre past the table's plinth.
+## ADR 0044: nothing stands on the air. Every name on Saltbreak's footing list
+## is one block (a second node of a name gets a generated one, and the pass by
+## name missed it), and the Ward's sea wall goes down below the tide.
+func _test_footings() -> void:
+	var causeway: Node3D = (load("res://level_two.tscn") as PackedScene).instantiate()
+	root.add_child(causeway)
+	await process_frame
+	var missing := []
+	for name: String in SaltbreakBuildings.FOOTED:
+		var found: int = causeway.slice_blocks.filter(func(b): return String(b.name) == name).size()
+		if found != 1:
+			missing.append("%s x%d" % [name, found])
+	_check(missing.is_empty(), "ADR 0044: each footed Saltbreak block is found once by name (%s)." % [missing])
+	causeway.queue_free()
+	await process_frame
+	var ward: Node3D = (load("res://level_one.tscn") as PackedScene).instantiate()
+	root.add_child(ward)
+	await process_frame
+	var footings := ward.find_child("Lamp-walk footings", true, false)
+	var lowest := INF
+	for node in (footings.find_children("*", "MeshInstance3D", true, false) if footings != null else []):
+		var box: AABB = (node as MeshInstance3D).global_transform * (node as MeshInstance3D).get_aabb()
+		lowest = minf(lowest, box.position.y)
+	_check(footings != null and lowest < ward.HUB_TIDE_LEVEL,
+		"ADR 0044: the Ward's sea wall and lamp-walk post stand on footings below the tide (lowest %.1f)." % lowest)
+	ward.queue_free()
+	await process_frame
+
+
 func _test_compass_rose() -> void:
 	var hub: Node3D = (load("res://main.tscn") as PackedScene).instantiate()
 	root.add_child(hub)

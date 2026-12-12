@@ -43,5 +43,11 @@ Option 1 (the maintainer's choice).
   and rise to 2 cm under the floor (the 0.8 m void under the walls is
   closed); the wing's walls too (`KeepBuildings.SEA_FOOT` -14.5, was -8.0).
   `tests/demo_smoke.gd` (mutation: the old depth fails);
-  `shots/contact_63_keep_foundations.jpg`. Still to build: the Ward's and the
-  Saltbreak's footings, the visual skin and reveals, the Index buttresses.
+  `shots/contact_63_keep_foundations.jpg`.
+- Footings (2026-12-12): the Ward's sea wall and lamp-walk post go below
+  the tide; Saltbreak's Loft yard and the two low outer stairs get footings,
+  and the second sluice pillar and the two outer-stair arches' far piers do
+  too (they had generated names, so the footing pass by name missed them).
+  `tests/demo_smoke.gd` `_test_footings` (mutation: twin names fail);
+  `shots/contact_64_footings.jpg`. Still to build: the visual skin and
+  reveals, the Index buttresses.

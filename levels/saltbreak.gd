@@ -48,6 +48,21 @@ func _build_lamp_walk() -> void:
 		main.LAMP_POST_W.x, main.LAMP_POST_W.y, main.FLAG_COLOR, main.flagstone_texture)
 	main._add_block("Lamp-walk post wall", Vector3(main.LAMP_POST.x, -1.0, 0.0), Vector3(5.6, 6.4, 5.0),
 		0.0, 8.0, wall_color, main.saltstone_texture)
+	# ADR 0044: the sea wall and the post wall stood about 9.5 m over the Ward's
+	# sea. Their footings go down below the tide, with a battered skirt.
+	var rock: Material = main._make_material(Color("#1b2833"), 1.0, true, main.saltstone_texture)
+	var footings := Node3D.new()
+	footings.name = "Lamp-walk footings"
+	main.add_child(footings)
+	var foot: float = main.HUB_TIDE_LEVEL - 1.0
+	for wall: Array in [[Vector3(40.4 + walk_length * 0.5, -3.8, 0.0), Vector2(walk_length, 3.0)],
+			[Vector3(main.LAMP_POST.x, -4.2, 0.0), Vector2(5.6, 5.0)]]:
+		var underside: Vector3 = wall[0]
+		var size: Vector2 = wall[1]
+		main._add_visual_box(footings, Vector3(underside.x, (underside.y + foot) * 0.5 + 0.05, underside.z),
+			Vector3(size.x, underside.y - foot + 0.1, size.y), rock)
+		main._add_visual_box(footings, Vector3(underside.x, main.HUB_TIDE_LEVEL + 1.0, underside.z),
+			Vector3(size.x + 1.2, 4.0, size.y + 1.2), rock)
 	# The watch's lamp, lit, on the post; the walk's lamps are out.
 	var lamp := OmniLight3D.new()
 	lamp.name = "Lamp-walk post lamp"
@@ -193,7 +208,10 @@ func _build_tide_stair() -> void:
 	main._add_block("Sluice flight grate", Vector3(main.FLIGHT_GRATE_X, main.TIDE_STAIR_TOP + 1.25, 0.0), Vector3(0.3, 2.5, 2.4),
 		main.FLIGHT_GRATE_W.x, main.FLIGHT_GRATE_W.y, main.VAULT_COLOR, main.vault_texture)
 	for z: float in [-2.0, 2.0]:
-		main._add_block("Sluice flight pillar", Vector3(main.FLIGHT_GRATE_X, 1.6, z), Vector3(0.8, 9.6, 1.6), 0.0, 8.0,
+		# Named apart: a second node of the same name gets a generated name, and
+		# the footing pass (found by name) missed it (ADR 0044).
+		main._add_block("Sluice flight pillar %s" % ("south" if z < 0.0 else "north"),
+			Vector3(main.FLIGHT_GRATE_X, 1.6, z), Vector3(0.8, 9.6, 1.6), 0.0, 8.0,
 			wall, main.saltstone_texture)
 	main._add_block("Sluice flight lintel", Vector3(main.FLIGHT_GRATE_X, main.TIDE_STAIR_TOP + 3.5, 0.0), Vector3(0.8, 2.0, 2.4),
 		0.0, 8.0, wall, main.saltstone_texture)
@@ -228,10 +246,12 @@ func _build_tide_stair() -> void:
 			Vector3(2.4, 0.7, 3.2), 0.0, 8.0, main.FLAG_COLOR, main.flagstone_texture)
 	main._add_block("Sea door landing", Vector3(95.2, 0.25, 0.0), Vector3(3.6, 0.7, 4.0), 0.0, 8.0,
 		main.FLAG_COLOR, main.flagstone_texture)
-	for at: Vector3 in [Vector3(89.8, 4.6, 0.0), Vector3(94.2, 3.9, 0.0)]:
-		main._add_block("Outer stair arch", at, Vector3(1.6, 0.4, 3.6), 0.0, 8.0, wall, main.saltstone_texture)
+	var arches: Array[Vector3] = [Vector3(89.8, 4.6, 0.0), Vector3(94.2, 3.9, 0.0)]
+	for arch in arches.size():
+		var at: Vector3 = arches[arch]
+		main._add_block("Outer stair arch %d" % (arch + 1), at, Vector3(1.6, 0.4, 3.6), 0.0, 8.0, wall, main.saltstone_texture)
 		for z: float in [-1.7, 1.7]:
-			main._add_block("Outer stair arch pier", Vector3(at.x, at.y * 0.5, z), Vector3(0.6, at.y - 0.2, 0.3), 0.0, 8.0,
+			main._add_block("Outer stair arch %d pier %s" % [arch + 1, "south" if z < 0.0 else "north"], Vector3(at.x, at.y * 0.5, z), Vector3(0.6, at.y - 0.2, 0.3), 0.0, 8.0,
 				wall, main.saltstone_texture)
 	# The Index's sea door: shut in every slice until the tide seal opens it.
 	main.index_door = main._add_block("Index sea door", Vector3(main.INDEX_DOOR_X, 2.1, 0.0), Vector3(0.4, 3.0, 2.8), 0.0, 8.0,

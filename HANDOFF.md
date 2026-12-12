@@ -37,8 +37,10 @@ exceptions), and the Index as a crypt under the rock. Confirmed defects, in
 build order:
 1. **The Keep has no rock:** its foundations and the wing's walls now go
    below the tide and carry the walls (built 2026-12-12, ADR 0044); the rock
-   itself (an island under the footprint, ADR 0043) is still to build. The Ward's sea wall and lamp-walk float about 9.5 m above the sea;
-   Saltbreak's outer stairs, Loft yard and well-house roof have no support.
+   itself (an island under the footprint, ADR 0043) is still to build. The
+   Ward's sea wall and lamp-walk post, Saltbreak's low outer stairs, Loft
+   yard, second sluice pillar and far arch piers now stand on footings
+   (built 2026-12-12).
 2. **The chapters copy the Prologue's sea:** `_build_keep_exterior` runs in
    Levels One and Two at the same positions; the far Keep is about five
    times the real one (ADR 0043's site transforms).
