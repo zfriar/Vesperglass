@@ -33,6 +33,27 @@ const FACE_PROBE := 1.5
 static var _material: StandardMaterial3D
 
 
+## Candidate corners from the level's roofed rooms (`main.roofed_rooms`, spec
+## 019: every level registers each room under a roof, with its rect in x and
+## z and its floor). About ROOM_SHARE percent of each room's four corners, by a
+## fixed hash; the probes in string_corners then drop the open ones.
+const ROOM_SHARE := 60
+
+
+static func room_candidates(rooms: Array) -> Array:
+	var candidates: Array = []
+	for room: Dictionary in rooms:
+		var r: Rect2 = room["rect"]
+		for sx: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
+				if absi(hash(String(room["name"]) + str(sx) + str(sz))) % 100 >= ROOM_SHARE:
+					continue
+				var x := r.get_center().x + sx * (r.size.x * 0.5 - 0.35)
+				var z := r.get_center().y + sz * (r.size.y * 0.5 - 0.35)
+				candidates.append([Vector3(x, float(room["floor"]) + 1.5, z), Vector3(sx, 0.0, 0.0), Vector3(0.0, 0.0, sz)])
+	return candidates
+
+
 ## Strings a web in each candidate corner where the walls and ceiling are
 ## found. A candidate is [probe, into_a, into_b]: a point inside the room
 ## near the corner, and the two horizontal unit directions toward its walls.

@@ -401,14 +401,18 @@ relief PR, though, the story and level-design pass comes first (spec 012).
    Done (ATM-11c, `shots/contact_56_mosaic_decay.jpg`): the mosaic has an ID
    map and is drawn by the stone shader, with per-stone tone and tilt and a
    `lost` share of stones gone, never in the same place twice. Cobwebs are
-   done in the hub (ATM-11d, `shots/contact_57_cobwebs.jpg`, `levels/cobwebs.gd`):
-   nine webs, in five doorway corners and the Chart Hall's four high corners.
-   For the maintainer's eye: the webs are faint on purpose; say if they
-   should read more. Next: webs in the chapters (their builders must offer
-   corners, as `HubBuilder.cobweb_corners` does); then wear set per place (a
+   done in every level (ATM-11d, `shots/contact_57_cobwebs.jpg`,
+   `shots/contact_58_cobwebs_every_level.jpg`, `levels/cobwebs.gd`): the
+   corners of each level's roofed rooms (`main.roofed_rooms`) and the hub's
+   doorways, about 17 webs in the hub and 2 to 5 in each chapter. The web
+   texture is 256 px with thick strands: thinner ones vanished in the
+   mipmaps. For the maintainer's eye: the webs are faint on purpose; say if
+   they should read more. A corner with a pier on its seam hides the lower
+   half of its web. Next: doorway webs in the chapters (the Index's `ENDS`
+   give its doors); then wear set per place (a
    footpath map through doorways in place of the grime map; damp by the
    sea). Cost for the packaging pass: one more hash per pixel on the mosaic
-   floors; the web probes add no measurable load time (about 2 s, as before).
+   floors; the web probes add about 0.3 s to the hub's build (2.0 to 2.4 s).
    The guide [Wear a place](docs/guides/wear-a-place.md) gives the steps.
 9. **Uncoached playtests** (S each, repeated after 1-4). Create
    `specs/playtests/` and run three. Then tune the Orrery (TRV-9) and the

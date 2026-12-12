@@ -691,7 +691,7 @@ def cobweb_threads(seed: int = 5) -> list[tuple[np.ndarray, float]]:
         end = _in_sheet(np.array([rng.random(), rng.random() ** 0.7]))
         strands.append((slack(hub, end, 0.04 * rng.standard_normal()), 0.45))
     for _ in range(140):  # the tangle, densest near the corner
-        p = _in_sheet(np.array([rng.random(), rng.random() ** 2.2]))
+        p = _in_sheet(np.array([rng.random(), rng.random() ** 1.4]))
         q = _in_sheet(p + np.array([rng.standard_normal() * 0.16, rng.standard_normal() * 0.1]))
         strands.append((slack(p, q, 0.03 + 0.04 * rng.random()), 0.15 + 0.35 * rng.random() ** 2))
     for _ in range(7):    # loose threads hanging from the ceiling line
@@ -701,13 +701,15 @@ def cobweb_threads(seed: int = 5) -> list[tuple[np.ndarray, float]]:
     return strands
 
 
-def make_cobweb(n: int = 512, seed: int = 5) -> None:
+def make_cobweb(n: int = 256, seed: int = 5) -> None:
+    # 256 px with strands over a pixel wide: a web is seen small, and thinner
+    # strands average away to nothing in the smaller mipmaps.
     from PIL import Image, ImageDraw
     big = n * 4
     canvas = Image.new("L", (big, big), 0)
     draw = ImageDraw.Draw(canvas)
     for line, strength in cobweb_threads(seed):
-        draw.line([tuple(pt) for pt in line * (big - 1)], fill=int(255 * strength), width=3)
+        draw.line([tuple(pt) for pt in line * (big - 1)], fill=int(255 * strength), width=6)
     threads = np.asarray(canvas.resize((n, n), Image.LANCZOS), dtype=np.float64) / 255.0
     ys, xs = np.mgrid[0:n, 0:n] / (n - 1.0)
     # A ragged border: the distance in from the triangle's nearest edge, with
@@ -718,9 +720,9 @@ def make_cobweb(n: int = 512, seed: int = 5) -> None:
     inside = smoothstep(0.0, 0.05, edge - rag)
     # The film: dust-laden gauze, thick in the corner, thin toward the seam,
     # torn through in places.
-    gauze = spectral_noise(n, n, 1.8, seed + 2)
+    gauze = spectral_noise(n, n, 1.8, seed + 2)  # noise scales with n: the same look at any size
     tears = spectral_noise(n, n, 2.4, seed + 4)
-    film = 0.30 * (1.0 - ys) ** 1.6 * smoothstep(0.25, 0.75, gauze) * (1.0 - smoothstep(0.55, 0.7, tears))
+    film = 0.30 * (1.0 - ys) ** 1.0 * smoothstep(0.25, 0.75, gauze) * (1.0 - smoothstep(0.55, 0.7, tears))
     dust = blur(threads, 5.0) * (0.4 + spectral_noise(n, n, 1.6, seed + 3))
     alpha = np.clip(threads * 2.2 + film * 1.4 + 0.3 * smoothstep(0.2, 0.5, dust), 0.0, 0.92) * inside
     grey = 0.74 + 0.08 * spectral_noise(n, n, 1.4, seed + 5) - 0.14 * smoothstep(0.15, 0.5, dust + film)
