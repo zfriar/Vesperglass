@@ -78,6 +78,11 @@ const VIEWPOINTS := [
 	# HANDOFF art item 2: the Chart Hall's floor, the compass rose round the table.
 	{"name": "hub_compass", "scene": "res://main.tscn",
 		"eye": Vector3(17.0, 6.0, -6.5), "look": Vector3(22.5, 0.0, 0.0), "w": 4.5},
+	# HANDOFF 8b: doorway cobwebs, the hall's west door and its south door.
+	{"name": "hub_cobweb_west_door", "scene": "res://main.tscn",
+		"eye": Vector3(15.9, 2.7, 0.6), "look": Vector3(14.75, 3.25, 1.4), "w": 4.5},
+	{"name": "hub_cobweb_south_door", "scene": "res://main.tscn",
+		"eye": Vector3(22.6, 2.2, -5.6), "look": Vector3(24.0, 3.2, -8.5), "w": 4.5},
 	{"name": "hub_hall", "scene": "res://main.tscn",
 		"eye": Vector3(16.2, 1.7, -6.8), "look": Vector3(26.0, 5.2, 4.0), "w": 4.5},
 	{"name": "hub_hall_wall", "scene": "res://main.tscn",

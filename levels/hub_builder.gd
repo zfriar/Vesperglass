@@ -81,6 +81,50 @@ func build_shell() -> void:
 
 # --- geometry helpers ---------------------------------------------------------
 
+## HANDOFF 8b: candidate corners for cobwebs (levels/cobwebs.gd), about
+## 70% of every walled room's four (the probes then drop the open ones), chosen by a fixed hash so they stay put.
+## Each is [probe, into_a, into_b]: a point 0.35 m in from the corner at 1.5 m
+## up, and the directions toward its two walls. Cobwebs probes each one.
+const COBWEB_SHARE := 70
+
+
+func cobweb_corners() -> Array:
+	var corners: Array = []
+	for name: String in rooms:
+		var room: Dictionary = rooms[name]
+		if room.get("walls", 5.0) <= 0.0 or room.has("treasury"):
+			continue
+		var r := _rect(room)
+		for sx: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
+				if absi(hash(name + str(sx) + str(sz))) % 100 >= COBWEB_SHARE:
+					continue
+				var x := r.get_center().x + sx * (r.size.x * 0.5 - 0.35)
+				var z := r.get_center().y + sz * (r.size.y * 0.5 - 0.35)
+				corners.append([Vector3(x, _floor_y(room) + 1.5, z), Vector3(sx, 0.0, 0.0), Vector3(0.0, 0.0, sz)])
+	return corners
+
+
+## HANDOFF 8b: doorway corners for cobwebs, about a third of them, by a fixed
+## hash. Each is [probe, to_jamb, out]: 0.2 m inside the opening's top corner.
+const DOORWAY_COBWEB_SHARE := 35
+
+
+func doorway_cobweb_corners() -> Array:
+	var corners: Array = []
+	for site: Dictionary in door_sites:
+		var ew: bool = site["east_west"]
+		var along_axis := Vector3(0.0, 0.0, 1.0) if ew else Vector3(1.0, 0.0, 0.0)
+		var out := Vector3(1.0, 0.0, 0.0) if ew else Vector3(0.0, 0.0, 1.0)
+		for side: float in [-1.0, 1.0]:
+			var along: float = site["along"] + side * (DOOR_WIDTH * 0.5 - 0.2)
+			var probe := out * float(site["across"]) + along_axis * along + Vector3.UP * (float(site["top"]) - 0.2)
+			if absi(hash(str(probe.snapped(Vector3.ONE * 0.1)))) % 100 >= DOORWAY_COBWEB_SHARE:
+				continue
+			corners.append([probe, along_axis * side, out])
+	return corners
+
+
 func _rect(room: Dictionary) -> Rect2:
 	var c: Vector3 = room["centre"]
 	var s: Vector2 = room["size"]

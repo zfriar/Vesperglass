@@ -9,6 +9,7 @@ Outputs (assets/textures/):
   brass_{albedo,normal,rough}.png          hammered, patinated brass
   leather_{albedo,normal,rough}.png        worn glove leather: pebbled grain, creases, scuffs
   tide_normal.png                          choppy black-tide normal map
+  cobweb.png                               a corner web on a triangle sheet (RGBA)
 """
 from __future__ import annotations
 
@@ -651,6 +652,81 @@ def make_leather(n: int = 512, seed: int = 61) -> None:
 # --------------------------------------------------------------------------
 # Tide
 # --------------------------------------------------------------------------
+# --------------------------------------------------------------------------
+# Cobweb (HANDOFF 8b: decrepit, not ruined)
+# --------------------------------------------------------------------------
+# One web for a sheet strung across a top corner. The sheet is a triangle:
+# uv (0, 0) and (1, 0) are its anchors on the two walls under the ceiling,
+# (0.5, 1) is its anchor down the corner's seam. Radial threads from a hub
+# high in the sheet, a spiral that sags between them, broken threads, and
+# dust caught where threads cross. Drawn at 4x and reduced, for clean
+# anti-aliased threads.
+COBWEB_A, COBWEB_B, COBWEB_D = np.array([0.0, 0.0]), np.array([1.0, 0.0]), np.array([0.5, 1.0])
+
+
+def _in_sheet(p: np.ndarray) -> np.ndarray:
+    """Pulls uv points inside the triangle: v in [0, 1], |u - 0.5| <= (1 - v) / 2."""
+    v = np.clip(p[..., 1], 0.0, 1.0)
+    half = (1.0 - v) * 0.5
+    u = np.clip(p[..., 0], 0.5 - half, 0.5 + half)
+    return np.stack([u, v], axis=-1)
+
+
+def cobweb_threads(seed: int = 5) -> list[tuple[np.ndarray, float]]:
+    """An old, abandoned web's strands as (polyline in uv, strength): slack
+    frame lines, a remnant of radials, many tangled strands crowded toward the
+    corner (the top edge), and threads that sag and hang loose."""
+    rng = np.random.default_rng(seed)
+    t = np.linspace(0.0, 1.0, 24)[:, None]
+
+    def slack(p, q, sag, toward=np.array([0.0, 1.0])):
+        mid = (p + q) * 0.5 + toward * sag
+        return _in_sheet((1 - t) ** 2 * p + 2 * (1 - t) * t * mid + t ** 2 * q)
+
+    strands = []
+    for p, q in ((COBWEB_A, COBWEB_B), (COBWEB_B, COBWEB_D), (COBWEB_D, COBWEB_A)):
+        strands.append((slack(p, q, 0.03 + 0.03 * rng.random()), 0.35))
+    hub = np.array([0.5, 0.25]) + 0.05 * rng.standard_normal(2)
+    for _ in range(6):   # what is left of the radials
+        end = _in_sheet(np.array([rng.random(), rng.random() ** 0.7]))
+        strands.append((slack(hub, end, 0.04 * rng.standard_normal()), 0.45))
+    for _ in range(140):  # the tangle, densest near the corner
+        p = _in_sheet(np.array([rng.random(), rng.random() ** 2.2]))
+        q = _in_sheet(p + np.array([rng.standard_normal() * 0.16, rng.standard_normal() * 0.1]))
+        strands.append((slack(p, q, 0.03 + 0.04 * rng.random()), 0.15 + 0.35 * rng.random() ** 2))
+    for _ in range(7):    # loose threads hanging from the ceiling line
+        x = 0.1 + 0.8 * rng.random()
+        top = np.array([x, 0.0])
+        strands.append((_in_sheet(top + t * np.array([0.03 * rng.standard_normal(), 0.15 + 0.3 * rng.random()])), 0.4))
+    return strands
+
+
+def make_cobweb(n: int = 512, seed: int = 5) -> None:
+    from PIL import Image, ImageDraw
+    big = n * 4
+    canvas = Image.new("L", (big, big), 0)
+    draw = ImageDraw.Draw(canvas)
+    for line, strength in cobweb_threads(seed):
+        draw.line([tuple(pt) for pt in line * (big - 1)], fill=int(255 * strength), width=3)
+    threads = np.asarray(canvas.resize((n, n), Image.LANCZOS), dtype=np.float64) / 255.0
+    ys, xs = np.mgrid[0:n, 0:n] / (n - 1.0)
+    # A ragged border: the distance in from the triangle's nearest edge, with
+    # noise, so the sheet's outline never shows the mesh's straight edges.
+    side = ((1.0 - ys) * 0.5 - np.abs(xs - 0.5)) * 0.894   # to the two slanted edges
+    edge = np.minimum(side, ys + 0.02)                        # and to the ceiling line
+    rag = 0.06 * spectral_noise(n, n, 1.7, seed + 6)
+    inside = smoothstep(0.0, 0.05, edge - rag)
+    # The film: dust-laden gauze, thick in the corner, thin toward the seam,
+    # torn through in places.
+    gauze = spectral_noise(n, n, 1.8, seed + 2)
+    tears = spectral_noise(n, n, 2.4, seed + 4)
+    film = 0.30 * (1.0 - ys) ** 1.6 * smoothstep(0.25, 0.75, gauze) * (1.0 - smoothstep(0.55, 0.7, tears))
+    dust = blur(threads, 5.0) * (0.4 + spectral_noise(n, n, 1.6, seed + 3))
+    alpha = np.clip(threads * 2.2 + film * 1.4 + 0.3 * smoothstep(0.2, 0.5, dust), 0.0, 0.92) * inside
+    grey = 0.74 + 0.08 * spectral_noise(n, n, 1.4, seed + 5) - 0.14 * smoothstep(0.15, 0.5, dust + film)
+    save_rgba(np.dstack([grey * 0.98, grey * 0.96, grey * 0.91, alpha]), "assets", "textures", "cobweb.png")
+
+
 def make_tide(n: int = 512, seed: int = 71) -> None:
     swell = spectral_noise(n, n, 2.3, seed, stretch=(1.0, 2.2))
     chop = spectral_noise(n, n, 1.9, seed + 1, stretch=(2.0, 1.0))
@@ -660,7 +736,7 @@ def make_tide(n: int = 512, seed: int = 71) -> None:
 
 
 def main() -> None:
-    for fn in (make_saltstone, make_flagstone, make_saltstone_macro, make_saltstone_face, make_mosaic, make_compass, make_vault_enamel, make_brass, make_leather, make_tide):
+    for fn in (make_saltstone, make_flagstone, make_saltstone_macro, make_saltstone_face, make_mosaic, make_compass, make_vault_enamel, make_brass, make_leather, make_tide, make_cobweb):
         print("generating", fn.__name__)
         fn()
 

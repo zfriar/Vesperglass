@@ -862,6 +862,7 @@ func _run_tests() -> void:
 	await _test_remap_ui()
 	await _test_sconce_mounts()
 	await _test_compass_rose()
+	await _test_cobwebs()
 	await _test_detail_range()
 	await _test_text_size()
 	await _test_pause_menu()
@@ -2247,6 +2248,27 @@ func _test_credits() -> void:
 ## ATM-10b: every wall candle in the hub and the Index is mounted, and soot
 ## lies only on stone: never floating. A candle under an opening (one in the
 ## hub) gets no soot, so the soot minimum is below the candle count.
+## HANDOFF 8b: cobwebs are few but present, and none floats: from just inside
+## each web's corner, stone lies within 15 cm in every direction it was strung to.
+func _test_cobwebs() -> void:
+	var hub: Node3D = (load("res://main.tscn") as PackedScene).instantiate()
+	root.add_child(hub)
+	await process_frame
+	var webs := hub.get_tree().get_nodes_in_group(Cobwebs.GROUP)
+	var floating: Array[String] = []
+	for web: MeshInstance3D in webs:
+		var into: Array = web.get_meta("into")
+		var at: Vector3 = web.get_meta("corner") + web.get_meta("inset")
+		for dir: Vector3 in into:
+			at -= dir * 0.06
+		for dir: Vector3 in into:
+			if Fittings.surface_along(hub, at, dir, web, 0.15, -1.0) < 0.0:
+				floating.append("%s toward %s" % [web.get_meta("corner"), dir])
+	_check(webs.size() >= 6 and webs.size() <= 24 and floating.is_empty(),
+		"HANDOFF 8b: the hub has a few cobwebs, none floating (%d webs; floating: %s)." % [webs.size(), floating])
+	hub.queue_free()
+
+
 ## Art item 2: the Chart Hall's compass lies centred under the map table, just
 ## above a real floor, and reaches at least a metre past the table's plinth.
 func _test_compass_rose() -> void:
