@@ -3568,6 +3568,10 @@ func _test_fall_keeps_progress() -> void:
 			_check(demo.index_wardens_waiting, "ADR 0031: after a fall in the Index the wardens hold until she moves")
 
 
+func _w_in_band(guard: Dictionary) -> bool:
+	return demo._w_intersects(float(guard["w_min"]), float(guard["w_max"]))
+
+
 func _test_index_spawn_is_safe() -> void:
 	await _load_prologue("res://level_three.tscn")
 	var west := _index_guard("West Index Warden")
@@ -3586,6 +3590,18 @@ func _test_index_spawn_is_safe() -> void:
 	await _frames(int(1.0 / STEP))
 	_check(not demo.index_wardens_waiting and west["root"].position.distance_to(post) > 0.5,
 		"ADR 0034: her first step starts the wardens' rounds (moved %.2f m)" % west["root"].position.distance_to(post))
+	# ADR 0039: the rounds have started, and she still has time to read the
+	# room: 20 s still in her starting slice, and nobody sees her.
+	var notice_after_step: String = demo.notice_text
+	var seen_after_step := false
+	for i in int(20.0 / STEP):
+		await _frames(1)
+		if demo.notice_text != notice_after_step and demo.notice_text.contains("spotted"):
+			seen_after_step = true
+			break
+	_check(not seen_after_step and not _w_in_band(west),
+		"ADR 0039: after a first step, 20 s still in her starting slice, she is not caught (caught %s, w %.2f)"
+		% [seen_after_step, demo.current_w])
 
 
 func _test_level_three_whole() -> void:
@@ -3598,7 +3614,7 @@ func _test_level_three_whole() -> void:
 	# The North folio, in the West warden's slice: wait for its back.
 	var west := _index_guard("West Index Warden")
 	if not await _walk_to(Vector3(3.2, 0.0, -1.6), "index: beside the North folio", 0.2): return
-	if not await _wait_for(func(): return west["root"].position.x > 5.0 and int(west["target_index"]) == 1, 12.0,
+	if not await _wait_for(func(): return west["root"].position.x > demo.INDEX_WEST_POST.x + 0.5 and int(west["target_index"]) == 1, 12.0,
 		"index: the West warden's back turned"): return
 	if not await _shift_to(1.1, "index: the North folio's slice"): return
 	if not await _walk_to(Vector3(4.0, 0.0, -0.9), "index: the North folio", 0.3): return
@@ -4147,8 +4163,8 @@ func _cast_echo_and_cross_gap_three(cast_w: float) -> bool:
 	return await _shift_to(5.0, "index: out of the Lower warden's slice")
 
 
-## Latches the first sighting's notice (a sighting restarts the Index, and a
-## bot still walking may be seen again).
+## Latches the first sighting's notice (a sighting returns her to her last
+## foothold, and a bot still walking may be seen again).
 func _watch_first_sighting() -> Array:
 	var first := [""]
 	frame_probe = func():
@@ -4160,7 +4176,7 @@ func _watch_first_sighting() -> Array:
 ## The wrong answers that look right: crossing gap one as the North warden
 ## walks toward it, and casting the Echo from a slice no warden sees (the one
 ## she travels in), so the Lower warden ignores it. Each is a sighting, and
-## the Index restarts.
+## she returns to her last foothold (ADR 0039).
 func _test_index_gaps_wrong() -> void:
 	# Patrols turn at both ends (a warden once froze 0.1 m short of its first
 	# turn, facing one way for the rest of the chapter).

@@ -45,7 +45,7 @@ function). A note says so. A changed mind is a new record that supersedes the ol
 | [0036](0036-controls-are-actions.md) | Every control is an action, registered in code | accepted |
 | [0037](0037-split-main-by-moving-code-not-state.md) | Split main.gd by moving code, not state | accepted |
 | [0038](0038-decay-in-the-shader-not-the-tile.md) | Decay comes from the shader, not from the tile | accepted |
-| [0039](0039-an-index-sighting-returns-to-a-latch.md) | An Index sighting returns her to a latch | accepted, not built |
+| [0039](0039-an-index-sighting-returns-to-a-latch.md) | An Index sighting returns her to a latch | accepted, built |
 | [0040](0040-ghosts-are-one-teal-family.md) | Off-slice ghosts are one teal family | accepted, not built |
 | [0041](0041-the-floor-is-third.md) | The Chart Hall floor sits third in the hierarchy | accepted, not built |
 | [0042](0042-clues-are-diagrams.md) | In-world clues are diagrams; numbers go in the field log | accepted, not built |

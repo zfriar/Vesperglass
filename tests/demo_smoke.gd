@@ -1652,7 +1652,13 @@ func _test_level_three() -> void:
 		_check(open_slices > 10 and outside == 0,
 			"LD-11: %s should open only in the %s's slice (%d open, %d outside it)" % [pair[0], pair[1], open_slices, outside])
 
+	# ADR 0039: the West warden is a ghost in her starting slice (w 0.5) and
+	# solid at the North folio's (w 1.1).
 	level.current_w = 0.5
+	level._sync_slice_objects()
+	_check(level.index_guards[0]["ghost_visual"].visible,
+		"ADR 0039: the West warden is a ghost in her starting slice.")
+	level.current_w = 1.1
 	level._sync_slice_objects()
 	_check(level.index_guards[0]["active_visual"].visible
 		and level.index_guards[1]["ghost_visual"].visible,
@@ -1694,8 +1700,15 @@ func _test_level_three() -> void:
 
 	level.current_w = 0.8
 	level.player.global_position = Vector3(7.5, 0.02, 0.0)
+	var relics_before: int = level.relics_collected
 	level.relics_collected = 2
 	level.seam_echo_available = true
+	level.lures_left = 0
+	# A checkpoint past the threshold: she returns there, not to the spawn.
+	level.checkpoint_position = Vector3(3.0, 0.02, -2.0)
+	level.checkpoint_w = 2.2
+	var foothold: Vector3 = level.checkpoint_position
+	var foothold_w: float = level.checkpoint_w
 	await physics_frame
 	# Spec 017 SIX-3: a warden notices over a short time, not on one frame.
 	var spotted := false
@@ -1703,15 +1716,23 @@ func _test_level_three() -> void:
 		spotted = level._update_index_guards(1.0 / 60.0)
 		if spotted:
 			break
+	# ADR 0039: a sighting returns her to her last foothold with what she
+	# carries; the tools refill and the wardens hold until she moves.
 	_check(spotted
-		and level.player.global_position.is_equal_approx(Vector3(1.0, 0.02, 0.0))
-		and level.current_w == 0.5
-		and level.relics_collected == 0
-		and not level.seam_echo_available
-		and level.notice_text.contains("spotted"),
-		"A real sighting should restart the entire level and clear collected progress.")
-	_check(level.index_guards[0]["root"].position.is_equal_approx(Vector3(2.0, 0.0, 0.0)),
-		"Restarting should restore patrols to their entrance routes.")
+		and level.player.global_position.distance_to(foothold) < 0.05
+		and is_equal_approx(level.current_w, foothold_w)
+		and level.relics_collected == 2
+		and level.seam_echo_available
+		and level.lures_left == level.LURES_PER_CHAPTER
+		and level.index_wardens_waiting
+		and level.notice_text.contains("spotted you"),
+		"ADR 0039: an Index sighting returns her to her last checkpoint and keeps her progress (at %s, relics %d, lures %d, '%s')"
+		% [level.player.global_position, level.relics_collected, level.lures_left, level.notice_text])
+	for guard in level.index_guards:
+		_check(float(guard["suspicion"]) == 0.0, "ADR 0039: every warden forgets her after a sighting (%s)" % guard["name"])
+	_check(level.index_guards[0]["root"].position.distance_to(level.spawn_position) >= 3.9,
+		"ADR 0039: the West warden's post is at least 4 m from the threshold")
+	level.relics_collected = relics_before  # the 2 above was only for the check
 
 	for relic in level.relics:
 		var relic_w := (float(relic["w_min"]) + float(relic["w_max"])) * 0.5
