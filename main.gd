@@ -4416,7 +4416,7 @@ func _add_index_guard(
 ## Night Watch wears hats and carries pikes; the Saltbreak's watch wears
 ## sou'westers and carries boathooks; the Index wardens wear helms and carry
 ## folios, and the Reliquary keeper wears the Fourfold Rose. A solid figure
-## wears its place (Figures.materials worn); the ghost keeps its own tint.
+## wears its place (Figures.materials worn); its ghost is tidal glass (ADR 0040).
 func _build_warden_figure(parent: Node3D, alpha: float, lantern_color: Color = Color("#e49b58"),
 		guard_name: String = "") -> void:
 	var watchman := lantern_color.is_equal_approx(WATCH_LANTERN)
@@ -4430,6 +4430,10 @@ func _build_warden_figure(parent: Node3D, alpha: float, lantern_color: Color = C
 	var solid := alpha >= 1.0
 	if solid:
 		cloth = Figures.CLOTH_COLORS[kind]
+	else:
+		# ADR 0040: a guard's ghost is tidal glass too, like every ghost.
+		var teal := SliceBlock.ghost_color(cloth)
+		cloth = Color(teal.r, teal.g, teal.b)
 	var body := MeshInstance3D.new()
 	body.name = "Figure"
 	body.mesh = (figure["parts"] as Fittings.Parts).commit(Figures.materials(cloth, lantern_color, alpha, solid))
