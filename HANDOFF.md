@@ -62,9 +62,9 @@ build order:
    skin on Saltbreak and the Index exterior.
    - Look question: the skin barely shows at a distance. Should it carry a
      plinth course or a string course so the extra depth reads?
-4. **Purpose and connection:** the sea gate (with item 5 below: a glass
-   panel in a box; a portcullis or lock gates to the water), the Saltbreak
-   frames (a decision: ADR 0048). The tide engine stands on segmental
+4. **Purpose and connection:** the Saltbreak frames (a decision: ADR
+   0048). The sea gate's ward holds an iron portcullis that the Heart draws
+   up (PLC-12, `shots/contact_85_sea_gate_portcullis.jpg`). The tide engine stands on segmental
    arches with a walking beam over its channel (PLC-11,
    `shots/contact_84_tide_engine_arches.jpg`). The Index's halls
    now differ in section: a tall choir, the locks under transverse arches

@@ -2059,6 +2059,14 @@ func _update_hub() -> void:
 		block.w_max = -19.0
 		block.update_slice(current_w, PLAYER_W_HALF_WIDTH)
 		block.visible = false
+		if ward.has("portcullis"):
+			# Finding 8: the sea gate's portcullis draws up into the masonry.
+			var gate: Node3D = ward["portcullis"]
+			gate.reparent(self)  # out of the hidden ward, at the same place
+			var lift := create_tween()
+			lift.tween_property(gate, "position:y", gate.position.y + block.spatial_bounds.size.y, 2.4) \
+				.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			lift.tween_callback(gate.hide)
 		if audio != null:
 			audio.play("chime_checkpoint", -6.0)
 		if hub_ward_notice(ward["gate"]) != "":
