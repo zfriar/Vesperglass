@@ -2382,6 +2382,15 @@ func _test_compass_rose() -> void:
 	_check(foundations != null and foundations.get_child_count() > 0 and shallow.is_empty()
 		and HubBuilder.FOUNDATION_BOTTOM < hub.HUB_TIDE_LEVEL and KeepBuildings.SEA_FOOT < hub.HUB_TIDE_LEVEL,
 		"ADR 0044: the Keep's foundations and the wing's walls go down below the tide (bottoms above it: %s)." % [shallow])
+	# Architecture review finding 3: the hub's stairs are drawn with risers of
+	# about 0.2 m, not 0.42 m (the ramp under them is unchanged).
+	var risers := []
+	for flight in hub.find_children("Stair flight*", "StaticBody3D", true, false):
+		if flight.has_meta("riser"):
+			risers.append(float(flight.get_meta("riser")))
+	_check(not risers.is_empty() and risers.all(func(r): return r <= 0.21),
+		"Architecture review: the hub's stairs are drawn with fine risers (%d flights, highest %.2f m)."
+		% [risers.size(), risers.max() if not risers.is_empty() else -1.0])
 	# ADR 0043: the Keep stands on one rock, rising from below the tide to under
 	# the undercroft arcade, and under no floor or open shaft.
 	var rock := hub.find_child("Keep rock", true, false)

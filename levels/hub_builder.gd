@@ -16,6 +16,10 @@ const FLOOR_THICKNESS := 0.8
 const FOUNDATION_BOTTOM := -14.5
 const MEZZANINE_THICKNESS := 0.4
 const STEP_RISE := 0.42
+## Architecture review finding 3: the stairs looked like toys (0.42 m risers).
+## The steps drawn are about 0.2 m high (about 0.33 m treads); the hidden ramp
+## that she walks on, and each stair's length (from STEP_RISE), are unchanged.
+const VISUAL_RISE := 0.2
 const STEP_RUN := 0.7
 const STAIR_WIDTH := 1.6
 const MAX_DOOR_GAP := 4.0
@@ -881,7 +885,8 @@ func _stairs(foot: Vector3, head: Vector3, width: float) -> void:
 	main.add_child(flight)
 	var run := Vector3(head.x - foot.x, 0.0, head.z - foot.z)
 	var rise := head.y - foot.y
-	var steps := maxi(1, ceili(absf(rise) / STEP_RISE))
+	var steps := maxi(1, ceili(absf(rise) / VISUAL_RISE))
+	flight.set_meta("riser", absf(rise) / steps)
 	var stone: Material = main._make_material(main.PLATFORM_COLOR, 1.0, true, main.saltstone_texture)
 	for i in steps:
 		var t0 := float(i) / steps
