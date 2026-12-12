@@ -2434,6 +2434,19 @@ func _test_compass_rose() -> void:
 	for light in hub.get_tree().get_nodes_in_group("flicker_light"):
 		if hub.is_ancestor_of(light):
 			flames += 1
+	# HANDOFF 8b: footpaths. Every stone surface knows the hub's doorways.
+	var unworn := 0
+	for node in hub.find_children("*", "GeometryInstance3D", true, false):
+		var material := (node as GeometryInstance3D).material_override as ShaderMaterial
+		if material == null or not StoneMaterial.is_stone(material):
+			continue
+		var wear_count: Variant = material.get_shader_parameter("wear_count")
+		var footpath: Variant = material.get_shader_parameter("footpath")
+		if wear_count == null or footpath == null or int(wear_count) != mini(hub.footpath_spots.size(), StoneMaterial.WEAR_MAX) \
+				or float(footpath) <= 0.0:
+			unworn += 1
+	_check(hub.footpath_spots.size() > 5 and unworn == 0,
+		"HANDOFF 8b: every stone surface wears a path through the hub's %d doorways (%d without)." % [hub.footpath_spots.size(), unworn])
 	_check(sootless == 0 and lamp_count == mini(flames, StoneMaterial.SOOT_MAX) and lamp_count > 10,
 		"HANDOFF 8b: every stone surface has soot above the Keep's %d flames (%d without; %d lamps passed)."
 		% [flames, sootless, lamp_count])

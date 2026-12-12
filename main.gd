@@ -69,6 +69,8 @@ var roofed_rooms: Array = []
 ## HANDOFF 8b: extra cobweb corners a level's builder offers (the hub's rooms),
 ## strung with the roofed rooms' corners once the level is built (levels/cobwebs.gd).
 var cobweb_candidates: Array = []
+## HANDOFF 8b: worn floor through each doorway (x, y, z, radius), for the stone.
+var footpath_spots: Array[Vector4] = []
 
 
 func open_air_at(at: Vector3) -> bool:
@@ -859,7 +861,7 @@ func _ready() -> void:
 	Cobwebs.string_corners(self, cobweb_candidates + Cobwebs.room_candidates(roofed_rooms))
 	if stone_shader and GameSettings.quality()["stone"]:
 		StoneMaterial.upgrade(self, [saltstone_texture, flagstone_texture, mosaic_texture], stone_look(),
-			StoneMaterial.lamp_soot(self).merged({"moon_dir": moonlight.global_basis.z if moonlight != null else Vector3.ZERO}))
+			StoneMaterial.lamp_soot(self).merged(StoneMaterial.footpaths(footpath_spots)).merged({"moon_dir": moonlight.global_basis.z if moonlight != null else Vector3.ZERO}))
 	_build_player()
 	if warden != null:
 		warden.exclude_from_sight(player.get_rid())
@@ -1757,6 +1759,7 @@ func _build_prologue_hub() -> void:
 	# strung with every level's roofed rooms once the level is built.
 	cobweb_candidates.append_array(hub.cobweb_corners())
 	Cobwebs.string_doorways(self, hub.doorway_cobweb_corners())
+	footpath_spots.append_array(hub.doorway_footpaths())
 	_build_warden()
 	# Alis arrives on the clerestory roof, facing east along the walk.
 	spawn_position = Vector3(0.9, 9.02, -8.6)
