@@ -2337,6 +2337,28 @@ func _test_footings() -> void:
 		lowest = minf(lowest, box.position.y)
 	_check(footings != null and lowest < ward.HUB_TIDE_LEVEL,
 		"ADR 0044: the Ward's sea wall and lamp-walk post stand on footings below the tide (lowest %.1f)." % lowest)
+	# ADR 0043: the Keep on the Ward's skyline is the real Keep at true scale:
+	# its measured footprint within 10% of the real one, its Bell where the
+	# Ward's sightlines (L1-7) look.
+	var model := ward.find_child("The Keep at true scale", true, false) as Node3D
+	var bounds := AABB()
+	var first := true
+	for node in (model.find_children("*", "MeshInstance3D", true, false) if model != null else []):
+		var mesh := node as MeshInstance3D
+		if mesh.name == "The Keep's rock":
+			continue
+		var box: AABB = mesh.global_transform * mesh.get_aabb()
+		bounds = box if first else bounds.merge(box)
+		first = false
+	var real := KeepModel.footprint()
+	var spans := Vector2(bounds.size.x, bounds.size.z)
+	var real_spans := Vector2(real.size.x, real.size.y)  # a half turn keeps the x and z spans
+	var within: bool = model != null and absf(spans.x - real_spans.x) <= 0.1 * real_spans.x \
+		and absf(spans.y - real_spans.y) <= 0.1 * real_spans.y and bounds.size.y < 60.0
+	var bell_y: float = ward.KEEP_SUMMIT + KeepModel.bell_local().y
+	_check(within and is_equal_approx(bell_y, ward.WARD_KEEP_BELL.y),
+		"ADR 0043: the Ward sees the Keep at true scale (spans %s against %s, height %.1f; Bell at %.1f, constant %.1f)."
+		% [spans, real_spans, bounds.size.y, bell_y, ward.WARD_KEEP_BELL.y])
 	ward.queue_free()
 	await process_frame
 

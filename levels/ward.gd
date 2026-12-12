@@ -252,7 +252,9 @@ func _build_ward_skyline() -> void:
 	var keep := Node3D.new()
 	keep.name = "The Keep on the Ward's skyline"
 	main.add_child(keep)
-	_build_far_keep(keep, main.WARD_KEEP_BELL)
+	# ADR 0043: the real Keep at true scale, turned so its Orrery wing runs
+	# away north, beyond the Bell Tower.
+	KeepModel.build(main, keep, main.WARD_KEEP_BELL, PI)
 
 
 ## Spec 017 SIX-11: Level Two looks back west along the causeway at where she
@@ -291,44 +293,7 @@ func _build_saltbreak_skyline() -> void:
 	spire.radial_segments = 8
 	main._add_mesh_instance(view, spire, Vector3(-4.0, 28.7, -46.0), roof)
 	# And the Keep beyond the Ward, the Bell in its tower.
-	_build_far_keep(view, Vector3(6.0, 54.0, -120.0))
-
-
-## The Keep far off: body, Bell tower, the Bell, a spire, the Rose and lit
-## windows, its lit face toward +z of `parent`.
-func _build_far_keep(keep: Node3D, bell_at: Vector3) -> void:
-	var stone := main._make_material(Color("#1e2b35"), 1.0, true, main.saltstone_texture)
-	var brass := main._make_material(main.KEEP_BRASS_COLOR, 1.0, true)
-	var lit := main._make_material(Color("#ffc27a"), 1.0, false)
-	var rose := main._make_material(Color("#e0708a"), 1.0, false)
-	var bell := bell_at
-	main._add_visual_box(keep, Vector3(bell.x, 8.0, bell.z - 8.0), Vector3(34.0, 44.0, 20.0), stone)
-	main._add_visual_box(keep, Vector3(bell.x, 40.0, bell.z), Vector3(9.0, 20.0, 9.0), stone)
-	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-		main._add_visual_box(keep, Vector3(bell.x + corner.x * 4.0, 54.0, bell.z + corner.y * 4.0),
-			Vector3(1.0, 8.0, 1.0), stone)
-	var bell_mesh := CylinderMesh.new()
-	bell_mesh.top_radius = 1.1
-	bell_mesh.bottom_radius = 2.4
-	bell_mesh.height = 3.6
-	main._add_mesh_instance(keep, bell_mesh, bell, brass)
-	main._add_visual_box(keep, Vector3(bell.x, 58.4, bell.z), Vector3(10.0, 0.8, 10.0), stone)
-	var spire := CylinderMesh.new()
-	spire.top_radius = 0.0
-	spire.bottom_radius = 5.0
-	spire.height = 16.0
-	spire.radial_segments = 8
-	main._add_mesh_instance(keep, spire, Vector3(bell.x, 66.8, bell.z), stone)
-	var rose_disc := CylinderMesh.new()
-	rose_disc.top_radius = 3.2
-	rose_disc.bottom_radius = 3.2
-	rose_disc.height = 0.2
-	main._add_mesh_instance(keep, rose_disc, Vector3(bell.x, 40.0, bell.z + 4.6), rose,
-		Vector3(PI * 0.5, 0.0, 0.0))
-	# A few lit windows on the face toward the Ward: the Keep is awake.
-	for window: Vector2 in [Vector2(-11, 6), Vector2(-5, 14), Vector2(7, 10), Vector2(12, 20), Vector2(-9, 22)]:
-		main._add_visual_box(keep, Vector3(bell.x + window.x, window.y, bell.z + 2.05), Vector3(1.2, 2.4, 0.2), lit)
-
+	KeepModel.build(main, view, Vector3(6.0, main.WARD_KEEP_BELL.y, -120.0), PI)
 
 
 func _build_row_doors() -> void:
