@@ -70,5 +70,13 @@ Option 1 (the maintainer's choice).
   ends, where it abuts neighbours' walls, and the top 0.6 m, where eaves
   rest). Mutations: the skin stopping at y 0 fails; the old 0.15 m clearance
   fails (the annex roof). `shots/contact_77_outer_wall_skin.jpg`.
-- Still open: the skin in the other chapters (the Ward's shell, Saltbreak,
-  the Index exterior) and a measured `make profile` of its cost.
+- The Ward's skin (2026-12-12): the skin moved into
+  `HubBuilder.build_skin()`, which the Prologue's exterior and the Ward
+  both call (the exterior stands its buttresses on the runs it returns).
+  The Ward gets 13 runs and 2 lintels. `tests/demo_smoke.gd`
+  (`_check_skin`, now for both chapters; mutation: the Ward without the
+  call fails with 0 runs); `shots/contact_79_ward_wall_skin.jpg` (a deep
+  reveal at a door off the square).
+- Still open: the skin on Saltbreak's buildings and the Index exterior
+  (not `HubBuilder` rooms; each needs its own pass), and a measured
+  `make profile` of its cost.

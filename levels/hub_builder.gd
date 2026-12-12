@@ -977,9 +977,59 @@ static func _in_runs(runs: Array[Vector2], along: float) -> bool:
 	return false
 
 
+## The skin and the door lintels for every room's outer walls (the Prologue's
+## exterior and the Ward call it). Returns the runs per "room:side", so the
+## exterior can stand its buttresses and lancets on the skin's face.
+func build_skin() -> Dictionary:
+	var runs_by_side := {}
+	var parts := {"skin": [], "lintel": []}
+	for name: String in rooms:
+		var room: Dictionary = rooms[name]
+		var walls: float = room.get("walls", 0.0)
+		if walls <= 0.0 or room.get("mezzanine", false) or room.get("built_by", "") == "existing":
+			continue
+		var r := _rect(room)
+		var base := _floor_y(room)
+		var top := base + walls
+		for side: String in ["north", "south", "east", "west"]:
+			var east_west := side in ["east", "west"]
+			var face := _outer_face(name, r, side)
+			var from: float = r.position.y if east_west else r.position.x
+			var to: float = r.end.y if east_west else r.end.x
+			var runs := _skin_runs(name, side, face, from, to, base, top)
+			runs_by_side["%s:%s" % [name, side]] = runs
+			for run in runs:
+				parts["skin"].append(_box_xform(face.call((run.x + run.y) * 0.5, SKIN_DEPTH * 0.5,
+					(FOUNDATION_BOTTOM + top) * 0.5), Vector3(run.y - run.x, top - FOUNDATION_BOTTOM, SKIN_DEPTH), east_west))
+			# A lintel over each doorway the skin stands on both sides of.
+			for opening: Vector3 in doors.get(name, {}).get(side, []):
+				var margin := WALL_THICKNESS + 0.1
+				if _in_runs(runs, opening.x - margin - SKIN_STEP) and _in_runs(runs, opening.y + margin + SKIN_STEP) \
+						and top - opening.z > 0.3:
+					parts["lintel"].append(_box_xform(face.call((opening.x + opening.y) * 0.5, SKIN_DEPTH * 0.5,
+						(opening.z + top) * 0.5), Vector3(opening.y - opening.x + margin * 2.0 + 0.2, top - opening.z, SKIN_DEPTH), east_west))
+	var stone: Material = main._make_material(main.KEEP_STONE_COLOR, 1.0, true, main.saltstone_texture)
+	var box := BoxMesh.new()
+	_multimesh("Exterior skin", box, stone, parts["skin"])
+	_multimesh("Exterior lintel", box, stone, parts["lintel"])
+	return runs_by_side
+
+
+## A point on a side's outer wall face: (along the wall, out from it, y).
+## A side a neighbour's wall serves uses that wall, nearer the room.
+func _outer_face(name: String, r: Rect2, side: String) -> Callable:
+	var east_west := side in ["east", "west"]
+	var outward := {"north": Vector3(0, 0, 1), "south": Vector3(0, 0, -1),
+		"east": Vector3(1, 0, 0), "west": Vector3(-1, 0, 0)}[side] as Vector3
+	var line: float = {"north": r.end.y, "south": r.position.y, "east": r.end.x, "west": r.position.x}[side]
+	var outer := line + (outward.x + outward.z) * (WALL_THICKNESS - _served_shift(name, side))
+	return func(along: float, out: float, y: float) -> Vector3:
+		return Vector3(outer + outward.x * out, y, along) if east_west else Vector3(along, y, outer + outward.z * out)
+
+
 func _build_exterior() -> void:
-	var parts := {"lower": [], "upper": [], "shaft": [], "spire": [], "merlon": [], "lancet": [],
-		"skin": [], "lintel": []}
+	var skin_map := build_skin()
+	var parts := {"lower": [], "upper": [], "shaft": [], "spire": [], "merlon": [], "lancet": []}
 	for name: String in rooms:
 		var room: Dictionary = rooms[name]
 		var walls: float = room.get("walls", 0.0)
@@ -1002,17 +1052,8 @@ func _build_exterior() -> void:
 			var outer := line + (outward.x + outward.z) * depth
 			var face := func(along: float, out: float, y: float) -> Vector3:
 				return Vector3(outer + outward.x * out, y, along) if east_west else Vector3(along, y, outer + outward.z * out)
-			var runs := _skin_runs(name, side, face, from, to, base, top)
-			for run in runs:
-				parts["skin"].append(_box_xform(face.call((run.x + run.y) * 0.5, SKIN_DEPTH * 0.5,
-					(FOUNDATION_BOTTOM + top) * 0.5), Vector3(run.y - run.x, top - FOUNDATION_BOTTOM, SKIN_DEPTH), east_west))
-			# A lintel over each doorway the skin stands on both sides of.
-			for opening: Vector3 in doors.get(name, {}).get(side, []):
-				var margin := WALL_THICKNESS + 0.1
-				if _in_runs(runs, opening.x - margin - SKIN_STEP) and _in_runs(runs, opening.y + margin + SKIN_STEP) \
-						and top - opening.z > 0.3:
-					parts["lintel"].append(_box_xform(face.call((opening.x + opening.y) * 0.5, SKIN_DEPTH * 0.5,
-						(opening.z + top) * 0.5), Vector3(opening.y - opening.x + margin * 2.0 + 0.2, top - opening.z, SKIN_DEPTH), east_west))
+			var runs: Array[Vector2] = []
+			runs.assign(skin_map.get("%s:%s" % [name, side], []))
 			var count := maxi(1, int((to - from) / BUTTRESS_SPACING))
 			var step := (to - from) / count
 			for i in count + 1:
@@ -1065,7 +1106,7 @@ func _build_exterior() -> void:
 				parts["spire"].append(_spire_xform(at + Vector3(0, 2.0, 0), 0.7, 4.2))
 	var stone: Material = main._make_material(main.KEEP_STONE_COLOR, 1.0, true, main.saltstone_texture)
 	var box := BoxMesh.new()
-	for key in ["lower", "upper", "shaft", "merlon", "skin", "lintel"]:
+	for key in ["lower", "upper", "shaft", "merlon"]:
 		_multimesh("Exterior %s" % key, box, stone, parts[key])
 	var cone := CylinderMesh.new()
 	cone.top_radius = 0.0
