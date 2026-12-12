@@ -400,10 +400,15 @@ relief PR, though, the story and level-design pass comes first (spec 012).
    [ADR 0038](docs/adr/0038-decay-in-the-shader-not-the-tile.md) records it.
    Done (ATM-11c, `shots/contact_56_mosaic_decay.jpg`): the mosaic has an ID
    map and is drawn by the stone shader, with per-stone tone and tilt and a
-   `lost` share of stones gone, never in the same place twice. Next: cobwebs,
-   as geometry with a smoke check; then wear set per place (a footpath map
-   through doorways in place of the grime map; damp by the sea). Cost for the
-   packaging pass: one more hash per pixel on the mosaic floors.
+   `lost` share of stones gone, never in the same place twice. Cobwebs are
+   done in the hub (ATM-11d, `shots/contact_57_cobwebs.jpg`, `levels/cobwebs.gd`):
+   nine webs, in five doorway corners and the Chart Hall's four high corners.
+   For the maintainer's eye: the webs are faint on purpose; say if they
+   should read more. Next: webs in the chapters (their builders must offer
+   corners, as `HubBuilder.cobweb_corners` does); then wear set per place (a
+   footpath map through doorways in place of the grime map; damp by the
+   sea). Cost for the packaging pass: one more hash per pixel on the mosaic
+   floors; the web probes add no measurable load time (about 2 s, as before).
 9. **Uncoached playtests** (S each, repeated after 1-4). Create
    `specs/playtests/` and run three. Then tune the Orrery (TRV-9) and the
    warden (band 0.6, retune 0.45 w/s, hearing 7/11 m are guesses), and add one

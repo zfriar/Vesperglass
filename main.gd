@@ -1734,6 +1734,9 @@ func _build_prologue_hub() -> void:
 	# After all wall dressing, before merging it: the relief works round it.
 	hub.build_relief()
 	_merge_static_dressing(HUB_STATIC_ROOTS)
+	# HANDOFF 8b, after the merge: fewer meshes to probe.
+	Cobwebs.string_corners(self, hub.cobweb_corners())
+	Cobwebs.string_doorways(self, hub.doorway_cobweb_corners())
 	_build_warden()
 	# Alis arrives on the clerestory roof, facing east along the walk.
 	spawn_position = Vector3(0.9, 9.02, -8.6)
