@@ -529,8 +529,8 @@ and the phase baffle's side channel
 - **The pre-commit hook in a git worktree** (found by the enemy-pass agent,
   2026-12-11): git's hook environment (GIT_DIR, GIT_INDEX_FILE) leaks into
   CMake's FetchContent checkout of Catch2 during `make docs`; it ran
-  `git stash` in the worktree's repository. Fix: unset GIT_DIR and
-  GIT_INDEX_FILE in `tools/hooks` before make.
+  `git stash` in the worktree's repository. **Fixed:** both hooks run make
+  without git's hook variables (`env -u GIT_DIR ...`).
 - **Godot's engine logs** go to the real user folder
   (`app_userdata/.../logs/`) in test and probe runs: PlayerFiles.sandbox
   protects the save, settings and controls, not the engine's log rotation.
