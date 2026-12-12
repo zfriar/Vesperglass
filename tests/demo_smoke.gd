@@ -2682,6 +2682,11 @@ func _test_gamepad() -> void:
 	nave.half = IndexNave.HALF
 	for hall: Dictionary in IndexNave.HALLS:
 		rib_lines += nave._rib_lines(hall).size()
+	# The architecture review (finding 12): the halls do not share one section.
+	var sections := {}
+	for hall: Dictionary in IndexNave.HALLS:
+		sections["%.1f/%.1f/%s" % [hall["spring"], hall.get("rise", IndexNave.RISE), hall.get("transverse", false)]] = true
+	_check(sections.size() >= 3, "Finding 12: the Index's six halls have at least three sections (%s)." % [sections.keys()])
 	var pilasters: int = level.get_tree().get_nodes_in_group("index_pilaster").size()
 	_check(pilasters == rib_lines * 2,
 		"ADR 0044: a pilaster under every rib on both walls of the Index (%d for %d rib lines)." % [pilasters, rib_lines])

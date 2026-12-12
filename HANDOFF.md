@@ -63,8 +63,10 @@ build order:
    - Look question: the skin barely shows at a distance. Should it carry a
      plinth course or a string course so the extra depth reads?
 4. **Purpose and connection:** the tide engine and sea gate (with item 5
-   below), the Saltbreak frames (a decision: ADR 0048), one section for
-   all six Index halls. Built: the aqueducts that reach the Keep go into it at
+   below), the Saltbreak frames (a decision: ADR 0048). The Index's halls
+   now differ in section: a tall choir, the locks under transverse arches
+   (PLC-10, `shots/contact_83_index_sections.jpg`); the width stays the
+   level's. Built: the aqueducts that reach the Keep go into it at
    an inlet, not at blank stone, and the roofed walks end at a door (spec
    019 PLC-8, `shots/contact_80_aqueduct_inlets.jpg`,
    `shots/contact_82_walkway_doors.jpg`; look question: the Bellward
