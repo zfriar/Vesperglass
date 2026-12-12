@@ -63,6 +63,14 @@ with its reason:
 | Damp by the sea | none: a tide line in the look (`tide_height`) | `LOOKS` | ATM-11h |
 | Soot above flames | the `flicker_light` group (`lamp_soot`, up to 64) | `SOOT_BY_PLACE` | ATM-11i |
 | Footpaths | the hub's door sites (`HubBuilder.doorway_footpaths`, up to 48) | `FOOTPATH_BY_PLACE` | ATM-11j |
+| Weather kept out of rooms | the rooms' volumes (`StoneMaterial.shelters(KeepModel.parts())`, up to 32) | the look's `weather` | ATM-11k |
+
+**A rule by height alone also reaches inside.** The weather darkens stone
+above 8.6 m, and the Bell Tower's lit inner walls went dark too. Ask of
+each wear where it cannot reach (inside, under a roof, under water), and
+give the shader that as positions or volumes. Test a point on each side
+of the boundary, and one on the boundary that a wrong value moves (the
+top of a roof).
 
 To add a kind of wear of this sort:
 - Add the uniforms (an array, a count and a strength) and a loop that

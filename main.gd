@@ -861,7 +861,7 @@ func _ready() -> void:
 	Cobwebs.string_corners(self, cobweb_candidates + Cobwebs.room_candidates(roofed_rooms))
 	if stone_shader and GameSettings.quality()["stone"]:
 		StoneMaterial.upgrade(self, [saltstone_texture, flagstone_texture, mosaic_texture], stone_look(),
-			StoneMaterial.lamp_soot(self).merged(StoneMaterial.footpaths(footpath_spots)).merged({"moon_dir": moonlight.global_basis.z if moonlight != null else Vector3.ZERO}))
+			StoneMaterial.lamp_soot(self).merged(StoneMaterial.footpaths(footpath_spots)).merged(StoneMaterial.shelters(KeepModel.parts())).merged({"moon_dir": moonlight.global_basis.z if moonlight != null else Vector3.ZERO}))
 	_build_player()
 	if warden != null:
 		warden.exclude_from_sight(player.get_rid())

@@ -82,7 +82,9 @@ four questions in ADRs 0039 to 0042. Build order:
 3. **Wear per place (item 8b).** The review's two stone findings are built
    (spec 011 ATM-11f): the white joint lines were moon glints on unlit faces
    (the shader now knows the moon), and the Keep's stone weathers dark above
-   its roof walk (merlons 136 to 92). `lost` is set per place (ATM-11g).
+   its roof walk (merlons 136 to 92), under the open sky only: the tall
+   rooms' insides are kept out of it (ATM-11k; the Bell Tower's lit walls
+   had gone dark). `lost` is set per place (ATM-11g).
    The Keep's and the Ward's stone is damp to a tide line above their sea
    (ATM-11h; not visible from the vistas, so a close view is still needed).
    Soot rises above every flame (ATM-11i; in game -10% above an annex
