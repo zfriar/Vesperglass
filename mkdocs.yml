@@ -109,6 +109,8 @@ nav:
       - Roof a level and add a hall: guides/roof-a-level.md
       - Move code out of main.gd: guides/move-code-out-of-main.md
       - Wear a place: guides/wear-a-place.md
+      - Stand it on the sea: guides/stand-it-on-the-sea.md
+      - Engrave a clue: guides/engrave-a-clue.md
       - Art direction: ART_DIRECTION.md
   - Specs:
       - specs/README.md

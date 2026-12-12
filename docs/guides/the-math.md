@@ -26,6 +26,7 @@ Lessons live in `prototype/cpp-console/tests/lessons/` and run with
 | --- | --- | --- | --- |
 | A hypersphere's reach | The Lure is a 4-ball: in each slice it is a ball of radius `sqrt(R² - (w - w₀)²)`, so it reaches a band of slices, and as it sinks through `w` the band moves. | 04 hypersphere | `levels/hypersphere.gd`; the Lure bay |
 | Non-commuting rotations | A quarter turn in the `xw` plane then the `zw` plane is not the same as the other order: turns that share an axis do not commute. | 02 rotation, 07 properties | `levels/rotor.gd`; Level Three's rotor cradle |
+| A turn keeps length | A rotation does not change a vector's length, so a cradle can only send its block to points at the same distance from the pivot. The Fold step starts at (-2, 0, 4, 5), length √45. "5 east, 4 north" is length √41, so no turn gets there: Z Z Z gives (5, 0, 4, 2), and the step is 2 far. The plate's test checks that each goal is reachable. | 02 rotation | `Rotor.quarter`; `FOLD_WANT`; `tests/demo_smoke.gd` |
 
 ## The Lamplighter's mind
 
