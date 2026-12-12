@@ -53,5 +53,6 @@ function). A note says so. A changed mind is a new record that supersedes the ol
 | [0044](0044-sea-fortress-walls.md) | Outer walls look like a sea fortress's | accepted, partly built |
 | [0045](0045-slice-platforms-show-supports.md) | Slice platforms show what holds them, with a few exceptions | accepted, not built |
 | [0046](0046-the-index-is-a-crypt-under-the-rock.md) | The Drowned Index is a crypt under the rock | accepted, not built |
+| [0047](0047-saltbreak-outer-stair-treads.md) | Saltbreak's outer stair gets treads over a ramp | proposed |
 
 Template: copy [0000-template.md](0000-template.md).

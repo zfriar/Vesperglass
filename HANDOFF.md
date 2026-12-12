@@ -57,8 +57,8 @@ build order:
    pilasters and plinths (ADR 0044, `shots/contact_76_index_pilasters.jpg`).
    The Prologue's outer walls have their 1.6 m skin, with reveals and
    lintels at the doors (ADR 0044, `shots/contact_77_outer_wall_skin.jpg`).
-   Still open: Saltbreak's outer stairs (slice blocks with their own
-   collision), and the skin in the other chapters.
+   Still open: Saltbreak's outer stairs (a decision: ADR 0047), and the
+   skin in the other chapters.
    - Look question: the skin barely shows at a distance. Should it carry a
      plinth course or a string course so the extra depth reads?
 4. **Purpose and connection:** the tide engine and sea gate (with item 5
@@ -532,6 +532,10 @@ recommendation. Mark one accepted (or pick another option) and it gets built.
   Prologue and the Index). Claude accepted this alone; it is a difficulty
   call. Options: keep it, a fall reloads the checkpoint like `R`
   (recommended: harsher, one line), or the old chapter restart.
+- [ADR 0047](docs/adr/0047-saltbreak-outer-stair-treads.md): **Saltbreak's
+  outer stair** (four 0.7 m drops). Recommended: a ramp under 0.2 m drawn
+  treads, as in the hub; the stair then needs no jump to go up. Or treads
+  at the risers only (the feet go into them), or leave it.
 - [ADR 0029](docs/adr/0029-the-chart-halls-light-budget.md): the Chart
   Hall's light budget (no moon shadow indoors, fewer key lights, or a lower
   default preset on integrated GPUs). A look decision.
