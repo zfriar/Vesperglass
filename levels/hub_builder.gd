@@ -128,6 +128,19 @@ func doorway_cobweb_corners() -> Array:
 	return corners
 
 
+## HANDOFF 8b: the worn path through each doorway, for the stone shader's
+## footpaths: the middle of the doorway at its floor, and the wear's radius.
+func doorway_footpaths() -> Array[Vector4]:
+	var spots: Array[Vector4] = []
+	for site: Dictionary in door_sites:
+		var ew: bool = site["east_west"]
+		var along_axis := Vector3(0.0, 0.0, 1.0) if ew else Vector3(1.0, 0.0, 0.0)
+		var out := Vector3(1.0, 0.0, 0.0) if ew else Vector3(0.0, 0.0, 1.0)
+		var at := out * float(site["across"]) + along_axis * float(site["along"]) + Vector3.UP * float(site["low"])
+		spots.append(Vector4(at.x, at.y, at.z, DOOR_WIDTH * 1.1))
+	return spots
+
+
 func _rect(room: Dictionary) -> Rect2:
 	var c: Vector3 = room["centre"]
 	var s: Vector2 = room["size"]

@@ -64,6 +64,12 @@ const int SOOT_MAX = 64;
 uniform vec4 soot_lamps[SOOT_MAX];
 uniform int soot_count = 0;
 uniform float soot = 0.0;
+// HANDOFF 8b: footpaths. Each doorway (xyz at its floor, w the radius) wears
+// the floor round it smooth and pale: polished, joints and chisel flattened.
+const int WEAR_MAX = 48;
+uniform vec4 wear_spots[WEAR_MAX];
+uniform int wear_count = 0;
+uniform float footpath = 0.0;
 // Weathered stone where the keep meets the sky: above weather_base (world y,
 // per place) rain, lichen and salt-soot darken the saltstone toward the mood
 // board's black stone (the review: moonlit merlons read as pale limestone).
@@ -304,6 +310,24 @@ void fragment() {
 			}
 		}
 		albedo *= 1.0 - soot * clamp(plume, 0.0, 1.0);
+	}
+	if (footpath > 0.0 && wear_count > 0 && wn.y > 0.7) {
+		float worn = 0.0;
+		for (int i = 0; i < WEAR_MAX; i++) {
+			if (i >= wear_count) {
+				break;
+			}
+			vec3 d = world_pos - wear_spots[i].xyz;
+			if (abs(d.y) > 0.6) {
+				continue;
+			}
+			float r = wear_spots[i].w;
+			worn = max(worn, 1.0 - smoothstep(0.25 * r, r, length(d.xz)));
+		}
+		worn *= footpath;
+		rough = mix(rough, rough * 0.55, worn);
+		albedo *= 1.0 + 0.12 * worn;
+		normal = mix(normal, wn * length(normal), 0.6 * worn);
 	}
 	ALBEDO = albedo * tint * level_tint;
 	ROUGHNESS = rough;

@@ -82,6 +82,22 @@ static func lamp_soot(root: Node) -> Dictionary:
 	return {"soot_lamps": lamps, "soot_count": count}
 
 
+## HANDOFF 8b: how worn the floor is through the doorways, per place: the
+## Ward's doors take a district's traffic; the Keep's take the Curator's
+## rounds. (The causeway and the Index have no hub doors yet.)
+const FOOTPATH_BY_PLACE := {"keep": 0.6, "ward": 0.9}
+## The shader's array size (WEAR_MAX in shaders/stone.gdshader).
+const WEAR_MAX := 48
+
+
+## The doorways' worn spots as the shader's footpath uniforms.
+static func footpaths(spots: Array[Vector4]) -> Dictionary:
+	var packed := PackedVector4Array(spots.slice(0, WEAR_MAX))
+	var count := packed.size()
+	packed.resize(WEAR_MAX)
+	return {"wear_spots": packed, "wear_count": count}
+
+
 ## Upgrades every stone material under `root` whose albedo is one of `stones`,
 ## with the look named `look` (a key of LOOKS); returns how many slots changed.
 static func upgrade(root: Node, stones: Array, look: String = "", extra: Dictionary = {}) -> int:
@@ -103,6 +119,8 @@ static func upgrade(root: Node, stones: Array, look: String = "", extra: Diction
 	uniforms["_lost_by_kit"] = LOST_BY_PLACE.get(look, {})
 	if SOOT_BY_PLACE.has(look) and uniforms.has("soot_count"):
 		uniforms["soot"] = SOOT_BY_PLACE[look]
+	if FOOTPATH_BY_PLACE.has(look) and int(uniforms.get("wear_count", 0)) > 0:
+		uniforms["footpath"] = FOOTPATH_BY_PLACE[look]
 	var changed := 0
 	for node in root.find_children("*", "GeometryInstance3D", true, false):
 		var instance := node as GeometryInstance3D

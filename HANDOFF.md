@@ -75,8 +75,8 @@ four questions in ADRs 0039 to 0042. Build order:
    (ATM-11h; not visible from the vistas, so a close view is still needed).
    Soot rises above every flame (ATM-11i; in game -10% above an annex
    sconce, `hub_annex_sconce`). Look question: the soot is restrained;
-   stronger if it reads too clean. **Still open:** footpaths through the
-   doorways.
+   stronger if it reads too clean. The floor is worn smooth through the
+   hub's and the Ward's doorways (ATM-11j). Item 3 is built.
 4. **The floor third** ([ADR 0041](docs/adr/0041-the-floor-is-third.md)):
    built (`shots/contact_62_floor_third.jpg`). **Clues as diagrams**
    ([ADR 0042](docs/adr/0042-clues-are-diagrams.md)): the Turning

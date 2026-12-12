@@ -24,6 +24,7 @@ func _build_level_one() -> void:
 	var shell := HubBuilder.new(main, WardHub.ROOMS, WardHub.LINKS)
 	shell.build_shell()
 	shell.build_foundations()
+	main.footpath_spots.append_array(shell.doorway_footpaths())  # HANDOFF 8b
 	# The tower's floor runs under the Chord Gate to the gate landing.
 	main._add_block("Chord Tower floor", Vector3(20.0, -0.4, 0.0), Vector3(8.0, 0.8, 11.0),
 		0.0, 8.0, main.FLAG_COLOR, main.flagstone_texture)
