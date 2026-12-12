@@ -849,7 +849,8 @@ func _ready() -> void:
 	# HANDOFF 8b: webs in the top corners of every level's roofed rooms.
 	Cobwebs.string_corners(self, cobweb_candidates + Cobwebs.room_candidates(roofed_rooms))
 	if stone_shader and GameSettings.quality()["stone"]:
-		StoneMaterial.upgrade(self, [saltstone_texture, flagstone_texture, mosaic_texture], stone_look())
+		StoneMaterial.upgrade(self, [saltstone_texture, flagstone_texture, mosaic_texture], stone_look(),
+			{"moon_dir": moonlight.global_basis.z if moonlight != null else Vector3.ZERO})
 	_build_player()
 	if warden != null:
 		warden.exclude_from_sight(player.get_rid())

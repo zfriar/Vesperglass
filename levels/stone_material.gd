@@ -33,7 +33,7 @@ const KITS := {
 ## bleached and salt-bloomed over a wet causeway; the Drowned Index is
 ## sea-green, wet to a tide line with algae under it.
 const LOOKS := {
-	"keep": {"streaks": 0.22, "bloom": 0.25},
+	"keep": {"streaks": 0.22, "bloom": 0.25, "weather": 0.5, "weather_base": 8.6},   # the roofs and parapets
 	"ward": {"level_tint": Color(1.05, 1.0, 0.92), "cool_bias": 0.0, "streaks": 0.30, "bloom": 0.10},
 	"saltbreak": {"level_tint": Color(1.06, 1.08, 1.08), "bloom": 0.50, "bloom_height": 2.2,
 		"tide_height": 0.35, "streaks": 0.12, "block_value": 0.12},   # spray-soaked low decks
@@ -44,7 +44,7 @@ const LOOKS := {
 
 ## Upgrades every stone material under `root` whose albedo is one of `stones`,
 ## with the look named `look` (a key of LOOKS); returns how many slots changed.
-static func upgrade(root: Node, stones: Array, look: String = "") -> int:
+static func upgrade(root: Node, stones: Array, look: String = "", extra: Dictionary = {}) -> int:
 	var cache := {}
 	var kits := {}
 	for albedo: Texture2D in stones:
@@ -58,7 +58,8 @@ static func upgrade(root: Node, stones: Array, look: String = "") -> int:
 			push_error("StoneMaterial: no block ID map beside %s" % albedo.resource_path)
 			continue
 		kits[albedo] = ids
-	var uniforms: Dictionary = LOOKS.get(look, {})
+	var uniforms: Dictionary = (LOOKS.get(look, {}) as Dictionary).duplicate()
+	uniforms.merge(extra, true)  # per scene: the moon's direction
 	var changed := 0
 	for node in root.find_children("*", "GeometryInstance3D", true, false):
 		var instance := node as GeometryInstance3D
