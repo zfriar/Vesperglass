@@ -33,5 +33,7 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   git log -p --no-color --unified=0 "$range" -- . ':(exclude)tools/hooks/leak_scan.sh' \
     | tools/hooks/leak_scan.sh
   printf 'pre-push: make ci (everything CI runs)\n' >&2
-  make --no-print-directory ci
+  # As in pre-commit: keep git's hook variables away from the build.
+  env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE -u GIT_PREFIX -u GIT_OBJECT_DIRECTORY \
+    make --no-print-directory ci
 done

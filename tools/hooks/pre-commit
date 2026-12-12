@@ -29,7 +29,11 @@ touches '^Makefile$|^\.github/' && targets=(test prototype-test learn tools-test
 if [ "${#targets[@]}" -gt 0 ]; then
   printf 'pre-commit: make %s\n' "${targets[*]}" >&2
   log="$(mktemp)"
-  if ! make --no-print-directory "${targets[@]}" >"$log" 2>&1; then
+  # git's hook variables must not reach the build: in a worktree, CMake's
+  # FetchContent checkout of Catch2 inherited GIT_DIR and ran git in this
+  # repository (it made a stash here).
+  if ! env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE -u GIT_PREFIX -u GIT_OBJECT_DIRECTORY \
+      make --no-print-directory "${targets[@]}" >"$log" 2>&1; then
     tail -40 "$log" >&2
     rm -f "$log"
     printf 'pre-commit: blocked, a check CI runs failed (full log above).\n' >&2
