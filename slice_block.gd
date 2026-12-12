@@ -108,7 +108,7 @@ func configure(
 		_shared_ghost_shader.code = GHOST_SHADER_CODE
 	_ghost_material = ShaderMaterial.new()
 	_ghost_material.shader = _shared_ghost_shader
-	_ghost_base_color = Color(color.r, color.g, color.b, 0.16)
+	_ghost_base_color = ghost_color(color)
 	_ghost_material.set_shader_parameter("tint", _ghost_base_color)
 	_ghost_material.set_shader_parameter("half_size", size * 0.5)
 	_ghost_material.set_shader_parameter("edge_width", clampf(minf(size.x, minf(size.y, size.z)) * 0.25, 0.03, 0.07))
@@ -252,8 +252,23 @@ func _ghost_shown() -> bool:
 	return not unwritten or spool_highlighted or prism_highlighted
 
 
+## ADR 0040: every ghost is tidal glass, whatever its block is made of. A
+## ghost's color tells its state (out of this slice); its shape tells what it
+## is. The block's own color adds only a hint, so wood and brass never read as
+## the Spool's amber, nor enamel as pink, nor stone as a lilac gizmo.
+const GHOST_TEAL := Color("#317b82")
+const GHOST_MATERIAL_HINT := 0.15
+const GHOST_FILL_ALPHA := 0.16
+
+
+static func ghost_color(material_color: Color) -> Color:
+	var hinted := GHOST_TEAL.lerp(Color(material_color.r, material_color.g, material_color.b), GHOST_MATERIAL_HINT)
+	return Color(hinted.r, hinted.g, hinted.b, GHOST_FILL_ALPHA)
+
+
 ## A ghost the Prism tagged, and one the Echo Spool holds. SHIP-8: they stay
-## apart under simulated color blindness (`_test_cue_colors`).
+## apart under simulated color blindness (`_test_cue_colors`), from each other
+## and from an untagged ghost.
 const PRISM_TINT := Color("#c2fff0", 0.58)
 const SPOOL_TINT := Color("#f1c987", 0.48)
 
