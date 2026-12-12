@@ -937,8 +937,49 @@ const BUTTRESS_SPACING := 3.6
 ## Every outside wall face gets stepped buttresses crowned with pinnacles, warm
 ## lancets between them, merlons along its top, and spired corners. Repeated
 ## pieces are MultiMesh instances: a handful of draw calls for the whole Keep.
+## ADR 0044: the outer walls' visual skin. Outside the 0.6 m collision wall,
+## 1.0 m more of stone (1.6 m in all), from the sea up to the wall top, on
+## every owned outside face with no room within 0.6 m of it (eaves). It stops
+## at each doorway; the stop is the door's reveal, and a lintel spans it.
+const SKIN_DEPTH := 1.0
+const SKIN_STEP := 0.25
+
+
+## The runs (Vector2 along-from, along-to) of one side that take the skin.
+func _skin_runs(name: String, side: String, face: Callable, from: float, to: float,
+		base: float, top: float) -> Array[Vector2]:
+	var runs: Array[Vector2] = []
+	var room: Dictionary = rooms[name]
+	if _served_shift(name, side) > 0.0 or _stacked_over_another(name) or room.get("well", false):
+		return runs
+	var start := NAN
+	var along := from
+	while along <= to + 0.001:
+		var ok: bool = not _in_doorway(name, side, along, WALL_THICKNESS + 0.1) \
+			and _is_outside(face.call(along, SKIN_DEPTH + 0.6, base + 1.0), name, base, top) \
+			and _is_outside(face.call(along, SKIN_DEPTH + 0.6, top - 0.5), name, base, top)
+		if ok and is_nan(start):
+			start = along
+		elif not ok and not is_nan(start):
+			if along - SKIN_STEP - start >= 0.6:
+				runs.append(Vector2(start, along - SKIN_STEP))
+			start = NAN
+		along += SKIN_STEP
+	if not is_nan(start) and to - start >= 0.6:
+		runs.append(Vector2(start, to))
+	return runs
+
+
+static func _in_runs(runs: Array[Vector2], along: float) -> bool:
+	for run in runs:
+		if along >= run.x - 0.01 and along <= run.y + 0.01:
+			return true
+	return false
+
+
 func _build_exterior() -> void:
-	var parts := {"lower": [], "upper": [], "shaft": [], "spire": [], "merlon": [], "lancet": []}
+	var parts := {"lower": [], "upper": [], "shaft": [], "spire": [], "merlon": [], "lancet": [],
+		"skin": [], "lintel": []}
 	for name: String in rooms:
 		var room: Dictionary = rooms[name]
 		var walls: float = room.get("walls", 0.0)
@@ -961,28 +1002,42 @@ func _build_exterior() -> void:
 			var outer := line + (outward.x + outward.z) * depth
 			var face := func(along: float, out: float, y: float) -> Vector3:
 				return Vector3(outer + outward.x * out, y, along) if east_west else Vector3(along, y, outer + outward.z * out)
+			var runs := _skin_runs(name, side, face, from, to, base, top)
+			for run in runs:
+				parts["skin"].append(_box_xform(face.call((run.x + run.y) * 0.5, SKIN_DEPTH * 0.5,
+					(FOUNDATION_BOTTOM + top) * 0.5), Vector3(run.y - run.x, top - FOUNDATION_BOTTOM, SKIN_DEPTH), east_west))
+			# A lintel over each doorway the skin stands on both sides of.
+			for opening: Vector3 in doors.get(name, {}).get(side, []):
+				var margin := WALL_THICKNESS + 0.1
+				if _in_runs(runs, opening.x - margin - SKIN_STEP) and _in_runs(runs, opening.y + margin + SKIN_STEP) \
+						and top - opening.z > 0.3:
+					parts["lintel"].append(_box_xform(face.call((opening.x + opening.y) * 0.5, SKIN_DEPTH * 0.5,
+						(opening.z + top) * 0.5), Vector3(opening.y - opening.x + margin * 2.0 + 0.2, top - opening.z, SKIN_DEPTH), east_west))
 			var count := maxi(1, int((to - from) / BUTTRESS_SPACING))
 			var step := (to - from) / count
 			for i in count + 1:
 				var along := from + step * i
+				# On the skin, the buttress stands on its face.
+				var skin_out := SKIN_DEPTH if _in_runs(runs, along) else 0.0
 				var facade: bool = room.get("facade", "") == side
 				var centre_along := (from + to) * 0.5
 				if i > 0 and i < count and _is_outside(face.call(along, 1.4, base + 1.0), name, base, top) \
 						and not _in_doorway(name, side, along, 1.0) \
 						and not (facade and absf(along - centre_along) < 3.2):
 					var h := walls * 0.62
-					parts["lower"].append(_box_xform(face.call(along, 0.5, base + h * 0.5), Vector3(0.9, h, 1.1), east_west))
+					parts["lower"].append(_box_xform(face.call(along, 0.5 + skin_out, base + h * 0.5), Vector3(0.9, h, 1.1), east_west))
 					var h2 := walls * 0.3
-					parts["upper"].append(_box_xform(face.call(along, 0.3, base + h + h2 * 0.5), Vector3(0.7, h2, 0.6), east_west))
-					parts["shaft"].append(_box_xform(face.call(along, 0.3, base + h + h2 + 0.5), Vector3(0.42, 1.0, 0.42), false))
-					parts["spire"].append(_spire_xform(face.call(along, 0.3, base + h + h2 + 1.0), 0.32, 1.6))
+					parts["upper"].append(_box_xform(face.call(along, 0.3 + skin_out, base + h + h2 * 0.5), Vector3(0.7, h2, 0.6), east_west))
+					parts["shaft"].append(_box_xform(face.call(along, 0.3 + skin_out, base + h + h2 + 0.5), Vector3(0.42, 1.0, 0.42), false))
+					parts["spire"].append(_spire_xform(face.call(along, 0.3 + skin_out, base + h + h2 + 1.0), 0.32, 1.6))
 				if i < count:
 					var mid := along + step * 0.5
+					var lancet_out := SKIN_DEPTH if _in_runs(runs, mid) else 0.0
 					if walls >= 4.0 and _is_outside(face.call(mid, 1.4, base + walls * 0.58), name, base, top) \
 							and not _in_doorway(name, side, mid, 0.9) \
 							and not (facade and absf(mid - centre_along) < 5.0):
 						var lancet_h := minf(3.4, walls * 0.45)
-						parts["lancet"].append(_quad_xform(face.call(mid, 0.03,
+						parts["lancet"].append(_quad_xform(face.call(mid, 0.03 + lancet_out,
 							base + walls * 0.58), Vector2(1.0, lancet_h), outward))
 			if not capped and _parapet_shows(name, side, top) \
 					and _is_outside(face.call((from + to) * 0.5, 1.4, top - 0.5), name, base, top):
@@ -1010,7 +1065,7 @@ func _build_exterior() -> void:
 				parts["spire"].append(_spire_xform(at + Vector3(0, 2.0, 0), 0.7, 4.2))
 	var stone: Material = main._make_material(main.KEEP_STONE_COLOR, 1.0, true, main.saltstone_texture)
 	var box := BoxMesh.new()
-	for key in ["lower", "upper", "shaft", "merlon"]:
+	for key in ["lower", "upper", "shaft", "merlon", "skin", "lintel"]:
 		_multimesh("Exterior %s" % key, box, stone, parts[key])
 	var cone := CylinderMesh.new()
 	cone.top_radius = 0.0
@@ -1258,6 +1313,8 @@ func _multimesh(label: String, mesh: Mesh, material: Material, xforms: Array,
 	node.multimesh = mm
 	node.material_override = material
 	node.add_to_group(group)
+	# Headless runs keep no instance buffer, so tests read the plan from here.
+	node.set_meta("xforms", xforms)
 	main.add_child(node)
 
 

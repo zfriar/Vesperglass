@@ -58,4 +58,17 @@ Option 1 (the maintainer's choice).
   hang webs from their tops. `tests/demo_smoke.gd` (one per rib line per
   wall; mutation: none fails); `shots/contact_76_index_pilasters.jpg`
   (subtle in the dark halls; a red debug frame confirmed the placement).
-  Still to build: the outer walls' visual skin and the doors' reveals.
+- The outer walls' skin (2026-12-12): 1.0 m of stone outside each owned
+  outer wall of the Prologue (1.6 m in all), from `FOUNDATION_BOTTOM` up to
+  the wall top, as 25 runs (`HubBuilder._skin_runs`, `SKIN_DEPTH`). A run
+  stops at each doorway, so the stop is the door's reveal; a lintel spans a
+  doorway where the skin stands on both sides. It keeps 0.6 m clear of any
+  neighbouring room (the annex's eaves hung over the first version). The
+  buttresses and lancets stand on the skin's face. Visual only, and the
+  routes and the bots do not change. `tests/demo_smoke.gd`: each run reaches
+  the sea, is `SKIN_DEPTH` thick, and holds no collision inside it (less its
+  ends, where it abuts neighbours' walls, and the top 0.6 m, where eaves
+  rest). Mutations: the skin stopping at y 0 fails; the old 0.15 m clearance
+  fails (the annex roof). `shots/contact_77_outer_wall_skin.jpg`.
+- Still open: the skin in the other chapters (the Ward's shell, Saltbreak,
+  the Index exterior) and a measured `make profile` of its cost.
