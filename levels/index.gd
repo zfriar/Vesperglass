@@ -114,7 +114,7 @@ func _build_turning_gallery() -> void:
 		"PIVOT: THE CHASM'S NEAR EDGE, ON THE CROSSING LINE, W 4\n"
 		+ "THE BRIDGE HANGS 5 SOUTH OF IT; THE CROSSING WANTS IT 5 EAST\n"
 		+ "Z TURNS  EAST > FAR > WEST > NEAR\n"
-		+ "K TURNS  NORTH > FAR > SOUTH > NEAR")
+		+ "K TURNS  NORTH > FAR > SOUTH > NEAR", true)
 	# At its post on the far side, facing the bridge, in the bridge's slice.
 	main._add_index_guard("Gallery Index Warden",
 		[Vector3(70.6, 0.0, 1.6), Vector3(66.6, 0.0, 1.6)], main.GALLERY_WARDEN_W.x, main.GALLERY_WARDEN_W.y,

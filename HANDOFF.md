@@ -74,8 +74,10 @@ four questions in ADRs 0039 to 0042. Build order:
    doorways, damp near the sea, soot above lamps, and `lost` set per place.
 4. **The floor third** ([ADR 0041](docs/adr/0041-the-floor-is-third.md)):
    built (`shots/contact_62_floor_third.jpg`). **Clues as diagrams**
-   ([ADR 0042](docs/adr/0042-clues-are-diagrams.md), the Turning Gallery
-   first): still open.
+   ([ADR 0042](docs/adr/0042-clues-are-diagrams.md)): the Turning
+   Gallery's plate is engraved, and its values go to the field log
+   (`shots/contact_66_gallery_plate.jpg`). Next: the Fold cradle. Playtest
+   question: can players solve K then Z with the field log closed?
 5. Later: worn oxblood enamel (it reads quilted and pink), the tide engine and
    sea gate, the hands' pose (item 4).
 

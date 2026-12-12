@@ -458,7 +458,7 @@ func _sync_rotor_key() -> void:
 
 
 func _add_block_cradle(cradle_name: String, control: Vector3, pivot: Vector4, start: Vector4,
-		block: SliceBlock, half_w: float, plate_text: String) -> Dictionary:
+		block: SliceBlock, half_w: float, plate_text: String, engraved := false) -> Dictionary:
 	var cradle := {"name": cradle_name, "control": control, "pivot": pivot, "start": start,
 		"offset": start, "block": block, "half_w": half_w, "turns": 0}
 	main.rotor_cradles.append(cradle)
@@ -481,6 +481,15 @@ func _add_block_cradle(cradle_name: String, control: Vector3, pivot: Vector4, st
 		ring.position = Vector3(0.0, 1.35, 0.0)
 		ring.rotation = Vector3(0.0, 0.0, PI * 0.5) if plane_axis.x > 0.0 else Vector3(PI * 0.5, 0.0, 0.0)
 		post.add_child(ring)
+	if engraved:
+		# ADR 0042: a diagram engraved on a lectern plate, readable up close; the
+		# exact values go to the field log when she reaches the cradle.
+		cradle["note"] = plate_text
+		cradle["near"] = false
+		_engrave_cradle_plate(post, cradle_name + " plate", brass)
+		main._add_world_prompt(post, Vector3(0.0, 2.6, 0.0), func() -> String:
+			return "Z / K  TURN THE CRADLE" if _block_cradle_in_reach() == cradle else "")
+		return cradle
 	var plate := Label3D.new()
 	plate.name = cradle_name + " plate"
 	plate.text = plate_text
@@ -494,6 +503,72 @@ func _add_block_cradle(cradle_name: String, control: Vector3, pivot: Vector4, st
 	main._add_world_prompt(post, Vector3(0.0, 2.6, 0.0), func() -> String:
 		return "Z / K  TURN THE CRADLE" if _block_cradle_in_reach() == cradle else "")
 	return cradle
+
+
+## The plate on a lectern by the post, tilted toward her approach from the
+## west. Seen from there: north to the left, east away up the slant. Brass
+## lines: the chasm's two edges, the pivot at the near one, the bridge where
+## it hangs (south), a quarter arc, and in verdigris where the crossing wants
+## it (east). No words.
+func _engrave_cradle_plate(post: Node3D, plate_name: String, brass: Material) -> void:
+	var lectern := Node3D.new()
+	lectern.name = plate_name
+	lectern.position = Vector3(-0.35, 0.0, -0.75)
+	post.add_child(lectern)
+	var iron := main._make_material(Color("#1f2a2e"), 1.0, true)
+	var verdigris := main._make_material(Color("#4f8a7c"), 1.0, true)
+	main._add_visual_box(lectern, Vector3(0.0, 0.47, 0.0), Vector3(0.14, 0.94, 0.14), iron)
+	main._add_visual_box(lectern, Vector3(0.0, 0.03, 0.0), Vector3(0.34, 0.06, 0.34), iron)
+	var face := Node3D.new()
+	face.name = "Engraved face"
+	face.position = Vector3(0.0, 1.0, 0.0)
+	face.rotation.z = deg_to_rad(32.0)
+	lectern.add_child(face)
+	main._add_visual_box(face, Vector3.ZERO, Vector3(0.38, 0.03, 0.52), iron)
+	main._add_visual_box(face, Vector3(0.0, 0.004, 0.0), Vector3(0.40, 0.024, 0.54), brass)
+	main._add_visual_box(face, Vector3(0.0, 0.017, 0.0), Vector3(0.36, 0.006, 0.50), iron)
+	var y := 0.022
+	var pivot := Vector3(-0.08, y, 0.0)
+	for edge_x: float in [-0.08, 0.12]:
+		main._add_visual_box(face, Vector3(edge_x, y, 0.0), Vector3(0.008, 0.004, 0.46), brass)
+	var stud := CylinderMesh.new()
+	stud.top_radius = 0.02
+	stud.bottom_radius = 0.02
+	stud.height = 0.008
+	stud.radial_segments = 12
+	main._add_mesh_instance(face, stud, pivot, brass)
+	main._add_visual_box(face, pivot + Vector3(0.0, 0.0, 0.08), Vector3(0.022, 0.006, 0.15), brass)
+	for i in 3:
+		main._add_visual_box(face, pivot + Vector3(0.04 + 0.05 * i, 0.0, 0.0), Vector3(0.03, 0.006, 0.018), verdigris)
+	for i in 5:
+		var angle := PI * 0.5 * (float(i) + 0.5) / 5.0
+		var mark := pivot + Vector3(sin(angle), 0.0, cos(angle)) * 0.11
+		var dash := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(0.006, 0.004, 0.026)
+		dash.mesh = box
+		dash.material_override = brass
+		dash.position = mark
+		dash.rotation.y = angle + PI * 0.5
+		face.add_child(dash)
+
+
+## ADR 0042: when she comes into reach of an engraved cradle, Alis copies its
+## values into the field log (once per approach, so the log keeps it fresh).
+func _read_cradle_plates() -> void:
+	if main.player == null:
+		return
+	var in_reach := _block_cradle_in_reach()
+	for cradle: Dictionary in main.rotor_cradles:
+		if not cradle.has("note"):
+			continue
+		var near: bool = in_reach == cradle
+		if near and not bool(cradle["near"]):
+			var entry := "PLATE, %s (copied):\n%s" % [String(cradle["name"]).to_upper(), cradle["note"]]
+			main.notice_history.erase(entry)
+			main.notice_history.append(entry)
+			main._show_notice("Alis copies the cradle's plate into the field log (H).")
+		cradle["near"] = near
 
 
 func _place_cradle_block(cradle: Dictionary) -> void:
