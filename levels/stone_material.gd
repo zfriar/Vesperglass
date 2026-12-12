@@ -33,8 +33,13 @@ const KITS := {
 ## bleached and salt-bloomed over a wet causeway; the Drowned Index is
 ## sea-green, wet to a tide line with algae under it.
 const LOOKS := {
-	"keep": {"streaks": 0.22, "bloom": 0.25, "weather": 0.5, "weather_base": 8.6},   # the roofs and parapets
-	"ward": {"level_tint": Color(1.05, 1.0, 0.92), "cool_bias": 0.0, "streaks": 0.30, "bloom": 0.10},
+	# HANDOFF 8b, damp by the sea: the Keep and the Ward stand in the sea at
+	# y -13.5 (main.HUB_TIDE_LEVEL); their foundations are wet to a tide line
+	# 1.5 m above it, with algae under it and salt over it.
+	"keep": {"streaks": 0.22, "bloom": 0.25, "weather": 0.5, "weather_base": 8.6,   # the roofs and parapets
+		"tide_height": -12.0, "tide_band": 0.5},
+	"ward": {"level_tint": Color(1.05, 1.0, 0.92), "cool_bias": 0.0, "streaks": 0.30, "bloom": 0.10,
+		"tide_height": -12.0, "tide_band": 0.5},
 	"saltbreak": {"level_tint": Color(1.06, 1.08, 1.08), "bloom": 0.50, "bloom_height": 2.2,
 		"tide_height": 0.35, "streaks": 0.12, "block_value": 0.12},   # spray-soaked low decks
 	"drowned": {"level_tint": Color(0.84, 1.0, 0.95), "tide_height": 1.15, "tide_band": 0.45,
