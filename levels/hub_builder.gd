@@ -1574,7 +1574,36 @@ func _dress_chart_hall(room: Dictionary) -> void:
 		main._add_stained_glass_window(hall, Vector3(x, y + 5.7, r.end.y - 0.03), Vector2(2.6, 3.4))
 		main._add_stained_glass_window(hall, Vector3(x, y + 5.2, r.position.y + 0.03), Vector2(2.6, 3.4))
 
+	_lay_compass(hall, Vector3(c.x, y, c.y))
 	_build_chart_of_four_waters(hall, Vector3(c.x, y, c.y))
+
+
+# Art item 2: the Chart Hall's compass rose, laid once in tesserae round the
+# map table (tools/gen_textures.py make_compass). One plane just above the
+# mosaic floor, with its own planar UVs: the floor's triplanar mapping would
+# tile it. Visual only; the floor under it is the collider.
+const COMPASS_SIZE := 7.0
+const COMPASS_LIFT := 0.006
+const COMPASS_PATH := "res://assets/textures/keep_compass_%s.png"
+
+
+func _lay_compass(parent: Node3D, centre: Vector3) -> void:
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(COMPASS_SIZE, COMPASS_SIZE)
+	var material := StandardMaterial3D.new()
+	material.albedo_color = main.FLOOR_COLOR
+	material.albedo_texture = load(COMPASS_PATH % "albedo")
+	material.normal_enabled = true
+	material.normal_texture = load(COMPASS_PATH % "normal")
+	material.roughness_texture = load(COMPASS_PATH % "rough")
+	material.roughness = 1.0
+	material.metallic = 0.04
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var rose: MeshInstance3D = main._add_mesh_instance(parent, plane, centre + Vector3.UP * COMPASS_LIFT, material)
+	rose.name = "Compass rose"
+	# A group keeps it out of PRO-7's merge (main._merge_static_dressing), for the smoke check.
+	rose.add_to_group("chart_compass")
+	rose.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 # The Keep's map table: the Keep drawn as four stacked glass plates, one for

@@ -344,10 +344,14 @@ relief PR, though, the story and level-design pass comes first (spec 012).
     - flagstones outside.
 
    Judge it under Compatibility (ADR 0016).
-2. **The feature mosaic** (S). Per-level kits and flagstone floors landed
-   (ATM-11, ADR 0012). The mosaic now appears only in the Chart Hall, the vault and
-   the Ward's archive, but up close it still reads as a fine pixel grid. Give
-   it larger tesserae, uneven grout and a compass-rose design for the hall.
+2. ~~**The feature mosaic**~~ (done 2026-12-11, ATM-11b,
+   `shots/contact_55_mosaic_and_compass.jpg`): hand-laid tesserae twice the
+   old size, with joints of uneven width and brass strips set over the
+   stones; a 7 m compass rose, laid once with a few lost stones, round the
+   Chart Hall's map table. The tiled mosaic has no baked decay: it would
+   repeat every 2.5 m (item 8b). For the
+   maintainer's eye: the table's plinth leaves the floor round it in shadow,
+   so the rose's diagonal points are faint from across the hall.
 3. ~~**Sconces, lanterns and soot**~~ (done 2026-12-11, ATM-10b): the wall
    candles (`shots/contact_53_sconces_and_soot.jpg`) have a turned cup and a
    dripping candle, an iron rosette and arm fixed to the wall, and soot above
@@ -384,6 +388,18 @@ relief PR, though, the story and level-design pass comes first (spec 012).
    SPL-8) are done; `main.gd` is 7,030 lines (from 10,797). Next: the
    Prologue, after item 7; then the player and input code, to get under
    4,000 (SPL-7).
+8b. **Decrepit, not ruined** (M, the maintainer's direction of 2026-12-11):
+   a decaying gothic keep, held back. Cobwebs in corners, under arches and on
+   the chandeliers; chips, cracks, stains and the odd broken or tilted
+   fitting; the texture generators varied from place to place, so that each
+   part of the keep shows why it is worn there (damp by the sea, soot by the
+   lamps, footpaths through doorways). The rule: no decay baked into a tiling
+   texture, because it repeats with the tile. Decay comes from per-place
+   parameters on shared materials, as `shaders/stone.gdshader` does (an ID
+   map, a hash per block and per tile copy, a world-space macro layer).
+   Next: a mosaic shader on that model (an ID map of the tesserae; lost,
+   tilted and stained stones from the hash and a world-space wear map; wear,
+   damp and soot set per place); then cobwebs, as geometry with a smoke check.
 9. **Uncoached playtests** (S each, repeated after 1-4). Create
    `specs/playtests/` and run three. Then tune the Orrery (TRV-9) and the
    warden (band 0.6, retune 0.45 w/s, hearing 7/11 m are guesses), and add one

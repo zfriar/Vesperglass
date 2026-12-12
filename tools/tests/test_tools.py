@@ -6,6 +6,7 @@ import numpy as np
 from hypothesis import given, settings, strategies as st
 from hypothesis.extra.numpy import arrays
 
+import art_common
 import shot_stats
 import write_imports
 
@@ -55,3 +56,27 @@ def test_import_uids_are_canonical_and_stable(rel):
 
 settings.register_profile("ci", derandomize=True, max_examples=300)
 settings.load_profile("ci")
+
+
+@settings(max_examples=12, deadline=None)
+@given(st.integers(min_value=0, max_value=10_000), st.sampled_from([16, 24, 32]))
+def test_tesserae_cover_the_tile_one_stone_per_cell(seed, cell):
+    """Art item 2: every pixel belongs to a stone, every stone holds pixels,
+    and the gap to the next stone is never negative."""
+    size = 128
+    centres, owner, gap = art_common.tesserae(size, cell, seed)
+    assert centres.shape == ((size // cell) ** 2, 2)
+    assert owner.shape == (size, size)
+    assert len(np.unique(owner)) == len(centres)
+    assert (gap >= 0.0).all()
+
+
+def test_tesserae_tile_seamlessly():
+    """A periodic tile: the stone at the right edge is the stone at the left."""
+    size = 128
+    _, owner, _ = art_common.tesserae(size, 32, 7)
+    seam = (owner[:, -1] == owner[:, 0]).mean()
+    assert seam > 0.5
+    # A non-periodic tile does not wrap.
+    _, flat, _ = art_common.tesserae(size, 32, 7, periodic=False)
+    assert (flat[:, -1] == flat[:, 0]).mean() < 0.1
