@@ -66,6 +66,9 @@ const OPEN_AIR := {
 ## Spec 019 PLC-2: every room a builder roofed, {name, rect (x, z), floor,
 ## roof}: the roof stands a jump and a head over all she can climb to in it.
 var roofed_rooms: Array = []
+## HANDOFF 8b: extra cobweb corners a level's builder offers (the hub's rooms),
+## strung with the roofed rooms' corners once the level is built (levels/cobwebs.gd).
+var cobweb_candidates: Array = []
 
 
 func open_air_at(at: Vector3) -> bool:
@@ -843,6 +846,8 @@ func _ready() -> void:
 	_build_level()
 	_hang_chandeliers()
 	prop_kit._mount_sconces()
+	# HANDOFF 8b: webs in the top corners of every level's roofed rooms.
+	Cobwebs.string_corners(self, cobweb_candidates + Cobwebs.room_candidates(roofed_rooms))
 	if stone_shader and GameSettings.quality()["stone"]:
 		StoneMaterial.upgrade(self, [saltstone_texture, flagstone_texture, mosaic_texture], stone_look())
 	_build_player()
@@ -1734,8 +1739,9 @@ func _build_prologue_hub() -> void:
 	# After all wall dressing, before merging it: the relief works round it.
 	hub.build_relief()
 	_merge_static_dressing(HUB_STATIC_ROOTS)
-	# HANDOFF 8b, after the merge: fewer meshes to probe.
-	Cobwebs.string_corners(self, hub.cobweb_corners())
+	# HANDOFF 8b, after the merge: fewer meshes to probe. The room corners are
+	# strung with every level's roofed rooms once the level is built.
+	cobweb_candidates.append_array(hub.cobweb_corners())
 	Cobwebs.string_doorways(self, hub.doorway_cobweb_corners())
 	_build_warden()
 	# Alis arrives on the clerestory roof, facing east along the walk.

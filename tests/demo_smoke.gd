@@ -2248,25 +2248,30 @@ func _test_credits() -> void:
 ## ATM-10b: every wall candle in the hub and the Index is mounted, and soot
 ## lies only on stone: never floating. A candle under an opening (one in the
 ## hub) gets no soot, so the soot minimum is below the candle count.
-## HANDOFF 8b: cobwebs are few but present, and none floats: from just inside
-## each web's corner, stone lies within 15 cm in every direction it was strung to.
+## HANDOFF 8b: every level has a few cobwebs, and none floats: from just
+## inside each web's corner, stone lies within 15 cm in every direction it was
+## strung to. [scene, fewest webs, most webs]
 func _test_cobwebs() -> void:
-	var hub: Node3D = (load("res://main.tscn") as PackedScene).instantiate()
-	root.add_child(hub)
-	await process_frame
-	var webs := hub.get_tree().get_nodes_in_group(Cobwebs.GROUP)
-	var floating: Array[String] = []
-	for web: MeshInstance3D in webs:
-		var into: Array = web.get_meta("into")
-		var at: Vector3 = web.get_meta("corner") + web.get_meta("inset")
-		for dir: Vector3 in into:
-			at -= dir * 0.06
-		for dir: Vector3 in into:
-			if Fittings.surface_along(hub, at, dir, web, 0.15, -1.0) < 0.0:
-				floating.append("%s toward %s" % [web.get_meta("corner"), dir])
-	_check(webs.size() >= 6 and webs.size() <= 24 and floating.is_empty(),
-		"HANDOFF 8b: the hub has a few cobwebs, none floating (%d webs; floating: %s)." % [webs.size(), floating])
-	hub.queue_free()
+	for entry in [["res://main.tscn", 10, 28], ["res://level_one.tscn", 2, 12],
+			["res://level_two.tscn", 2, 12], ["res://level_three.tscn", 1, 12]]:
+		var level: Node3D = (load(entry[0]) as PackedScene).instantiate()
+		root.add_child(level)
+		await process_frame
+		var webs := level.get_tree().get_nodes_in_group(Cobwebs.GROUP)
+		var floating: Array[String] = []
+		for web: MeshInstance3D in webs:
+			var into: Array = web.get_meta("into")
+			var at: Vector3 = web.get_meta("corner") + web.get_meta("inset")
+			for dir: Vector3 in into:
+				at -= dir * 0.06
+			for dir: Vector3 in into:
+				if Fittings.surface_along(level, at, dir, web, 0.15, -1.0) < 0.0:
+					floating.append("%s toward %s" % [web.get_meta("corner"), dir])
+		_check(webs.size() >= entry[1] and webs.size() <= entry[2] and floating.is_empty(),
+			"HANDOFF 8b: %s has a few cobwebs, none floating (%d webs; floating: %s)."
+			% [entry[0], webs.size(), floating])
+		level.queue_free()
+		await process_frame
 
 
 ## Art item 2: the Chart Hall's compass lies centred under the map table, just
