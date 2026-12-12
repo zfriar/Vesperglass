@@ -2414,6 +2414,23 @@ func _test_compass_rose() -> void:
 		and HubBuilder.FOUNDATION_BOTTOM < hub.HUB_TIDE_LEVEL and KeepBuildings.SEA_FOOT < hub.HUB_TIDE_LEVEL,
 		"ADR 0044: the Keep's foundations and the wing's walls go down below the tide (bottoms above it: %s)." % [shallow])
 	_check_skin(hub, "the Prologue", 10)
+	# Architecture review item 4: the aqueducts that reach the Keep go into it
+	# through a culvert mouth on a wall (the East aqueduct ended at blank stone).
+	var inlets := []
+	await physics_frame  # the walls' bodies join the physics space on a physics frame
+	for link in hub.get_tree().get_nodes_in_group("keep_link"):
+		if not link.has_meta("inlet_at"):
+			continue
+		var mouth: Vector3 = link.get_meta("inlet_at")
+		var out: Vector3 = link.get_meta("inlet_out")
+		# Behind the mouth, within 2.5 m (the headwall and the skin): the Keep's
+		# collision wall. The links have no collision, so the ray finds the Keep.
+		var ray := PhysicsRayQueryParameters3D.create(mouth, mouth - out * 2.5, 0xFFFFFFFF)
+		var hit := hub.get_world_3d().direct_space_state.intersect_ray(ray)
+		var behind: float = -1.0 if hit.is_empty() else mouth.distance_to(hit["position"])
+		inlets.append("%s %.2f" % [link.name, behind])
+		_check(behind >= 0.0, "Item 4: the %s's inlet stands on a wall of the Keep (behind: %.2f)." % [link.name, behind])
+	_check(inlets.size() == 2, "Item 4: both aqueducts that reach the Keep end at an inlet (%s)." % [inlets])
 	# Architecture review finding 3: the hub's stairs are drawn with risers of
 	# about 0.2 m, not 0.42 m (the ramp under them is unchanged).
 	var risers := []
