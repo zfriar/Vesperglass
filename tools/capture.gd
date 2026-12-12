@@ -89,6 +89,9 @@ const VIEWPOINTS := [
 		"eye": Vector3(101.0, 2.2, 3.2), "look": Vector3(98.7, 3.6, 5.7), "w": 0.5},
 	{"name": "hub_hall", "scene": "res://main.tscn",
 		"eye": Vector3(16.2, 1.7, -6.8), "look": Vector3(26.0, 5.2, 4.0), "w": 4.5},
+	# HANDOFF 8b: a flame on a wall (the annex's east sconces), for the soot.
+	{"name": "hub_annex_sconce", "scene": "res://main.tscn",
+		"eye": Vector3(3.0, 1.7, 15.0), "look": Vector3(6.9, 3.4, 15.0), "w": 0.5},
 	{"name": "hub_hall_wall", "scene": "res://main.tscn",
 		"eye": Vector3(25.0, 1.4, -5.6), "look": Vector3(25.5, 0.8, -8.5), "w": 0.5},
 	{"name": "hub_gallery_floor", "scene": "res://main.tscn",
