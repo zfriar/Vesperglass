@@ -67,4 +67,13 @@ Option 1 (the maintainer's choice). The site:
   the real footprint; mutation: five times the scale fails);
   `shots/contact_74_true_scale_keep.jpg`. Still to build: one table of
   site transforms for every chapter (the two skylines place the model by
-  hand), the Ward's terrace, and Prologue-only pieces.
+  hand), and the Ward's terrace.
+- Prologue-only pieces (2026-12-12): only the Prologue builds the undercroft
+  arcade (14 piers, 12 pointed arches); the Ward and the causeway stood in
+  a copy of it. The tide towers stay in every chapter (the connecting
+  mark). A Saltbreak detail check counted the copied arches (250 joints);
+  it now counts Saltbreak's own (196, at least 190). `tests/demo_smoke.gd`
+  (mutation: the arcade in every chapter fails);
+  `shots/contact_75_prologue_only_arcade.jpg` (no visible change: the copy
+  was under the chapters' floors). The Farshore islands remain a shared
+  vista until the site table places them.

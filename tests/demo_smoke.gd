@@ -1263,7 +1263,9 @@ func _test_level_two() -> void:
 				break
 		_check(deck_above_capital,
 			"Pier capitals must stop below bridge undersides to prevent z-fighting flashes.")
-	_check(level.get_tree().get_nodes_in_group("saltstone_arch_joint").size() >= 250
+	# ADR 0043: 190, Saltbreak's own arches (196). The old 250 counted the
+	# Prologue's undercroft arcade, copied into this chapter; it is gone.
+	_check(level.get_tree().get_nodes_in_group("saltstone_arch_joint").size() >= 190
 		and level.get_tree().get_nodes_in_group("saltbreak_underbrace").size() >= 10
 		and level.get_tree().get_nodes_in_group("saltbreak_wayfinding_inlay").size() == 30
 		and level.get_tree().get_nodes_in_group("saltbreak_rose_relief").size() == 2
@@ -2337,6 +2339,11 @@ func _test_footings() -> void:
 		lowest = minf(lowest, box.position.y)
 	_check(footings != null and lowest < ward.HUB_TIDE_LEVEL,
 		"ADR 0044: the Ward's sea wall and lamp-walk post stand on footings below the tide (lowest %.1f)." % lowest)
+	# ADR 0043: the Prologue's undercroft arcade stands under the real Keep
+	# only; the Ward does not stand in a copy of it.
+	var copied_arches := ward.get_tree().get_nodes_in_group("keep_exterior_arch").filter(
+		func(a): return ward.is_ancestor_of(a))
+	_check(copied_arches.is_empty(), "ADR 0043: the Ward builds none of the Prologue's undercroft arches (%d)." % copied_arches.size())
 	# ADR 0043: the Keep on the Ward's skyline is the real Keep at true scale:
 	# its measured footprint within 10% of the real one, its Bell where the
 	# Ward's sightlines (L1-7) look.

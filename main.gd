@@ -1435,7 +1435,10 @@ func _build_keep_exterior() -> void:
 	var stone := _make_material(Color("#202f39"), 1.0, true, saltstone_texture)
 	var trim := _make_material(KEEP_BRASS_COLOR, 1.0, true)
 	var pier_positions := [1.2, 7.0, 12.5, 18.0, 23.5, 29.0, 34.0]
-	for side in [-1, 1]:
+	# ADR 0043: the undercroft arcade stands under the real Keep, so only the
+	# Prologue builds it; the Ward and the causeway stood in a copy of it.
+	# (The tide towers stay in each chapter: they are the connecting mark.)
+	for side in ([-1, 1] if campaign_stage == "prologue" else []):
 		for pier_x in pier_positions:
 			_add_visual_box(exterior,
 				Vector3(pier_x, -5.1, float(side) * 6.35),
