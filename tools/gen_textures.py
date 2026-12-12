@@ -410,7 +410,9 @@ def lay_tesserae(pattern, n: int, cell: int, seed: int, periodic: bool, grout_px
     stones; a glassy sheen on glass. `inlay(xs, ys)` gives each pixel's
     distance to the brass strips set over the stones, which stay continuous.
     About `lost` of the stones are gone (more where the floor is most worn),
-    showing the mortar bed; a few more are tilted. Returns (albedo, height, rough)."""
+    showing the mortar bed; a few more are tilted. Returns (albedo, height,
+    rough, ids): ids is the stone shader's block ID map (each pixel's stone
+    centre in tile units, and 1 on a stone's face, 0 in a joint or a strip)."""
     rng = np.random.default_rng(seed)
     centres, owner, gap = tesserae(n, cell, seed, periodic=periodic)
     cells = n // cell
@@ -470,7 +472,11 @@ def lay_tesserae(pattern, n: int, cell: int, seed: int, periodic: bool, grout_px
         albedo = np.where(strip[..., None], np.array([0.66, 0.52, 0.30]) * (0.82 + 0.3 * wear)[..., None], albedo)
         height = np.where(strip, 0.78, height)
         rough = np.where(strip, 0.36, rough)
-    return albedo, height, rough
+    else:
+        strip = np.zeros((n, n), dtype=bool)
+    face = np.where(grout | strip, 0.0, smoothstep(joint, joint + 2.0, gap))
+    ids = np.dstack([centres[owner, 0] / n, centres[owner, 1] / n, face])
+    return albedo, height, rough, ids
 
 
 def make_mosaic(n: int = 1024, seed: int = 23) -> None:
@@ -481,10 +487,12 @@ def make_mosaic(n: int = 1024, seed: int = 23) -> None:
     def strips(xs, ys):
         diamond = np.abs(xs - n / 2.0) + np.abs(ys - n / 2.0)
         return np.minimum(np.abs(diamond - 484.0), np.abs(diamond - 408.0))
-    albedo, height, rough = lay_tesserae(rose_pattern, n, 32, seed, True, 3.2, 3.5, strips)
+    albedo, height, rough, ids = lay_tesserae(rose_pattern, n, 32, seed, True, 3.2, 3.5, strips)
     save_rgb(albedo, "assets", "textures", "keep_mosaic_albedo.png")
     save_rgb(normal_from_height(height, 9.0), "assets", "textures", "keep_mosaic_normal.png")
     save_gray(rough, "assets", "textures", "keep_mosaic_rough.png")
+    # HANDOFF 8b: the stone shader varies, tilts and loses stones per copy of the tile.
+    save_rgb(ids, "assets", "textures", "keep_mosaic_ids.png")
 
 
 def make_compass(n: int = 2048, seed: int = 41) -> None:
@@ -493,7 +501,7 @@ def make_compass(n: int = 2048, seed: int = 41) -> None:
     def strips(xs, ys):
         r = np.hypot(xs - n / 2.0, ys - n / 2.0) / (n / 2.0)
         return np.minimum(np.abs(r - 0.855), np.abs(r - 0.96)) * (n / 2.0)
-    albedo, height, rough = lay_tesserae(compass_pattern, n, 26, seed, False, 2.8, 5.0, strips, lost=0.01)
+    albedo, height, rough, _ = lay_tesserae(compass_pattern, n, 26, seed, False, 2.8, 5.0, strips, lost=0.01)
     save_rgb(albedo, "assets", "textures", "keep_compass_albedo.png")
     save_rgb(normal_from_height(height, 9.0), "assets", "textures", "keep_compass_normal.png")
     save_gray(rough, "assets", "textures", "keep_compass_rough.png")

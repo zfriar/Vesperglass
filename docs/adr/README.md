@@ -44,5 +44,6 @@ function). A note says so. A changed mind is a new record that supersedes the ol
 | [0035](0035-chapter-select-keeps-the-save.md) | A chapter played again keeps the save | accepted |
 | [0036](0036-controls-are-actions.md) | Every control is an action, registered in code | accepted |
 | [0037](0037-split-main-by-moving-code-not-state.md) | Split main.gd by moving code, not state | accepted |
+| [0038](0038-decay-in-the-shader-not-the-tile.md) | Decay comes from the shader, not from the tile | accepted |
 
 Template: copy [0000-template.md](0000-template.md).

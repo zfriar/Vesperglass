@@ -178,5 +178,6 @@ nav:
           - "0035 A chapter played again keeps the save": adr/0035-chapter-select-keeps-the-save.md
           - "0036 Every control is an action": adr/0036-controls-are-actions.md
           - "0037 Split main.gd by moving code": adr/0037-split-main-by-moving-code-not-state.md
+          - "0038 Decay in the shader": adr/0038-decay-in-the-shader-not-the-tile.md
           - Template: adr/0000-template.md
       - License: LICENSE.md
