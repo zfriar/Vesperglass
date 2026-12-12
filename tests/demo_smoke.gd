@@ -2444,14 +2444,27 @@ func _test_compass_rose() -> void:
 			continue
 		var mouth: Vector3 = link.get_meta("inlet_at")
 		var out: Vector3 = link.get_meta("inlet_out")
-		# Behind the mouth, within 2.5 m (the headwall and the skin): the Keep's
+		# Behind the mouth, within 4 m (the porch and the skin): the Keep's
 		# collision wall. The links have no collision, so the ray finds the Keep.
-		var ray := PhysicsRayQueryParameters3D.create(mouth, mouth - out * 2.5, 0xFFFFFFFF)
+		var ray := PhysicsRayQueryParameters3D.create(mouth, mouth - out * 4.0, 0xFFFFFFFF)
 		var hit := hub.get_world_3d().direct_space_state.intersect_ray(ray)
 		var behind: float = -1.0 if hit.is_empty() else mouth.distance_to(hit["position"])
 		inlets.append("%s %.2f" % [link.name, behind])
+		# And in sight: not inside a wall (a ray that starts inside a box does not
+		# hit it) nor inside the walls' skin (a walk meets its wall at a slant).
+		var point := PhysicsPointQueryParameters3D.new()
+		point.position = mouth + out * 0.05
+		point.collision_mask = 0xFFFFFFFF
+		_check(hub.get_world_3d().direct_space_state.intersect_point(point, 1).is_empty(),
+			"Item 4: the %s's inlet stands in the open, not inside a wall." % link.name)
+		var hub_skin := hub.find_child("Exterior skin", true, false)
+		for xf: Transform3D in (hub_skin.get_meta("xforms", []) if hub_skin != null else []):
+			var half := xf.basis.get_scale() * 0.5
+			var d := (mouth - xf.origin).abs()
+			_check(not (d.x < half.x and d.y < half.y and d.z < half.z),
+				"Item 4: the %s's inlet is in sight, not inside the skin at %s." % [link.name, xf.origin])
 		_check(behind >= 0.0, "Item 4: the %s's inlet stands on a wall of the Keep (behind: %.2f)." % [link.name, behind])
-	_check(inlets.size() == 2, "Item 4: both aqueducts that reach the Keep end at an inlet (%s)." % [inlets])
+	_check(inlets.size() == 4, "Item 4: the links that reach the Keep end at an inlet or a door (%s)." % [inlets])
 	# Architecture review finding 3: the hub's stairs are drawn with risers of
 	# about 0.2 m, not 0.42 m (the ramp under them is unchanged).
 	var risers := []
