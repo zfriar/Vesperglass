@@ -13,6 +13,6 @@ it, move on. Each one links its spec and ADR.
 | [Roof a level and add a hall](roof-a-level.md) | Declare open air, add a vaulted hall to the Index, frame its gates |
 | [Move code out of main.gd](move-code-out-of-main.md) | Split a chapter, kit or system out of `main.gd` with no change in behavior |
 | [Wear a place](wear-a-place.md) | Decay, lost stones and cobwebs that vary per place and never repeat with a tile |
-| [Stand it on the sea](stand-it-on-the-sea.md) | Foundations, footings and the rock: nothing on the air, nothing above the water |
+| [Stand it on the sea](stand-it-on-the-sea.md) | Foundations, footings, the rock, thick walls, pilasters and the far Keep at true scale: nothing on the air, nothing above the water |
 | [Engrave a clue](engrave-a-clue.md) | A puzzle clue as a diagram in the world, with its numbers in the field log |
 | [The math of Vesperglass](the-math.md) | Learning the 4D geometry and the warden's reasoning, idea by idea |
