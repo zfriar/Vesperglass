@@ -363,3 +363,20 @@ def test_the_shipped_leather_is_the_current_bake():
 def test_the_fast_grain_matches_the_reference_voronoi():
     reference, _gap = gen_textures.voronoi_cells(64, 90, 5)
     assert np.allclose(gen_textures.nearest_point_distance(64, 90, 5), reference, atol=1e-9)
+
+
+def test_the_chart_hall_floor_is_subdued():
+    """ADR 0041: the mosaic and compass sit third in the hierarchy. Their stones
+    are laid less saturated and darker than the design, and the shipped tile is
+    the subdued one (fails if the constants go back to 1, or the tile is stale: the old
+    tile measures 0.120 mean chroma, the subdued one 0.076)."""
+    assert gen_textures.MOSAIC_SATURATION < 1.0 and gen_textures.MOSAIC_VALUE < 1.0
+    full = gen_textures.lay_tesserae(gen_textures.rose_pattern, 256, 32, 23, True, 3.2)[0]
+    calm = gen_textures.lay_tesserae(gen_textures.rose_pattern, 256, 32, 23, True, 3.2,
+                                     saturation=gen_textures.MOSAIC_SATURATION,
+                                     value=gen_textures.MOSAIC_VALUE)[0]
+    chroma = lambda a: float(np.mean(a.max(axis=2) - a.min(axis=2)))
+    assert chroma(calm) < chroma(full) * 0.8
+    assert float(calm.mean()) < float(full.mean()) * 0.9
+    shipped = np.asarray(Image.open(ROOT / "assets" / "textures" / "keep_mosaic_albedo.png").convert("RGB")) / 255.0
+    assert chroma(shipped) < 0.1, f"the shipped mosaic is not the subdued one (chroma {chroma(shipped):.3f})"

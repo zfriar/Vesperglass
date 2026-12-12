@@ -67,9 +67,10 @@ four questions in ADRs 0039 to 0042. Build order:
    (the shader now knows the moon), and the Keep's stone weathers dark above
    its roof walk (merlons 136 to 92). **Still open:** footpaths through the
    doorways, damp near the sea, soot above lamps, and `lost` set per place.
-4. **The floor third** ([ADR 0041](docs/adr/0041-the-floor-is-third.md)) and
-   **clues as diagrams** ([ADR 0042](docs/adr/0042-clues-are-diagrams.md),
-   the Turning Gallery first).
+4. **The floor third** ([ADR 0041](docs/adr/0041-the-floor-is-third.md)):
+   built (`shots/contact_62_floor_third.jpg`). **Clues as diagrams**
+   ([ADR 0042](docs/adr/0042-clues-are-diagrams.md), the Turning Gallery
+   first): still open.
 5. Later: worn oxblood enamel (it reads quilted and pink), the tide engine and
    sea gate, the hands' pose (item 4).
 
