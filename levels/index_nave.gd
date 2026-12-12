@@ -34,10 +34,13 @@ const HALLS := [
 		"kind": "stacks"},
 	{"name": "The Turning Gallery", "x": Vector2(52.2, 76.2), "floor": 0.0, "wall_top": 3.6, "spring": 6.2,
 		"kind": "gallery"},
-	{"name": "The Sounding Choir", "x": Vector2(76.2, 98.4), "floor": 0.0, "wall_top": 3.6, "spring": 6.2,
-		"kind": "choir"},
+	# The architecture review (finding 12): the halls shared one section. The
+	# width is the level's (its walls); the height and the vault are each
+	# hall's: the choir tall and steep, the locks under transverse arches.
+	{"name": "The Sounding Choir", "x": Vector2(76.2, 98.4), "floor": 0.0, "wall_top": 3.6, "spring": 8.0,
+		"rise": 8.4, "kind": "choir"},
 	{"name": "The Drift Locks", "x": Vector2(98.4, 120.6), "floor": 0.0, "wall_top": 3.6, "spring": 6.2,
-		"kind": "locks"},
+		"transverse": true, "kind": "locks"},
 	{"name": "The Fold Cradle", "x": Vector2(120.6, 136.2), "floor": 0.0, "wall_top": 6.0, "spring": 8.6,
 		"kind": "armillary"},
 	{"name": "The Heart", "x": Vector2(136.2, 170.2), "floor": 3.0, "wall_top": 6.6, "spring": 8.6,
@@ -180,18 +183,23 @@ func _raise_walls(hall: Dictionary) -> void:
 func _vault(hall: Dictionary) -> void:
 	var span: Vector2 = hall["x"]
 	var spring: float = hall["spring"]
+	var hall_rise: float = hall.get("rise", rise)
 	var tool := Vaults.begin()
-	Vaults.barrel(tool, span.x, span.y, 0.0, spring, half, rise, 14)
+	Vaults.barrel(tool, span.x, span.y, 0.0, spring, half, hall_rise, 14)
 	var web := _solid_mesh("%s vault" % hall["name"], Vaults.commit(tool, stone))
 	web.add_to_group("index_vault")
 	# Ribs: one per bay line, and a wall rib at each end.
 	var ribs := Vaults.begin()
 	for x: float in _rib_lines(hall):
-		Vaults.rib(ribs, x, 0.0, spring, half, rise, 0.42, 0.34, 14)
+		# Transverse arches: broad flat bands across the nave, not slim ribs.
+		if hall.get("transverse", false):
+			Vaults.rib(ribs, x, 0.0, spring, half, hall_rise, 1.1, 0.62, 14)
+		else:
+			Vaults.rib(ribs, x, 0.0, spring, half, hall_rise, 0.42, 0.34, 14)
 	var rib_node := _mesh("%s ribs" % hall["name"], Vaults.commit(ribs, trim))
 	rib_node.add_to_group("index_vault_arch")
 	# The ridge rib, and a brass boss where each rib meets it.
-	var crown := spring + rise
+	var crown := spring + hall_rise
 	main._add_visual_box(root, Vector3((span.x + span.y) * 0.5, crown - 0.16, 0.0),
 		Vector3(span.y - span.x, 0.3, 0.36), trim)
 	for x: float in _rib_lines(hall):
@@ -223,11 +231,13 @@ func _end_wall(i: int) -> void:
 	var x: float = end["x"]
 	var low: float = end["top"]
 	var spring := 0.0
+	var end_rise := 0.0
 	var floor_y := INF
 	for hall: Dictionary in halls:
 		var span: Vector2 = hall["x"]
 		if absf(span.x - x) < 0.5 or absf(span.y - x) < 0.5:
 			spring = maxf(spring, hall["spring"])
+			end_rise = maxf(end_rise, hall.get("rise", rise))
 			floor_y = minf(floor_y, hall["floor"])
 	var door: Vector2 = end["door"]
 	var label := "Index end wall at x %.0f" % x
@@ -247,7 +257,7 @@ func _end_wall(i: int) -> void:
 	else:
 		_wall_block(label, x, Vector2(-half - 0.2, half + 0.2), low, spring)
 	var tool := Vaults.begin()
-	Vaults.tympanum(tool, x, 0.0, spring, half + 0.2, rise + 0.2, WALL_THICKNESS + 0.1, 14)
+	Vaults.tympanum(tool, x, 0.0, spring, half + 0.2, end_rise + 0.2, WALL_THICKNESS + 0.1, 14)
 	_solid_mesh(label + " tympanum", Vaults.commit(tool, stone))
 	if is_inf(floor_y):
 		push_error("IndexNave: no hall ends at x %.1f" % x)
