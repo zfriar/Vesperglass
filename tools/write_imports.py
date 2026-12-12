@@ -60,6 +60,8 @@ TILING = [
     "assets/textures/flagstone_rough.png",
     "assets/textures/keep_mosaic_albedo.png",
     "assets/textures/keep_mosaic_normal.png", "assets/textures/keep_mosaic_rough.png",
+    "assets/textures/keep_compass_albedo.png",
+    "assets/textures/keep_compass_normal.png", "assets/textures/keep_compass_rough.png",
     "assets/textures/vault_enamel_albedo.png", "assets/textures/vault_enamel_normal.png",
     "assets/textures/vault_enamel_rough.png", "assets/textures/vault_enamel_metal.png",
     "assets/textures/brass_albedo.png", "assets/textures/brass_normal.png",

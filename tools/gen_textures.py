@@ -3,7 +3,8 @@
 Outputs (assets/textures/):
   saltstone_{albedo,normal,rough}.png      black saltstone ashlar, salt crust, worn edges
   saltstone_macro.png                      12.5 m grime and salt layer that breaks the repeat
-  keep_mosaic_{albedo,normal,rough}.png    Fourfold Rose tesserae floor with brass inlay
+  keep_mosaic_{albedo,normal,rough}.png    Fourfold Rose tesserae floor, hand-laid stones
+  keep_compass_{albedo,normal,rough}.png   the Chart Hall's compass-rose medallion
   vault_enamel_{albedo,normal,rough,metal}.png  oxblood enamel panels in brass frames
   brass_{albedo,normal,rough}.png          hammered, patinated brass
   leather_{albedo,normal,rough}.png        worn glove leather: pebbled grain, creases, scuffs
@@ -16,7 +17,7 @@ import numpy as np
 from art_common import (
     BRASS, GLASS, OXBLOOD, SHADOW, STONE, blur, hex_rgb, lerp_color,
     nearest_point_distance, normal_from_height, save_gray, save_rgb, save_rgba, smoothstep,
-    spectral_noise, voronoi_cells,
+    spectral_noise, tesserae, voronoi_cells,
 )
 
 
@@ -286,16 +287,9 @@ def make_saltstone_macro(n: int = 512, seed: int = 97) -> None:
 # --------------------------------------------------------------------------
 # Keep mosaic (Fourfold Rose tesserae)
 # --------------------------------------------------------------------------
-def make_mosaic(n: int = 1024, seed: int = 23) -> None:
-    rng = np.random.default_rng(seed)
-    cell = 16
-    cells = n // cell
-
-    # Coarse (per-tessera) evaluation grid, in px relative to the tile centre
-    cy, cx = np.mgrid[0:cells, 0:cells]
-    px = (cx + 0.5) * cell - n / 2.0
-    py = (cy + 0.5) * cell - n / 2.0
-
+def rose_pattern(px: np.ndarray, py: np.ndarray, checker: np.ndarray, n: int) -> tuple[np.ndarray, np.ndarray]:
+    """The Fourfold Rose tile's design at points (px, py), in pixels from the
+    tile's centre: (colour, kind), kind 0 stone, 1 glass, 2 brass."""
     def petal(u, v, length=330.0, start=64.0, half_width=98.0):
         """Leaf pointing along +v (up in tile space)."""
         t = (v - start) / length
@@ -303,55 +297,36 @@ def make_mosaic(n: int = 1024, seed: int = 23) -> None:
         width = half_width * np.sin(np.pi * np.clip(t, 0.0, 1.0)) ** 0.85
         return inside & (np.abs(u) < width), np.clip(t, 0.0, 1.0)
 
-    # Background: two alternating deep slate shades, with the lattice diamond
-    colour = np.zeros((cells, cells, 3))
-    checker = ((cx + cy) % 2).astype(np.float64)
     # ATM-1: slate, not sky blue; colour is kept for the rose's glass and brass
     slate_a = np.array([0.250, 0.275, 0.300])
     slate_b = np.array([0.305, 0.330, 0.355])
-    colour[:] = lerp_color(slate_a, slate_b, checker)
-    kind = np.zeros((cells, cells), dtype=np.int32)  # 0 stone, 1 glass, 2 brass
+    colour = lerp_color(slate_a, slate_b, checker)
+    kind = np.zeros(px.shape, dtype=np.int32)
 
     diamond = np.abs(px) + np.abs(py)
     in_frame = diamond < 478
     colour[in_frame] = np.array([0.180, 0.300, 0.320]) * (0.85 + 0.3 * checker[in_frame, None])
     kind[in_frame] = 1
-
-    # Oxblood band, brass line, inner teal band
-    band_ox = (diamond > 440) & (diamond < 478)
+    # Two stones wide (art item 2): a band narrower than a stone breaks up.
+    band_ox = (diamond > 414) & (diamond < 478)
     colour[band_ox] = np.array([0.40, 0.145, 0.205])
-    kind[band_ox] = 1
-    band_brass = (diamond > 424) & (diamond <= 440)
-    colour[band_brass] = np.array([0.62, 0.48, 0.27])
-    kind[band_brass] = 2
 
-    petal_specs = [
-        # (u, v) transform for each petal direction, dark colour, light colour
-        ((px, py), "teal"),       # up
-        ((py, -px), "ox"),        # right (u=py?, v=-px) -> rotate
-        ((-px, -py), "amber"),    # down
-        ((-py, px), "teal"),      # left
-    ]
     palette = {
         "teal": (np.array([0.105, 0.30, 0.33]), np.array([0.34, 0.66, 0.67])),
         "ox": (np.array([0.40, 0.135, 0.20]), np.array([0.73, 0.38, 0.48])),
         "amber": (np.array([0.50, 0.37, 0.19]), np.array([0.86, 0.72, 0.42])),
     }
-    for (u, v), name in petal_specs:
+    for (u, v), name in (((px, py), "teal"), ((py, -px), "ox"), ((-px, -py), "amber"), ((-py, px), "teal")):
         mask, t = petal(u, v)
         mask &= in_frame
         dark, light = palette[name]
-        shade = np.clip(t * 1.1, 0.0, 1.0)
-        mid_rib = np.abs(u) < 12
-        c = lerp_color(dark, light, shade)
-        c = np.where(mid_rib[..., None], c * 1.18, c)
+        c = lerp_color(dark, light, np.clip(t * 1.1, 0.0, 1.0))
+        c = np.where((np.abs(u) < 12)[..., None], c * 1.18, c)
         colour[mask] = c[mask]
         kind[mask] = 1
 
-    # Empty fourth-axis centre: black glass with brass rim
-    centre = diamond < 56
-    colour[centre] = np.array([0.025, 0.04, 0.055])
-    kind[centre] = 1
+    # Empty fourth-axis centre: black glass with a brass rim
+    colour[diamond < 56] = np.array([0.025, 0.04, 0.055])
     rim = (diamond >= 56) & (diamond < 76)
     colour[rim] = np.array([0.64, 0.50, 0.28])
     kind[rim] = 2
@@ -364,53 +339,164 @@ def make_mosaic(n: int = 1024, seed: int = 23) -> None:
     star_core = astroid < 78.0 ** (2.0 / 3.0)
     colour[star] = np.array([0.105, 0.29, 0.32])
     colour[star_core] = np.array([0.72, 0.58, 0.32])
-    kind[star | star_core] = 1
+    kind[star] = 1
     kind[star_core] = 2
+    return colour, kind
 
-    # Per-tessera jitter
-    jitter = 0.86 + 0.28 * rng.random((cells, cells))
-    tint = 1.0 + 0.05 * rng.standard_normal((cells, cells, 3))
-    colour = np.clip(colour * jitter[..., None] * tint, 0.0, 1.0)
 
-    albedo = np.kron(colour, np.ones((cell, cell, 1)))
-    kind_full = np.kron(kind, np.ones((cell, cell), dtype=np.int32))
-    ys, xs = np.mgrid[0:n, 0:n]
-    lx = xs % cell
-    ly = ys % cell
-    border = np.minimum(np.minimum(lx, cell - 1 - lx), np.minimum(ly, cell - 1 - ly)).astype(np.float64)
+def compass_pattern(px: np.ndarray, py: np.ndarray, checker: np.ndarray, n: int) -> tuple[np.ndarray, np.ndarray]:
+    """The Chart Hall's medallion (art item 2): a compass rose round the
+    Fourfold Rose. Eight points, the cardinal four long and the diagonals
+    short, each split light and dark along its spine; a brass ring with an
+    oxblood band of tick marks; slate in the corners, in a brass frame."""
+    r = np.hypot(px, py) / (n / 2.0)
+    angle = np.arctan2(px, -py)  # 0 at north (up), clockwise
+    slate_a = np.array([0.250, 0.275, 0.300])
+    slate_b = np.array([0.305, 0.330, 0.355])
+    colour = lerp_color(slate_a, slate_b, checker)
+    kind = np.zeros(px.shape, dtype=np.int32)
 
-    grout = border < 1.5
-    grout_colour = np.array([0.080, 0.100, 0.125])
-    albedo = np.where(grout[..., None], grout_colour, albedo)
-    # Glassy highlight on each tessera: brighter toward one corner
-    sheen = 1.0 + 0.10 * (1.0 - smoothstep(0.0, 9.0, np.sqrt((lx - 5.0) ** 2 + (ly - 5.0) ** 2)))
+    disc = r < 0.86
+    # The table's plinth leaves this floor in shadow: a dark ground and pale
+    # points keep the rose legible in low light.
+    colour[disc] = np.array([0.105, 0.175, 0.195]) * (0.85 + 0.3 * checker[disc, None])
+    kind[disc] = 1
+    # Tick band: oxblood, with a brass tick every 11.25 degrees (32 points).
+    band = (r >= 0.86) & (r < 0.95)
+    colour[band] = np.array([0.40, 0.145, 0.205])
+    kind[band] = 1
+    tick = band & (np.abs(((angle / (np.pi / 16.0)) + 0.5) % 1.0 - 0.5) < 0.16)
+    colour[tick] = np.array([0.66, 0.52, 0.30])
+    kind[tick] = 2
+
+    # The points: a kite from the centre to `reach`, widest (`half`) at
+    # `peak`. The table's plinth hides the inner half of the disc, so each
+    # point is widest just outside it.
+    light_amber, dark_amber = np.array([0.96, 0.84, 0.56]), np.array([0.70, 0.52, 0.27])
+    light_teal, dark_teal = np.array([0.52, 0.82, 0.80]), np.array([0.24, 0.50, 0.52])
+    for k in range(8):
+        cardinal = k % 2 == 0
+        reach, peak, half = (0.84, 0.52, 0.13) if cardinal else (0.72, 0.5, 0.085)
+        a = k * np.pi / 4.0
+        along = (px * np.sin(a) - py * np.cos(a)) / (n / 2.0)
+        across = (px * np.cos(a) + py * np.sin(a)) / (n / 2.0)
+        width = np.where(along < peak, half * along / peak, half * (reach - along) / (reach - peak))
+        inside = (along > 0.0) & (along < reach) & (np.abs(across) < np.maximum(width, 0.0))
+        light, dark = (light_amber, dark_amber) if cardinal else (light_teal, dark_teal)
+        c = np.where((across > 0.0)[..., None], light, dark)
+        mask = inside if cardinal else inside & ~(kind == 3)
+        colour[mask] = c[mask]
+        kind[mask] = 3 if cardinal else 1
+    kind[kind == 3] = 1
+
+    # The heart: the Rose's empty fourth axis, black glass in a brass rim.
+    colour[r < 0.075] = np.array([0.025, 0.04, 0.055])
+    rim = (r >= 0.075) & (r < 0.11)
+    colour[rim] = np.array([0.64, 0.50, 0.28])
+    kind[rim] = 2
+
+    # Corners and a brass frame round the square panel.
+    edge = np.maximum(np.abs(px), np.abs(py)) / (n / 2.0)
+    frame = edge > 0.97
+    colour[frame] = np.array([0.62, 0.48, 0.27])
+    kind[frame] = 2
+    return colour, kind
+
+
+def lay_tesserae(pattern, n: int, cell: int, seed: int, periodic: bool, grout_px: float,
+                 inlay_px: float = 0.0, inlay=None, lost: float = 0.0):
+    """Lays a design in hand-cut tesserae (art item 2): one colour per stone,
+    sampled at its centre; grout of uneven width along the gaps between
+    stones; a glassy sheen on glass. `inlay(xs, ys)` gives each pixel's
+    distance to the brass strips set over the stones, which stay continuous.
+    About `lost` of the stones are gone (more where the floor is most worn),
+    showing the mortar bed; a few more are tilted. Returns (albedo, height, rough)."""
+    rng = np.random.default_rng(seed)
+    centres, owner, gap = tesserae(n, cell, seed, periodic=periodic)
+    cells = n // cell
+    index = np.arange(len(centres))
+    checker = ((index % cells + index // cells) % 2).astype(np.float64)
+    colour, kind = pattern(centres[:, 0] - n / 2.0, centres[:, 1] - n / 2.0, checker, n)
+    jitter = 0.86 + 0.28 * rng.random(len(centres))
+    tint = 1.0 + 0.05 * rng.standard_normal((len(centres), 3))
+    colour = np.clip(colour * jitter[:, None] * tint, 0.0, 1.0)
+
+    # Decay, held back (decrepit, not ruined): stones lost where wear is worst,
+    # and some tilted in their bed.
+    wear = spectral_noise(n, n, 2.4, seed + 1)
+    cx = np.clip(centres[:, 0].astype(int), 0, n - 1)
+    cy = np.clip(centres[:, 1].astype(int), 0, n - 1)
+    worn = wear[cy, cx]
+    gone = rng.random(len(centres)) < lost * 2.0 * smoothstep(0.35, 0.85, worn)
+    colour[gone] = np.array([0.055, 0.060, 0.065])
+    kind[gone] = 0
+    tilt = (rng.random(len(centres)) < lost * 3.0) & ~gone
+    lean = rng.standard_normal((len(centres), 2))
+
+    albedo = colour[owner]
+    kind_full = kind[owner]
+    # Uneven grout: each stone's joint is its own width.
+    joint = grout_px * (0.7 + 0.8 * rng.random(len(centres)))[owner]
+    grout = gap < joint
+    albedo = np.where(grout[..., None], np.array([0.080, 0.100, 0.125]), albedo)
+    ys, xs = np.mgrid[0:n, 0:n].astype(np.float64)
+    dx = xs - centres[owner, 0]
+    dy = ys - centres[owner, 1]
+    if periodic:
+        dx = (dx + n / 2.0) % n - n / 2.0
+        dy = (dy + n / 2.0) % n - n / 2.0
+    # Glassy highlight on each glass tessera, toward one corner of the stone.
+    sheen = 1.0 + 0.10 * (1.0 - smoothstep(0.0, cell * 0.55, np.hypot(dx + cell * 0.18, dy + cell * 0.18)))
     albedo = albedo * np.where(kind_full[..., None] == 1, sheen[..., None], 1.0)
 
-    # True continuous brass inlay lines (diamond outline + inner ring)
-    dist_diamond = np.abs(np.abs(xs - n / 2.0) + np.abs(ys - n / 2.0) - 484.0)
-    inlay = dist_diamond < 3.5
-    brass_inlay = np.array([0.66, 0.52, 0.30])
-    albedo = np.where(inlay[..., None], brass_inlay, albedo)
-
-    wear = spectral_noise(n, n, 2.4, seed + 1)
     dirt = spectral_noise(n, n, 1.2, seed + 2)
     albedo = albedo * (0.82 + 0.3 * wear)[..., None] * (0.94 + 0.10 * dirt)[..., None]
-    albedo = np.where((grout & ~inlay)[..., None], albedo * 0.7, albedo)
+    albedo = np.where(grout[..., None], albedo * 0.7, albedo)
 
-    height = smoothstep(0.0, 5.0, border) * 0.55
-    height += 0.05 * rng.random((cells, cells)).repeat(cell, 0).repeat(cell, 1)
+    height = smoothstep(0.0, joint + cell * 0.18, gap) * 0.55
+    height += np.where(tilt[owner], 0.18 * (lean[owner, 0] * dx + lean[owner, 1] * dy) / cell, 0.0)
+    height += 0.05 * rng.random(len(centres))[owner]
     height += 0.12 * (wear - 0.5)
-    height = np.where(inlay, 0.78, height)
-    height = np.where(grout & ~inlay, 0.0, height)
-
+    height = np.where(grout, 0.0, height)
     rough = np.where(kind_full == 1, 0.30, np.where(kind_full == 2, 0.42, 0.56))
     rough = rough + 0.14 * (dirt - 0.5) + 0.10 * (wear - 0.5)
     rough = np.where(grout, 0.95, rough)
-    rough = np.where(inlay, 0.36, rough)
+    hole = gone[owner]
+    height = np.where(hole, 0.02, height)
+    rough = np.where(hole, 0.97, rough)
+    albedo = np.where(hole[..., None], albedo * 0.8, albedo)
+    if inlay is not None:
+        strip = inlay(xs, ys) < inlay_px
+        albedo = np.where(strip[..., None], np.array([0.66, 0.52, 0.30]) * (0.82 + 0.3 * wear)[..., None], albedo)
+        height = np.where(strip, 0.78, height)
+        rough = np.where(strip, 0.36, rough)
+    return albedo, height, rough
 
+
+def make_mosaic(n: int = 1024, seed: int = 23) -> None:
+    # Art item 2: tesserae twice the old size (32 px, about 8 cm at the 2.5 m
+    # tile) and hand-laid, so the floor reads as stone, not a pixel grid. No
+    # lost stones here: baked into a tile, they repeat every 2.5 m (HANDOFF 8b
+    # moves the decay into a shader). The compass is laid once, so it keeps its own.
+    def strips(xs, ys):
+        diamond = np.abs(xs - n / 2.0) + np.abs(ys - n / 2.0)
+        return np.minimum(np.abs(diamond - 484.0), np.abs(diamond - 408.0))
+    albedo, height, rough = lay_tesserae(rose_pattern, n, 32, seed, True, 3.2, 3.5, strips)
     save_rgb(albedo, "assets", "textures", "keep_mosaic_albedo.png")
     save_rgb(normal_from_height(height, 9.0), "assets", "textures", "keep_mosaic_normal.png")
     save_gray(rough, "assets", "textures", "keep_mosaic_rough.png")
+
+
+def make_compass(n: int = 2048, seed: int = 41) -> None:
+    # The Chart Hall's medallion, laid once across 6 m of floor: 26 px stones
+    # (about 8 cm), the same size as the tile's.
+    def strips(xs, ys):
+        r = np.hypot(xs - n / 2.0, ys - n / 2.0) / (n / 2.0)
+        return np.minimum(np.abs(r - 0.855), np.abs(r - 0.96)) * (n / 2.0)
+    albedo, height, rough = lay_tesserae(compass_pattern, n, 26, seed, False, 2.8, 5.0, strips, lost=0.01)
+    save_rgb(albedo, "assets", "textures", "keep_compass_albedo.png")
+    save_rgb(normal_from_height(height, 9.0), "assets", "textures", "keep_compass_normal.png")
+    save_gray(rough, "assets", "textures", "keep_compass_rough.png")
 
 
 # --------------------------------------------------------------------------
@@ -566,7 +652,7 @@ def make_tide(n: int = 512, seed: int = 71) -> None:
 
 
 def main() -> None:
-    for fn in (make_saltstone, make_flagstone, make_saltstone_macro, make_saltstone_face, make_mosaic, make_vault_enamel, make_brass, make_leather, make_tide):
+    for fn in (make_saltstone, make_flagstone, make_saltstone_macro, make_saltstone_face, make_mosaic, make_compass, make_vault_enamel, make_brass, make_leather, make_tide):
         print("generating", fn.__name__)
         fn()
 

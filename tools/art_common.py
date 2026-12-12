@@ -132,6 +132,32 @@ def nearest_point_distance(size: int, count: int, seed: int) -> np.ndarray:
     return distance.reshape(size, size)
 
 
+def tesserae(size: int, cell: int, seed: int, jitter: float = 0.3,
+             periodic: bool = True) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Hand-laid tesserae: one stone per grid cell, its centre moved up to
+    `jitter` of a cell, and each pixel given to the nearest centre. Returns
+    (centres as (count, 2) x/y pixels, the owner index of each pixel, and the
+    gap F2-F1 to the second-nearest centre, which is small along the grout).
+    With `periodic`, the stones wrap at the edges, so the tile repeats."""
+    from scipy.spatial import cKDTree
+    rng = np.random.default_rng(seed)
+    cells = size // cell
+    gy, gx = np.mgrid[0:cells, 0:cells].astype(np.float64)
+    centres = np.column_stack([
+        ((gx + 0.5 + jitter * (rng.random(gx.shape) * 2.0 - 1.0)) * cell).ravel(),
+        ((gy + 0.5 + jitter * (rng.random(gy.shape) * 2.0 - 1.0)) * cell).ravel(),
+    ])
+    if periodic:
+        centres = np.mod(centres, size)
+    ys, xs = np.mgrid[0:size, 0:size].astype(np.float64)
+    pixels = np.column_stack([xs.ravel(), ys.ravel()])
+    tree = cKDTree(centres, boxsize=size if periodic else None)
+    distance, index = tree.query(pixels, k=2)
+    owner = index[:, 0].reshape(size, size)
+    gap = (distance[:, 1] - distance[:, 0]).reshape(size, size)
+    return centres, owner, gap
+
+
 def lerp_color(a: np.ndarray, b: np.ndarray, t: np.ndarray) -> np.ndarray:
     t = np.asarray(t)[..., None]
     return a * (1.0 - t) + b * t

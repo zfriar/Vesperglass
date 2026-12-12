@@ -158,6 +158,9 @@ func _run_tests() -> void:
 		"res://assets/textures/keep_mosaic_albedo.png",
 		"res://assets/textures/keep_mosaic_normal.png",
 		"res://assets/textures/keep_mosaic_rough.png",
+		"res://assets/textures/keep_compass_albedo.png",
+		"res://assets/textures/keep_compass_normal.png",
+		"res://assets/textures/keep_compass_rough.png",
 		"res://assets/textures/vault_enamel_albedo.png",
 		"res://assets/textures/vault_enamel_normal.png",
 		"res://assets/textures/vault_enamel_rough.png",
@@ -858,6 +861,7 @@ func _run_tests() -> void:
 	await _test_gamepad()
 	await _test_remap_ui()
 	await _test_sconce_mounts()
+	await _test_compass_rose()
 	await _test_detail_range()
 	await _test_text_size()
 	await _test_pause_menu()
@@ -2243,6 +2247,29 @@ func _test_credits() -> void:
 ## ATM-10b: every wall candle in the hub and the Index is mounted, and soot
 ## lies only on stone: never floating. A candle under an opening (one in the
 ## hub) gets no soot, so the soot minimum is below the candle count.
+## Art item 2: the Chart Hall's compass lies centred under the map table, just
+## above a real floor, and reaches at least a metre past the table's plinth.
+func _test_compass_rose() -> void:
+	var hub: Node3D = (load("res://main.tscn") as PackedScene).instantiate()
+	root.add_child(hub)
+	await process_frame
+	var roses := hub.get_tree().get_nodes_in_group("chart_compass")
+	var rose: MeshInstance3D = roses[0] if roses.size() == 1 else null
+	var table := hub.find_child("Chart of Four Waters", true, false) as Node3D
+	var ok := rose != null and table != null
+	var detail := "missing"
+	if ok:
+		var offset := rose.global_position - table.global_position
+		var size: Vector2 = (rose.mesh as PlaneMesh).size
+		var floor_gap := Fittings.surface_along(hub, rose.global_position + Vector3.UP * 0.1,
+			Vector3.DOWN, rose, 0.3, -1.0) - 0.1
+		ok = Vector2(offset.x, offset.z).length() < 0.01 and offset.y > 0.0 and offset.y <= 0.02 \
+			and size.x >= 2.0 * 1.6 + 2.0 and floor_gap >= 0.0 and floor_gap <= 0.02
+		detail = "offset %s, size %s, floor %.3f m below" % [offset, size, floor_gap]
+	_check(ok, "Art item 2: the compass rose lies under the map table, on the floor (%s)." % detail)
+	hub.queue_free()
+
+
 func _test_sconce_mounts() -> void:
 	for entry in [["res://main.tscn", 12, 11], ["res://level_three.tscn", 4, 4]]:
 		var chapter: Node3D = (load(entry[0]) as PackedScene).instantiate()

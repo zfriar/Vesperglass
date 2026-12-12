@@ -75,6 +75,9 @@ const VIEWPOINTS := [
 	{"name": "hub_gallery_annex_portal", "scene": "res://main.tscn", "eye": Vector3(3.2, 1.62, 3.0), "look": Vector3(4.7, 1.0, 9.0), "w": 3.0},
 	{"name": "hub_gallery_door", "scene": "res://main.tscn",
 		"eye": Vector3(12.0, 1.7, 0.0), "look": Vector3(26.0, 1.6, 0.0), "w": 4.5},
+	# HANDOFF art item 2: the Chart Hall's floor, the compass rose round the table.
+	{"name": "hub_compass", "scene": "res://main.tscn",
+		"eye": Vector3(17.0, 6.0, -6.5), "look": Vector3(22.5, 0.0, 0.0), "w": 4.5},
 	{"name": "hub_hall", "scene": "res://main.tscn",
 		"eye": Vector3(16.2, 1.7, -6.8), "look": Vector3(26.0, 5.2, 4.0), "w": 4.5},
 	{"name": "hub_hall_wall", "scene": "res://main.tscn",
