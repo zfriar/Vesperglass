@@ -2334,6 +2334,27 @@ func _test_footings() -> void:
 	await process_frame
 	await physics_frame
 	_check_skin(ward, "the Ward", 10)
+	# Item 4, the Registry's blind exterior: the Ward's halls have buttresses
+	# and lancets now, and no buttress stands where she walks.
+	var buttresses := ward.find_child("Exterior lower", true, false)
+	var lancet_node := ward.find_child("Exterior lancets", true, false)
+	var b_xforms: Array = [] if buttresses == null else buttresses.get_meta("xforms", [])
+	var in_the_way := []
+	var ward_space := ward.get_world_3d().direct_space_state
+	for xf: Transform3D in b_xforms:
+		var q := PhysicsShapeQueryParameters3D.new()
+		var box := BoxShape3D.new()
+		# Less 0.1 m all round: the buttress meets its own wall and skin.
+		box.size = xf.basis.get_scale() - Vector3(0.2, 0.2, 0.2)
+		q.shape = box
+		q.transform = Transform3D(Basis.IDENTITY, xf.origin)
+		q.collision_mask = 0xFFFFFFFF
+		var hits := ward_space.intersect_shape(q, 1)
+		if not hits.is_empty():
+			in_the_way.append("%s in %s" % [xf.origin, (hits[0]["collider"] as Node).get_parent().name])
+	var w_lancets: int = 0 if lancet_node == null else (lancet_node.get_meta("xforms", []) as Array).size()
+	_check(b_xforms.size() >= 10 and w_lancets >= 10 and in_the_way.is_empty(),
+		"Item 4: the Ward's halls have buttresses (%d) and lancets (%d), none in the way (%s)." % [b_xforms.size(), w_lancets, in_the_way])
 	var footings := ward.find_child("Lamp-walk footings", true, false)
 	var lowest := INF
 	for node in (footings.find_children("*", "MeshInstance3D", true, false) if footings != null else []):

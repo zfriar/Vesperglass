@@ -63,10 +63,12 @@ build order:
    - Look question: the skin barely shows at a distance. Should it carry a
      plinth course or a string course so the extra depth reads?
 4. **Purpose and connection:** the tide engine and sea gate (with item 5
-   below), the Registry's blind exterior, the Saltbreak frames (with the
-   arch defect), one section for all six Index halls. Built: the aqueducts
-   that reach the Keep go into it at an inlet, not at blank stone (spec 019
-   PLC-8, `shots/contact_80_aqueduct_inlets.jpg`).
+   below), the Saltbreak frames (with the arch defect), one section for all
+   six Index halls. Built: the aqueducts that reach the Keep go into it at
+   an inlet, not at blank stone (spec 019 PLC-8,
+   `shots/contact_80_aqueduct_inlets.jpg`); the Ward's halls, the
+   Registry's long face among them, have buttresses and lancets (PLC-9,
+   `shots/contact_81_ward_facades.jpg`).
 
 **Review findings (2026-12-11).** A review agent ran the maintainer's brief
 (captures, one probe, the code; no live input). The maintainer decided its
