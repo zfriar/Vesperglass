@@ -190,5 +190,6 @@ nav:
           - "0044 Sea-fortress walls": adr/0044-sea-fortress-walls.md
           - "0045 Slice platforms show supports": adr/0045-slice-platforms-show-supports.md
           - "0046 The Index is a crypt": adr/0046-the-index-is-a-crypt-under-the-rock.md
+          - "0047 Saltbreak stair treads": adr/0047-saltbreak-outer-stair-treads.md
           - Template: adr/0000-template.md
       - License: LICENSE.md
