@@ -5,6 +5,7 @@ did, what worked, and what went wrong. Newest first. No personal data.
 
 | Date | Entry |
 | --- | --- |
+| 2026-12-12 | [A rock under the Keep](2026-12-12-a-rock-under-the-keep.md): two-line chapter arrivals, foundations and footings down to the sea, a rock under the Keep, twins without names, and the Turning Gallery's engraved plate |
 | 2026-12-11 | [Two reviews and eight decisions](2026-12-11-two-reviews-and-eight-decisions.md): a player review and an architecture review by agents, the Index catch fixed, teal ghosts, moon glints and weathered stone, the adversaries dressed, and ADRs 0039 to 0046 |
 | 2026-12-11 | [Decay that never repeats](2026-12-11-decay-that-never-repeats.md): turned lanterns, a mosaic of real stones, a compass rose, lost tesserae from the shader (ADR 0038), and cobwebs that probe for their stone |
 | 2026-12-11 | [A pad, a keymap and a smaller main.gd](2026-12-11-a-pad-a-keymap-and-a-smaller-main.md): every control an action, a gamepad route, remapping, a test that wrote the player's files, and `main.gd` split without a change in behavior |
