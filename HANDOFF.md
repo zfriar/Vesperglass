@@ -63,8 +63,8 @@ build order:
    - Look question: the skin barely shows at a distance. Should it carry a
      plinth course or a string course so the extra depth reads?
 4. **Purpose and connection:** the tide engine and sea gate (with item 5
-   below), the Saltbreak frames (with the arch defect), one section for all
-   six Index halls. Built: the aqueducts that reach the Keep go into it at
+   below), the Saltbreak frames (a decision: ADR 0048), one section for
+   all six Index halls. Built: the aqueducts that reach the Keep go into it at
    an inlet, not at blank stone, and the roofed walks end at a door (spec
    019 PLC-8, `shots/contact_80_aqueduct_inlets.jpg`,
    `shots/contact_82_walkway_doors.jpg`; look question: the Bellward
@@ -544,6 +544,11 @@ recommendation. Mark one accepted (or pick another option) and it gets built.
   numbers put it 47 degrees south of that (same 120 m distance). Move it
   to its true bearing (recommended), move the Ward's Keep west, or keep
   the liberty for the look-back composition. The site table waits for it.
+- [ADR 0048](docs/adr/0048-saltbreak-frames-sheds-or-ruins.md): **the
+  Saltbreak's frames** read as scaffolding. Recommended: a ruined covered
+  gallery, torn roof in two bays (visual only: the kites see through it, so
+  it must never read as shelter). Or real roofs that are cover (a new
+  stealth tool), or fewer frames as ruins.
 - [ADR 0047](docs/adr/0047-saltbreak-outer-stair-treads.md): **Saltbreak's
   outer stair** (four 0.7 m drops). Recommended: a ramp under 0.2 m drawn
   treads, as in the hub; the stair then needs no jump to go up. Or treads
