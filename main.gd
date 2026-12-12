@@ -397,14 +397,23 @@ const SALTBREAK_BRIEFING := (
 const LEVEL_THREE_BRIEFING := (
 	"CHAPTER THREE: THE DROWNED INDEX. Under the Outer Beacon, a stair goes down below the tide into a maze of catalogue walls "
 	+ "and tide-glass aisles. Recover three missing folios and reach the lower archive. "
-	+ "The Index Wardens patrol fixed w-slices. Being seen resets the descent, so study "
-	+ "their rhythms and the maze before committing. No weapons—only the Seamfinder, "
+	+ "The Index Wardens patrol fixed w-slices. Being seen sends you back to your last "
+	+ "foothold, so study their rhythms and the maze before committing. No weapons—only the Seamfinder, "
 	+ "Parallax Prism, patience, and a Seam Echo that may help if you can find it. "
 	+ "NEW: the Hypersphere Lure. B throws a 4D bead: Wardens in every slice it "
 	+ "reaches turn to it, and it sinks through w as it rings. Two. "
 	+ "NEW: the Rotor Gauntlet. At a rotor cradle, Z turns what it holds a quarter "
 	+ "turn in the xw plane and K in the zw plane. Order matters."
 )
+
+## Review finding B2 (2026-12-11): a chapter opens as the Prologue does (M2),
+## with two lines on screen; the full brief waits in the field log (H). Three
+## panels once covered up to 40% of the first frame.
+const CHAPTER_ARRIVALS := {
+	"level_one": "THE UNWRITTEN WARD  /  THE DISTRICT GATE\nThree Echo Latches keep its exit sealed.",
+	"level_two": "THE SALTBREAK CAUSEWAY  /  THE SEA WALL\nLight the Outer Beacon at the causeway's end.",
+	"level_three": "THE DROWNED INDEX  /  THE DROWNED THRESHOLD\nThree folios, the archive key, and the catalogue from its heart.",
+}
 
 @export_enum("prologue", "level_one", "level_two", "level_three") var campaign_stage := "prologue"
 ## SHIP-1a (specs/020-a-game-you-can-ship.md): the chapter a win leads to,
@@ -6322,9 +6331,15 @@ func _bearing_to(target: Vector3) -> String:
 
 
 func _open_chapter() -> void:
+	# The full brief waits in the field log; the screen gets two lines.
 	if campaign_stage == "prologue" and prologue_layout == "hub":
-		# The full brief waits in the field log; the screen gets two lines.
 		notice_history.append(OPENING_BRIEFING)
+		_show_notice(HUB_ARRIVAL)
+		return
+	if CHAPTER_ARRIVALS.has(campaign_stage):
+		notice_history.append(_opening_briefing())
+		_show_notice(CHAPTER_ARRIVALS[campaign_stage])
+		return
 	_show_notice(_opening_briefing())
 
 

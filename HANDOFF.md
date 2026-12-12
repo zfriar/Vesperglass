@@ -56,9 +56,10 @@ four questions in ADRs 0039 to 0042. Build order:
 1. **Index spawn and catch** ([ADR 0039](docs/adr/0039-an-index-sighting-returns-to-a-latch.md)):
    built (spec 018 FUL-7). The West warden's post is 4 m from the threshold,
    in a band above her starting slice; a sighting returns her to her last
-   checkpoint with what she carries, and the tools refill. **Still open:**
-   show only the place title and one line at a chapter spawn (three panels
-   cover up to 40% of the frame; review finding B2).
+   checkpoint with what she carries, and the tools refill. A chapter now
+   opens with two lines on screen and its brief in the field log (spec 004
+   HUD-7). **Still open:** collapse the directive panel to its title and the
+   w gauge after about 10 s, or until H is pressed.
 2. **Ghost colors** ([ADR 0040](docs/adr/0040-ghosts-are-one-teal-family.md)):
    built (spec 020 SHIP-8b, `shots/contact_59_teal_ghosts.jpg`). Every ghost
    is tidal glass with a 15% hint of its material.
