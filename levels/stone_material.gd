@@ -59,6 +59,29 @@ const LOST_BY_PLACE := {
 }
 
 
+## HANDOFF 8b: how dark the soot above each flame is, per place: the Keep's
+## lamps burn all night under low vaults; the Ward's are fewer and newer; the
+## causeway's sea wind carries the smoke away; the Index's lamps are old.
+const SOOT_BY_PLACE := {"keep": 0.55, "ward": 0.4, "saltbreak": 0.2, "drowned": 0.5}
+## The shader's array size (SOOT_MAX in shaders/stone.gdshader).
+const SOOT_MAX := 64
+
+
+## The flame lamps under `root` (the flicker_light group), as the shader's soot
+## uniforms: the first SOOT_MAX, each with weight 1.
+static func lamp_soot(root: Node) -> Dictionary:
+	var lamps := PackedVector4Array()
+	for node in root.get_tree().get_nodes_in_group("flicker_light"):
+		var light := node as Node3D
+		if light == null or not root.is_ancestor_of(light) or lamps.size() >= SOOT_MAX:
+			continue
+		var at := light.global_position
+		lamps.append(Vector4(at.x, at.y, at.z, 1.0))
+	var count := lamps.size()
+	lamps.resize(SOOT_MAX)
+	return {"soot_lamps": lamps, "soot_count": count}
+
+
 ## Upgrades every stone material under `root` whose albedo is one of `stones`,
 ## with the look named `look` (a key of LOOKS); returns how many slots changed.
 static func upgrade(root: Node, stones: Array, look: String = "", extra: Dictionary = {}) -> int:
@@ -78,6 +101,8 @@ static func upgrade(root: Node, stones: Array, look: String = "", extra: Diction
 	var uniforms: Dictionary = (LOOKS.get(look, {}) as Dictionary).duplicate()
 	uniforms.merge(extra, true)  # per scene: the moon's direction
 	uniforms["_lost_by_kit"] = LOST_BY_PLACE.get(look, {})
+	if SOOT_BY_PLACE.has(look) and uniforms.has("soot_count"):
+		uniforms["soot"] = SOOT_BY_PLACE[look]
 	var changed := 0
 	for node in root.find_children("*", "GeometryInstance3D", true, false):
 		var instance := node as GeometryInstance3D

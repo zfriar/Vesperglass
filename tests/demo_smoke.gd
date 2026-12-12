@@ -2416,6 +2416,27 @@ func _test_compass_rose() -> void:
 	_check(stones > 0 and moonless == 0 and unweathered == 0,
 		"Review B5: every stone surface has the moon's direction and the Keep's weathering (%d stones, %d without the moon, %d unweathered)."
 		% [stones, moonless, unweathered])
+	# HANDOFF 8b: soot above the flames. Every stone surface knows the Keep's
+	# lamps and its soot; the lamps are the real ones (the flicker group).
+	var lamp_count := 0
+	var sootless := 0
+	for node in hub.find_children("*", "GeometryInstance3D", true, false):
+		var material := (node as GeometryInstance3D).material_override as ShaderMaterial
+		if material == null or not StoneMaterial.is_stone(material):
+			continue
+		var count: Variant = material.get_shader_parameter("soot_count")
+		var amount: Variant = material.get_shader_parameter("soot")
+		if count == null or amount == null or int(count) <= 0 or float(amount) <= 0.0:
+			sootless += 1
+		else:
+			lamp_count = int(count)
+	var flames := 0
+	for light in hub.get_tree().get_nodes_in_group("flicker_light"):
+		if hub.is_ancestor_of(light):
+			flames += 1
+	_check(sootless == 0 and lamp_count == mini(flames, StoneMaterial.SOOT_MAX) and lamp_count > 10,
+		"HANDOFF 8b: every stone surface has soot above the Keep's %d flames (%d without; %d lamps passed)."
+		% [flames, sootless, lamp_count])
 	hub.queue_free()
 
 
