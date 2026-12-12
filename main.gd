@@ -2357,6 +2357,24 @@ func _build_orrery_wing() -> void:
 	# Spec 019: clear of the chamber's walls (levels/keep_buildings.gd).
 	for corner in [Vector2(-1.0, 59.0), Vector2(10.3, 59.0), Vector2(-1.0, 70.0), Vector2(10.3, 70.0)]:
 		_add_candelabrum(wing, Vector3(corner.x, 2.1, corner.y))
+	# ATM-3 and ATM-4 (the hub's chamber read 0.5% warm, p90 36): a chandelier
+	# over the orrery, under the arches' crowns, and wall candles on the end
+	# walls (the south pair either side of the door).
+	_add_chandelier(wing, Vector3(x, 8.4, 64.5))
+	# Its throw on the floor and the orrery's brass. PRO-7 merges the candle
+	# fixtures' own lights into one high key, which leaves the floor cold.
+	var throw := OmniLight3D.new()
+	throw.name = "Orrery chandelier throw"
+	throw.light_color = Color("#ff9448")
+	throw.light_energy = 14.0
+	throw.omni_range = 9.0
+	throw.omni_attenuation = 1.3
+	throw.position = Vector3(x, 5.6, 64.5)
+	wing.add_child(throw)
+	for at: Vector3 in [Vector3(1.2, 4.6, 71.95), Vector3(8.2, 4.6, 71.95)]:
+		_add_wall_candle(wing, at, 1.0)
+	for at: Vector3 in [Vector3(1.2, 4.6, 57.05), Vector3(8.2, 4.6, 57.05)]:
+		_add_wall_candle(wing, at, -1.0)
 	_add_wing_inscription(wing, "THE ORRERY OF DIVIDED THINGS", Vector3(x, 5.6, 57.6))
 	_add_tesseract_orrery(wing, Vector3(x, 4.7, 64.5), 1.5)
 	var records := [Vector3(0.2, 2.1, 60.5), Vector3(9.2, 2.1, 60.5), Vector3(0.2, 2.1, 67.5),
