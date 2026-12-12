@@ -58,6 +58,12 @@ uniform float joint_share = 0.16;     // the kit's mean joint coverage (1 - ID f
 // the moon takes no moon glints, whatever its normal map says (the review's
 // white joint lines on the Saltbreak's unlit arch faces, 2026-12-11).
 uniform vec3 moon_dir = vec3(0.0);
+// HANDOFF 8b: soot above the flames. Each lamp (xyz, and w its weight) blackens
+// the stone in a plume that rises 2.6 m and widens as it rises.
+const int SOOT_MAX = 64;
+uniform vec4 soot_lamps[SOOT_MAX];
+uniform int soot_count = 0;
+uniform float soot = 0.0;
 // Weathered stone where the keep meets the sky: above weather_base (world y,
 // per place) rain, lichen and salt-soot darken the saltstone toward the mood
 // board's black stone (the review: moonlit merlons read as pale limestone).
@@ -280,6 +286,24 @@ void fragment() {
 		float ragged = (textureGrad(macro_map, q, wdx.xz * 0.15, wdy.xz * 0.15).a - 0.25) * 2.2;
 		float line = weather_base + ragged + 0.6 * sin(world_pos.x * 0.7 + world_pos.z * 0.45);
 		albedo *= 1.0 - weather * smoothstep(line - 1.2, line + 1.2, world_pos.y);
+	}
+	if (soot > 0.0 && soot_count > 0) {
+		float plume = 0.0;
+		for (int i = 0; i < SOOT_MAX; i++) {
+			if (i >= soot_count) {
+				break;
+			}
+			vec3 d = world_pos - soot_lamps[i].xyz;
+			if (d.y < 0.05 || d.y > 2.6) {
+				continue;
+			}
+			float spread = 0.45 + 0.25 * d.y;
+			float r = length(d.xz);
+			if (r < spread) {
+				plume += soot_lamps[i].w * (1.0 - r / spread) * smoothstep(0.05, 0.4, d.y) * (1.0 - d.y / 2.6);
+			}
+		}
+		albedo *= 1.0 - soot * clamp(plume, 0.0, 1.0);
 	}
 	ALBEDO = albedo * tint * level_tint;
 	ROUGHNESS = rough;
