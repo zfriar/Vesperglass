@@ -55,8 +55,12 @@ build order:
    unchanged. The hub's stairs are built (`HubBuilder.VISUAL_RISE` 0.2;
    `shots/contact_73_stair_treads.jpg`). The Index's ribs land on
    pilasters and plinths (ADR 0044, `shots/contact_76_index_pilasters.jpg`).
+   The Prologue's outer walls have their 1.6 m skin, with reveals and
+   lintels at the doors (ADR 0044, `shots/contact_77_outer_wall_skin.jpg`).
    Still open: Saltbreak's outer stairs (slice blocks with their own
-   collision), and the outer walls' skin and the doors' reveals.
+   collision), and the skin in the other chapters.
+   - Look question: the skin barely shows at a distance. Should it carry a
+     plinth course or a string course so the extra depth reads?
 4. **Purpose and connection:** the tide engine and sea gate (with item 5
    below), the Registry's blind exterior, links that end at blank walls
    (the East aqueduct into the treasury), the Saltbreak frames (with the

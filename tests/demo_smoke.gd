@@ -2411,6 +2411,35 @@ func _test_compass_rose() -> void:
 	_check(foundations != null and foundations.get_child_count() > 0 and shallow.is_empty()
 		and HubBuilder.FOUNDATION_BOTTOM < hub.HUB_TIDE_LEVEL and KeepBuildings.SEA_FOOT < hub.HUB_TIDE_LEVEL,
 		"ADR 0044: the Keep's foundations and the wing's walls go down below the tide (bottoms above it: %s)." % [shallow])
+	# ADR 0044: the outer walls' skin: 1.0 m of stone outside the collision wall,
+	# from the sea up, and nowhere a player can stand (no collision inside it).
+	var skin := hub.find_child("Exterior skin", true, false) as MultiMeshInstance3D
+	var skin_bad := []
+	# (Headless runs keep no MultiMesh instance buffer: the builder's plan.)
+	var skin_xforms: Array = [] if skin == null else skin.get_meta("xforms", [])
+	var skin_count := skin_xforms.size()
+	var space := hub.get_world_3d().direct_space_state
+	for i in skin_count:
+		var xf: Transform3D = skin.global_transform * (skin_xforms[i] as Transform3D)
+		var size := xf.basis.get_scale()
+		var bottom := xf.origin.y - size.y * 0.5
+		if bottom > HubBuilder.FOUNDATION_BOTTOM + 0.05 or not is_equal_approx(minf(size.x, size.z), HubBuilder.SKIN_DEPTH):
+			skin_bad.append("shape %d at %s" % [i, xf.origin])
+			continue
+		var query := PhysicsShapeQueryParameters3D.new()
+		var shape := BoxShape3D.new()
+		# Less the ends (0.4 m: the neighbours' walls it abuts) and the top
+		# (0.6 m: the eaves that rest on it).
+		var along_x := size.x > size.z
+		shape.size = Vector3(size.x - (0.8 if along_x else 0.1), size.y - 0.6, size.z - (0.1 if along_x else 0.8))
+		query.shape = shape
+		query.transform = Transform3D(Basis.IDENTITY, xf.origin - Vector3(0.0, 0.3, 0.0))
+		var hits := space.intersect_shape(query, 4)
+		if not hits.is_empty():
+			var hit_body: Node3D = hits[0]["collider"]
+			skin_bad.append("%s overlaps %s/%s at %s" % [xf.origin, hit_body.get_parent().name, hit_body.name, hit_body.global_position])
+	_check(skin_count >= 10 and skin_bad.is_empty(),
+		"ADR 0044: the outer walls' skin stands on the sea and clear of all collision (%d runs; bad: %s)." % [skin_count, skin_bad])
 	# Architecture review finding 3: the hub's stairs are drawn with risers of
 	# about 0.2 m, not 0.42 m (the ramp under them is unchanged).
 	var risers := []
