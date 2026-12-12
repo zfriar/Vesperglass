@@ -1028,7 +1028,17 @@ func _outer_face(name: String, r: Rect2, side: String) -> Callable:
 
 
 func _build_exterior() -> void:
-	var skin_map := build_skin()
+	build_facades(build_skin())
+	_build_foundations()
+	_build_rock()
+	_dress_loft_west_face(rooms["loft"])
+
+
+## The architecture review, item 4 (the Registry's blind exterior): every
+## outside wall face gets buttresses and warm lancets; with `parapets`, also
+## merlons and spired corner piers (the Prologue; the Ward's halls carry
+## gable roofs). `skin_map` is `build_skin()`'s result.
+func build_facades(skin_map: Dictionary, parapets := true) -> void:
 	var parts := {"lower": [], "upper": [], "shaft": [], "spire": [], "merlon": [], "lancet": []}
 	for name: String in rooms:
 		var room: Dictionary = rooms[name]
@@ -1080,13 +1090,13 @@ func _build_exterior() -> void:
 						var lancet_h := minf(3.4, walls * 0.45)
 						parts["lancet"].append(_quad_xform(face.call(mid, 0.03 + lancet_out,
 							base + walls * 0.58), Vector2(1.0, lancet_h), outward))
-			if not capped and _parapet_shows(name, side, top) \
+			if parapets and not capped and _parapet_shows(name, side, top) \
 					and _is_outside(face.call((from + to) * 0.5, 1.4, top - 0.5), name, base, top):
 				var m := from + 0.45
 				while m < to - 0.3:
 					parts["merlon"].append(_box_xform(face.call(m, -WALL_THICKNESS * 0.5, top + 0.3), Vector3(0.6, 0.6, WALL_THICKNESS + 0.08), east_west))
 					m += 1.2
-		if not capped:
+		if parapets and not capped:
 			for corner: Vector2 in [r.position, Vector2(r.end.x, r.position.y), Vector2(r.position.x, r.end.y), r.end]:
 				# Where a neighbour's wall serves a side, the pier stands on that wall,
 				# and only if this room rises above the neighbour there and the pier
@@ -1124,9 +1134,6 @@ func _build_exterior() -> void:
 	glass.cull_mode = BaseMaterial3D.CULL_BACK
 	var quad := QuadMesh.new()
 	_multimesh("Exterior lancets", quad, glass, parts["lancet"])
-	_build_foundations()
-	_build_rock()
-	_dress_loft_west_face(rooms["loft"])
 
 
 ## The Keep stands on its own rock: a saltstone plinth under every room, down
