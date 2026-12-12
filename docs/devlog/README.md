@@ -5,6 +5,7 @@ did, what worked, and what went wrong. Newest first. No personal data.
 
 | Date | Entry |
 | --- | --- |
+| 2026-12-11 | [Two reviews and eight decisions](2026-12-11-two-reviews-and-eight-decisions.md): a player review and an architecture review by agents, the Index catch fixed, teal ghosts, moon glints and weathered stone, the adversaries dressed, and ADRs 0039 to 0046 |
 | 2026-12-11 | [Decay that never repeats](2026-12-11-decay-that-never-repeats.md): turned lanterns, a mosaic of real stones, a compass rose, lost tesserae from the shader (ADR 0038), and cobwebs that probe for their stone |
 | 2026-12-11 | [A pad, a keymap and a smaller main.gd](2026-12-11-a-pad-a-keymap-and-a-smaller-main.md): every control an action, a gamepad route, remapping, a test that wrote the player's files, and `main.gd` split without a change in behavior |
 | 2026-12-10 | [Promises the game made](2026-12-10-promises-the-game-made.md): restart from the checkpoint, a safe spawn, a chapter select that keeps the save, credits, color-blind cues, and lessons checked against the game |
