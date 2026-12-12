@@ -2523,6 +2523,28 @@ func _test_gamepad() -> void:
 	for i in 4:
 		await physics_frame
 	level.index_wardens_waiting = true  # no catch while the test stands still
+	# Spec 004 HUD-8: the directive folds away after its hold; a live readout
+	# does not bring it back, a new directive or H does.
+	var kit: Hud = level.hud_kit
+	kit.reveal_directive()
+	kit._tick_directive(kit.DIRECTIVE_HOLD + 0.1)
+	var folded: bool = not level.objective_label.visible and level.slice_bar.visible
+	level._update_objective_hud()
+	var still_folded: bool = not level.objective_label.visible
+	kit.directive_seen = "an older directive"
+	level._update_objective_hud()
+	var reopened: bool = level.objective_label.visible
+	kit._tick_directive(kit.DIRECTIVE_HOLD + 0.1)
+	var key_event := InputEventAction.new()
+	key_event.action = "field_log"
+	key_event.pressed = true
+	level._handle_action(key_event)
+	var by_h: bool = level.objective_label.visible
+	if level.message_history_panel != null and level.message_history_panel.visible:
+		level._toggle_message_history()
+	_check(folded and still_folded and reopened and by_h,
+		"HUD-8: the directive folds after %.0f s with the gauge left (%s), stays folded on a repeat (%s), and opens on a change (%s) or H (%s)."
+		% [kit.DIRECTIVE_HOLD, folded, still_folded, reopened, by_h])
 	# ADR 0042: the Turning Gallery's clue is an engraved plate, not floating
 	# text; reaching the cradle copies its values into the field log.
 	var gallery_post := level.find_child("Turning gallery cradle", true, false)

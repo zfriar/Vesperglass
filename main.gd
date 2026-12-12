@@ -907,6 +907,7 @@ func _physics_process(delta: float) -> void:
 
 	blocked_notice_cooldown = maxf(0.0, blocked_notice_cooldown - delta)
 	notice_timer = maxf(0.0, notice_timer - delta)
+	hud_kit._tick_directive(delta)
 
 	_stick_look(delta)
 	# SHIP-4: actions, so a stick moves her as the keys do.
@@ -1180,6 +1181,7 @@ func _handle_action(event: InputEvent) -> void:
 		_toggle_tactical_map()
 	elif _pressed(event, "field_log"):
 		_toggle_message_history()
+		hud_kit.reveal_directive()
 	elif _pressed(event, "chart") and not won:
 		_download_local_map()
 	elif _pressed(event, "spool") and not won and has_tool("spool"):
