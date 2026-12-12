@@ -53,8 +53,10 @@ build order:
 3. **Thin walls and toy stairs:** walls 0.4 to 0.6 m; stair risers 0.42 m
    (hub) and 0.7 m (Saltbreak); visual treads at about 0.2 m, collision
    unchanged. The hub's stairs are built (`HubBuilder.VISUAL_RISE` 0.2;
-   `shots/contact_73_stair_treads.jpg`). Still open: Saltbreak's outer
-   stairs (slice blocks with their own collision), and the walls.
+   `shots/contact_73_stair_treads.jpg`). The Index's ribs land on
+   pilasters and plinths (ADR 0044, `shots/contact_76_index_pilasters.jpg`).
+   Still open: Saltbreak's outer stairs (slice blocks with their own
+   collision), and the outer walls' skin and the doors' reveals.
 4. **Purpose and connection:** the tide engine and sea gate (with item 5
    below), the Registry's blind exterior, links that end at blank walls
    (the East aqueduct into the treasury), the Saltbreak frames (with the

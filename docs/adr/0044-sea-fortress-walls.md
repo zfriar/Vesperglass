@@ -49,5 +49,13 @@ Option 1 (the maintainer's choice).
   and the second sluice pillar and the two outer-stair arches' far piers do
   too (they had generated names, so the footing pass by name missed them).
   `tests/demo_smoke.gd` `_test_footings` (mutation: twin names fail);
-  `shots/contact_64_footings.jpg`. Still to build: the visual skin and
-  reveals, the Index buttresses.
+  `shots/contact_64_footings.jpg`.
+- The Index's pilasters (2026-12-12): under each rib's corbel, on both
+  walls, a pilaster down to a plinth on the floor (`IndexNave._pilaster`;
+  74 in the Index's six halls, and more in its sea entrance), in the ribs'
+  trim stone. Visual
+  only. They carry `Fittings.NOT_A_SURFACE`, so the cobweb probes do not
+  hang webs from their tops. `tests/demo_smoke.gd` (one per rib line per
+  wall; mutation: none fails); `shots/contact_76_index_pilasters.jpg`
+  (subtle in the dark halls; a red debug frame confirmed the placement).
+  Still to build: the outer walls' visual skin and the doors' reveals.

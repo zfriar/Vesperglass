@@ -2595,6 +2595,18 @@ func _test_gamepad() -> void:
 	for i in 4:
 		await physics_frame
 	level.index_wardens_waiting = true  # no catch while the test stands still
+	# ADR 0044: a pilaster under each rib's shaft, on both walls, from a plinth
+	# on the floor to the corbel. (Visual: the dressing merge may join them,
+	# so the builder's group is counted before the merge, or the count of rib
+	# lines is checked against the nave's halls.)
+	var rib_lines := 0
+	var nave := IndexNave.new(level)
+	nave.half = IndexNave.HALF
+	for hall: Dictionary in IndexNave.HALLS:
+		rib_lines += nave._rib_lines(hall).size()
+	var pilasters: int = level.get_tree().get_nodes_in_group("index_pilaster").size()
+	_check(pilasters == rib_lines * 2,
+		"ADR 0044: a pilaster under every rib on both walls of the Index (%d for %d rib lines)." % [pilasters, rib_lines])
 	# Spec 004 HUD-8: the directive folds away after its hold; a live readout
 	# does not bring it back, a new directive or H does.
 	var kit: Hud = level.hud_kit
