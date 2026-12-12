@@ -1,6 +1,6 @@
 # ADR 0043: The keep has one real site plan
 
-- **Status:** accepted (decided by the maintainer 2026-12-11; not built yet)
+- **Status:** accepted (decided by the maintainer 2026-12-11; partly built 2026-12-12)
 - **Date:** 2026-12-11
 - **Specs:** 011, 019 (each level a place in the keep)
 - **Source:** the architecture review (finding 2, question 1)
@@ -47,3 +47,11 @@ Option 1 (the maintainer's choice). The site:
   (through a lancet); the Prologue's sea gate looks out on the causeway.
 - Evidence when built: exterior captures from each chapter, and a test
   that the far Keep's bounds match the real Keep's within 10%.
+
+## Progress
+- Built first (2026-12-12): the rock in the Prologue (`HubBuilder._build_rock`):
+  three ragged tiers under each room, from below the tide up to
+  `ROCK_TOP` -10.0, under the undercroft arcade. Visual only.
+  `tests/demo_smoke.gd` (mutation: no rock fails);
+  `shots/contact_65_keep_rock.jpg`. Still to build: the site transforms,
+  the true-scale far Keep, the Ward's terrace, and Prologue-only pieces.

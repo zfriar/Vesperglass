@@ -2382,6 +2382,18 @@ func _test_compass_rose() -> void:
 	_check(foundations != null and foundations.get_child_count() > 0 and shallow.is_empty()
 		and HubBuilder.FOUNDATION_BOTTOM < hub.HUB_TIDE_LEVEL and KeepBuildings.SEA_FOOT < hub.HUB_TIDE_LEVEL,
 		"ADR 0044: the Keep's foundations and the wing's walls go down below the tide (bottoms above it: %s)." % [shallow])
+	# ADR 0043: the Keep stands on one rock, rising from below the tide to under
+	# the undercroft arcade, and under no floor or open shaft.
+	var rock := hub.find_child("Keep rock", true, false)
+	var rock_low := INF
+	var rock_high := -INF
+	for node in (rock.find_children("*", "MeshInstance3D", true, false) if rock != null else []):
+		var box: AABB = (node as MeshInstance3D).global_transform * (node as MeshInstance3D).get_aabb()
+		rock_low = minf(rock_low, box.position.y)
+		rock_high = maxf(rock_high, box.end.y)
+	_check(rock != null and rock_low < hub.HUB_TIDE_LEVEL and rock_high <= HubBuilder.ROCK_TOP + 0.01
+		and rock_high < -9.45,
+		"ADR 0043: the Keep stands on a rock from below the tide (%.1f) to under the arcade (%.2f)." % [rock_low, rock_high])
 	# The review's stone findings (2026-12-11): every stone surface knows the
 	# moon (no glints on faces turned from it), and the Keep's stone darkens
 	# where it meets the sky, above its roof walk.
