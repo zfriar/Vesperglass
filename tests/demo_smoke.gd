@@ -2435,6 +2435,15 @@ func _test_compass_rose() -> void:
 		and HubBuilder.FOUNDATION_BOTTOM < hub.HUB_TIDE_LEVEL and KeepBuildings.SEA_FOOT < hub.HUB_TIDE_LEVEL,
 		"ADR 0044: the Keep's foundations and the wing's walls go down below the tide (bottoms above it: %s)." % [shallow])
 	_check_skin(hub, "the Prologue", 10)
+	# Finding 8: the tide engine's 14 m roof is carried on segmental arches (12
+	# stones each, one per pair of wall piers), and its machine hangs from
+	# them: a walking beam, and two piston rods solid in the open room.
+	var arch_stones := hub.get_tree().get_nodes_in_group("segmental_arch_stone").size()
+	var rods := hub.find_children("Tide engine piston rod*", "", true, false)
+	var solid_rods := rods.filter(func(n): return not n.find_children("*", "CollisionShape3D", true, false).is_empty())
+	_check(arch_stones >= 36 and arch_stones % 12 == 0 and hub.get_tree().get_nodes_in_group("tide_engine_beam").size() == 1
+		and solid_rods.size() == 2,
+		"Finding 8: the tide engine stands on arches (%d stones) with its beam and two solid rods (%d)." % [arch_stones, solid_rods.size()])
 	# Architecture review item 4: the aqueducts that reach the Keep go into it
 	# through a culvert mouth on a wall (the East aqueduct ended at blank stone).
 	var inlets := []
