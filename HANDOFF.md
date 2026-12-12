@@ -44,8 +44,9 @@ build order:
    yard, second sluice pillar and far arch piers now stand on footings
    (built 2026-12-12).
 2. **The chapters copy the Prologue's sea:** `_build_keep_exterior` runs in
-   Levels One and Two at the same positions (ADR 0043's site transforms,
-   still open). The far Keep is now the real Keep at true scale
+   Levels One and Two at the same positions. The undercroft arcade is now
+   the Prologue's only (2026-12-12); the site table for the islands and the
+   tide towers is still open (ADR 0043). The far Keep is now the real Keep at true scale
    (`KeepModel`, built 2026-12-12). Look question: its rock is one plain
    block (a battered cliff may be wanted), and from the water stair the
    front rooms hide the Bell Tower's rose.
