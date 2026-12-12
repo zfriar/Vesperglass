@@ -1,0 +1,49 @@
+# ADR 0043: The keep has one real site plan
+
+- **Status:** accepted (decided by the maintainer 2026-12-11; not built yet)
+- **Date:** 2026-12-11
+- **Specs:** 011, 019 (each level a place in the keep)
+- **Source:** the architecture review (finding 2, question 1)
+
+## Context
+Each chapter is its own scene, and each fakes the others in its backdrop.
+`main._build_keep_exterior` runs in Level One and Level Two too. These
+chapters build the Prologue's undercroft arches, piers, tide towers and
+seven Farshore islands at the same positions. Thus the Ward and the
+causeway stand where the Keep stands, in the same ring of islands. The
+far Keep on their skyline (`WardChapter._build_far_keep`, a body 34 m by
+44 m and a spire of about 75 m) is about five times the size of the real
+Keep, and it has a different silhouette.
+
+## Options considered
+1. **One real site plan.** One coordinate frame for the whole keep. Each
+   chapter places the shared vista and a true-scale Keep through its own
+   site transform.
+2. **Staged backdrops, fixed.** Each chapter keeps its own backdrop. Stop
+   the copy of the Prologue's islands, and rebuild the far Keep at true
+   scale.
+
+## Decision
+Option 1 (the maintainer's choice). The site:
+- **One rock:** a promontory with cliffs and a battered sea wall.
+- **The Keep** is on the summit: the gallery, the Chart Hall and Bell
+  Tower, the north wing to the Orrery on its own stack, and the treasury.
+- **The Ward** is on the rock's lower, landward terrace, inside the same
+  curtain wall. The Bell Tower is on its skyline at true scale and
+  bearing. Its sea wall and lamp-walk go down to the tide. The lamp-walk
+  ends at the causeway head.
+- **The Saltbreak causeway** goes out from that head to a tidal islet.
+  The Index's sea entrance is on the islet (ADR 0046).
+
+## Consequences
+- One table of site transforms (offset and turn per chapter) places the
+  Farshore vista and a low-poly model of the real Keep in each chapter.
+  The player's bearings stay true: from the causeway, the Keep and the
+  Ward are to the west.
+- Prologue-only pieces (arches, piers, tide towers) are built only in the
+  Prologue.
+- Connecting marks: the same tide towers at the causeway head in each
+  chapter; the Bell Tower visible from each chapter, the Index included
+  (through a lancet); the Prologue's sea gate looks out on the causeway.
+- Evidence when built: exterior captures from each chapter, and a test
+  that the far Keep's bounds match the real Keep's within 10%.

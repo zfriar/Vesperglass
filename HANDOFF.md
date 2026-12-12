@@ -27,6 +27,29 @@ Hall's light budget (ADR 0029). Open decisions are `proposed` ADRs
 
 ## Next, in priority order
 
+**Architecture review (2026-12-11).** A review agent judged the keep as a
+building (61 captures, support and roof probes). The roof rule holds. The
+maintainer decided its four questions in ADRs 0043 to 0046: one real site
+plan (the Keep on a rock; the Ward on its lower terrace; the causeway to an
+islet), sea-fortress walls (a visual skin and deep reveals; no collision
+change), slice platforms with supports in their band (a few named
+exceptions), and the Index as a crypt under the rock. Confirmed defects, in
+build order:
+1. **The Keep has no rock:** foundations stop at y -9.0 above a tide at
+   -13.5 (`HubBuilder._build_foundations`); the Orrery chamber walls stop at
+   -8.0. The Ward's sea wall and lamp-walk float about 9.5 m above the sea;
+   Saltbreak's outer stairs, Loft yard and well-house roof have no support.
+2. **The chapters copy the Prologue's sea:** `_build_keep_exterior` runs in
+   Levels One and Two at the same positions; the far Keep is about five
+   times the real one (ADR 0043's site transforms).
+3. **Thin walls and toy stairs:** walls 0.4 to 0.6 m; stair risers 0.42 m
+   (hub) and 0.7 m (Saltbreak); visual treads at about 0.2 m, collision
+   unchanged.
+4. **Purpose and connection:** the tide engine and sea gate (with item 5
+   below), the Registry's blind exterior, links that end at blank walls
+   (the East aqueduct into the treasury), the Saltbreak frames (with the
+   arch defect), one section for all six Index halls.
+
 **Review findings (2026-12-11).** A review agent ran the maintainer's brief
 (captures, one probe, the code; no live input). The maintainer decided its
 four questions in ADRs 0039 to 0042. Build order:
@@ -464,6 +487,8 @@ recommendation. Mark one accepted (or pick another option) and it gets built.
 
 - Decided 2026-12-11, to build: ADRs 0039 (Index latch), 0040 (teal
   ghosts), 0041 (floor third), 0042 (diagram clues).
+- Decided 2026-12-11, to build: ADRs 0043 (one site plan), 0044 (sea-fortress
+  walls), 0045 (slice-platform supports), 0046 (the Index under the rock).
 - [ADR 0031](docs/adr/0031-the-hubs-restart-point.md): **how much a fall
   costs.** Built: a fall keeps what she collected (easier than before in the
   Prologue and the Index). Claude accepted this alone; it is a difficulty
