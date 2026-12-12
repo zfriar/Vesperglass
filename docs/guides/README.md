@@ -12,4 +12,5 @@ it, move on. Each one links its spec and ADR.
 | [Add a room to the hub](add-a-hub-room.md) | New rooms, doors, gates and stairs in the Prologue hub |
 | [Roof a level and add a hall](roof-a-level.md) | Declare open air, add a vaulted hall to the Index, frame its gates |
 | [Move code out of main.gd](move-code-out-of-main.md) | Split a chapter, kit or system out of `main.gd` with no change in behavior |
+| [Wear a place](wear-a-place.md) | Decay, lost stones and cobwebs that vary per place and never repeat with a tile |
 | [The math of Vesperglass](the-math.md) | Learning the 4D geometry and the warden's reasoning, idea by idea |

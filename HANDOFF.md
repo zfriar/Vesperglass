@@ -409,6 +409,7 @@ relief PR, though, the story and level-design pass comes first (spec 012).
    footpath map through doorways in place of the grime map; damp by the
    sea). Cost for the packaging pass: one more hash per pixel on the mosaic
    floors; the web probes add no measurable load time (about 2 s, as before).
+   The guide [Wear a place](docs/guides/wear-a-place.md) gives the steps.
 9. **Uncoached playtests** (S each, repeated after 1-4). Create
    `specs/playtests/` and run three. Then tune the Orrery (TRV-9) and the
    warden (band 0.6, retune 0.45 w/s, hearing 7/11 m are guesses), and add one
