@@ -18,6 +18,11 @@ const FLAME := 3
 class Parts:
 	var tools: Array[SurfaceTool] = []
 	var counts := [0, 0, 0, 0]
+	## Optional wear: func(part: int, at: Vector3) -> Color gives each vertex a
+	## color (soot, salt, patina). Set it before the first triangle, or never.
+	var shade := Callable()
+	## While its alpha is above zero, every vertex takes this color instead.
+	var paint := Color(0.0, 0.0, 0.0, 0.0)
 
 	func _init() -> void:
 		for i in 4:
@@ -28,13 +33,23 @@ class Parts:
 	func tri(part: int, a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector3, nc: Vector3) -> void:
 		# Godot's front faces wind clockwise as seen from outside.
 		var tool := tools[part]
+		var painted := shade.is_valid()
+		if painted:
+			tool.set_color(_wear(part, a))
 		tool.set_normal(na)
 		tool.add_vertex(a)
+		if painted:
+			tool.set_color(_wear(part, c))
 		tool.set_normal(nc)
 		tool.add_vertex(c)
+		if painted:
+			tool.set_color(_wear(part, b))
 		tool.set_normal(nb)
 		tool.add_vertex(b)
 		counts[part] += 1
+
+	func _wear(part: int, at: Vector3) -> Color:
+		return paint if paint.a > 0.0 else shade.call(part, at)
 
 	func commit(materials: Array) -> ArrayMesh:
 		var mesh := ArrayMesh.new()

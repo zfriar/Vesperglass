@@ -269,6 +269,20 @@ const VIEWPOINTS := [
 	# SIX-13: a Wrack Kite over the helix, from the tide isle's east edge.
 	{"name": "saltbreak_kite", "scene": "res://level_two.tscn",
 		"eye": Vector3(24.0, 1.9, -1.0), "look": Vector3(30.0, 7.0, -2.5), "w": 3.0},
+	# The adversaries up close (the art pass on the enemies): a kite in its band
+	# and as a ghost, the sea watch, an Index warden and the Reliquary keeper.
+	{"name": "foe_kite", "scene": "res://level_two.tscn",
+		"eye": Vector3(23.5, 6.6, -1.0), "look": Vector3(28.0, 7.3, -5.0), "w": 3.0},
+	{"name": "foe_kite_ghost", "scene": "res://level_two.tscn",
+		"eye": Vector3(23.5, 6.6, -1.0), "look": Vector3(28.0, 7.3, -5.0), "w": 5.5},
+	{"name": "foe_sea_watch", "scene": "res://level_two.tscn",
+		"eye": Vector3(49.4, 3.7, -0.3), "look": Vector3(47.5, 3.1, -0.6), "w": 0.5},
+	{"name": "foe_index_warden", "scene": "res://level_three.tscn",
+		"eye": Vector3(6.9, 1.6, 0.3), "look": Vector3(5.0, 1.0, 0.0), "w": 1.0},
+	{"name": "foe_index_warden_ghost", "scene": "res://level_three.tscn",
+		"eye": Vector3(6.9, 1.6, 0.3), "look": Vector3(5.0, 1.0, 0.0), "w": 0.5},
+	{"name": "foe_reliquary_keeper", "scene": "res://level_three.tscn",
+		"eye": Vector3(161.1, 4.6, 2.7), "look": Vector3(159.2, 4.0, 3.0), "w": 6.5},
 	{"name": "saltbreak_undertide", "scene": "res://level_two.tscn",
 		"eye": Vector3(28.6, -0.08, 0.0), "look": Vector3(38.0, -3.4, 0.0), "w": 1.9},
 	# LD-12: the field chart, redrawn as a surveyor's chart (vellum, iron and
@@ -457,6 +471,11 @@ func _pose(scene: Node, viewpoint: Dictionary) -> void:
 		scene.hand_motion_frozen = true
 		scene._animate_view_model(0.0)
 	scene._sync_slice_objects()
+	# The kites show their body or their ghost from their own tick (physics,
+	# off here): set it for this slice.
+	if scene.get("wrack_kites") != null:
+		for kite in scene.wrack_kites:
+			kite._update_look(scene.current_w, scene.PLAYER_W_HALF_WIDTH)
 	# Physics is off here, so drifting blocks (the tide stone, the treasury
 	# curtain) take one zero-time step to show their band at this slice.
 	scene._step_dynamic_blocks(0.0)

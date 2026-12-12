@@ -485,6 +485,13 @@ unchanged at the end. Without the sandbox, that check fails.
 Each open decision is a `proposed` ADR with its options and a
 recommendation. Mark one accepted (or pick another option) and it gets built.
 
+- **Adversaries (from the enemy art pass, spec 011 ATM-11e):** should the
+  Level Two "Index archivist" dress as an archivist (warden-style) instead of
+  the sea watch? Should the Lamplighter get the same wear (its solid and
+  ghost materials live in `agents/warden.gd`)? Darker brass for the Index
+  helms in strong teal light? Play check: does the wear read close up, and
+  the kite's rag tail at stealth distance?
+
 - Decided 2026-12-11, to build: ADRs 0039 (Index latch), 0040 (teal
   ghosts), 0041 (floor third), 0042 (diagram clues).
 - Decided 2026-12-11, to build: ADRs 0043 (one site plan), 0044 (sea-fortress
@@ -517,6 +524,16 @@ and the phase baffle's side channel
 ([ADR 0026](docs/adr/0026-the-phase-baffle-keeps-its-side-channel.md)).
 
 ## Stale or at risk
+
+- **The pre-commit hook in a git worktree** (found by the enemy-pass agent,
+  2026-12-11): git's hook environment (GIT_DIR, GIT_INDEX_FILE) leaks into
+  CMake's FetchContent checkout of Catch2 during `make docs`; it ran
+  `git stash` in the worktree's repository. Fix: unset GIT_DIR and
+  GIT_INDEX_FILE in `tools/hooks` before make.
+- **Godot's engine logs** go to the real user folder
+  (`app_userdata/.../logs/`) in test and probe runs: PlayerFiles.sandbox
+  protects the save, settings and controls, not the engine's log rotation.
+  Harmless, but runs can set XDG_DATA_HOME to keep the folder clean.
 
 - **Specs verified on the corridor, not the hub:**
     - PERF-2: corridor numbers. Re-measured with `make profile` (ADR 0028,

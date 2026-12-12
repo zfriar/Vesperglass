@@ -4382,12 +4382,12 @@ func _add_index_guard(
 	var active_visual := Node3D.new()
 	active_visual.name = "Resolved w-slice"
 	root_node.add_child(active_visual)
-	_build_warden_figure(active_visual, 1.0, lantern)
+	_build_warden_figure(active_visual, 1.0, lantern, guard_name)
 	var ghost_visual := Node3D.new()
 	ghost_visual.name = "Off-slice w-silhouette"
 	ghost_visual.visible = false
 	root_node.add_child(ghost_visual)
-	_build_warden_figure(ghost_visual, 0.22, lantern)
+	_build_warden_figure(ghost_visual, 0.22, lantern, guard_name)
 
 	var initial_forward := (patrol_route[1] - patrol_route[0]).normalized()
 	index_guards.append({
@@ -4413,14 +4413,30 @@ func _add_index_guard(
 
 ## L1-11: the wardens' and the watch's bodies come from levels/figures.gd
 ## (greatcoat, mask, goggles that glow in the lantern's color, a lantern). The
-## Night Watch wears hats and carries pikes; the Index wardens wear helms.
-func _build_warden_figure(parent: Node3D, alpha: float, lantern_color: Color = Color("#e49b58")) -> void:
+## Night Watch wears hats and carries pikes; the Saltbreak's watch wears
+## sou'westers and carries boathooks; the Index wardens wear helms and carry
+## folios, and the Reliquary keeper wears the Fourfold Rose. A solid figure
+## wears its place (Figures.materials worn); its ghost is tidal glass (ADR 0040).
+func _build_warden_figure(parent: Node3D, alpha: float, lantern_color: Color = Color("#e49b58"),
+		guard_name: String = "") -> void:
 	var watchman := lantern_color.is_equal_approx(WATCH_LANTERN)
-	var figure := Figures.build(Figures.Kind.WATCHMAN if watchman else Figures.Kind.WARDEN)
+	var kind := Figures.Kind.WARDEN
+	if watchman:
+		kind = Figures.Kind.SEA_WATCH if campaign_stage == "level_two" else Figures.Kind.WATCHMAN
+	elif guard_name == "Reliquary keeper":
+		kind = Figures.Kind.KEEPER
+	var figure := Figures.build(kind)
 	var cloth := Color("#1f2830") if watchman else Color("#2c2433")
+	var solid := alpha >= 1.0
+	if solid:
+		cloth = Figures.CLOTH_COLORS[kind]
+	else:
+		# ADR 0040: a guard's ghost is tidal glass too, like every ghost.
+		var teal := SliceBlock.ghost_color(cloth)
+		cloth = Color(teal.r, teal.g, teal.b)
 	var body := MeshInstance3D.new()
 	body.name = "Figure"
-	body.mesh = (figure["parts"] as Fittings.Parts).commit(Figures.materials(cloth, lantern_color, alpha))
+	body.mesh = (figure["parts"] as Fittings.Parts).commit(Figures.materials(cloth, lantern_color, alpha, solid))
 	if alpha < 1.0:
 		body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(body)
