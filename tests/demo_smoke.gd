@@ -1889,6 +1889,20 @@ func _test_bell_throat_sequence() -> void:
 
 # spec: HUD-3, HUD-5, AUD-7
 func _test_subtitle_layout(demo: Node) -> void:
+	# Review finding B2: every chapter opens with two short lines on screen, and
+	# its full brief in the field log.
+	var stage_before: String = demo.campaign_stage
+	for stage: String in ["level_one", "level_two", "level_three"]:
+		demo.campaign_stage = stage
+		demo._open_chapter()
+		var lines: PackedStringArray = String(demo.notice_text).split("\n")
+		var longest := 0
+		for line in lines:
+			longest = maxi(longest, line.length())
+		_check(lines.size() <= 2 and longest <= 70 and demo.notice_history.has(demo._opening_briefing()),
+			"Review B2: %s opens with at most two short lines (%d lines, longest %d) and its brief in the field log."
+			% [stage, lines.size(), longest])
+	demo.campaign_stage = stage_before
 	var longest_line := ""
 	for beat in demo.STORY_LINES:
 		for line in demo.STORY_LINES[beat]:
