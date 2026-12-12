@@ -533,6 +533,11 @@ recommendation. Mark one accepted (or pick another option) and it gets built.
   Prologue and the Index). Claude accepted this alone; it is a difficulty
   call. Options: keep it, a fall reloads the checkpoint like `R`
   (recommended: harsher, one line), or the old chapter restart.
+- [ADR 0043](docs/adr/0043-one-site-plan.md), a bearing finding: from the
+  causeway the far Keep stands due west behind the Ward; the Ward's own
+  numbers put it 47 degrees south of that (same 120 m distance). Move it
+  to its true bearing (recommended), move the Ward's Keep west, or keep
+  the liberty for the look-back composition. The site table waits for it.
 - [ADR 0047](docs/adr/0047-saltbreak-outer-stair-treads.md): **Saltbreak's
   outer stair** (four 0.7 m drops). Recommended: a ramp under 0.2 m drawn
   treads, as in the hub; the stair then needs no jump to go up. Or treads
