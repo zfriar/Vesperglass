@@ -3330,6 +3330,8 @@ const INDEX_EAST_CHECKPOINT := Vector3(53.8, 0.0, -3.8)
 ## another.
 const GALLERY_PIVOT := Vector4(59.0, -0.2, 0.0, 4.0)
 const GALLERY_START := Vector4(0.0, 0.0, -5.0, 0.0)
+## ADR 0042: where the crossing wants the bridge (the plate's verdigris).
+const GALLERY_WANT := Vector4(5.0, 0.0, 0.0, 0.0)
 const GALLERY_BRIDGE_HALF_W := 0.5
 const GALLERY_WARDEN_W := Vector2(3.3, 4.7)
 var gallery_cradle: Dictionary = {}
@@ -3373,6 +3375,8 @@ const FOLD_LEDGE_X := 132.5
 const FOLD_ANCHOR_CLEAR := 4.0  # no Phase Anchor mark holds this near the fold
 const FOLD_PIVOT := Vector4(126.0, 0.75, -4.0, 1.0)
 const FOLD_START := Vector4(-2.0, 0.0, 4.0, 5.0)
+## Z, Z, Z (FUL-4): 5 east, 4 north, and 2 far, in the ledge's reach.
+const FOLD_WANT := Vector4(5.0, 0.0, 4.0, 2.0)
 const FOLD_STEP_HALF_W := 0.5
 const FOLD_WARDEN_W := Vector2(2.4, 3.6)
 var fold_cradle: Dictionary = {}
@@ -6202,8 +6206,8 @@ func _sync_rotor_key() -> void:
 	gadgets._sync_rotor_key()
 
 
-func _add_block_cradle(cradle_name: String, control: Vector3, pivot: Vector4, start: Vector4, block: SliceBlock, half_w: float, plate_text: String, engraved := false) -> Dictionary:
-	return gadgets._add_block_cradle(cradle_name, control, pivot, start, block, half_w, plate_text, engraved)
+func _add_block_cradle(cradle_name: String, control: Vector3, pivot: Vector4, start: Vector4, block: SliceBlock, half_w: float, plate_text: String, want := Vector4.ZERO, edges: Array = []) -> Dictionary:
+	return gadgets._add_block_cradle(cradle_name, control, pivot, start, block, half_w, plate_text, want, edges)
 
 
 func _place_cradle_block(cradle: Dictionary) -> void:

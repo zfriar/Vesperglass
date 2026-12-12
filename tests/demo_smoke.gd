@@ -2538,6 +2538,33 @@ func _test_gamepad() -> void:
 		and copied and level.notice_history.size() > before_reach,
 		"ADR 0042: the Turning Gallery's clue is an engraved plate (floating text: %d) and its values go to the field log (%s)."
 		% [floating.size(), copied])
+	# The plate is a true plan: its hang bar points where the block hangs
+	# (+z is north here; the first plate drew the bridge to the north), and
+	# the want it shows is reachable by quarter turns. The Fold too.
+	for cradle: Dictionary in [level.gallery_cradle, level.fold_cradle]:
+		var post := level.find_child(cradle["name"], true, false)
+		var bar := post.find_child("Hang bar", true, false) as Node3D if post != null else null
+		var start: Vector4 = cradle["start"]
+		var pivot_mark: Vector3 = Vector3.ZERO
+		for child in (bar.get_parent().get_children() if bar != null else []):
+			if child is MeshInstance3D and (child as MeshInstance3D).mesh is CylinderMesh:
+				pivot_mark = (child as Node3D).position
+		var direction := Vector2(bar.position.x - pivot_mark.x, bar.position.z - pivot_mark.z).normalized() if bar != null else Vector2.ZERO
+		var reachable := false
+		var frontier: Array[Vector4] = [start]
+		var want: Vector4 = level.GALLERY_WANT if cradle == level.gallery_cradle else level.FOLD_WANT
+		for turn in 4:
+			var next: Array[Vector4] = []
+			for v in frontier:
+				for plane in ["xw", "zw"]:
+					var turned := Rotor.quarter(v, plane)
+					reachable = reachable or turned.is_equal_approx(want)
+					next.append(turned)
+			frontier = next
+		_check(bar != null and direction.dot(Vector2(start.x, start.z).normalized()) > 0.95 and reachable
+			and not post.find_children("*", "Label3D", true, false).any(func(l): return String((l as Label3D).text).contains("TURNS")),
+			"ADR 0042: %s's plate points its hang bar where the block hangs (dot %.2f) and its want is reachable (%s)."
+			% [cradle["name"], direction.dot(Vector2(start.x, start.z).normalized()), reachable])
 	level.player.global_position = start_at
 	level.gadgets._read_cradle_plates()
 	var start: Vector3 = level.player.global_position

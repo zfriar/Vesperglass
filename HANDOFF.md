@@ -76,8 +76,11 @@ four questions in ADRs 0039 to 0042. Build order:
    built (`shots/contact_62_floor_third.jpg`). **Clues as diagrams**
    ([ADR 0042](docs/adr/0042-clues-are-diagrams.md)): the Turning
    Gallery's plate is engraved, and its values go to the field log
-   (`shots/contact_66_gallery_plate.jpg`). Next: the Fold cradle. Playtest
-   question: can players solve K then Z with the field log closed?
+   (`shots/contact_66_gallery_plate.jpg`); the Fold cradle too, both drawn
+   from the cradles' numbers (`shots/contact_67_plates_from_data.jpg`).
+   Playtest question: can players solve K then Z (and Z Z Z) with the field
+   log closed? Look question: the Fold plate is dim in its corner; a small
+   lamp may be wanted.
 5. Later: worn oxblood enamel (it reads quilted and pink), the tide engine and
    sea gate, the hands' pose (item 4).
 

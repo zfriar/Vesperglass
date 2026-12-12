@@ -114,7 +114,7 @@ func _build_turning_gallery() -> void:
 		"PIVOT: THE CHASM'S NEAR EDGE, ON THE CROSSING LINE, W 4\n"
 		+ "THE BRIDGE HANGS 5 SOUTH OF IT; THE CROSSING WANTS IT 5 EAST\n"
 		+ "Z TURNS  EAST > FAR > WEST > NEAR\n"
-		+ "K TURNS  NORTH > FAR > SOUTH > NEAR", true)
+		+ "K TURNS  NORTH > FAR > SOUTH > NEAR", main.GALLERY_WANT, [0.6, 9.4])
 	# At its post on the far side, facing the bridge, in the bridge's slice.
 	main._add_index_guard("Gallery Index Warden",
 		[Vector3(70.6, 0.0, 1.6), Vector3(66.6, 0.0, 1.6)], main.GALLERY_WARDEN_W.x, main.GALLERY_WARDEN_W.y,
@@ -195,7 +195,7 @@ func _build_fold_cradle() -> void:
 		+ "THE STEP HANGS 2 WEST, 4 NORTH, 5 FAR OF IT\n"
 		+ "THE LEDGE WANTS IT 5 EAST, 4 NORTH\n"
 		+ "Z TURNS  EAST > FAR > WEST > NEAR\n"
-		+ "K TURNS  NORTH > FAR > SOUTH > NEAR")
+		+ "K TURNS  NORTH > FAR > SOUTH > NEAR", main.FOLD_WANT)
 	main._add_index_guard("Fold Index Warden", [Vector3(122.0, 0.0, 3.4), Vector3(131.0, 0.0, 3.4)],
 		main.FOLD_WARDEN_W.x, main.FOLD_WARDEN_W.y, 9.0, 70.0, 1.1)
 

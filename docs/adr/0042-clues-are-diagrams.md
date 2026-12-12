@@ -1,6 +1,6 @@
 # ADR 0042: In-world clues are diagrams; numbers go in the field log
 
-- **Status:** accepted (decided by the maintainer 2026-12-11; partly built 2026-12-12)
+- **Status:** accepted (decided by the maintainer 2026-12-11; built for the Index's cradles 2026-12-12)
 - **Date:** 2026-12-11
 - **Specs:** 013, 018 (GAD-7, FUL-4)
 - **Source:** the agent-brief review (B4, question 4)
@@ -42,5 +42,13 @@ Option 1 (the maintainer's choice).
   reaches the cradle, the exact values go to the field log
   (`Gadgets._read_cradle_plates`). `tests/demo_smoke.gd` (mutation: the
   floating text fails); `shots/contact_66_gallery_plate.jpg`. The cradle's
-  rings already read as armillary dressing, so no sphere was added. Next
-  room: the Fold cradle.
+  rings already read as armillary dressing, so no sphere was added.
+- Plates from data (2026-12-12): the first plate drew the bridge to the
+  north (this game's +z is north). Each plate is now drawn from its
+  cradle's numbers: the start offset (`GALLERY_START`, `FOLD_START`) and
+  the solved offset (`GALLERY_WANT`, K then Z; `FOLD_WANT`, Z Z Z, which is
+  also 2 far: a ring marks a w offset). The Fold cradle is engraved too.
+  `tests/demo_smoke.gd`: each hang bar points where its block hangs, and
+  each want is reachable by quarter turns (mutation: a mirrored bar fails
+  both plates); `shots/contact_67_plates_from_data.jpg`. No floating clue
+  text is left on the Index's cradles.
