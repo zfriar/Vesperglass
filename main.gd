@@ -1665,15 +1665,16 @@ func _add_farshore_causeway(
 func _build_keep_links(vista: Node3D) -> void:
 	var kit := KeepVista.new(self)
 	var links := [
-		# The sixth entry: the end that goes into a wall of the Keep (an inlet).
+		# The sixth entry: the end that meets a wall of the Keep (an aqueduct's
+		# inlet, a walkway's door).
 		["East aqueduct", Vector2(38.9, 1.0), Vector2(57.8, 5.7), 3.5, "aqueduct", "a"],
 		["Reliquary aqueduct", Vector2(32.0, 52.2), Vector2(11.7, 62.7), 5.0, "aqueduct", "b"],
 		["Quays aqueduct", Vector2(56.1, -22.2), Vector2(64.5, -0.8), 1.0, "aqueduct"],
-		["Bellward walk, the Keep to the watchtower", Vector2(-1.7, -4.5), Vector2(-9.0, -18.9), 0.5, "walkway"],
+		["Bellward walk, the Keep to the watchtower", Vector2(-1.7, -4.5), Vector2(-9.0, -18.9), 0.5, "walkway", "a"],
 		["Bellward walk, the watchtower to the Crown", Vector2(-11.8, -22.4), Vector2(-15.1, -24.8), 0.5,
 			"walkway"],
 		["Shoal walk, the Shoal to the watchtower", Vector2(-20.7, 26.8), Vector2(-9.1, 21.0), 0.5, "walkway"],
-		["Shoal walk, the watchtower to the annex", Vector2(-5.1, 18.7), Vector2(1.6, 14.0), 0.5, "walkway"],
+		["Shoal walk, the watchtower to the annex", Vector2(-5.1, 18.7), Vector2(1.6, 14.0), 0.5, "walkway", "b"],
 	]
 	for link: Array in links:
 		var node := kit.link(vista, link[0], "keep_link", link[1], link[2], link[3], link[4],

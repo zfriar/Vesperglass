@@ -65,8 +65,11 @@ build order:
 4. **Purpose and connection:** the tide engine and sea gate (with item 5
    below), the Saltbreak frames (with the arch defect), one section for all
    six Index halls. Built: the aqueducts that reach the Keep go into it at
-   an inlet, not at blank stone (spec 019 PLC-8,
-   `shots/contact_80_aqueduct_inlets.jpg`); the Ward's halls, the
+   an inlet, not at blank stone, and the roofed walks end at a door (spec
+   019 PLC-8, `shots/contact_80_aqueduct_inlets.jpg`,
+   `shots/contact_82_walkway_doors.jpg`; look question: the Bellward
+   walk's door stays dark under its lamp, likely the renderer's light limit
+   per object on the long walk mesh); the Ward's halls, the
    Registry's long face among them, have buttresses and lancets (PLC-9,
    `shots/contact_81_ward_facades.jpg`).
 

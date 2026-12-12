@@ -268,6 +268,25 @@ func link(parent: Node3D, label: String, group: String, a: Vector2, b: Vector2, 
 				_box(_t(brass), xf, post + Vector3(0.0, 0.5, 0.0), Vector3(0.08, 1.0, 0.08))
 				_box(_t(warm), xf, post + Vector3(0.0, 1.15, 0.0), Vector3(0.24, 0.32, 0.24))
 	var mouth_local := Vector3.ZERO
+	if inlet != "" and kind == "walkway":
+		# A walkway ends at a door into the Keep: a porch of 2.4 m (it clears the
+		# wall's skin where the walk meets the wall at a slant), a pointed door
+		# frame, a dark oak leaf with iron straps, a step and a lamp over it.
+		var out := 1.0 if inlet == "a" else -1.0
+		var end_x := 0.0 if inlet == "a" else length
+		var head := 2.4
+		_box(_t(stone), xf, Vector3(end_x + out * head * 0.5, deck + 1.9, 0.0), Vector3(head, 3.8, thick + 0.8))
+		var face := end_x + out * head
+		mouth_local = Vector3(face + out * 0.01, deck + 1.3, 0.0)
+		_box(_t(glass_dark), xf, mouth_local + Vector3(0.0, 0.0, 0.0), Vector3(0.03, 2.4, 1.3))
+		for strap: float in [0.6, 1.4, 2.1]:
+			_box(_t(dark), xf, Vector3(face + out * 0.04, deck + 0.1 + strap, 0.0), Vector3(0.04, 0.08, 1.2))
+		for side: float in [-1.0, 1.0]:
+			_box(_t(dark), xf, Vector3(face + out * 0.1, deck + 1.3, side * 0.8), Vector3(0.22, 2.6, 0.24))
+			_obox(_t(dark), xf, Vector3(face + out * 0.1, deck + 2.85, side * 0.4), Vector3(0.22, 0.24, 1.0), 0.0)
+		_box(_t(stone), xf, Vector3(face + out * 0.14, deck + 3.2, 0.0), Vector3(0.24, 0.42, 0.36))
+		_box(_t(dark), xf, Vector3(face + out * 0.3, deck + 0.08, 0.0), Vector3(0.6, 0.16, 1.8))
+		_box(_t(warm), xf, Vector3(face + out * 0.25, deck + 3.55, 0.0), Vector3(0.24, 0.3, 0.24))
 	if inlet != "" and kind == "aqueduct":
 		# Local +x runs from a to b; at end a the wall is behind (x < 0), at b ahead.
 		var out := 1.0 if inlet == "a" else -1.0
@@ -285,6 +304,15 @@ func link(parent: Node3D, label: String, group: String, a: Vector2, b: Vector2, 
 		_box(_t(dark), xf, Vector3(face + out * 0.06, deck + 3.35, 0.0), Vector3(0.14, 0.2, thick + 1.2))
 	var node := _commit(parent, label, Transform3D(Basis(Vector3.UP, yaw), Vector3(a.x, 0.0, a.y)))
 	node.add_to_group(group)
+	if mouth_local != Vector3.ZERO and kind == "walkway":
+		# The door's lamp lights it: the roofed walk is dark at night.
+		var lamp := OmniLight3D.new()
+		lamp.name = "Door lamp"
+		lamp.light_color = Color("#ffb46a")
+		lamp.light_energy = 0.9
+		lamp.omni_range = 4.5
+		lamp.position = mouth_local + Vector3((1.0 if inlet == "a" else -1.0) * 0.6, 1.9, 0.0)
+		node.add_child(lamp)
 	if mouth_local != Vector3.ZERO:
 		node.set_meta("inlet_at", node.transform * mouth_local)
 		node.set_meta("inlet_out", node.transform.basis * Vector3(1.0 if inlet == "a" else -1.0, 0.0, 0.0))
