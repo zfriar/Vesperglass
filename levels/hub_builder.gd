@@ -11,6 +11,9 @@ const DOOR_WIDTH := 3.0
 const DOOR_HEIGHT := 3.4
 const WALL_THICKNESS := 0.6
 const FLOOR_THICKNESS := 0.8
+## ADR 0044: the Keep's plinths go down below the tide (main.HUB_TIDE_LEVEL - 1),
+## not to y -9, 4.5 m above it.
+const FOUNDATION_BOTTOM := -14.5
 const MEZZANINE_THICKNESS := 0.4
 const STEP_RISE := 0.42
 const STEP_RUN := 0.7
@@ -1028,7 +1031,9 @@ func _build_foundations() -> void:
 		var room: Dictionary = rooms[name]
 		if room.get("mezzanine", false) or room.get("walls", 0.0) <= 0.0:
 			continue
-		var r := _rect(room).grow(0.35)
+		# ADR 0044: wide enough to carry the walls (they stand outside the room's
+		# rect), not 0.35 m, which left their outer 0.25 m over nothing.
+		var r := _rect(room).grow(WALL_THICKNESS + 0.2)
 		# A room stacked over another (the loft over the hall) stands on that
 		# room, not on rock. Its plinth once filled the hall: invisible from
 		# inside (culled faces), a brick wall in the gallery's doorway.
@@ -1037,16 +1042,19 @@ func _build_foundations() -> void:
 		if room.get("well", false):
 			_line_well(parent, r, _floor_y(room) - FLOOR_THICKNESS, rock)
 			continue
-		var top := _floor_y(room) - FLOOR_THICKNESS
+		# Up to just under the floor's top (2 cm, no flicker against it): the
+		# walls start at the floor's top, and an 0.8 m void once ran under them.
+		var top := _floor_y(room) - 0.02
 		if room.has("treasury") or room.get("pit", false):
 			top = _floor_y(room) - UNDERTIDE_DEPTH - 0.05  # the undertide's shaft stays open
-		var bottom := -9.0
+		# ADR 0044: down into the sea, not stopping 4.5 m above it.
+		var bottom := FOUNDATION_BOTTOM
 		if top - bottom < 0.5:
 			continue
 		main._add_visual_box(parent, Vector3(r.get_center().x, (top + bottom) * 0.5, r.get_center().y),
 			Vector3(r.size.x, top - bottom, r.size.y), rock)
 		# A battered (sloped) skirt at the waterline.
-		main._add_visual_box(parent, Vector3(r.get_center().x, bottom + 2.0, r.get_center().y),
+		main._add_visual_box(parent, Vector3(r.get_center().x, main.HUB_TIDE_LEVEL + 1.0, r.get_center().y),
 			Vector3(r.size.x + 1.6, 4.0, r.size.y + 1.6), rock)
 
 

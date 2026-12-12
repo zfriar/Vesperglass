@@ -50,7 +50,7 @@ function). A note says so. A changed mind is a new record that supersedes the ol
 | [0041](0041-the-floor-is-third.md) | The Chart Hall floor sits third in the hierarchy | accepted, built |
 | [0042](0042-clues-are-diagrams.md) | In-world clues are diagrams; numbers go in the field log | accepted, not built |
 | [0043](0043-one-site-plan.md) | The keep has one real site plan | accepted, not built |
-| [0044](0044-sea-fortress-walls.md) | Outer walls look like a sea fortress's | accepted, not built |
+| [0044](0044-sea-fortress-walls.md) | Outer walls look like a sea fortress's | accepted, partly built |
 | [0045](0045-slice-platforms-show-supports.md) | Slice platforms show what holds them, with a few exceptions | accepted, not built |
 | [0046](0046-the-index-is-a-crypt-under-the-rock.md) | The Drowned Index is a crypt under the rock | accepted, not built |
 

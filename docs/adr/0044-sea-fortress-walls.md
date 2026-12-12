@@ -1,6 +1,6 @@
 # ADR 0044: Outer walls look like a sea fortress's
 
-- **Status:** accepted (decided by the maintainer 2026-12-11; not built yet)
+- **Status:** accepted (decided by the maintainer 2026-12-11; partly built 2026-12-12)
 - **Date:** 2026-12-11
 - **Specs:** 011, 019
 - **Source:** the architecture review (findings 1, 3 to 7, question 2)
@@ -38,3 +38,10 @@ Option 1 (the maintainer's choice).
 - Evidence when built: the review's support probe reports no structure
   more than 0.1 m above its support; before and after captures of
   doorways and exteriors; the traversal bots pass without change.
+- Built first (2026-12-12): the Keep's plinths go below the tide
+  (`HubBuilder.FOUNDATION_BOTTOM` -14.5, was -9.0), grow to carry the walls,
+  and rise to 2 cm under the floor (the 0.8 m void under the walls is
+  closed); the wing's walls too (`KeepBuildings.SEA_FOOT` -14.5, was -8.0).
+  `tests/demo_smoke.gd` (mutation: the old depth fails);
+  `shots/contact_63_keep_foundations.jpg`. Still to build: the Ward's and the
+  Saltbreak's footings, the visual skin and reveals, the Index buttresses.

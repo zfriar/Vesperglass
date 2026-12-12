@@ -35,9 +35,9 @@ islet), sea-fortress walls (a visual skin and deep reveals; no collision
 change), slice platforms with supports in their band (a few named
 exceptions), and the Index as a crypt under the rock. Confirmed defects, in
 build order:
-1. **The Keep has no rock:** foundations stop at y -9.0 above a tide at
-   -13.5 (`HubBuilder._build_foundations`); the Orrery chamber walls stop at
-   -8.0. The Ward's sea wall and lamp-walk float about 9.5 m above the sea;
+1. **The Keep has no rock:** its foundations and the wing's walls now go
+   below the tide and carry the walls (built 2026-12-12, ADR 0044); the rock
+   itself (an island under the footprint, ADR 0043) is still to build. The Ward's sea wall and lamp-walk float about 9.5 m above the sea;
    Saltbreak's outer stairs, Loft yard and well-house roof have no support.
 2. **The chapters copy the Prologue's sea:** `_build_keep_exterior` runs in
    Levels One and Two at the same positions; the far Keep is about five
