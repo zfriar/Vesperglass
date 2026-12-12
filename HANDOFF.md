@@ -57,8 +57,9 @@ build order:
    pilasters and plinths (ADR 0044, `shots/contact_76_index_pilasters.jpg`).
    The Prologue's outer walls have their 1.6 m skin, with reveals and
    lintels at the doors (ADR 0044, `shots/contact_77_outer_wall_skin.jpg`).
+   The Ward has the skin too (`shots/contact_79_ward_wall_skin.jpg`).
    Still open: Saltbreak's outer stairs (a decision: ADR 0047), and the
-   skin in the other chapters.
+   skin on Saltbreak and the Index exterior.
    - Look question: the skin barely shows at a distance. Should it carry a
      plinth course or a string course so the extra depth reads?
 4. **Purpose and connection:** the tide engine and sea gate (with item 5
