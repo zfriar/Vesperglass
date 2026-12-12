@@ -2831,7 +2831,15 @@ const WARD_ARCHES := [
 ## came from: its body, the Bell tower with the Bell in its open belfry, a
 ## spire, and the Fourfold Rose lit on the face toward the Ward. Visual only;
 ## seen from the water stair and over the square's south wall.
-const WARD_KEEP_BELL := Vector3(4.0, 54.0, -70.0)
+## ADR 0043: the Bell of the true-scale Keep on the Ward's skyline. The Keep's
+## floor is 20 m above the Ward (the rock's summit over its lower terrace), so
+## the Bell is 20 + the tower's roof (17.4) + 2 m up (KeepModel.bell_local()).
+## 88 m off. Turned to face the Ward, the Keep's sea-gate wing comes 31.6 m
+## nearer than the Bell: at 70 m it filled the view from the water stair. At
+## 110 m the spire fell to 26 degrees over the square, under its south wall
+## (it needs 29; L1-7). At 88 m it stands at about 31.
+const KEEP_SUMMIT := 20.0
+const WARD_KEEP_BELL := Vector3(4.0, 39.4, -88.0)
 ## L1-8: Scriveners' Row. Every door's name is painted out, but for one: in
 ## the alcove the watch guards, behind the racks, A. COXWELL in fresh paint.
 const WARD_NAME_DOOR := Vector3(-5.95, 0.0, 8.6)

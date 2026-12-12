@@ -44,8 +44,11 @@ build order:
    yard, second sluice pillar and far arch piers now stand on footings
    (built 2026-12-12).
 2. **The chapters copy the Prologue's sea:** `_build_keep_exterior` runs in
-   Levels One and Two at the same positions; the far Keep is about five
-   times the real one (ADR 0043's site transforms).
+   Levels One and Two at the same positions (ADR 0043's site transforms,
+   still open). The far Keep is now the real Keep at true scale
+   (`KeepModel`, built 2026-12-12). Look question: its rock is one plain
+   block (a battered cliff may be wanted), and from the water stair the
+   front rooms hide the Bell Tower's rose.
 3. **Thin walls and toy stairs:** walls 0.4 to 0.6 m; stair risers 0.42 m
    (hub) and 0.7 m (Saltbreak); visual treads at about 0.2 m, collision
    unchanged. The hub's stairs are built (`HubBuilder.VISUAL_RISE` 0.2;

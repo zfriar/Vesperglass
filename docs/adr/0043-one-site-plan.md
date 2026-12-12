@@ -53,5 +53,18 @@ Option 1 (the maintainer's choice). The site:
   three ragged tiers under each room, from below the tide up to
   `ROCK_TOP` -10.0, under the undercroft arcade. Visual only.
   `tests/demo_smoke.gd` (mutation: no rock fails);
-  `shots/contact_65_keep_rock.jpg`. Still to build: the site transforms,
-  the true-scale far Keep, the Ward's terrace, and Prologue-only pieces.
+  `shots/contact_65_keep_rock.jpg`.
+- The true-scale far Keep (2026-12-12): `KeepModel` builds the Keep seen
+  from another chapter from the real Keep's numbers (the Prologue's rooms,
+  the Bell Tower, the annex, the Orrery chamber), with a belfry, the Bell,
+  a spire, the rose and the Orrery's dome, on its rock. It replaces the old
+  far Keep, which was about five times too big. The Keep's floor is 20 m
+  above the Ward (`main.KEEP_SUMMIT`), and its Bell is 88 m off
+  (`WARD_KEEP_BELL`): turned to face the Ward, its sea-gate wing is 31.6 m
+  nearer than the Bell, so at 70 m it filled the view; at 110 m the spire
+  fell under the square's south wall (L1-7). The causeway sees
+  the same model. `tests/demo_smoke.gd` (the measured spans within 10% of
+  the real footprint; mutation: five times the scale fails);
+  `shots/contact_74_true_scale_keep.jpg`. Still to build: one table of
+  site transforms for every chapter (the two skylines place the model by
+  hand), the Ward's terrace, and Prologue-only pieces.
