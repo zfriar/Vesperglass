@@ -549,6 +549,11 @@ recommendation. Mark one accepted (or pick another option) and it gets built.
   numbers put it 47 degrees south of that (same 120 m distance). Move it
   to its true bearing (recommended), move the Ward's Keep west, or keep
   the liberty for the look-back composition. The site table waits for it.
+- [ADR 0049](docs/adr/0049-slice-platform-supports.md): **floating slice
+  platforms** (54 bare slabs in four levels; review finding 9). Recommended:
+  chains to the vault or a corbel into a near wall, visual, in the slab's
+  own w band, so no route changes. Or also solid piers where the space
+  below is dead, or leave the slabs abstract.
 - [ADR 0048](docs/adr/0048-saltbreak-frames-sheds-or-ruins.md): **the
   Saltbreak's frames** read as scaffolding. Recommended: a ruined covered
   gallery, torn roof in two bays (visual only: the kites see through it, so
