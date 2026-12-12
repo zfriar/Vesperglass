@@ -387,7 +387,8 @@ static func ceiling_above(root: Node, at: Vector3, skip: Node, reach: float, fal
 	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var instance := node as MeshInstance3D
 		if instance.mesh == null or skip == instance or skip.is_ancestor_of(instance) \
-				or not instance.is_visible_in_tree() or _in_slice_block(instance) or _see_through(instance):
+				or not instance.is_visible_in_tree() or _in_slice_block(instance) or _see_through(instance) \
+				or instance.get_meta(NOT_A_SURFACE, false):
 			continue
 		var box := instance.global_transform * instance.get_aabb()
 		if at.x < box.position.x or at.x > box.end.x or at.z < box.position.z or at.z > box.end.z \
@@ -407,6 +408,12 @@ static func ceiling_above(root: Node, at: Vector3, skip: Node, reach: float, fal
 ## How far from `at` along `dir` the nearest surface under `root` is, or
 ## `fallback` if nothing is within `reach`. Skips anything under `skip`, the
 ## slice blocks and see-through surfaces, as `ceiling_above` does.
+## Meta flag: a mesh that the probes do not count as a surface to hang or
+## rest a thing on (the Index's pilasters: a web on a pilaster's top would
+## hang from its edge).
+const NOT_A_SURFACE := &"fittings_not_a_surface"
+
+
 static func surface_along(root: Node, at: Vector3, dir: Vector3, skip: Node, reach: float,
 		fallback: float) -> float:
 	var best := reach
@@ -414,7 +421,8 @@ static func surface_along(root: Node, at: Vector3, dir: Vector3, skip: Node, rea
 	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var instance := node as MeshInstance3D
 		if instance.mesh == null or skip == instance or skip.is_ancestor_of(instance) \
-				or not instance.is_visible_in_tree() or not _in_every_slice(instance) or _see_through(instance):
+				or not instance.is_visible_in_tree() or not _in_every_slice(instance) or _see_through(instance) \
+				or instance.get_meta(NOT_A_SURFACE, false):
 			continue
 		var box := instance.global_transform * instance.get_aabb()
 		if not box.grow(0.01).intersects(span.grow(0.01)):

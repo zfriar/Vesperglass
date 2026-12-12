@@ -292,6 +292,7 @@ func _bays(hall: Dictionary) -> void:
 		var face: float = side * half
 		for x in lines:
 			_shaft(Vector3(x, 0.0, face - side * 0.2), low, spring)
+			_pilaster(x, face, side, float(hall["floor"]), low)
 		for b in lines.size() - 1:
 			var mid := (lines[b] + lines[b + 1]) * 0.5
 			var width := minf(1.4, (lines[b + 1] - lines[b]) * 0.3)
@@ -304,6 +305,22 @@ func _bays(hall: Dictionary) -> void:
 	_mesh("%s tidal glass" % hall["name"], Vaults.commit(panes, glass)).cast_shadow = \
 		GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_mesh("%s blind arcade" % hall["name"], Vaults.commit(blind, iron))
+
+
+## ADR 0044: under each rib's corbel, a pilaster buttress down the wall to a
+## plinth on the floor, so the rib's load reads as carried to the ground.
+## Visual only, 0.24 m off the wall face.
+const PILASTER_WIDTH := 0.46
+const PILASTER_DEPTH := 0.24
+
+
+func _pilaster(x: float, face: float, side: float, floor_y: float, low: float) -> void:
+	var pier := main._add_visual_box(root, Vector3(x, (floor_y + 0.4 + low) * 0.5, face - side * PILASTER_DEPTH * 0.5),
+		Vector3(PILASTER_WIDTH, low - floor_y - 0.4, PILASTER_DEPTH), trim) as Node3D
+	pier.add_to_group("index_pilaster")
+	pier.set_meta(Fittings.NOT_A_SURFACE, true)
+	main._add_visual_box(root, Vector3(x, floor_y + 0.2, face - side * (PILASTER_DEPTH + 0.06) * 0.5),
+		Vector3(PILASTER_WIDTH + 0.2, 0.4, PILASTER_DEPTH + 0.12), trim)
 
 
 func _shaft(at: Vector3, low: float, spring: float) -> void:
