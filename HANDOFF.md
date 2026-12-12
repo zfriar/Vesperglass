@@ -561,6 +561,13 @@ and the phase baffle's side channel
 
 ## Stale or at risk
 
+- **Frame time is noisy on the reference machine** (spec 007, 2026-12-12):
+  the same build's GPU time moves by about 25% between runs (thermal).
+  Seven views were over the p95 budget in one run and four in another,
+  with no change between them. Compare builds interleaved, with a control
+  view. Optimization waits for the end (feel first), but the budget
+  verdicts of SHIP-10 need several runs before they are believed.
+
 - **The pre-commit hook in a git worktree** (found by the enemy-pass agent,
   2026-12-11): git's hook environment (GIT_DIR, GIT_INDEX_FILE) leaks into
   CMake's FetchContent checkout of Catch2 during `make docs`; it ran
