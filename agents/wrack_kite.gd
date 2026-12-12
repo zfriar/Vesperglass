@@ -1,7 +1,8 @@
 class_name WrackKite
 extends Node3D
-## A Wrack Kite (spec 017, SIX-13): a tarred-sailcloth gasbag on brass ribs,
-## driven by a clockwork screw, with a lead plumb on a sounding line under it.
+## A Wrack Kite (spec 017, SIX-13): a tarred-sailcloth envelope laced over brass
+## battens, with sailcloth tail fins and a kite's tail of knotted rags, driven by
+## a clockwork screw, with a lead plumb on a sounding line under its car.
 ## The Saltbreak's wreckers flew them to sound the slices for the beacon road;
 ## cut loose when the Curator folded the coast, they still hunt lights. The
 ## Seamfinder's glow is a light.
@@ -275,88 +276,155 @@ func build_body(cloth: Material, brass: Material, lens: Material, ghost_material
 	add_child(shadow)
 
 
+## The envelope's profile, tail (-2.0) to nose (+1.9): x = radius, y = along.
+const ENVELOPE := [Vector2(0.0, -2.0), Vector2(0.24, -1.8), Vector2(0.5, -1.3), Vector2(0.75, -0.6),
+	Vector2(0.88, 0.1), Vector2(0.86, 0.7), Vector2(0.72, 1.25), Vector2(0.45, 1.68), Vector2(0.0, 1.9)]
+## The envelope is lower than it is wide.
+const ENVELOPE_SQUASH := 0.75
+const KITE_CLOTH := 0
+const KITE_BRASS := 1
+const KITE_LENS := 2
+
+
+## One mesh for the kite's body (the fittings' lathe and sweep, ADR 0013): a
+## tarred envelope on lengthwise brass battens, a cruciform tail of sailcloth
+## fins on brass frames, a riveted car with its caged lens, a clockwork screw,
+## and a kite's tail of knotted rags. The ghost keeps only the outline (no
+## battens, rigging or cage): an envelope, fins, car and tail read as a kite;
+## rings round a glass bag read as a coil spring.
 func _make_body(cloth: Material, brass: Material, lens: Material, lit: bool) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Kite" if lit else "Kite ghost"
-	# The gasbag: a long tarred envelope.
-	var bag := MeshInstance3D.new()
-	var bag_mesh := SphereMesh.new()
-	bag_mesh.radius = 0.9
-	bag_mesh.height = 1.8
-	bag.mesh = bag_mesh
-	bag.scale = Vector3(1.0, 0.75, 2.1)
-	bag.material_override = cloth
-	root.add_child(bag)
-	# Brass ribs round it.
-	for z in [-1.2, -0.4, 0.4, 1.2]:
-		var rib := MeshInstance3D.new()
-		var torus := TorusMesh.new()
-		var r := 0.9 * sqrt(maxf(1.0 - pow(z / 1.9, 2.0), 0.05))
-		torus.inner_radius = r * 0.97
-		torus.outer_radius = r * 1.03 + 0.03
-		rib.mesh = torus
-		rib.rotation.x = PI * 0.5
-		rib.scale = Vector3(1.0, 1.0, 0.75)
-		rib.position = Vector3(0.0, 0.0, z)
-		rib.material_override = brass
-		root.add_child(rib)
-	# The gondola and its clockwork screw at the stern.
-	var gondola := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(0.5, 0.3, 1.1)
-	gondola.mesh = box
-	gondola.position = Vector3(0.0, -0.85, 0.0)
-	gondola.material_override = brass
-	root.add_child(gondola)
-	var screw := MeshInstance3D.new()
-	var blade := BoxMesh.new()
-	blade.size = Vector3(0.9, 0.08, 0.04)
-	screw.mesh = blade
-	screw.position = Vector3(0.0, -0.1, 2.0)
-	screw.material_override = brass
-	root.add_child(screw)
-	# The caged lens under the gondola: what sees her.
-	var eye := MeshInstance3D.new()
-	var bead := SphereMesh.new()
-	bead.radius = 0.14
-	bead.height = 0.28
-	eye.mesh = bead
-	eye.position = Vector3(0.0, -1.1, -0.3)
-	eye.material_override = lens
-	root.add_child(eye)
-	# The plumb on its line.
+	var parts := Fittings.Parts.new()
+	var along := Basis.from_scale(Vector3(1.0, ENVELOPE_SQUASH, 1.0)) * Basis(Vector3.RIGHT, -PI * 0.5)
+	Fittings.lathe(parts, KITE_CLOTH, PackedVector2Array(ENVELOPE), Transform3D(along, Vector3.ZERO), 16)
+	if lit:
+		# Six battens nose to tail, the frame the sailcloth is laced over.
+		for i in 6:
+			var around := TAU * (float(i) + 0.5) / 6.0
+			var batten := PackedVector3Array()
+			for k in 11:
+				batten.append(_on_envelope(lerpf(-1.85, 1.82, float(k) / 10.0), around, 0.012))
+			Fittings.sweep(parts, KITE_BRASS, batten, 0.02, 1.0, 4, false)
+		# A belly band where the car hangs.
+		var band := PackedVector3Array()
+		for k in 13:
+			band.append(_on_envelope(0.15, PI + lerpf(-0.9, 0.9, float(k) / 12.0), 0.01))
+		Fittings.sweep(parts, KITE_BRASS, band, 0.025, 1.0, 4, false)
+	# The tail fins: an X of sailcloth on brass frames.
+	for i in 4:
+		var around := TAU * (float(i) + 0.5) / 4.0
+		var out := Vector3(cos(around), sin(around), 0.0)
+		var root_front := _on_envelope(-1.1, around, -0.02)
+		var root_back := _on_envelope(-1.85, around, -0.02)
+		var tip_back := root_back + out * 0.6 + Vector3(0.0, 0.0, 0.18)
+		var tip_front := root_back + out * 0.52 + Vector3(0.0, 0.0, -0.3)
+		_sheet(parts, KITE_CLOTH, root_front, tip_front, tip_back, root_back)
+		Fittings.sweep(parts, KITE_BRASS, PackedVector3Array([root_front, tip_front, tip_back, root_back]),
+			0.018, 1.0, 4, false)
+	# The car: a riveted brass hull under the belly.
+	var car := Transform3D(Basis.from_scale(Vector3(1.0, 0.6, 1.0)) * Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0.0, -0.95, 0.0))
+	Fittings.lathe(parts, KITE_BRASS, PackedVector2Array([Vector2(0.0, -0.6), Vector2(0.16, -0.48),
+		Vector2(0.22, -0.1), Vector2(0.2, 0.35), Vector2(0.1, 0.55), Vector2(0.0, 0.6)]), car, 10)
+	if lit:
+		# Its rigging: four tarred lines up to the belly.
+		for corner: Vector3 in [Vector3(-0.15, -0.9, -0.35), Vector3(0.15, -0.9, -0.35),
+				Vector3(-0.15, -0.9, 0.3), Vector3(0.15, -0.9, 0.3)]:
+			var to := _on_envelope(-corner.z, PI * 1.5 + signf(corner.x) * 0.45, 0.0)
+			Fittings.sweep(parts, KITE_CLOTH, PackedVector3Array([corner, to]), 0.01, 1.0, 3, false)
+		# The cage round the lens: three brass hoops.
+		for i in 3:
+			var turn := Basis(Vector3.UP, PI * float(i) / 3.0)
+			var hoop := PackedVector3Array()
+			for k in 9:
+				var a := lerpf(0.0, PI, float(k) / 8.0)
+				hoop.append(EYE_AT + turn * Vector3(cos(a) * 0.17, -sin(a) * 0.17, 0.0))
+			Fittings.sweep(parts, KITE_BRASS, hoop, 0.009, 1.0, 4, false)
+	# The lens: what sees her.
+	Fittings.lathe(parts, KITE_LENS, PackedVector2Array([Vector2(0.0, -0.14), Vector2(0.1, -0.1),
+		Vector2(0.14, 0.0), Vector2(0.1, 0.1), Vector2(0.0, 0.12)]), Transform3D(Basis.IDENTITY, EYE_AT), 10)
+	# The clockwork screw at the stern, on a short shaft.
+	Fittings.sweep(parts, KITE_BRASS, PackedVector3Array([Vector3(0.0, 0.0, 1.9), Vector3(0.0, 0.0, 2.22)]),
+		0.03, 1.0, 5, false)
+	for i in 3:
+		var a := TAU * float(i) / 3.0
+		var blade := Vector3(cos(a), sin(a), 0.0)
+		var side := Vector3(-sin(a), cos(a), 0.0)
+		var hub := Vector3(0.0, 0.0, 2.2)
+		_sheet(parts, KITE_BRASS, hub + side * 0.04, hub + blade * 0.42 + side * 0.07 + Vector3(0.0, 0.0, -0.03),
+			hub + blade * 0.44 - side * 0.03 + Vector3(0.0, 0.0, 0.03), hub - side * 0.04)
+	# The kite's tail: a tarred line with knotted rags, trailing from the fins.
+	var tail := Fittings.bezier(Vector3(0.0, -0.35, 1.95), Vector3(0.0, -0.75, 2.55),
+		Vector3(0.05, -1.55, 2.85), Vector3(0.1, -2.35, 2.95), 12)
+	Fittings.sweep(parts, KITE_CLOTH, tail, 0.012, 0.6, 4, false)
+	for k in [3, 5, 7, 9, 11]:
+		var at: Vector3 = tail[k]
+		var wide := 0.13 - 0.008 * float(k)
+		var tilt := 0.35 * sin(float(k) * 1.7)
+		var across := Vector3(cos(tilt), sin(tilt) * 0.3, sin(tilt))
+		_sheet(parts, KITE_CLOTH, at, at + across * wide + Vector3(0.0, 0.04, 0.0),
+			at + across * wide - Vector3(0.0, 0.05, 0.0), at)
+		_sheet(parts, KITE_CLOTH, at, at - across * wide - Vector3(0.0, 0.05, 0.0),
+			at - across * wide + Vector3(0.0, 0.04, 0.0), at)
+	var shell := MeshInstance3D.new()
+	shell.name = "Envelope"
+	shell.mesh = parts.commit([cloth, brass, lens, cloth])
+	if not lit:
+		shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(shell)
+	# The plumb on its line: its own node, so the line can pay out.
 	var line_root := Node3D.new()
 	line_root.name = "Plumb"
-	line_root.position = Vector3(0.0, -1.0, 0.2)
-	var line := MeshInstance3D.new()
-	var cord := CylinderMesh.new()
-	cord.top_radius = 0.01
-	cord.bottom_radius = 0.01
-	cord.height = 1.0
-	line.mesh = cord
-	line.position = Vector3(0.0, -0.5, 0.0)
-	line.material_override = brass
-	line_root.add_child(line)
-	var weight := MeshInstance3D.new()
-	var lead := CylinderMesh.new()
-	lead.top_radius = 0.04
-	lead.bottom_radius = 0.12
-	lead.height = 0.3
-	weight.mesh = lead
-	weight.position = Vector3(0.0, -1.1, 0.0)
-	weight.material_override = brass
-	line_root.add_child(weight)
+	line_root.position = Vector3(0.0, -1.05, 0.2)
+	var weight := Fittings.Parts.new()
+	Fittings.sweep(weight, KITE_BRASS, PackedVector3Array([Vector3.ZERO, Vector3(0.0, -0.96, 0.0)]), 0.01, 1.0, 4, false)
+	Fittings.lathe(weight, KITE_BRASS, PackedVector2Array([Vector2(0.0, -1.25), Vector2(0.04, -1.24),
+		Vector2(0.12, -1.0), Vector2(0.1, -0.96), Vector2(0.0, -0.95)]), Transform3D.IDENTITY, 8)
+	var lead := MeshInstance3D.new()
+	lead.mesh = weight.commit([brass, brass, brass, brass])
+	if not lit:
+		lead.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	line_root.add_child(lead)
 	root.add_child(line_root)
 	if lit:
 		plumb = line_root
 		var light := OmniLight3D.new()
 		light.name = "Lens"
-		light.position = eye.position
+		light.position = EYE_AT
 		light.light_color = Color("#f0a040")
 		light.light_energy = 0.8
 		light.omni_range = 6.0
 		root.add_child(light)
 	return root
+
+
+## The caged lens under the car's bow.
+const EYE_AT := Vector3(0.0, -1.18, -0.3)
+
+
+## A point on the envelope `along` the axis (nose +, toward -z), at angle
+## `around` (0 = starboard, PI / 2 = top), `lift` proud of the cloth.
+static func _on_envelope(along: float, around: float, lift: float) -> Vector3:
+	var radius := 0.0
+	for i in ENVELOPE.size() - 1:
+		var a: Vector2 = ENVELOPE[i]
+		var b: Vector2 = ENVELOPE[i + 1]
+		if along >= a.y and along <= b.y:
+			radius = lerpf(a.x, b.x, (along - a.y) / (b.y - a.y))
+			break
+	radius += lift
+	return Vector3(cos(around) * radius, sin(around) * radius * ENVELOPE_SQUASH, -along)
+
+
+## A two-sided quad (a, b, c, d in order round its edge): fins, blades, rags.
+static func _sheet(parts: Fittings.Parts, part: int, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+	var n := (b - a).cross(c - a).normalized()
+	if n == Vector3.ZERO:
+		n = (c - a).cross(d - a).normalized()
+	parts.tri(part, a, b, c, n, n, n)
+	parts.tri(part, a, c, d, n, n, n)
+	parts.tri(part, a, c, b, -n, -n, -n)
+	parts.tri(part, a, d, c, -n, -n, -n)
 
 
 ## The telegraph: the line pays out and the shadow on the deck darkens.
