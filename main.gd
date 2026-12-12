@@ -993,6 +993,8 @@ func _process(delta: float) -> void:
 	if campaign_stage == "prologue" and player != null:
 		_update_record_prompts()
 	_update_world_prompts(delta)
+	if gadgets != null and not rotor_cradles.is_empty():
+		gadgets._read_cradle_plates()
 	for ring_node in get_tree().get_nodes_in_group("ward_cross_ring"):
 		var cross_ring := ring_node as Node3D
 		if cross_ring != null:
@@ -6200,8 +6202,8 @@ func _sync_rotor_key() -> void:
 	gadgets._sync_rotor_key()
 
 
-func _add_block_cradle(cradle_name: String, control: Vector3, pivot: Vector4, start: Vector4, block: SliceBlock, half_w: float, plate_text: String) -> Dictionary:
-	return gadgets._add_block_cradle(cradle_name, control, pivot, start, block, half_w, plate_text)
+func _add_block_cradle(cradle_name: String, control: Vector3, pivot: Vector4, start: Vector4, block: SliceBlock, half_w: float, plate_text: String, engraved := false) -> Dictionary:
+	return gadgets._add_block_cradle(cradle_name, control, pivot, start, block, half_w, plate_text, engraved)
 
 
 func _place_cradle_block(cradle: Dictionary) -> void:

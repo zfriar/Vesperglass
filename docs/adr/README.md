@@ -48,7 +48,7 @@ function). A note says so. A changed mind is a new record that supersedes the ol
 | [0039](0039-an-index-sighting-returns-to-a-latch.md) | An Index sighting returns her to a latch | accepted, built |
 | [0040](0040-ghosts-are-one-teal-family.md) | Off-slice ghosts are one teal family | accepted, built |
 | [0041](0041-the-floor-is-third.md) | The Chart Hall floor sits third in the hierarchy | accepted, built |
-| [0042](0042-clues-are-diagrams.md) | In-world clues are diagrams; numbers go in the field log | accepted, not built |
+| [0042](0042-clues-are-diagrams.md) | In-world clues are diagrams; numbers go in the field log | accepted, partly built |
 | [0043](0043-one-site-plan.md) | The keep has one real site plan | accepted, partly built |
 | [0044](0044-sea-fortress-walls.md) | Outer walls look like a sea fortress's | accepted, partly built |
 | [0045](0045-slice-platforms-show-supports.md) | Slice platforms show what holds them, with a few exceptions | accepted, not built |

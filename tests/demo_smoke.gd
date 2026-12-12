@@ -2523,6 +2523,23 @@ func _test_gamepad() -> void:
 	for i in 4:
 		await physics_frame
 	level.index_wardens_waiting = true  # no catch while the test stands still
+	# ADR 0042: the Turning Gallery's clue is an engraved plate, not floating
+	# text; reaching the cradle copies its values into the field log.
+	var gallery_post := level.find_child("Turning gallery cradle", true, false)
+	var floating := gallery_post.find_children("*", "Label3D", true, false).filter(
+		func(l): return String((l as Label3D).text).contains("TURNS")) if gallery_post != null else [null]
+	var gallery_cradle: Dictionary = level.gallery_cradle
+	var before_reach: int = level.notice_history.size()
+	var start_at: Vector3 = level.player.global_position
+	level.player.global_position = Vector3((gallery_cradle["control"] as Vector3).x, 0.1, (gallery_cradle["control"] as Vector3).z)
+	level.gadgets._read_cradle_plates()
+	var copied: bool = level.notice_history.any(func(m): return String(m).contains("K TURNS  NORTH > FAR > SOUTH > NEAR"))
+	_check(gallery_post != null and floating.is_empty() and gallery_post.find_child("Turning gallery cradle plate", true, false) != null
+		and copied and level.notice_history.size() > before_reach,
+		"ADR 0042: the Turning Gallery's clue is an engraved plate (floating text: %d) and its values go to the field log (%s)."
+		% [floating.size(), copied])
+	level.player.global_position = start_at
+	level.gadgets._read_cradle_plates()
 	var start: Vector3 = level.player.global_position
 	var yaw: float = level.camera_yaw
 	_pad_axis(JOY_AXIS_LEFT_Y, -1.0)
