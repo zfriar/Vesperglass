@@ -1011,6 +1011,7 @@ func _build_exterior() -> void:
 	var quad := QuadMesh.new()
 	_multimesh("Exterior lancets", quad, glass, parts["lancet"])
 	_build_foundations()
+	_build_rock()
 	_dress_loft_west_face(rooms["loft"])
 
 
@@ -1056,6 +1057,51 @@ func _build_foundations() -> void:
 		# A battered (sloped) skirt at the waterline.
 		main._add_visual_box(parent, Vector3(r.get_center().x, main.HUB_TIDE_LEVEL + 1.0, r.get_center().y),
 			Vector3(r.size.x + 1.6, 4.0, r.size.y + 1.6), rock)
+
+
+## ADR 0043: the Keep stands on one rock, not on plinths in open water. A
+## stepped, ragged mass under the footprint, from below the tide up to just
+## under the undercroft arcade (its arches start at y -9.45). Visual only; the
+## Prologue alone builds it (the Ward's terrace is a later step).
+const ROCK_TOP := -10.0
+const ROCK_TIERS := [[3.6, -12.6], [2.6, -11.3], [1.7, ROCK_TOP]]
+
+
+func _build_rock() -> void:
+	var rock: Material = main._make_material(Color("#1d2a30"), 1.0, true, main.saltstone_texture)
+	var parent := Node3D.new()
+	parent.name = "Keep rock"
+	main.add_child(parent)
+	var bottom: float = main.HUB_TIDE_LEVEL - 1.5
+	var index := 0
+	for name: String in rooms:
+		var room: Dictionary = rooms[name]
+		if room.get("mezzanine", false) or room.get("walls", 0.0) <= 0.0 or _stacked_over_another(name):
+			continue
+		index += 1
+		var r := _rect(room)
+		var floor_y := bottom
+		for tier: Array in ROCK_TIERS:
+			# Ragged: each side juts by its own amount (a hash, so every build
+			# is the same), and each room's tops sit a centimetre apart, so
+			# overlapping tiers do not flicker.
+			var grow: float = tier[0]
+			var top: float = float(tier[1]) - index * 0.013
+			var west := grow * (0.7 + 0.6 * _rock_hash(index, 1))
+			var east := grow * (0.7 + 0.6 * _rock_hash(index, 2))
+			var north := grow * (0.7 + 0.6 * _rock_hash(index, 3))
+			var south := grow * (0.7 + 0.6 * _rock_hash(index, 4))
+			var x0 := r.position.x - west
+			var x1 := r.end.x + east
+			var z0 := r.position.y - north
+			var z1 := r.end.y + south
+			main._add_visual_box(parent, Vector3((x0 + x1) * 0.5, (top + floor_y) * 0.5, (z0 + z1) * 0.5),
+				Vector3(x1 - x0, top - floor_y, z1 - z0), rock)
+			floor_y = top - 0.4
+
+
+func _rock_hash(a: int, b: int) -> float:
+	return fposmod(sin(float(a) * 12.9898 + float(b) * 78.233) * 43758.5453, 1.0)
 
 
 ## Spec 016: a room over a well (the Registry, the belfry) has no rock under
