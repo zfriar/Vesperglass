@@ -1,6 +1,6 @@
 # Wear a place: decay, varied, never repeated
 
-Spec: [011 Atmosphere](../specs/011-atmosphere.md) (ATM-9, ATM-11, ATM-11b to ATM-11d) · ADR: [0038](../adr/0038-decay-in-the-shader-not-the-tile.md)
+Spec: [011 Atmosphere](../specs/011-atmosphere.md) (ATM-9, ATM-11, ATM-11b to ATM-11j) · ADR: [0038](../adr/0038-decay-in-the-shader-not-the-tile.md)
 
 Use this guide to make a part of the keep look old: lost and tilted stones,
 grime, cobwebs. The keep is decrepit, not ruined. Decay is an accent, and
@@ -49,6 +49,37 @@ streaks, a tide line. Set a decay uniform there to change it for one level.
 Give the reason in a comment (damp by the sea, soot by the lamps). Check:
 capture the place before and after (`tools/capture.gd`), and make a contact
 sheet with the mood board (`tools/contact_sheet.py ... --moodboard`).
+
+### 4b. Wear that follows the world
+Some wear comes from a thing in the world, not from the surface. The
+level gives the shader a list of positions, and each pixel of stone
+measures its distance to them. (The Compatibility renderer has no decals.)
+The tables are in `levels/stone_material.gd`, one value per place, each
+with its reason:
+
+| Wear | Positions | Strength per place | Spec |
+| --- | --- | --- | --- |
+| Lost stones | none: a hash per stone, weighed by the grime | `LOST_BY_PLACE`, per kit | ATM-11g |
+| Damp by the sea | none: a tide line in the look (`tide_height`) | `LOOKS` | ATM-11h |
+| Soot above flames | the `flicker_light` group (`lamp_soot`, up to 64) | `SOOT_BY_PLACE` | ATM-11i |
+| Footpaths | the hub's door sites (`HubBuilder.doorway_footpaths`, up to 48) | `FOOTPATH_BY_PLACE` | ATM-11j |
+
+To add a kind of wear of this sort:
+- Add the uniforms (an array, a count and a strength) and a loop that
+  stops at the count. Keep the array size as a constant in the shader and
+  in `StoneMaterial`.
+- Add a helper that returns the uniforms as a dictionary, and merge it
+  into the `extra` argument of `StoneMaterial.upgrade` in `main.gd` and
+  in `tools/profile.gd`.
+- Keep it restrained: the soot darkens about 10% above an annex sconce,
+  and the footpath brightens a doorway's floor about 7%.
+
+**Prove it with a rendered probe.** A headless test does not compile the
+shader for the real renderer, and the capture views may not frame the
+effect. Write a probe in `build/` (one wall or floor, one lamp or door
+spot), render it with `godot --path . --script`, and compare the luminance
+at the effect and away from it, with the strength on and off. Record the
+numbers in the spec row, and delete the probe.
 
 ### 5. Place things by probes
 A web, a fallen stone or a drift of dust must touch the stone that holds it.
