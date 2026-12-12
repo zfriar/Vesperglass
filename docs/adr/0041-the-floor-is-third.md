@@ -1,6 +1,6 @@
 # ADR 0041: The Chart Hall floor sits third in the hierarchy
 
-- **Status:** accepted (decided by the maintainer 2026-12-11; not built yet)
+- **Status:** accepted (decided by the maintainer 2026-12-11; built 2026-12-12)
 - **Date:** 2026-12-11
 - **Specs:** 011 (ATM-11b, ATM-11c)
 - **Source:** the agent-brief review (section 4, question 3)
@@ -29,3 +29,9 @@ The compass must still read as a shape from the hall floor.
   `hub_compass` (`tools/shot_stats.py`).
 - Before and after contact sheets with the mood board.
 - ADR 0038's decay is not changed.
+- As built: `lay_tesserae` takes `saturation` and `value`; the mosaic and
+  the compass use `MOSAIC_SATURATION` 0.7 and `MOSAIC_VALUE` 0.8. The floor's
+  median luma fell from 23 to 20 (`hub_hall`) and from 20 to 16
+  (`hub_compass`); the shipped tile's mean chroma from 0.120 to 0.076.
+  `tools/tests/test_atmosphere.py` `test_the_chart_hall_floor_is_subdued`;
+  `shots/contact_62_floor_third.jpg`.

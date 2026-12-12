@@ -405,7 +405,8 @@ def compass_pattern(px: np.ndarray, py: np.ndarray, checker: np.ndarray, n: int)
 
 
 def lay_tesserae(pattern, n: int, cell: int, seed: int, periodic: bool, grout_px: float,
-                 inlay_px: float = 0.0, inlay=None, lost: float = 0.0):
+                 inlay_px: float = 0.0, inlay=None, lost: float = 0.0,
+                 saturation: float = 1.0, value: float = 1.0):
     """Lays a design in hand-cut tesserae (art item 2): one colour per stone,
     sampled at its centre; grout of uneven width along the gaps between
     stones; a glassy sheen on glass. `inlay(xs, ys)` gives each pixel's
@@ -420,6 +421,10 @@ def lay_tesserae(pattern, n: int, cell: int, seed: int, periodic: bool, grout_px
     index = np.arange(len(centres))
     checker = ((index % cells + index // cells) % 2).astype(np.float64)
     colour, kind = pattern(centres[:, 0] - n / 2.0, centres[:, 1] - n / 2.0, checker, n)
+    # ADR 0041: a floor is decoration, third in what the eye finds: each stone
+    # toward its own grey, and darker, so landmarks and interactables lead.
+    grey = (colour @ np.array([0.299, 0.587, 0.114]))[:, None]
+    colour = (grey + (colour - grey) * saturation) * value
     jitter = 0.86 + 0.28 * rng.random(len(centres))
     tint = 1.0 + 0.05 * rng.standard_normal((len(centres), 3))
     colour = np.clip(colour * jitter[:, None] * tint, 0.0, 1.0)
@@ -480,6 +485,12 @@ def lay_tesserae(pattern, n: int, cell: int, seed: int, periodic: bool, grout_px
     return albedo, height, rough, ids
 
 
+# ADR 0041: the Chart Hall floor sits third in the hierarchy (below the warden,
+# the doors and the map table): its stones are less saturated and darker.
+MOSAIC_SATURATION = 0.7
+MOSAIC_VALUE = 0.8
+
+
 def make_mosaic(n: int = 1024, seed: int = 23) -> None:
     # Art item 2: tesserae twice the old size (32 px, about 8 cm at the 2.5 m
     # tile) and hand-laid, so the floor reads as stone, not a pixel grid. No
@@ -488,7 +499,8 @@ def make_mosaic(n: int = 1024, seed: int = 23) -> None:
     def strips(xs, ys):
         diamond = np.abs(xs - n / 2.0) + np.abs(ys - n / 2.0)
         return np.minimum(np.abs(diamond - 484.0), np.abs(diamond - 408.0))
-    albedo, height, rough, ids = lay_tesserae(rose_pattern, n, 32, seed, True, 3.2, 3.5, strips)
+    albedo, height, rough, ids = lay_tesserae(rose_pattern, n, 32, seed, True, 3.2, 3.5, strips,
+                                              saturation=MOSAIC_SATURATION, value=MOSAIC_VALUE)
     save_rgb(albedo, "assets", "textures", "keep_mosaic_albedo.png")
     save_rgb(normal_from_height(height, 9.0), "assets", "textures", "keep_mosaic_normal.png")
     save_gray(rough, "assets", "textures", "keep_mosaic_rough.png")
@@ -502,7 +514,8 @@ def make_compass(n: int = 2048, seed: int = 41) -> None:
     def strips(xs, ys):
         r = np.hypot(xs - n / 2.0, ys - n / 2.0) / (n / 2.0)
         return np.minimum(np.abs(r - 0.855), np.abs(r - 0.96)) * (n / 2.0)
-    albedo, height, rough, _ = lay_tesserae(compass_pattern, n, 26, seed, False, 2.8, 5.0, strips, lost=0.01)
+    albedo, height, rough, _ = lay_tesserae(compass_pattern, n, 26, seed, False, 2.8, 5.0, strips, lost=0.01,
+                                            saturation=MOSAIC_SATURATION, value=MOSAIC_VALUE)
     save_rgb(albedo, "assets", "textures", "keep_compass_albedo.png")
     save_rgb(normal_from_height(height, 9.0), "assets", "textures", "keep_compass_normal.png")
     save_gray(rough, "assets", "textures", "keep_compass_rough.png")
