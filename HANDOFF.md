@@ -460,10 +460,18 @@ relief PR, though, the story and level-design pass comes first (spec 012).
    breaks TRV-4's ≥0.4 overlap. Widen the overlap so the first jump needs no
    shift. Then teach the mid-air shift in a safe beat (a fall under 1 m) before
    the Bell steps, with a bot route proof for each.
-7. **Retire the corridor fixture** (M). 10 of LOOK-1's 13 shots and many
-   smoke checks still use `tests/fixtures/prologue_corridor.tscn`.
-   Port the shots, then the checks, then delete `prologue_layout`, the corridor
-   branch of `_build_level`, `_add_vault` and the unused `_dress_keep` parts.
+7. **Retire the corridor fixture** (M). The shots are ported (2026-12-12):
+   no capture view uses `tests/fixtures/prologue_corridor.tscn` now. The
+   hub's gallery is the corridor's gallery at the same coordinates, so most
+   views kept their numbers; the glass views frame the hub's south window,
+   and vault, bell_throat and orrery_chamber look at the real rooms
+   (`shots/contact_86_look1_on_the_hub.jpg`). `shot_stats.py --strict`
+   passes; the ATM misses fell from 7 to 4 (candles now passes ATM-1, 3
+   and 4). Still missed: gallery_start (the red enamel, as before) and the
+   real Orrery chamber (p10 3, p90 36; warm 0.4%): it is darker than the
+   fixture's. Next: the smoke checks that still load CORRIDOR, then delete
+   `prologue_layout`, the corridor branch of `_build_level`, `_add_vault`
+   and the unused `_dress_keep` parts.
 7b. ~~**Text size**~~ (done 2026-12-11): TEXT SIZE in settings (1.0, 1.15,
    1.3); the title's briefing and the settings rows scroll (SHIP-8 verified).
 7c. ~~**Remapping**~~ (done 2026-12-11): KEYS in settings (ADR 0036). SHIP-4
