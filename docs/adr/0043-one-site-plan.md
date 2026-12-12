@@ -77,3 +77,25 @@ Option 1 (the maintainer's choice). The site:
   `shots/contact_75_prologue_only_arcade.jpg` (no visible change: the copy
   was under the chapters' floors). The Farshore islands remain a shared
   vista until the site table places them.
+- A bearing finding (2026-12-12, measured, not changed): the two skylines
+  agree on the Keep's distance but not on its bearing. In the Ward's frame
+  the lamp-walk ends at x 52 (`main.LAMP_WALK_END_X`) and the Keep's Bell
+  is at (4, -88) (`WARD_KEEP_BELL`): from the causeway head the Keep is
+  100 m off, 61 degrees south of west. On the causeway, the skyline frame
+  (`WardChapter._build_saltbreak_skyline`) puts the Ward's sea wall 34 m
+  west, so the true Keep would be at about (-82, -88): 120 m, 47 degrees
+  south of west. It is built at (-120, 0): 120 m, due west, behind the
+  Ward's roofs, where the look-back view (`saltbreak_look_back`) frames
+  it. Options for the maintainer:
+  1. Move the causeway's Keep to its true bearing (the site table's
+     result), and turn the look-back view or let the player find it to the
+     south-west.
+  2. Move the Ward's Keep west of the lamp-walk, so both agree on "west".
+     The Ward's sightlines (L1-7, from the spawn and the square) limit
+     where it can go.
+  3. Keep the 47-degree liberty for the composition, and name it in the
+     site table as a known exception.
+  Recommended: 1. It is what "the player's bearings stay true" asks for,
+  and the Keep stays in a wide look back. This decides the site table's
+  numbers, so the table waits for it.
+
