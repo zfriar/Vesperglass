@@ -1,6 +1,6 @@
 # ADR 0034: Level Three's spawn is safe until she moves
 
-- **Status:** accepted (built 2026-12-10; the maintainer can change it)
+- **Status:** accepted (built 2026-12-10); amended by [ADR 0039](0039-an-index-sighting-returns-to-a-latch.md)
 - **Date:** 2026-12-10 (raised 2026-12-02)
 - **Specs:** 013, 018 (LD-11)
 

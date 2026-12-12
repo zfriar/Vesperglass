@@ -27,6 +27,27 @@ Hall's light budget (ADR 0029). Open decisions are `proposed` ADRs
 
 ## Next, in priority order
 
+**Review findings (2026-12-11).** A review agent ran the maintainer's brief
+(captures, one probe, the code; no live input). The maintainer decided its
+four questions in ADRs 0039 to 0042. Build order:
+1. **Index spawn and catch** ([ADR 0039](docs/adr/0039-an-index-sighting-returns-to-a-latch.md)):
+   the West warden starts 1 m from the spawn, in her slice; one step and she
+   is caught in 3.7 s and the chapter restarts. Move the route; a sighting
+   returns her to a latch. Also: show only the place title and one line at
+   a chapter spawn (three panels cover up to 40% of the frame).
+2. **Ghost colors** ([ADR 0040](docs/adr/0040-ghosts-are-one-teal-family.md)):
+   `_ghost_base_color` uses the block's albedo, so wood ghosts are the
+   Spool's amber.
+3. **Wear per place (item 8b)**, with two review findings in the same
+   shader and `LOOKS` table: moonlit stone is about twice the mood board's
+   value (roof merlons median luma 128), and the Saltbreak gable arches show
+   black faces with white joint lines.
+4. **The floor third** ([ADR 0041](docs/adr/0041-the-floor-is-third.md)) and
+   **clues as diagrams** ([ADR 0042](docs/adr/0042-clues-are-diagrams.md),
+   the Turning Gallery first).
+5. Later: worn oxblood enamel (it reads quilted and pink), the tide engine and
+   sea gate, the hands' pose (item 4).
+
 **The road to a game you can ship** ([spec 020](specs/020-a-game-you-can-ship.md),
 2026-12-09): the art round is done (PLC-6, the shots in CI, is deferred: too slow); the
 player's shell (save and continue, pause, settings); the first release
@@ -440,6 +461,8 @@ unchanged at the end. Without the sandbox, that check fails.
 Each open decision is a `proposed` ADR with its options and a
 recommendation. Mark one accepted (or pick another option) and it gets built.
 
+- Decided 2026-12-11, to build: ADRs 0039 (Index latch), 0040 (teal
+  ghosts), 0041 (floor third), 0042 (diagram clues).
 - [ADR 0031](docs/adr/0031-the-hubs-restart-point.md): **how much a fall
   costs.** Built: a fall keeps what she collected (easier than before in the
   Prologue and the Index). Claude accepted this alone; it is a difficulty
