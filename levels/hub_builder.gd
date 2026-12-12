@@ -812,6 +812,10 @@ func _build_light(name: String, room: Dictionary) -> void:
 ## Clear of every doorway (2.4 m) and every stair's run (its half-width and
 ## 0.9 m), at this floor's height.
 func _corner_clear(at: Vector3) -> bool:
+	# Not over the treasury's pit: its floor is there only in the Heart's
+	# slices, and a stand must not hang on the air in the others.
+	if main.hub_treasury_pit.grow(0.6).has_point(Vector2(at.x, at.z)):
+		return false
 	for site in door_sites:
 		var door := Vector2(site["across"], site["along"]) if site["east_west"] \
 			else Vector2(site["along"], site["across"])
@@ -2170,8 +2174,14 @@ func _dress_vault(room: Dictionary) -> void:
 	for i in 4:
 		var petal := main._add_visual_box(node, Vector3(r.get_center().x, y + 0.02, r.get_center().y), Vector3(2.6, 0.02, 0.1), brass) as Node3D
 		petal.rotation.y = PI * 0.25 + PI * 0.5 * i
-	for at: Vector3 in [Vector3(r.position.x + 1.4, y, r.end.y - 1.2), Vector3(r.end.x - 1.4, y, r.end.y - 1.2)]:
-		main._add_candelabrum(node, at)
+	# One stand on the landing (x to +1.6): past it the floor is there only in
+	# the Heart's slices (LD-10), and a stand must not hang on the air. (Two
+	# lit the near floor and lifted the vault's darks: ATM-3, p10 15.)
+	# (At z 4 and beyond, a solid at the landing's end stands in its way: LD-7.)
+	main._add_candelabrum(node, Vector3(r.position.x + 1.0, y, r.end.y - 1.9))
+	# The warm pool behind the Heart stays: wall candles need no floor.
+	for side: float in [-1.0, 1.0]:
+		main._add_wall_candle(node, Vector3(r.end.x - 1.4, y + 2.4, r.get_center().y + side * (r.size.y * 0.5 - 0.45)), side)
 	_lamp(node, Vector3(r.get_center().x, y + 4.2, r.get_center().y), Color("#d98a7a"), 0.8, 6.0, 0.06)
 
 
