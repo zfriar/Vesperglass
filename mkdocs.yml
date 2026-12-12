@@ -180,5 +180,9 @@ nav:
           - "0036 Every control is an action": adr/0036-controls-are-actions.md
           - "0037 Split main.gd by moving code": adr/0037-split-main-by-moving-code-not-state.md
           - "0038 Decay in the shader": adr/0038-decay-in-the-shader-not-the-tile.md
+          - "0039 An Index sighting returns to a latch": adr/0039-an-index-sighting-returns-to-a-latch.md
+          - "0040 Ghosts are one teal family": adr/0040-ghosts-are-one-teal-family.md
+          - "0041 The Chart Hall floor is third": adr/0041-the-floor-is-third.md
+          - "0042 Clues are diagrams": adr/0042-clues-are-diagrams.md
           - Template: adr/0000-template.md
       - License: LICENSE.md
