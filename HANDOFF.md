@@ -499,11 +499,22 @@ relief PR, though, the story and level-design pass comes first (spec 012).
        hung over the treasury's pit in every slice but the Heart's (fixed
        2026-12-12: one stand on the landing, clear of LD-7, wall candles behind the Heart (ATM-3 holds, p10 10);
        a hub check rays down under every stand and display at w 0.5 and 2.5;
-       `shots/contact_87_vault_stands_on_landing.jpg`). Still to check: the
-       sea under the gallery, the moonlight shafts,
-       the black tide's surface, the stained glass and banners, the
-       buttresses (at least 12), the museum artifacts, the Bell chamber's
-       recesses, and the H field log's pause.
+       `shots/contact_87_vault_stands_on_landing.jpg`). The rest were checked
+       in the hub on 2026-12-12, and none is a gap:
+       - The sea and the black tide's surface: the hub merges its exterior
+         by material (`_merge_static_dressing`), so "Black tide" has no name
+         there. Ported: a hub check finds the glossy, normal-mapped tide
+         material on a drawn mesh (mutation: no normal map fails it).
+       - The H field log: ported (it opens, keeps the earlier notices, and
+         H closes it); the corridor's check wanted the corridor's text.
+       - Counts tuned to the corridor's content: lit banners (hub 2, want
+         4), light shafts (1, want 4) and window pools (1, want 2), museum
+         displays (2, want 3), `keep_structural_buttress` (6, want 12; the
+         hub's facades build their own). Stained glass passes (20). These
+         are look questions, not test failures: does the hub want more
+         banners and moonlight shafts?
+       - The Bell chamber's recesses, glass and inlays: the corridor's own
+         Bell chamber. The hub's Bell Tower is another design.
      - Port in small PRs, one kind at a time, each with the trial's line
        count going down.
 7b. ~~**Text size**~~ (done 2026-12-11): TEXT SIZE in settings (1.0, 1.15,

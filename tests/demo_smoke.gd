@@ -2607,6 +2607,38 @@ func _test_compass_rose() -> void:
 	_check(sootless == 0 and lamp_count == mini(flames, StoneMaterial.SOOT_MAX) and lamp_count > 10,
 		"HANDOFF 8b: every stone surface has soot above the Keep's %d flames (%d without; %d lamps passed)."
 		% [flames, sootless, lamp_count])
+	# HANDOFF item 7: the corridor's checks that carry over, in their hub form.
+	# The black tide: the hub merges its exterior by material
+	# (_merge_static_dressing), so the sea has no name of its own here; find
+	# the glossy, normal-mapped tide material on a drawn mesh.
+	var tide_material: StandardMaterial3D = null
+	for material in hub.tide_materials:
+		if material is StandardMaterial3D and material.normal_enabled and material.roughness < 0.3:
+			tide_material = material
+	var tide_drawn := false
+	for node in hub.find_children("*", "MeshInstance3D", true, false):
+		var drawn := node as MeshInstance3D
+		if drawn.material_override == tide_material:
+			tide_drawn = true
+		elif drawn.mesh != null:
+			for surface in drawn.mesh.get_surface_count():
+				if drawn.mesh.surface_get_material(surface) == tide_material:
+					tide_drawn = true
+	_check(tide_material != null and tide_drawn,
+		"The hub's black tide is a glossy, normal-mapped surface, and it is drawn.")
+	# The H field log opens over play (the mouse freed) and keeps the earlier
+	# notices.
+	hub._show_notice("FIELD LOG TEST: an earlier message stays available.")
+	_press_key(hub, KEY_H)
+	await process_frame
+	var entries: Node = hub.message_history_entries
+	_check(hub.message_history_panel.visible and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE
+		and entries.get_child_count() >= 2
+		and (entries.get_child(0) as Label).text.contains("FIELD LOG TEST"),
+		"The hub's H field log opens and keeps the earlier notices readable.")
+	_press_key(hub, KEY_H)
+	await process_frame
+	_check(not hub.message_history_panel.visible, "H again closes the hub's field log.")
 	hub.queue_free()
 
 
