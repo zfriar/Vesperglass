@@ -40,7 +40,7 @@ const CLOTH_COLORS := {
 	Kind.WATCHMAN: Color("#1f2830"),
 	Kind.WARDEN: Color("#3a201d"),
 	Kind.LAMPLIGHTER: Color("#1b2430"),
-	Kind.SEA_WATCH: Color("#29271f"),
+	Kind.SEA_WATCH: Color("#1f1d18"),
 	Kind.KEEPER: Color("#2c1816"),
 }
 const BRASS_COLOR := Color("#b08a52")
