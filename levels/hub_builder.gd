@@ -2017,6 +2017,36 @@ func _dress_tide_engine(room: Dictionary) -> void:
 		x += 3.6
 	for pipe_y: float in [y + 3.9, y + 4.3]:
 		main._add_visual_box(node, Vector3(r.end.x - 0.35, pipe_y, r.get_center().y), Vector3(0.16, 0.16, r.size.y - 1.0), brass)
+	# The architecture review (finding 8): the 14 m roof had no support. A
+	# segmental arch springs across the room from each pair of wall piers (a
+	# pointed arch would need a 7 m rise in a 5 m room), and the machine
+	# hangs from the arches: a walking beam over the tide channel, its piston
+	# rods down into the water near the walls. Arches: visual and overhead.
+	var arch_xs: Array[float] = []
+	var ax := r.position.x + 3.6
+	while ax < r.end.x - 1.0:
+		arch_xs.append(ax)
+		_segmental_arch(node, ax, r.position.y + 0.5, r.end.y - 0.5, y + 3.4, 1.4, stone)
+		ax += 3.6
+	var beam_y := y + 3.9
+	var beam := main._add_visual_box(node, Vector3((arch_xs[0] + arch_xs[-1]) * 0.5, beam_y, channel_z),
+		Vector3(arch_xs[-1] - arch_xs[0] + 1.6, 0.34, 0.3), brass) as Node3D
+	beam.rotation.z = 0.04
+	beam.name = "Tide engine walking beam"
+	beam.add_to_group("tide_engine_beam")
+	for rod: Array in [["west", arch_xs[0] - 0.6], ["east", arch_xs[-1] + 0.6]]:
+		var rod_x: float = rod[1]
+		# The rods stand in the open: solid, so she does not walk through them.
+		# (Named apart: a twin name would be renamed, and a search would miss it.)
+		_solid("Tide engine piston rod %s" % rod[0], Vector3(rod_x, (y + beam_y) * 0.5, channel_z),
+			Vector3(0.26, beam_y - y, 0.26), main.KEEP_BRASS_COLOR, main.brass_texture)
+		main._add_visual_box(node, Vector3(rod_x, y + 0.45, channel_z), Vector3(0.7, 0.9, 0.7), brass)
+	var pivot := CylinderMesh.new()
+	pivot.top_radius = 0.22
+	pivot.bottom_radius = 0.22
+	pivot.height = 0.5
+	main._add_mesh_instance(node, pivot, Vector3((arch_xs[0] + arch_xs[-1]) * 0.5, beam_y + 0.2, channel_z), brass,
+		Vector3(PI * 0.5, 0.0, 0.0))
 	# The governor: a column with two balls that swing out as the tide runs.
 	var column := CylinderMesh.new()
 	column.top_radius = 0.12
@@ -2039,6 +2069,24 @@ func _dress_tide_engine(room: Dictionary) -> void:
 	_lamp(node, Vector3(r.end.x - 2.5, y + 3.2, r.get_center().y - 1.0), Color("#e0b070"), 1.4, 8.0, 0.1)
 	for at: Vector3 in [Vector3(r.position.x + 1.2, y, r.position.y + 1.2), Vector3(r.end.x - 1.2, y, r.position.y + 1.2)]:
 		main._add_candelabrum(node, at)
+
+
+## A segmental arch (a circular segment) across z, from `z0` to `z1` at x,
+## springing at `spring` and rising `rise`: twelve voussoirs on the circle.
+func _segmental_arch(parent: Node3D, x: float, z0: float, z1: float, spring: float, rise: float,
+		material: Material) -> void:
+	var half := (z1 - z0) * 0.5
+	var radius := (half * half + rise * rise) / (2.0 * rise)
+	var centre := Vector2((z0 + z1) * 0.5, spring + rise - radius)
+	var sweep := asin(half / radius)
+	var count := 12
+	for i in count:
+		var a := lerpf(-sweep, sweep, (i + 0.5) / count)
+		var at := centre + Vector2(sin(a), cos(a)) * (radius - 0.22)
+		var stone := main._add_visual_box(parent, Vector3(x, at.y, at.x),
+			Vector3(0.6, 0.44, 2.0 * radius * sin(sweep / count) + 0.04), material) as Node3D
+		stone.rotation.x = a
+		stone.add_to_group("segmental_arch_stone")
 
 
 ## The sea gate: a great pointed arch open to the moonlit tide, its portcullis
