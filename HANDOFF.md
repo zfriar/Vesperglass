@@ -472,6 +472,31 @@ relief PR, though, the story and level-design pass comes first (spec 012).
    fixture's. Next: the smoke checks that still load CORRIDOR, then delete
    `prologue_layout`, the corridor branch of `_build_level`, `_add_vault`
    and the unused `_dress_keep` parts.
+   - **Triage of the smoke checks (2026-12-12).** Three tests load CORRIDOR:
+     the main flow (`tests/demo_smoke.gd` line 64 to 882), `_test_dome_escape`
+     and `_test_bell_throat_sequence`. The last two test corridor-only
+     geometry ("Bell's eastern shelf", an extraction floor at x 30): delete
+     them with the fixture, once a hub traversal route covers the Bell's
+     escape. A trial run of the main flow on `main.tscn` fails 26 distinct
+     checks (53 lines). Sort each one into one of three kinds:
+     - *Superseded by a hub rule:* "every freestanding candelabrum should
+       cast warm light" (18 lines). The hub merges candle lights per
+       cluster (PRO-7, `_cluster_candlelight`), so a stand owns no light.
+       Check the cluster lights in its place.
+     - *Corridor-only facts:* the low and high bridges, the Orrery Wing's
+       tide stone and slanted spans, the safe phase partition, the extraction
+       fold's corridor doorway, the doorless vault's facade, the ghost stair's
+       readout at the corridor's coordinates. Keep the parts the hub has
+       elsewhere (for example the calibration partition) by moving them to
+       hub coordinates.
+     - *Check each in the hub (it can be a real gap):* "sit over a
+       continuous all-slice gallery floor" (12 lines: candelabra and two
+       museum displays), the sea under the gallery, the moonlight shafts,
+       the black tide's surface, the stained glass and banners, the
+       buttresses (at least 12), the museum artifacts, the Bell chamber's
+       recesses, and the H field log's pause.
+     - Port in small PRs, one kind at a time, each with the trial's line
+       count going down.
 7b. ~~**Text size**~~ (done 2026-12-11): TEXT SIZE in settings (1.0, 1.15,
    1.3); the title's briefing and the settings rows scroll (SHIP-8 verified).
 7c. ~~**Remapping**~~ (done 2026-12-11): KEYS in settings (ADR 0036). SHIP-4
