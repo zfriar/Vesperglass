@@ -108,6 +108,7 @@ nav:
       - Add a room to the hub: guides/add-a-hub-room.md
       - Roof a level and add a hall: guides/roof-a-level.md
       - Move code out of main.gd: guides/move-code-out-of-main.md
+      - Wear a place: guides/wear-a-place.md
       - Art direction: ART_DIRECTION.md
   - Specs:
       - specs/README.md
