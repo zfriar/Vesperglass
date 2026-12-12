@@ -1,6 +1,6 @@
 # ADR 0040: Off-slice ghosts are one teal family
 
-- **Status:** accepted (decided by the maintainer 2026-12-11; not built yet)
+- **Status:** accepted (decided by the maintainer 2026-12-11; built 2026-12-11)
 - **Date:** 2026-12-11
 - **Specs:** 011 (ART direction), 014 (cue colors)
 - **Source:** the agent-brief review (B3, question 2)
@@ -38,3 +38,7 @@ Option 1 (the maintainer's choice).
   A mutation (the old albedo ghost) must make it fail.
 - Before and after captures: the Ward belfry, the Unwritten Approach,
   the gallery pit and the partition.
+- As built: `SliceBlock.ghost_color` (constants `GHOST_TEAL`,
+  `GHOST_MATERIAL_HINT` 0.15, `GHOST_FILL_ALPHA` 0.16). The ghost shader
+  already lifts the edges (1.7 times the fill). Spec 020 SHIP-8b lists the
+  evidence.

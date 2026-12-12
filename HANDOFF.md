@@ -37,8 +37,8 @@ four questions in ADRs 0039 to 0042. Build order:
    show only the place title and one line at a chapter spawn (three panels
    cover up to 40% of the frame; review finding B2).
 2. **Ghost colors** ([ADR 0040](docs/adr/0040-ghosts-are-one-teal-family.md)):
-   `_ghost_base_color` uses the block's albedo, so wood ghosts are the
-   Spool's amber.
+   built (spec 020 SHIP-8b, `shots/contact_59_teal_ghosts.jpg`). Every ghost
+   is tidal glass with a 15% hint of its material.
 3. **Wear per place (item 8b)**, with two review findings in the same
    shader and `LOOKS` table: moonlit stone is about twice the mood board's
    value (roof merlons median luma 128), and the Saltbreak gable arches show

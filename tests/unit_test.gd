@@ -635,6 +635,19 @@ func _test_cue_colors() -> void:
 	# The test must be able to fail: pure red and green merge for a deuteranope.
 	_check(_cue_delta(Color("#cc3333"), Color("#669933"), CVD["deuteranopia"]) < CUE_MIN_DELTA_E,
 		"SHIP-8: the simulation merges red and green for a deuteranope (the check can fail).")
+	# ADR 0040: a ghost of any block (the kits' wood, brass, enamel, stone and
+	# glass) is tidal glass, apart from both tags for every viewer.
+	var materials := {
+		"wood": Color("#6b4a2f"), "brass": Color("#bd9b68"), "oxblood": MainScript.VAULT_COLOR,
+		"stone": MainScript.KEEP_STONE_COLOR, "lilac stone": Color("#c8c0e0"), "glass": Color("#397f87"),
+		"white": Color.WHITE, "black": Color.BLACK,
+	}
+	for material: String in materials:
+		var ghost := SliceBlock.ghost_color(materials[material])
+		_check(ghost.h > 0.43 and ghost.h < 0.56 and ghost.s > 0.35,
+			"ADR 0040: the %s block's ghost is teal (hue %.0f, saturation %.2f)." % [material, ghost.h * 360.0, ghost.s])
+		pairs["%s ghost / Spool" % material] = [ghost, SliceBlock.SPOOL_TINT]
+		pairs["%s ghost / Prism" % material] = [ghost, SliceBlock.PRISM_TINT]
 	for name: String in pairs:
 		var a: Color = pairs[name][0]
 		var b: Color = pairs[name][1]
