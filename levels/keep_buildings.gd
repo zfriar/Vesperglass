@@ -46,8 +46,9 @@ const ANNEX_DOOR_HEAD := 5.6
 const ORRERY := {"name": "The Orrery chamber", "rect": Rect2(-2.2, 56.6, 13.8, 15.8), "floor": 2.1, "roof": 10.6}
 const ORRERY_DOOR := Vector2(3.0, 6.4)
 const ORRERY_DOOR_HEAD := 6.4
-## Walls of the wing go down into the sea, where the islands' piers stand.
-const SEA_FOOT := -8.0
+## Walls of the wing go down into the sea, where the islands' piers stand:
+## below the tide (main.HUB_TIDE_LEVEL - 1), not 5.5 m above it (ADR 0044).
+const SEA_FOOT := -14.5
 ## The Keep's gates: the calibrated wards in the doorways (PLC-4). Not the
 ## treasury's thread curtain, which hides its body.
 const ENAMEL := ["Ward_ *"]

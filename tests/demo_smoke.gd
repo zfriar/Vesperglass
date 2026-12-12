@@ -2339,6 +2339,19 @@ func _test_compass_rose() -> void:
 				and float(material.get_shader_parameter("lost")) > 0.0:
 			decayed += 1
 	_check(decayed > 0, "HANDOFF 8b: the hub's mosaic floor loses stones in the stone shader (%d surfaces)." % decayed)
+	# ADR 0044: the Keep stands in the sea. Every foundation reaches below the
+	# tide (they stopped at y -9, 4.5 m above it), and the wing's walls too.
+	var shallow := []
+	var foundations := hub.find_child("Keep foundations", true, false)
+	for node in (foundations.find_children("*", "MeshInstance3D", true, false) if foundations != null else []):
+		var box: AABB = (node as MeshInstance3D).global_transform * (node as MeshInstance3D).get_aabb()
+		if box.position.y > hub.HUB_TIDE_LEVEL:
+			shallow.append("%.1f" % box.position.y)
+	# (The plinths are merged with their skirts, so a bounds check alone cannot
+	# see a short plinth: the builders' depths are checked too.)
+	_check(foundations != null and foundations.get_child_count() > 0 and shallow.is_empty()
+		and HubBuilder.FOUNDATION_BOTTOM < hub.HUB_TIDE_LEVEL and KeepBuildings.SEA_FOOT < hub.HUB_TIDE_LEVEL,
+		"ADR 0044: the Keep's foundations and the wing's walls go down below the tide (bottoms above it: %s)." % [shallow])
 	# The review's stone findings (2026-12-11): every stone surface knows the
 	# moon (no glints on faces turned from it), and the Keep's stone darkens
 	# where it meets the sky, above its roof walk.
