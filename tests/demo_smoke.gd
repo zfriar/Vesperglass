@@ -2325,6 +2325,28 @@ func _test_compass_rose() -> void:
 				and float(material.get_shader_parameter("lost")) > 0.0:
 			decayed += 1
 	_check(decayed > 0, "HANDOFF 8b: the hub's mosaic floor loses stones in the stone shader (%d surfaces)." % decayed)
+	# The review's stone findings (2026-12-11): every stone surface knows the
+	# moon (no glints on faces turned from it), and the Keep's stone darkens
+	# where it meets the sky, above its roof walk.
+	var stones := 0
+	var moonless := 0
+	var unweathered := 0
+	var moon: Vector3 = hub.moonlight.global_basis.z
+	for node in hub.find_children("*", "GeometryInstance3D", true, false):
+		var material := (node as GeometryInstance3D).material_override as ShaderMaterial
+		if material == null or not StoneMaterial.is_stone(material):
+			continue
+		stones += 1
+		var moon_dir: Variant = material.get_shader_parameter("moon_dir")  # null when unset
+		if not (moon_dir is Vector3 and (moon_dir as Vector3).is_equal_approx(moon)):
+			moonless += 1
+		var weather: Variant = material.get_shader_parameter("weather")
+		var weather_base: Variant = material.get_shader_parameter("weather_base")
+		if weather == null or weather_base == null or float(weather) <= 0.0 or float(weather_base) < 8.0:
+			unweathered += 1
+	_check(stones > 0 and moonless == 0 and unweathered == 0,
+		"Review B5: every stone surface has the moon's direction and the Keep's weathering (%d stones, %d without the moon, %d unweathered)."
+		% [stones, moonless, unweathered])
 	hub.queue_free()
 
 

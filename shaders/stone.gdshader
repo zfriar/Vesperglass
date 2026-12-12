@@ -54,6 +54,15 @@ uniform float streaks = 0.0;          // soot and damp runs down the walls
 uniform float lost = 0.0;             // HANDOFF 8b: share of stones gone where the floor is most worn
 uniform vec3 bed_color : source_color = vec3(0.055, 0.060, 0.065);  // the mortar bed a lost stone shows
 uniform float joint_share = 0.16;     // the kit's mean joint coverage (1 - ID face), set per kit
+// Toward the moon, in world space; zero for none. A face that turns away from
+// the moon takes no moon glints, whatever its normal map says (the review's
+// white joint lines on the Saltbreak's unlit arch faces, 2026-12-11).
+uniform vec3 moon_dir = vec3(0.0);
+// Weathered stone where the keep meets the sky: above weather_base (world y,
+// per place) rain, lichen and salt-soot darken the saltstone toward the mood
+// board's black stone (the review: moonlit merlons read as pale limestone).
+uniform float weather = 0.0;
+uniform float weather_base = 0.0;
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -264,9 +273,23 @@ void fragment() {
 		albedo = mix(albedo, salt_color, clamp(b, 0.0, 0.85));
 		rough = mix(rough, 0.95, clamp(b, 0.0, 1.0));
 	}
+	if (weather > 0.0) {
+		// A ragged edge, as the tide line: the macro's broad noise lifts and
+		// drops it about 0.9 m, so no course of blocks marks where it starts.
+		vec2 q = world_pos.xz * 0.15;
+		float ragged = (textureGrad(macro_map, q, wdx.xz * 0.15, wdy.xz * 0.15).a - 0.25) * 2.2;
+		float line = weather_base + ragged + 0.6 * sin(world_pos.x * 0.7 + world_pos.z * 0.45);
+		albedo *= 1.0 - weather * smoothstep(line - 1.2, line + 1.2, world_pos.y);
+	}
 	ALBEDO = albedo * tint * level_tint;
 	ROUGHNESS = rough;
 	METALLIC = metallic;
+	// Geometric shadowing: the bevels of the normal map tilt a few pixels toward
+	// the moon on faces turned from it, and they glinted as white lines. The
+	// true surface decides; lit faces keep the default specular (0.5).
+	if (dot(moon_dir, moon_dir) > 0.0) {
+		SPECULAR = 0.5 * smoothstep(-0.05, 0.25, dot(wn, moon_dir));
+	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(normal), 0.0)).xyz);
 	EMISSION = emission_color * emission_energy;
 }

@@ -62,10 +62,11 @@ four questions in ADRs 0039 to 0042. Build order:
 2. **Ghost colors** ([ADR 0040](docs/adr/0040-ghosts-are-one-teal-family.md)):
    built (spec 020 SHIP-8b, `shots/contact_59_teal_ghosts.jpg`). Every ghost
    is tidal glass with a 15% hint of its material.
-3. **Wear per place (item 8b)**, with two review findings in the same
-   shader and `LOOKS` table: moonlit stone is about twice the mood board's
-   value (roof merlons median luma 128), and the Saltbreak gable arches show
-   black faces with white joint lines.
+3. **Wear per place (item 8b).** The review's two stone findings are built
+   (spec 011 ATM-11f): the white joint lines were moon glints on unlit faces
+   (the shader now knows the moon), and the Keep's stone weathers dark above
+   its roof walk (merlons 136 to 92). **Still open:** footpaths through the
+   doorways, damp near the sea, soot above lamps, and `lost` set per place.
 4. **The floor third** ([ADR 0041](docs/adr/0041-the-floor-is-third.md)) and
    **clues as diagrams** ([ADR 0042](docs/adr/0042-clues-are-diagrams.md),
    the Turning Gallery first).
