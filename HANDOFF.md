@@ -62,8 +62,8 @@ four questions in ADRs 0039 to 0042. Build order:
    in a band above her starting slice; a sighting returns her to her last
    checkpoint with what she carries, and the tools refill. A chapter now
    opens with two lines on screen and its brief in the field log (spec 004
-   HUD-7). **Still open:** collapse the directive panel to its title and the
-   w gauge after about 10 s, or until H is pressed.
+   HUD-7), and the directive folds to the lens title and the w gauge after
+   10 s; a new directive or H opens it again (HUD-8). Item 1 is built.
 2. **Ghost colors** ([ADR 0040](docs/adr/0040-ghosts-are-one-teal-family.md)):
    built (spec 020 SHIP-8b, `shots/contact_59_teal_ghosts.jpg`). Every ghost
    is tidal glass with a 15% hint of its material.

@@ -10,6 +10,15 @@ const Main := preload("res://main.gd")
 var main: Main
 
 
+## Review finding B2 (spec 004 HUD-8): the directive shows for a while when it
+## changes, or when H is pressed, then folds away to the lens title and the w
+## gauge, so the first frames of a room are the room.
+const DIRECTIVE_HOLD := 10.0
+var directive_rows: Array = []
+var directive_timer := DIRECTIVE_HOLD
+var directive_seen := ""
+
+
 func _init(owner: Main) -> void:
 	main = owner
 
@@ -96,6 +105,7 @@ func _build_hud() -> void:
 	main.objective_label.add_theme_color_override("font_color", Color("#f3dfad"))
 	main.objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(main.objective_label)
+	directive_rows = [divider, directive, main.objective_label]
 
 	var slice_row := HBoxContainer.new()
 	content.add_child(slice_row)
@@ -634,6 +644,32 @@ func _update_objective_hud() -> void:
 			and main._w_intersects(main.WATCH_W.x, main.WATCH_W.y):
 		main.slice_status_label.text = "WORLD / WATCHED"
 	main.slice_bar.value = main.current_w
+	# A live readout (the gate's pulse, the kite's countdown) is not a new
+	# directive; its first showing is.
+	var key := main.objective_label.text.replace("SWEEP", "PULSE").replace("REST", "PULSE")
+	var marked := key.find("MARKED  ")
+	if marked >= 0:
+		key = key.substr(0, marked) + "MARKED"
+	if key != directive_seen:
+		directive_seen = key
+		reveal_directive()
+
+
+func reveal_directive() -> void:
+	directive_timer = DIRECTIVE_HOLD
+	for row in directive_rows:
+		if is_instance_valid(row):
+			(row as Control).visible = true
+
+
+func _tick_directive(delta: float) -> void:
+	if directive_timer <= 0.0:
+		return
+	directive_timer = maxf(0.0, directive_timer - delta)
+	if directive_timer <= 0.0:
+		for row in directive_rows:
+			if is_instance_valid(row):
+				(row as Control).visible = false
 
 
 func _show_notice(message: String, duration: float = 6.0) -> void:
