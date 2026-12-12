@@ -77,6 +77,14 @@ Option 1 (the maintainer's choice).
   (`_check_skin`, now for both chapters; mutation: the Ward without the
   call fails with 0 runs); `shots/contact_79_ward_wall_skin.jpg` (a deep
   reveal at a door off the square).
+- The skin's cost (2026-12-12, `make profile`, reference machine): draw
+  calls +5 in the Prologue (`chart_hall` 899 to 904) and +6 in the Ward
+  (`ward_arrival` 825 to 831). Frame time: under the machine's noise. In
+  interleaved runs (before, after, before, after) the control view that no
+  change touched (`index_stacks`) moved from 7.8 to 10.3 ms of GPU time,
+  and in the same round the skin's views changed by +0.4 ms (`chart_hall`,
+  which also has the shelters of ATM-11k) and +0.7 ms (`ward_arrival`).
+  The four views over the p95 budget (SHIP-10) were over it before the
+  skin too.
 - Still open: the skin on Saltbreak's buildings and the Index exterior
-  (not `HubBuilder` rooms; each needs its own pass), and a measured
-  `make profile` of its cost.
+  (not `HubBuilder` rooms; each needs its own pass).
