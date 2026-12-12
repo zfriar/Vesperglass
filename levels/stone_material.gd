@@ -41,6 +41,18 @@ const LOOKS := {
 		"bloom": 0.20, "bloom_base": 1.15, "streaks": 0.28},
 }
 
+## HANDOFF 8b: lost stones per place and kit, applied over the kit's own
+## value. Each place loses stone where its story wears it: the Curator keeps
+## the Keep's floors (only the old mosaic, by the kit, has gaps); the Ward's
+## flags are worn by its traffic; the sea takes the causeway's flags and the
+## odd wall block; the drowned archive loses floor to the water.
+const LOST_BY_PLACE := {
+	"keep": {},
+	"ward": {"flagstone_ids.png": 0.008},
+	"saltbreak": {"flagstone_ids.png": 0.02, "saltstone_ids.png": 0.006},
+	"drowned": {"flagstone_ids.png": 0.015, "saltstone_ids.png": 0.004},
+}
+
 
 ## Upgrades every stone material under `root` whose albedo is one of `stones`,
 ## with the look named `look` (a key of LOOKS); returns how many slots changed.
@@ -60,6 +72,7 @@ static func upgrade(root: Node, stones: Array, look: String = "", extra: Diction
 		kits[albedo] = ids
 	var uniforms: Dictionary = (LOOKS.get(look, {}) as Dictionary).duplicate()
 	uniforms.merge(extra, true)  # per scene: the moon's direction
+	uniforms["_lost_by_kit"] = LOST_BY_PLACE.get(look, {})
 	var changed := 0
 	for node in root.find_children("*", "GeometryInstance3D", true, false):
 		var instance := node as GeometryInstance3D
@@ -132,9 +145,14 @@ static func _convert(source: Material, kits: Dictionary, uniforms: Dictionary,
 	# Unlike StandardMaterial3D's detail layer, the macro is mixed before the
 	# tint, so grime and salt take the surface's hue (no pale untinted blotches).
 	for key: String in uniforms:
-		material.set_shader_parameter(key, uniforms[key])
-	var kit: Dictionary = KITS.get(kits[standard.albedo_texture].resource_path.get_file(), {})
+		if not key.begins_with("_"):
+			material.set_shader_parameter(key, uniforms[key])
+	var kit_name: String = kits[standard.albedo_texture].resource_path.get_file()
+	var kit: Dictionary = KITS.get(kit_name, {})
 	for key: String in kit:
 		material.set_shader_parameter(key, kit[key])
+	var place_lost: Dictionary = uniforms.get("_lost_by_kit", {})
+	if place_lost.has(kit_name):
+		material.set_shader_parameter("lost", place_lost[kit_name])
 	cache[standard] = material
 	return material

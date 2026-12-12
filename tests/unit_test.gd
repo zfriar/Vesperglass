@@ -408,6 +408,15 @@ func _test_stone_upgrade() -> void:
 	for material: ShaderMaterial in [stone, flagged]:
 		var tide: Variant = material.get_shader_parameter("tide_height")
 		_check(tide is float and is_equal_approx(tide, 1.15), "the Drowned Index look sets its tide line")
+	# HANDOFF 8b: lost stones per place: the drowned archive loses floor to the
+	# water, and a wall far less.
+	var floor_lost: Variant = flagged.get_shader_parameter("lost")
+	var wall_lost: Variant = stone.get_shader_parameter("lost")
+	_check(floor_lost is float and is_equal_approx(floor_lost, float((StoneMaterial.LOST_BY_PLACE.get("drowned", {}) as Dictionary).get("flagstone_ids.png", -1.0)))
+		and wall_lost is float and wall_lost < floor_lost,
+		"the Drowned Index loses floor stones, and fewer wall stones (floor %s, wall %s)" % [floor_lost, wall_lost])
+	_check(StoneMaterial.LOST_BY_PLACE.keys().all(func(k): return StoneMaterial.LOOKS.has(k)),
+		"every place with lost stones is a look")
 	_check(StoneMaterial.upgrade(root, [saltstone, flags]) == 0, "a second pass changes nothing")
 	var plain := Node3D.new()
 	var bare := MeshInstance3D.new()
@@ -415,8 +424,9 @@ func _test_stone_upgrade() -> void:
 	bare.material_override = wall.duplicate()
 	plain.add_child(bare)
 	StoneMaterial.upgrade(plain, [saltstone])
-	_check((bare.material_override as ShaderMaterial).get_shader_parameter("tide_height") == null,
-		"no look leaves the shader's defaults")
+	_check((bare.material_override as ShaderMaterial).get_shader_parameter("tide_height") == null
+		and (bare.material_override as ShaderMaterial).get_shader_parameter("lost") == null,
+		"no look leaves the shader's defaults (no tide, no lost stones)")
 	plain.free()
 	root.free()
 
