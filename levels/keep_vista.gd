@@ -215,7 +215,15 @@ func island(node: Node3D, radius: float, cliff_height: float, rock_seed: int, ke
 ## tide, a parapet each side, lamps on posts. `kind` is "aqueduct" (two tiers,
 ## a water channel on top), "walkway" (one tier, a roofed gallery on top) or
 ## "bridge" (one tier, an open deck).
-func link(parent: Node3D, label: String, group: String, a: Vector2, b: Vector2, deck: float, kind: String) -> Node3D:
+##
+## `inlet` ("a", "b" or "") names an end that meets a wall of the Keep: an
+## aqueduct gets a headwall there, a little proud of the wall, with a dark
+## culvert mouth over its channel, an iron grille, a hood and a keystone, so
+## the water goes in and does not stop at blank stone (the architecture
+## review, item 4). The mouth's world position is the node's "inlet_at" meta,
+## and the way it faces is "inlet_out".
+func link(parent: Node3D, label: String, group: String, a: Vector2, b: Vector2, deck: float, kind: String,
+		inlet := "") -> Node3D:
 	var span := b - a
 	var length := span.length()
 	var yaw := atan2(-span.y, span.x)
@@ -259,8 +267,27 @@ func link(parent: Node3D, label: String, group: String, a: Vector2, b: Vector2, 
 				var post := Vector3(u, deck + 1.15, side * (thick * 0.5 - 0.2))
 				_box(_t(brass), xf, post + Vector3(0.0, 0.5, 0.0), Vector3(0.08, 1.0, 0.08))
 				_box(_t(warm), xf, post + Vector3(0.0, 1.15, 0.0), Vector3(0.24, 0.32, 0.24))
+	var mouth_local := Vector3.ZERO
+	if inlet != "" and kind == "aqueduct":
+		# Local +x runs from a to b; at end a the wall is behind (x < 0), at b ahead.
+		var out := 1.0 if inlet == "a" else -1.0
+		var end_x := 0.0 if inlet == "a" else length
+		var head := 1.2
+		_box(_t(stone), xf, Vector3(end_x + out * head * 0.5, deck + 1.6, 0.0), Vector3(head, 3.4, thick + 1.0))
+		var face := end_x + out * head
+		mouth_local = Vector3(face + out * 0.01, deck + 1.25, 0.0)
+		_box(_t(glass_dark), xf, mouth_local, Vector3(0.02, 1.5, thick - 0.8))
+		for bar in 5:
+			var z := lerpf(-(thick - 0.8) * 0.5 + 0.15, (thick - 0.8) * 0.5 - 0.15, bar / 4.0)
+			_box(_t(dark), xf, Vector3(face + out * 0.05, deck + 1.25, z), Vector3(0.06, 1.5, 0.06))
+		_box(_t(dark), xf, Vector3(face + out * 0.08, deck + 2.15, 0.0), Vector3(0.16, 0.25, thick - 0.2))
+		_box(_t(stone), xf, Vector3(face + out * 0.12, deck + 2.15, 0.0), Vector3(0.22, 0.45, 0.4))
+		_box(_t(dark), xf, Vector3(face + out * 0.06, deck + 3.35, 0.0), Vector3(0.14, 0.2, thick + 1.2))
 	var node := _commit(parent, label, Transform3D(Basis(Vector3.UP, yaw), Vector3(a.x, 0.0, a.y)))
 	node.add_to_group(group)
+	if mouth_local != Vector3.ZERO:
+		node.set_meta("inlet_at", node.transform * mouth_local)
+		node.set_meta("inlet_out", node.transform.basis * Vector3(1.0 if inlet == "a" else -1.0, 0.0, 0.0))
 	return node
 
 

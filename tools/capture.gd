@@ -101,6 +101,11 @@ const VIEWPOINTS := [
 		"eye": Vector3(-46.0, 12.0, 14.0), "look": Vector3(15.0, 2.0, -2.0), "w": 0.5},
 	{"name": "keep_vista_east", "scene": "res://main.tscn",
 		"eye": Vector3(74.0, 14.0, -40.0), "look": Vector3(12.0, 0.0, 4.0), "w": 0.5},
+	# Architecture review item 4: the aqueducts go into the Keep at an inlet.
+	{"name": "hub_east_aqueduct_inlet", "scene": "res://main.tscn",
+		"eye": Vector3(45.5, 5.6, 2.9), "look": Vector3(40.0, 4.6, 1.3), "w": 0.5},
+	{"name": "hub_reliquary_aqueduct_inlet", "scene": "res://main.tscn",
+		"eye": Vector3(18.4, 7.4, 59.3), "look": Vector3(12.8, 6.1, 62.1), "w": 0.5},
 	{"name": "keep_vista_north", "scene": "res://main.tscn",
 		"eye": Vector3(34.0, 24.0, 104.0), "look": Vector3(14.0, 0.0, 10.0), "w": 0.5},
 	{"name": "hub_exterior", "scene": "res://main.tscn",
