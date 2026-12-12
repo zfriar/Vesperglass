@@ -490,8 +490,12 @@ relief PR, though, the story and level-design pass comes first (spec 012).
        elsewhere (for example the calibration partition) by moving them to
        hub coordinates.
      - *Check each in the hub (it can be a real gap):* "sit over a
-       continuous all-slice gallery floor" (12 lines: candelabra and two
-       museum displays), the sea under the gallery, the moonlight shafts,
+       continuous all-slice gallery floor" was a real gap: two candelabra
+       hung over the treasury's pit in every slice but the Heart's (fixed
+       2026-12-12: one stand on the landing, clear of LD-7, wall candles behind the Heart (ATM-3 holds, p10 10);
+       a hub check rays down under every stand and display at w 0.5 and 2.5;
+       `shots/contact_87_vault_stands_on_landing.jpg`). Still to check: the
+       sea under the gallery, the moonlight shafts,
        the black tide's surface, the stained glass and banners, the
        buttresses (at least 12), the museum artifacts, the Bell chamber's
        recesses, and the H field log's pause.

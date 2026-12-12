@@ -2435,6 +2435,27 @@ func _test_compass_rose() -> void:
 		and HubBuilder.FOUNDATION_BOTTOM < hub.HUB_TIDE_LEVEL and KeepBuildings.SEA_FOOT < hub.HUB_TIDE_LEVEL,
 		"ADR 0044: the Keep's foundations and the wing's walls go down below the tide (bottoms above it: %s)." % [shallow])
 	_check_skin(hub, "the Prologue", 10)
+	# The corridor's check, in the hub: every candelabrum and museum display
+	# stands on floor that is there in every slice. Probe two slices outside
+	# the treasury floor's band (3.9 to 8.0), so a slice-only floor cannot
+	# hold one up. (Two once hung over the treasury's pit.)
+	var floating: Array[String] = []
+	for probe_w: float in [0.5, 2.5]:
+		hub.current_w = probe_w
+		hub._sync_slice_objects()
+		await physics_frame
+		await physics_frame
+		var floor_space := hub.get_world_3d().direct_space_state
+		for group_name: String in ["level_candelabrum", "museum_display"]:
+			for fixture: Node3D in hub.get_tree().get_nodes_in_group(group_name):
+				if not hub.is_ancestor_of(fixture):
+					continue
+				var at := fixture.global_position
+				var down := floor_space.intersect_ray(PhysicsRayQueryParameters3D.create(
+					at + Vector3(0.0, 0.3, 0.0), at + Vector3(0.0, -0.4, 0.0), 0xFFFFFFFF))
+				if down.is_empty():
+					floating.append("%s at %s (w %.1f)" % [fixture.name, at, probe_w])
+	_check(floating.is_empty(), "Every hub candelabrum and display stands on an all-slice floor: %s" % [floating])
 	# Finding 8: the sea gate's ward has an iron portcullis behind it, down
 	# in the doorway until the Heart is taken, then drawn up and gone.
 	var gates := hub.get_tree().get_nodes_in_group("ward_portcullis").filter(func(n): return hub.is_ancestor_of(n))
