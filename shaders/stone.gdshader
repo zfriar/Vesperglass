@@ -51,6 +51,8 @@ uniform float bloom = 0.0;            // salt efflorescence in the joints, risin
 uniform float bloom_base = 0.0;       // world y the bloom rises from
 uniform float bloom_height = 1.4;     // m
 uniform float streaks = 0.0;          // soot and damp runs down the walls
+uniform float lost = 0.0;             // HANDOFF 8b: share of stones gone where the floor is most worn
+uniform vec3 bed_color : source_color = vec3(0.055, 0.060, 0.065);  // the mortar bed a lost stone shows
 uniform float joint_share = 0.16;     // the kit's mean joint coverage (1 - ID face), set per kit
 
 varying vec3 world_pos;
@@ -141,6 +143,21 @@ void stone_plane(vec2 p, vec2 dpx, vec2 dpy, out vec3 albedo, out vec3 n, out fl
 
 	// Grime and salt over 12.5 m, mixed by the macro's alpha.
 	vec4 m = textureGrad(macro_map, p * macro_scale, dpx * macro_scale, dpy * macro_scale);
+
+	// HANDOFF 8b: lost stones. A second hash per stone and per copy of the
+	// tile, weighed by the world-space grime (where the floor is most worn),
+	// so the gaps never repeat with the tile. A lost stone shows its mortar
+	// bed and counts as joint, so the level's salt and grime gather in it.
+	if (lost > 0.0 && face > 0.0) {
+		uvec2 b = pcg2d(uvec2(key) ^ uvec2(40503u, 2654435769u));
+		float roll = float(b.x & 65535u) * (1.0 / 65535.0);
+		if (roll < lost * 2.0 * smoothstep(0.15, 0.65, m.a)) {
+			albedo = bed_color;
+			n = vec3(n.xy * 0.25, 1.0);
+			rough = 0.97;
+			surface = 0.0;
+		}
+	}
 	albedo = mix(albedo, m.rgb, m.a * macro_strength);
 	n = normalize(n);
 }

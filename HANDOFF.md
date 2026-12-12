@@ -397,9 +397,13 @@ relief PR, though, the story and level-design pass comes first (spec 012).
    texture, because it repeats with the tile. Decay comes from per-place
    parameters on shared materials, as `shaders/stone.gdshader` does (an ID
    map, a hash per block and per tile copy, a world-space macro layer).
-   Next: a mosaic shader on that model (an ID map of the tesserae; lost,
-   tilted and stained stones from the hash and a world-space wear map; wear,
-   damp and soot set per place); then cobwebs, as geometry with a smoke check.
+   [ADR 0038](docs/adr/0038-decay-in-the-shader-not-the-tile.md) records it.
+   Done (ATM-11c, `shots/contact_56_mosaic_decay.jpg`): the mosaic has an ID
+   map and is drawn by the stone shader, with per-stone tone and tilt and a
+   `lost` share of stones gone, never in the same place twice. Next: cobwebs,
+   as geometry with a smoke check; then wear set per place (a footpath map
+   through doorways in place of the grime map; damp by the sea). Cost for the
+   packaging pass: one more hash per pixel on the mosaic floors.
 9. **Uncoached playtests** (S each, repeated after 1-4). Create
    `specs/playtests/` and run three. Then tune the Orrery (TRV-9) and the
    warden (band 0.6, retune 0.45 w/s, hearing 7/11 m are guesses), and add one

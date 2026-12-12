@@ -844,7 +844,7 @@ func _ready() -> void:
 	_hang_chandeliers()
 	prop_kit._mount_sconces()
 	if stone_shader and GameSettings.quality()["stone"]:
-		StoneMaterial.upgrade(self, [saltstone_texture, flagstone_texture], stone_look())
+		StoneMaterial.upgrade(self, [saltstone_texture, flagstone_texture, mosaic_texture], stone_look())
 	_build_player()
 	if warden != null:
 		warden.exclude_from_sight(player.get_rid())

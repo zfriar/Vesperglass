@@ -2267,6 +2267,16 @@ func _test_compass_rose() -> void:
 			and size.x >= 2.0 * 1.6 + 2.0 and floor_gap >= 0.0 and floor_gap <= 0.02
 		detail = "offset %s, size %s, floor %.3f m below" % [offset, size, floor_gap]
 	_check(ok, "Art item 2: the compass rose lies under the map table, on the floor (%s)." % detail)
+	# HANDOFF 8b: the mosaic floor is drawn by the stone shader, which loses a
+	# few stones per copy of the tile (never baked into the tile).
+	var decayed := 0
+	for node in hub.find_children("*", "GeometryInstance3D", true, false):
+		var material := (node as GeometryInstance3D).material_override as ShaderMaterial
+		if material != null and StoneMaterial.is_stone(material) \
+				and material.get_shader_parameter("albedo_map") == hub.mosaic_texture \
+				and float(material.get_shader_parameter("lost")) > 0.0:
+			decayed += 1
+	_check(decayed > 0, "HANDOFF 8b: the hub's mosaic floor loses stones in the stone shader (%d surfaces)." % decayed)
 	hub.queue_free()
 
 

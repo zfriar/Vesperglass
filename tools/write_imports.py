@@ -73,7 +73,8 @@ TILING = [
 # No mipmaps: the sky and title are shown at one size, and the stone's block ID
 # map must never be averaged (a blend of two block centres is a third block).
 FLAT = ["assets/sky/vesperglass_sky.png", "assets/sprites/vesperglass_title.png",
-        "assets/textures/saltstone_ids.png", "assets/textures/flagstone_ids.png"]
+        "assets/textures/saltstone_ids.png", "assets/textures/flagstone_ids.png",
+        "assets/textures/keep_mosaic_ids.png"]
 
 
 def make_uid(rel: str) -> str:

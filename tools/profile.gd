@@ -164,7 +164,7 @@ func _ab_switch(scene: Node) -> Callable:
 			var before := {}
 			for node in scene.find_children("*", "GeometryInstance3D", true, false):
 				before[node] = _materials_of(node)
-			StoneMaterial.upgrade(scene, [scene.saltstone_texture, scene.flagstone_texture], scene.stone_look())
+			StoneMaterial.upgrade(scene, [scene.saltstone_texture, scene.flagstone_texture, scene.mosaic_texture], scene.stone_look())
 			for node in before:
 				var after := _materials_of(node)
 				for i in after.size():

@@ -217,6 +217,23 @@ def test_every_stone_kit_ships_its_own_current_block_ids(cut):
     assert np.abs(shipped - baked).mean() < 0.01
 
 
+def test_the_mosaic_ships_its_current_ids_and_true_joint_share():
+    """HANDOFF 8b: the stone shader loses and varies tesserae by the mosaic's
+    own ID map, so the map must be the one the generator lays now, and the
+    kit's joint share its true mean."""
+    import re
+    from PIL import Image
+    path = ROOT / "assets" / "textures" / "keep_mosaic_ids.png"
+    shipped = np.asarray(Image.open(path).convert("RGB"), dtype=np.float64) / 255.0
+    baked = gen_textures.lay_tesserae(gen_textures.rose_pattern, 1024, 32, 23, True, 3.2)[3]
+    assert shipped.shape[:2] == baked.shape[:2]
+    # The centres match exactly; the face channel differs only along the strips.
+    assert np.abs(shipped[..., :2] - baked[..., :2]).mean() < 0.01
+    source = (ROOT / "levels" / "stone_material.gd").read_text()
+    share = float(re.search(r'"keep_mosaic_ids.png": \{"joint_share": ([0-9.]+)', source).group(1))
+    assert abs(share - (1.0 - shipped[..., 2]).mean()) < 0.005
+
+
 # --- ATM-9: the probe wall's repeat measure ----------------------------------
 
 def _probe(tile_maker, seed=0):

@@ -19,6 +19,11 @@ const MACRO := preload("res://assets/textures/saltstone_macro.png")
 const KITS := {
 	"saltstone_ids.png": {"joint_share": 0.158},
 	"flagstone_ids.png": {"joint_share": 0.031, "block_tilt": 0.06},
+	# HANDOFF 8b: tesserae are glass and cut stone, not dressed ashlar, so little
+	# chisel face; a few are lost where the floor is most worn, never in the
+	# same place twice.
+	"keep_mosaic_ids.png": {"joint_share": 0.307, "block_tilt": 0.05, "face_strength": 0.12,
+		"face_tone": 0.12, "block_value": 0.06, "lost": 0.015},
 }
 
 
