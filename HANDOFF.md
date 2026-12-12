@@ -70,8 +70,9 @@ four questions in ADRs 0039 to 0042. Build order:
 3. **Wear per place (item 8b).** The review's two stone findings are built
    (spec 011 ATM-11f): the white joint lines were moon glints on unlit faces
    (the shader now knows the moon), and the Keep's stone weathers dark above
-   its roof walk (merlons 136 to 92). **Still open:** footpaths through the
-   doorways, damp near the sea, soot above lamps, and `lost` set per place.
+   its roof walk (merlons 136 to 92). `lost` is set per place (ATM-11g).
+   **Still open:** footpaths through the doorways, damp near the sea, soot
+   above lamps.
 4. **The floor third** ([ADR 0041](docs/adr/0041-the-floor-is-third.md)):
    built (`shots/contact_62_floor_third.jpg`). **Clues as diagrams**
    ([ADR 0042](docs/adr/0042-clues-are-diagrams.md)): the Turning
