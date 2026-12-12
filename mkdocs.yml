@@ -184,5 +184,9 @@ nav:
           - "0040 Ghosts are one teal family": adr/0040-ghosts-are-one-teal-family.md
           - "0041 The Chart Hall floor is third": adr/0041-the-floor-is-third.md
           - "0042 Clues are diagrams": adr/0042-clues-are-diagrams.md
+          - "0043 One site plan": adr/0043-one-site-plan.md
+          - "0044 Sea-fortress walls": adr/0044-sea-fortress-walls.md
+          - "0045 Slice platforms show supports": adr/0045-slice-platforms-show-supports.md
+          - "0046 The Index is a crypt": adr/0046-the-index-is-a-crypt-under-the-rock.md
           - Template: adr/0000-template.md
       - License: LICENSE.md

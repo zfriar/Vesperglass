@@ -1,0 +1,40 @@
+# ADR 0044: Outer walls look like a sea fortress's
+
+- **Status:** accepted (decided by the maintainer 2026-12-11; not built yet)
+- **Date:** 2026-12-11
+- **Specs:** 011, 019
+- **Source:** the architecture review (findings 1, 3 to 7, question 2)
+
+## Context
+The walls are thin for a fortress. In the hub, 25 of 32 walls are 0.6 m
+thick, the Bell Tower's walls included (to 17.4 m high). Saltbreak's
+walls are 0.4 m. The Index has 0.4 to 0.45 m walls under an 11.65 m
+pointed vault, with no buttresses. A door's reveal is only the wall's
+thickness, so doors look like cut-outs and towers look like stage flats.
+The review also found structure that does not reach the ground: the
+foundations stop at y -9.0 above a tide at -13.5, the Ward's sea wall
+floats about 9.5 m above the sea, and there is an 0.8 m void under the
+hub's walls.
+
+## Options considered
+1. **Sea-fortress walls:** a visual outer skin and deep door reveals
+   (1.5 to 2 m) on outer walls, and buttresses under the Index's ribs.
+   Collision does not change.
+2. **Keep the slim walls,** and fix only the voids under them.
+
+## Decision
+Option 1 (the maintainer's choice).
+- Outer walls get a visual skin to 1.5 to 2 m. Doors in outer walls get
+  reveals and lintels of that depth.
+- The Index gets pilaster buttresses under each rib, landing on plinths.
+- All structure goes down to the ground: foundations to the tide or the
+  rock, footings under the Ward's sea wall and lamp-walk, and the missing
+  Saltbreak footings and well-house posts.
+- Collision walls do not change, so the routes and the bots do not change.
+
+## Consequences
+- The skin is visual only: it is part of the static dressing merge
+  (PRO-7) and adds no collision. The cost is measured with `make profile`.
+- Evidence when built: the review's support probe reports no structure
+  more than 0.1 m above its support; before and after captures of
+  doorways and exteriors; the traversal bots pass without change.
