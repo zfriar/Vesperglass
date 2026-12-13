@@ -557,9 +557,16 @@ relief PR, though, the story and level-design pass comes first (spec 012).
    move code, not state). `progress.gd` and `hud.gd` (SPL-6, SPL-4), the
    prop kit (`levels/props.gd`) and the three chapters (`levels/ward.gd`,
    `levels/saltbreak.gd`, `levels/index.gd`) and the gadgets (`gadgets.gd`,
-   SPL-8) are done; `main.gd` is 7,030 lines (from 10,797). Next: the
-   Prologue, after item 7; then the player and input code, to get under
-   4,000 (SPL-7).
+   SPL-8) and the Prologue (`levels/prologue.gd`, 2026-12-12) are done:
+   SPL-5 is verified, and `main.gd` is 6,003 lines (from 10,797). Next: the
+   player and input code, to get under 4,000 (SPL-7).
+   - **Found on the way (not caused by the split):** in the `hub_warden`
+     capture, the top of the stone block at the lower right is lit on some
+     runs and dark on others, on `main` too (6 samples a side, brightness 7
+     or 23). A light reaches it or not at random: probably the limit of 16
+     lights for each object choosing in an unstable order. It also makes
+     SPL-3's two-run noise wrong for that view. Small (S) to look into;
+     a capture comparison needs more than two samples for it.
 8b. **Decrepit, not ruined** (M, the maintainer's direction of 2026-12-11):
    a decaying gothic keep, held back. Cobwebs in corners, under arches and on
    the chandeliers; chips, cracks, stains and the odd broken or tilted
