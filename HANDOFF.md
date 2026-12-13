@@ -460,7 +460,7 @@ relief PR, though, the story and level-design pass comes first (spec 012).
    breaks TRV-4's ≥0.4 overlap. Widen the overlap so the first jump needs no
    shift. Then teach the mid-air shift in a safe beat (a fall under 1 m) before
    the Bell steps, with a bot route proof for each.
-7. **Retire the corridor fixture** (M). The shots are ported (2026-12-12):
+7. ~~**Retire the corridor fixture**~~ (M; done 2026-12-12, #150 to #158). The shots are ported (2026-12-12):
    no capture view uses `tests/fixtures/prologue_corridor.tscn` now. The
    hub's gallery is the corridor's gallery at the same coordinates, so most
    views kept their numbers; the glass views frame the hub's south window,
@@ -542,9 +542,12 @@ relief PR, though, the story and level-design pass comes first (spec 012).
           2026-12-12: "as long as the rendering is good").
        2. ~~Switch the main flow to `main.tscn`~~ (done 2026-12-12): it runs
           clean. Only the two Bell tests load the corridor now.
-       3. Delete the fixture, the two Bell tests, `prologue_layout`, the
-          corridor branch of `_build_level`, `_add_vault` and the unused
-          `_dress_keep` parts.
+       3. ~~Delete the fixture and the dead corridor code~~ (done
+          2026-12-12): the fixture, its boot check in the Makefile, the two
+          Bell tests, `prologue_layout` (its 16 branches keep the hub path,
+          the default in every chapter), the corridor tail of `_build_level`,
+          `_dress_keep`, `_add_vault`, and the corridor-only hints (the
+          doorless vault, the dome revelation). Item 7 is done.
 7b. ~~**Text size**~~ (done 2026-12-11): TEXT SIZE in settings (1.0, 1.15,
    1.3); the title's briefing and the settings rows scroll (SHIP-8 verified).
 7c. ~~**Remapping**~~ (done 2026-12-11): KEYS in settings (ADR 0036). SHIP-4

@@ -486,7 +486,7 @@ func _begin_progress() -> void:
 
 
 func _real_play() -> bool:
-	return is_inside_tree() and get_tree().current_scene == self and prologue_layout != "corridor"
+	return is_inside_tree() and get_tree().current_scene == self
 
 
 ## A slice block's key in a save: its place in the build (a save from another
@@ -592,9 +592,6 @@ const CHALK_STICKS_PER_CHAPTER := 2
 const CHALK_REACH := 6.0
 var chalk_sticks_left := CHALK_STICKS_PER_CHAPTER
 var earned_tools: Array[String] = []
-## Prologue only: "hub" is the game (specs/009-level-design.md); "corridor" is the
-## original layout, kept only for the corridor test fixture until it is retired.
-@export_enum("corridor", "hub") var prologue_layout := "hub"
 ## PRO-7: merge the hub's candle lights into cluster key lights (off: one per fixture).
 @export var cluster_candlelight := true
 ## ATM-9: per-block stone variation (shaders/stone.gdshader); off for A/B.
@@ -946,16 +943,15 @@ func _physics_process(delta: float) -> void:
 	_update_sluice_cistern()
 	_update_chalk_case()
 	_update_wing_checkpoint()
-	if prologue_layout == "hub":
-		_update_hub()
-		if warden != null and not warden_awake and seals_collected >= 1:
-			warden_awake = true
-			warden.active = warden_enabled
-			if warden_enabled:
-				_show_notice("Below the gallery a lantern is lit. The Keep has a Lamplighter.", 5.0)
-		if warden != null and warden.tick(delta, player.global_position, current_w,
-				Input.is_action_pressed("shift_down") or Input.is_action_pressed("shift_up")):
-			_warden_caught()
+	_update_hub()
+	if warden != null and not warden_awake and seals_collected >= 1:
+		warden_awake = true
+		warden.active = warden_enabled
+		if warden_enabled:
+			_show_notice("Below the gallery a lantern is lit. The Keep has a Lamplighter.", 5.0)
+	if warden != null and warden.tick(delta, player.global_position, current_w,
+			Input.is_action_pressed("shift_down") or Input.is_action_pressed("shift_up")):
+		_warden_caught()
 	_story_tick(delta)
 	_update_seam_echo(delta)
 	_update_seam_echo_pickup()
@@ -1724,30 +1720,8 @@ func _build_level() -> void:
 		_add_map_station(MAP_STATIONS["level_one"])
 		return
 
-	if prologue_layout == "hub":
-		_build_prologue_hub()
-		_build_prism_drill()
-		return
-	_build_calibration_gallery()
-	_add_block("Vault floor", Vector3(17.5, -0.4, 0), Vector3(6, 0.8, 11),
-		0.0, 8.0, FLOOR_COLOR, mosaic_texture)
-	_add_block("Extraction floor", Vector3(30.0, -0.4, 0), Vector3(5, 0.8, 11),
-		6.35, 8.0, FLAG_COLOR, flagstone_texture)
-
-	_add_vault()
-	_add_block("Fold bridge low slice", Vector3(21.3, 0.45, 0), Vector3(2.8, 0.5, 5.0),
-		0.3, 3.1, Color("#698a91"), saltstone_texture)
-	_add_block("Fold bridge high slice", Vector3(21.3, 1.05, 0), Vector3(2.8, 0.5, 5.0),
-		3.0, 5.9, Color("#63b7c8"), saltstone_texture)
-	_add_dome()
-	_add_block("Bell's eastern shelf", Vector3(26.65, 1.42, 0),
-		Vector3(1.7, 0.32, 3.8), 6.35, 8.0, Color("#66878a"), saltstone_texture)
-	_add_relic("Hypersphere resonance seal", Vector3(25.0, 3.75, 0), 3.7, 4.3, false, "seal")
-	_add_extraction_portal()
-	_dress_keep()
-	_build_parallax_annex()
-	_build_orrery_wing()
-	_add_map_station(Vector3(2.0, 0.0, 3.8))
+	_build_prologue_hub()
+	_build_prism_drill()
 
 
 # The Prologue as a hub (specs/009-level-design.md): the calibration gallery and
@@ -2031,7 +2005,7 @@ const HUB_WARD_NOTICES := {
 func prologue_exit_status() -> String:
 	if relics_collected < 3 or not heart_stolen or seals_collected < 2:
 		return "SEALED"
-	if prologue_layout == "hub" and not orrery_awakened:
+	if not orrery_awakened:
 		return "WARDED"
 	return "OPEN"
 
@@ -2090,17 +2064,15 @@ func _build_calibration_gallery() -> void:
 	# floor past x 4: the glaziers' pit, over the undertide. Stair B is out of
 	# a jump's reach from any floor, so the only way up is stair A and a shift
 	# in the air across the partition. The floor runs on in the low slices.
-	var pit := prologue_layout == "hub"
-	var split := GALLERY_PIT.position.x if pit else 14.5
+	var split := GALLERY_PIT.position.x
 	var floor_end := 14.5
 	_add_block("Entry gallery floor", Vector3((-1.5 + split) * 0.5, -0.4, 0), Vector3(split + 1.5, 0.8, 11),
 		0.0, 8.0, FLAG_COLOR, flagstone_texture)
-	if pit:
-		_add_block("Gallery floor, low slices", Vector3((split + floor_end) * 0.5, -0.4, 0),
-			Vector3(floor_end - split, 0.8, 11), 0.0, 2.7, FLAG_COLOR, flagstone_texture)
-		hub_pits.append({"rect": GALLERY_PIT, "return": GALLERY_PIT_RETURN, "w": W_WORLD,
-			"notice": "The undertide throws you back onto the gallery floor."})
-		_dress_gallery_pit()
+	_add_block("Gallery floor, low slices", Vector3((split + floor_end) * 0.5, -0.4, 0),
+		Vector3(floor_end - split, 0.8, 11), 0.0, 2.7, FLAG_COLOR, flagstone_texture)
+	hub_pits.append({"rect": GALLERY_PIT, "return": GALLERY_PIT_RETURN, "w": W_WORLD,
+		"notice": "The undertide throws you back onto the gallery floor."})
+	_dress_gallery_pit()
 
 	for rail: Array in [["Gallery rail left", -5.25, -1.5, floor_end], ["Gallery rail right west", 5.25, -1.5, 2.8],
 			["Gallery rail right east", 5.25, 6.6, floor_end]]:
@@ -2116,7 +2088,7 @@ func _build_calibration_gallery() -> void:
 
 	_add_block("Slice stair A", Vector3(5.5, 0.65, 0), Vector3(3.0, 0.6, 4.0),
 		0.0, 2.7, PLATFORM_COLOR, saltstone_texture)
-	var stair_b_top := 2.6 if pit else 2.1
+	var stair_b_top := 2.6
 	_add_block("Slice stair B", Vector3(9.5, stair_b_top - 0.3, 0), Vector3(3.0, 0.6, 4.0),
 		3.3, 5.7, PHASE_COLOR, saltstone_texture)
 	_add_block("Calibration gallery landing", Vector3(13.0, 1.15, 0),
@@ -2130,7 +2102,7 @@ func _build_calibration_gallery() -> void:
 			_add_block("Slice stair A support", Vector3(support_x, 0.175, side * 1.5),
 				Vector3(0.42, 0.35, 0.42), 0.0, 2.7, PLATFORM_COLOR, saltstone_texture)
 	# Over the pit, the supports stand in the undertide.
-	var foot := -HubBuilder.UNDERTIDE_DEPTH if pit else 0.0
+	var foot := -HubBuilder.UNDERTIDE_DEPTH
 	for support_x in [8.4, 10.6]:
 		for side in [-1.0, 1.0]:
 			var top := stair_b_top - 0.6
@@ -3633,144 +3605,6 @@ func _add_ward_sweep() -> void:
 	sweep_body.add_child(ward_sweep_collision)
 
 
-func _dress_keep() -> void:
-	var architecture := Node3D.new()
-	architecture.name = "KeepArchitecture"
-	add_child(architecture)
-
-	var stone_material := _make_material(KEEP_STONE_COLOR, 1.0, true, saltstone_texture)
-	var trim_material := _make_material(KEEP_BRASS_COLOR, 1.0, true)
-	_dress_floor_footings(architecture, stone_material, trim_material)
-	var keep_length := 43.0 if campaign_stage == "level_one" else 35.5
-	var keep_center_x := 19.0 if campaign_stage == "level_one" else 15.5
-	_dress_inner_wall_bays(architecture, keep_length, keep_center_x, stone_material, trim_material)
-	_dress_vault_ribs(architecture, keep_length, keep_center_x, stone_material, trim_material)
-	_dress_keep_pilaster_details(
-		architecture, keep_length, keep_center_x, stone_material, trim_material
-	)
-	for side in [-1, 1]:
-		var side_offset := float(side)
-		if campaign_stage == "prologue" and side == 1:
-			_add_visual_box(architecture, Vector3(0.275, 4.25, 5.85),
-				Vector3(5.05, 8.5, 0.65), stone_material)
-			_add_visual_box(architecture, Vector3(19.925, 4.25, 5.85),
-				Vector3(26.65, 8.5, 0.65), stone_material)
-			_add_visual_box(architecture, Vector3(4.7, 7.25, 5.85),
-				Vector3(3.8, 2.5, 0.65), stone_material)
-			_add_visual_box(architecture, Vector3(0.65, 0.42, 5.43),
-				Vector3(4.3, 0.22, 0.16), trim_material)
-			_add_visual_box(architecture, Vector3(19.55, 0.42, 5.43),
-				Vector3(25.9, 0.22, 0.16), trim_material)
-		else:
-			_add_visual_box(architecture, Vector3(keep_center_x, 4.25, side_offset * 5.85),
-				Vector3(keep_length, 8.5, 0.65), stone_material)
-			_add_visual_box(architecture, Vector3(keep_center_x, 0.42, side_offset * 5.43),
-				Vector3(keep_length - 1.5, 0.22, 0.16), trim_material)
-
-	var arch_positions := [1.2, 6.7, 12.2, 17.7, 23.2, 28.7]
-	if campaign_stage == "level_one":
-		arch_positions.append(34.7)
-	for arch_x in arch_positions:
-		_add_pointed_arch(architecture, Vector3(arch_x, 0.0, 0.0),
-			10.4, 8.1, 0.52, stone_material)
-		_add_pointed_arch(architecture, Vector3(arch_x - 0.34, 0.0, 0.0),
-			9.9, 7.8, 0.12, trim_material)
-
-	var window_positions := [3.8, 9.5, 15.0, 21.0, 27.0]
-	if campaign_stage == "prologue":
-		window_positions.erase(3.8)
-	if campaign_stage == "level_one":
-		window_positions.append(35.0)
-	for window_x in window_positions:
-		for side in [-1, 1]:
-			_add_stained_glass_window(architecture,
-				Vector3(window_x, 4.1, float(side) * 5.49), Vector2(3.9, 4.6))
-	_dress_window_tracery(architecture, window_positions)
-
-	for banner_x in [6.8, 23.0]:
-		for side in [-1, 1]:
-			_add_lit_wall_sprite(architecture, BANNER_TEXTURE_PATH,
-				Vector3(banner_x, 6.0, float(side) * 5.48), Vector2(1.35, 2.7))
-
-	for side in [-1, 1]:
-		_add_textured_wall_sprite(architecture, BELL_LEDGER_PATH,
-			Vector3(18.1, 5.6, float(side) * 5.48), Vector2(1.8, 2.4))
-
-	var lamp_positions := [1.5, 8.0, 14.5, 21.0, 28.0]
-	if campaign_stage == "level_one":
-		lamp_positions.append(36.5)
-	for lamp_x in lamp_positions:
-		for side in [-1, 1]:
-			_add_wall_candle(
-				architecture,
-				Vector3(lamp_x, 6.3, float(side) * 5.05),
-				float(side)
-			)
-
-	var chandelier_positions := [5.0, 14.5, 25.5]
-	if campaign_stage == "level_one":
-		chandelier_positions.append(36.0)
-	for chandelier_x in chandelier_positions:
-		_add_chandelier(architecture, Vector3(chandelier_x, 6.0, 0.0))
-
-	var candelabra_positions: Array[Vector3]
-	if campaign_stage == "level_one":
-		candelabra_positions = [
-			Vector3(2.0, 0.0, 3.7),
-			Vector3(6.0, 0.0, -3.7),
-			Vector3(19.2, 0.0, 3.7),
-			Vector3(25.5, 0.0, -3.7),
-			Vector3(37.4, 3.0, 3.7)
-		]
-	else:
-		candelabra_positions = [
-			Vector3(2.0, 0.0, 3.7),
-			Vector3(9.0, 0.0, -3.7),
-			Vector3(17.0, 0.0, 3.7),
-			Vector3(15.8, 0.0, -3.7)
-		]
-	for candelabra_position in candelabra_positions:
-		_add_candelabrum(architecture, candelabra_position)
-
-	if campaign_stage != "level_one":
-		_add_museum_vitrine(architecture, Vector3(5.5, 0.0, -3.8),
-			"Bell Without a Tongue", "bell")
-		_add_museum_vitrine(architecture, Vector3(12.0, 0.0, 3.8),
-			"Salt Pilgrim Mask", "mask")
-		_add_museum_vitrine(architecture, Vector3(19.0, 0.0, -3.8),
-			"Counterfeit Fourfold Rose", "rose")
-
-	for side in [-1, 1]:
-		var side_offset := float(side)
-		_add_visual_box(architecture, Vector3(21.3, 0.79, side_offset * 2.65),
-			Vector3(2.9, 0.12, 0.16), trim_material)
-		_add_visual_box(architecture, Vector3(21.3, 1.4, side_offset * 2.65),
-			Vector3(2.9, 0.12, 0.16), trim_material)
-	_add_visual_box(architecture, Vector3(5.5, 0.99, 0.0),
-		Vector3(2.9, 0.07, 0.12), trim_material)
-	_add_visual_box(architecture, Vector3(9.5, 2.14, 0.0),
-		Vector3(2.9, 0.07, 0.12), trim_material)
-
-	if campaign_stage != "level_one":
-		_dress_doorless_vault(architecture)
-	var centerline_x := 19.0 if campaign_stage == "level_one" else 15.5
-	var centerline_length := 42.0 if campaign_stage == "level_one" else 32.0
-	_add_visual_box(architecture, Vector3(centerline_x, 0.025, 0.0),
-		Vector3(centerline_length, 0.025, 0.11), trim_material)
-	if campaign_stage == "level_one":
-		_dress_unwritten_ward(architecture)
-	elif campaign_stage == "prologue":
-		_dress_bell_chamber(architecture)
-	_add_dust_motes(
-		architecture,
-		Vector3(keep_center_x, 3.4, 0.0),
-		Vector3(keep_length * 0.5 - 1.0, 3.2, 4.6)
-	)
-	if campaign_stage == "prologue":
-		_add_armillary_sphere(architecture, Vector3(1.5, 0.0, -3.8))
-		_add_window_light_shafts(architecture, window_positions)
-
-
 func _dress_bell_chamber(parent: Node3D) -> void:
 	var chamber := Node3D.new()
 	chamber.name = "Bell Chamber Cartography"
@@ -4342,22 +4176,6 @@ func _load_environment_texture(texture_path: String) -> Texture2D:
 	if texture == null:
 		push_error("Could not load environment texture: %s" % texture_path)
 	return texture
-
-
-func _add_vault() -> void:
-	var minimum_w := 3.0
-	var maximum_w := 6.0
-	_add_block("Vault left wall", Vector3(14.8, 2.15, 0), Vector3(0.55, 4.3, 5.5),
-		minimum_w, maximum_w, VAULT_COLOR, vault_texture)
-	_add_block("Vault right wall", Vector3(20.2, 2.15, 0), Vector3(0.55, 4.3, 5.5),
-		minimum_w, maximum_w, VAULT_COLOR, vault_texture)
-	_add_block("Vault rear wall", Vector3(17.5, 2.15, -2.75), Vector3(6.0, 4.3, 0.55),
-		minimum_w, maximum_w, VAULT_COLOR, vault_texture)
-	_add_block("Vault front wall", Vector3(17.5, 2.15, 2.75), Vector3(6.0, 4.3, 0.55),
-		minimum_w, maximum_w, VAULT_COLOR, vault_texture)
-	_add_block("Vault ceiling", Vector3(17.5, 4.25, 0), Vector3(6.0, 0.55, 5.5),
-		minimum_w, maximum_w, VAULT_COLOR, vault_texture)
-	_add_relic("The Folded Heart", Vector3(17.5, 1.1, 0), 4.2, 4.8, false, "heart")
 
 
 func _add_block(
@@ -5792,15 +5610,14 @@ func _story_tick(delta: float) -> void:
 		"prologue":
 			if absf(current_w - W_WORLD) > 1.0:
 				_fire_story("p_shift")
-			if prologue_layout == "hub":
-				# Rooms from the hub's table, so the story follows the level (STO-2).
-				var room := hub_room_at(at)
-				if room == "gallery":
-					_fire_story("p_inside")
-				elif room in ["annex", "orrery"]:
-					_fire_story("p_wing")
-				elif room == "tide_engine":
-					_fire_story("p_tide")
+			# Rooms from the hub's table, so the story follows the level (STO-2).
+			var room := hub_room_at(at)
+			if room == "gallery":
+				_fire_story("p_inside")
+			elif room in ["annex", "orrery"]:
+				_fire_story("p_wing")
+			elif room == "tide_engine":
+				_fire_story("p_tide")
 			elif at.z > 20.0:
 				_fire_story("p_wing")
 			if records_read.size() >= 1:
@@ -5809,8 +5626,7 @@ func _story_tick(delta: float) -> void:
 				_fire_story("p_seals")
 			if heart_stolen:
 				_fire_story("p_heart")
-				if prologue_layout == "hub":
-					_fire_story("p_way_out" if orrery_awakened else "p_way_shut")
+				_fire_story("p_way_out" if orrery_awakened else "p_way_shut")
 		"level_one":
 			# Room beats wait for the opening, so it is always first (STO-1).
 			if story_seen.has("l1_open"):
@@ -6383,7 +6199,7 @@ func _bearing_to(target: Vector3) -> String:
 
 func _open_chapter() -> void:
 	# The full brief waits in the field log; the screen gets two lines.
-	if campaign_stage == "prologue" and prologue_layout == "hub":
+	if campaign_stage == "prologue":
 		notice_history.append(OPENING_BRIEFING)
 		_show_notice(HUB_ARRIVAL)
 		return
@@ -6395,7 +6211,7 @@ func _open_chapter() -> void:
 
 
 func _opening_briefing() -> String:
-	if campaign_stage == "prologue" and prologue_layout == "hub":
+	if campaign_stage == "prologue":
 		return HUB_ARRIVAL
 	if campaign_stage == "level_one":
 		return LEVEL_ONE_BRIEFING
@@ -6476,12 +6292,12 @@ func _update_relics() -> void:
 					_show_notice("Resonance seal recovered. %d of 2." % seals_collected)
 			elif relic["kind"] == "heart":
 				heart_stolen = true
-				if prologue_layout == "hub" and campaign_stage == "prologue":
+				if campaign_stage == "prologue":
 					# The ward notice that follows says where to go (hub_ward_notice).
 					_show_notice("The Heart answers with a fourth note.")
 				else:
 					_show_notice("The Heart answers with a fourth note. Find both resonance seals and wake the extraction fold.")
-			if relics_collected == 3 and not (prologue_layout == "hub" and campaign_stage == "prologue"):
+			if relics_collected == 3 and not (campaign_stage == "prologue"):
 				_show_notice("All three relics resonate. The extraction fold is awake.")
 	_update_objective_hud()
 
@@ -6545,14 +6361,11 @@ func _check_level_hints() -> void:
 			else:
 				_show_notice("CALIBRATION: the partition seals this slice. Follow its ghosted outline; hold E to shift until the passage opens.")
 			return
-		elif player.global_position.x > (GALLERY_PIT.position.x - 0.6 if prologue_layout == "hub" else 7.0) \
+		elif player.global_position.x > (GALLERY_PIT.position.x - 0.6) \
 			and not _w_intersects(0.0, 2.7) \
 			and not seen_prologue_gate_hint:
 			seen_prologue_gate_hint = true
-			if prologue_layout == "hub":
-				_show_notice("CALIBRATION: past the partition the floor falls away in this slice. Its stairs keep to slices of their own.")
-			else:
-				_show_notice("CALIBRATION: the partition has dissolved. Walk through, then watch the raised steps resolve in their own slices.")
+			_show_notice("CALIBRATION: past the partition the floor falls away in this slice. Its stairs keep to slices of their own.")
 			return
 		elif player.global_position.x > 10.8 \
 			and not _w_intersects(0.0, 2.7) \
@@ -6561,29 +6374,6 @@ func _check_level_hints() -> void:
 			_update_objective_hud()
 			_show_notice("SEAMFINDER CALIBRATED: one step in one slice, the next in another. The Keep is built that way.")
 			return
-	if (
-		campaign_stage == "prologue"
-		and seals_collected >= 2
-		and prologue_layout == "corridor"
-		and player.global_position.x >= 24.0
-		and current_w >= 6.35
-		and not seen_dome_revelation
-	):
-		seen_dome_revelation = true
-		var revelation := (
-			"The far rim withdraws. A saltstone shelf resolves, and the Curator's "
-			+ "second line names Alis: \"You have walked here before.\""
-		)
-		_show_notice(revelation)
-		return
-	if prologue_layout != "corridor":
-		return
-	if player.global_position.x > 13.0 and not seen_vault_hint:
-		seen_vault_hint = true
-		_show_notice("THE DOORLESS VAULT: the wall is not the same in every slice. Study its edges; the opening is easier to see than to name.")
-	elif player.global_position.x > 22.0 and not seen_dome_hint:
-		seen_dome_hint = true
-		_show_notice("THE BELL'S THROAT: the glass is one body, not a dome. Its eastern shadow has another edge; follow the ghosted stone when the rim recedes.")
 
 
 func _update_saltbreak_checkpoint() -> void:
