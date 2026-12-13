@@ -194,5 +194,6 @@ nav:
           - "0048 Saltbreak frames": adr/0048-saltbreak-frames-sheds-or-ruins.md
           - "0049 Slice platform supports": adr/0049-slice-platform-supports.md
           - "0050 Decoration targets": adr/0050-decoration-counts-floor-and-targets.md
+          - "0051 Light cap 48": adr/0051-light-cap-48-and-audit-in-ci.md
           - Template: adr/0000-template.md
       - License: LICENSE.md

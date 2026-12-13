@@ -560,13 +560,12 @@ relief PR, though, the story and level-design pass comes first (spec 012).
    SPL-8) and the Prologue (`levels/prologue.gd`, 2026-12-12) are done:
    SPL-5 is verified, and `main.gd` is 6,003 lines (from 10,797). Next: the
    player and input code, to get under 4,000 (SPL-7).
-   - **Found on the way (not caused by the split):** in the `hub_warden`
-     capture, the top of the stone block at the lower right is lit on some
-     runs and dark on others, on `main` too (6 samples a side, brightness 7
-     or 23). A light reaches it or not at random: probably the limit of 16
-     lights for each object choosing in an unstable order. It also makes
-     SPL-3's two-run noise wrong for that view. Small (S) to look into;
-     a capture comparison needs more than two samples for it.
+   - **Found on the way:** a stone block in the `hub_warden` capture is lit
+     on some runs and dark on others, on `main` too. The cause is the light
+     cap: 15 hub surfaces and 5 Index surfaces are reached by more than 16
+     lights, and the renderer kept a different 16 at each launch. **Fixed**
+     (ADR 0051, accepted): the cap is 48, and the light audit fails
+     `make test` on a drop (REN-2 verified).
 8b. **Decrepit, not ruined** (M, the maintainer's direction of 2026-12-11):
    a decaying gothic keep, held back. Cobwebs in corners, under arches and on
    the chandeliers; chips, cracks, stains and the odd broken or tilted
@@ -640,6 +639,10 @@ recommendation. Mark one accepted (or pick another option) and it gets built.
   numbers put it 47 degrees south of that (same 120 m distance). Move it
   to its true bearing (recommended), move the Ward's Keep west, or keep
   the liberty for the look-back composition. The site table waits for it.
+- [ADR 0051](docs/adr/0051-light-cap-48-and-audit-in-ci.md)
+  (accepted 2026-12-12): the light cap is 48 (and 128 lights in a scene), and
+  the light audit fails `make test` on a drop. ADR 0029 (the Chart Hall's
+  budget) stays open: the hall is about 0.7 to 1.0 ms slower now.
 - [ADR 0050](docs/adr/0050-decoration-counts-floor-and-targets.md)
   (accepted 2026-12-12): decoration counts are a floor at today's Keep,
   with the corridor's richer counts printed as targets.
@@ -680,6 +683,15 @@ and the phase baffle's side channel
 ([ADR 0026](docs/adr/0026-the-phase-baffle-keeps-its-side-channel.md)).
 
 ## Stale or at risk
+
+- **LOOK-3 fails in 10 views, and nothing runs it** (2026-12-12): `make
+  shots` needs a window, so CI does not run `shot_stats.py --strict`. On
+  `main`, 10 views have more than 20% crushed black: mostly the roofs and
+  the doors to the walks at night (`hub_roof_east` 53%, `hub_shoal_walk_door`
+  50%, `hub_bellward_walk_door` 44%, `hub_roof_arrival` 37%), the clerestory
+  (29-30%), the loft, the bell corbel and the Ward's belfry (21-22%). Look
+  question: is the night sky meant to be that dark, so that the limit does
+  not fit exterior night views, or do these views need fill light?
 
 - **Frame time is noisy on the reference machine** (spec 007, 2026-12-12):
   the same build's GPU time moves by about 25% between runs (thermal).
