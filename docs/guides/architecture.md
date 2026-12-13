@@ -11,7 +11,8 @@ flowchart TD
     T["title_screen.tscn<br/><small>title_screen.gd</small>"] -- Begin Heist --> M["main.tscn<br/><small>main.gd</small>"]
     M --> E["_build_environment<br/><small>sky, moon, fog, glow</small>"]
     M --> L["_build_level"]
-    L --> H["HubBuilder<br/><small>levels/hub_builder.gd</small>"]
+    L --> C["PrologueChapter<br/><small>levels/prologue.gd</small>"]
+    C --> H["HubBuilder<br/><small>levels/hub_builder.gd</small>"]
     H --> G[("PrologueHub<br/><small>levels/prologue_hub.gd<br/>rooms + links</small>")]
     L --> W["Warden<br/><small>agents/warden.gd</small>"]
     M --> P["_build_player, _build_camera"]
@@ -19,16 +20,18 @@ flowchart TD
     M --> A["AudioDirector<br/><small>audio_director.gd</small>"]
 ```
 
-`main.gd` owns the run. The Prologue's rooms are data, not code: `PrologueHub`
-lists every room and link, and `HubBuilder` turns that graph into floors, walls,
-doorways, stairs and lights. The same graph drives the traversal bots and
+`main.gd` owns the run. The Prologue's code is in `levels/prologue.gd`, and its
+rooms are data, not code: `PrologueHub` lists every room and link, and
+`HubBuilder` turns that graph into floors, walls, doorways, stairs and lights. The same graph drives the traversal bots and
 `tests/level_graph_test.gd` ([ADR 0006](../adr/0006-level-graph-as-data.md)).
 
 The chapters after the Prologue are scenes of their own (`level_one.tscn`,
 `level_two.tscn`, `level_three.tscn`), and each runs the same `main.gd` with a
-different `campaign_stage`. Winning one and pressing Enter loads the next. The
-chapters are built by hand, not from a room graph, in `levels/ward.gd`,
-`levels/saltbreak.gd` and `levels/index.gd`. `TOOLS_BY_STAGE` says which
+different `campaign_stage`. Winning one and pressing Enter loads the next. Their
+code is in `levels/ward.gd`, `levels/saltbreak.gd` and `levels/index.gd`. The
+Ward's shell also comes from a room graph (`WardHub`, through `HubBuilder`);
+the Saltbreak is built by hand, and the Index's halls come from
+`levels/index_nave.gd`. `TOOLS_BY_STAGE` says which
 tools each has earned (spec 013), and the tools are in `gadgets.gd`.
 
 `main.gd` keeps the state of the run. The chapter files, `gadgets.gd`,
