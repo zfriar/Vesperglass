@@ -520,6 +520,23 @@ relief PR, though, the story and level-design pass comes first (spec 012).
          Bell chamber. The hub's Bell Tower is another design.
      - Port in small PRs, one kind at a time, each with the trial's line
        count going down.
+     - **Where it stands (2026-12-12, after #155).** Done in the hub: the
+       floor under every stand and display (#152, a real fix), the tide and
+       the field log (#154), PRO-7's cluster lights and the calibration rule
+       (#155). The two Bell tests (`_test_dome_escape`,
+       `_test_bell_throat_sequence`) test only the corridor branch's
+       geometry; the hub's routes climb the Bell's Throat
+       (`tests/traversal_test.gd` "hub: climb the Bell's Throat"), so they go
+       when that branch goes. The last steps, in order:
+       1. In the main flow, move each remaining corridor-only check (the
+          bridges, the Orrery Wing's spans, the safe partition, the extraction
+          fold, the vault facade, the ghost stair's readout) to a hub
+          equivalent, or delete it with a reason in the commit.
+       2. Switch the main flow to `main.tscn` (the trial: line 64) and run it
+          until it is clean.
+       3. Delete the fixture, the two Bell tests, `prologue_layout`, the
+          corridor branch of `_build_level`, `_add_vault` and the unused
+          `_dress_keep` parts.
 7b. ~~**Text size**~~ (done 2026-12-11): TEXT SIZE in settings (1.0, 1.15,
    1.3); the title's briefing and the settings rows scroll (SHIP-8 verified).
 7c. ~~**Remapping**~~ (done 2026-12-11): KEYS in settings (ADR 0036). SHIP-4
