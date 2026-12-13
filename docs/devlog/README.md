@@ -5,6 +5,7 @@ did, what worked, and what went wrong. Newest first. No personal data.
 
 | Date | Entry |
 | --- | --- |
+| 2026-12-12 | [The stand-in retires](2026-12-12-the-stand-in-retires.md): the checks and captures move from the corridor fixture to the real Keep, a floating candelabrum found on the way, and a decision about richness (ADR 0050) |
 | 2026-12-12 | [Every room says what it is for](2026-12-12-every-room-says-what-it-is-for.md): weather under the open sky only, inlets and doors where connections meet the Keep, the Ward's facades, the Index's sections, the tide engine's arches and the sea gate's portcullis |
 | 2026-12-12 | [The Keep at its true size](2026-12-12-the-keep-at-its-true-size.md): the far Keep built from the real Keep's numbers, the copied arcade removed, pilasters under the Index's ribs, and a 1.6 m skin on the outer walls |
 | 2026-12-12 | [Wear that follows the world](2026-12-12-wear-that-follows-the-world.md): the directive folds away, lost stones, damp, soot and footpaths per place, rendered probes as evidence, and two new guides |
