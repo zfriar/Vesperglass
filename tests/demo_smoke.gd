@@ -383,36 +383,7 @@ func _run_tests() -> void:
 	var floor_block: Node3D = _find_block(demo, "Entry gallery floor")
 	var vault_floor: Node3D = _find_block(demo, "Vault floor")
 	var stair_b = _find_block(demo, "Slice stair B")
-	var calibration_landing = _find_block(demo, "Calibration gallery landing")
-	var phase_partition = _find_block(demo, "Calibration phase partition")
-	var calibration_setup_is_valid := false
-	if floor_block != null and vault_floor != null and stair_b != null \
-		and calibration_landing != null and phase_partition != null:
-		var entry_bounds: AABB = floor_block.spatial_bounds
-		var partition_bounds: AABB = phase_partition.spatial_bounds
-		# WS-3: in the hub the floor ends at the glaziers' pit in the slices
-		# where the partition is open; it runs on in the low slices.
-		var low_floor = _find_block(demo, "Gallery floor, low slices")
-		var stair_b_bounds: AABB = stair_b.spatial_bounds
-		var hub_pit_ok: bool = demo.prologue_layout != "hub" or (
-			entry_bounds.end.x <= demo.GALLERY_PIT.position.x + 0.01
-			and low_floor != null and low_floor.spatial_bounds.end.x >= 14.5
-			and low_floor.w_intersects(0.5, 0.35) and not low_floor.w_intersects(4.5, 0.35)
-			and stair_b_bounds.end.y > demo.JUMP_SPEED * demo.JUMP_SPEED / (2.0 * demo.GRAVITY))
-		calibration_setup_is_valid = (
-			entry_bounds.position.x <= -1.5
-			and (demo.prologue_layout == "hub" or entry_bounds.end.x >= 14.5)
-			and hub_pit_ok
-			and partition_bounds.end.y >= 8.5
-			and phase_partition.w_intersects(0.5, 0.35)
-			and not phase_partition.w_intersects(4.5, 0.35)
-			and partition_bounds.position.z <= -5.2
-			and partition_bounds.end.z >= 5.2
-			and stair_b.w_intersects(4.5, 0.35)
-			and not stair_b.w_intersects(0.5, 0.35)
-			and calibration_landing.w_intersects(4.5, 0.35)
-		)
-	_check(calibration_setup_is_valid,
+	_check(_calibration_setup_valid(demo),
 		"Calibration: a full-height partition, the glaziers' pit in its open slices, and stair B past a jump from any floor.")
 	var annex_floor = _find_block(demo, "Parallax annex vestibule")
 	var annex_step_a = _find_block(demo, "Parallax tide step A")
@@ -1979,6 +1950,44 @@ func _find_block(demo: Node, block_name: String):
 	return null
 
 
+## WS-3 calibration: a full-height partition, the glaziers' pit in its open
+## slices (the hub), and stair B past a jump from any floor. Shared by the
+## corridor flow and the hub test (HANDOFF item 7).
+func _calibration_setup_valid(demo: Node3D) -> bool:
+	var floor_block: Node3D = _find_block(demo, "Entry gallery floor")
+	var stair_b = _find_block(demo, "Slice stair B")
+	var calibration_landing = _find_block(demo, "Calibration gallery landing")
+	var phase_partition = _find_block(demo, "Calibration phase partition")
+	var calibration_setup_is_valid := false
+	if floor_block != null and stair_b != null \
+		and calibration_landing != null and phase_partition != null:
+		var entry_bounds: AABB = floor_block.spatial_bounds
+		var partition_bounds: AABB = phase_partition.spatial_bounds
+		# WS-3: in the hub the floor ends at the glaziers' pit in the slices
+		# where the partition is open; it runs on in the low slices.
+		var low_floor = _find_block(demo, "Gallery floor, low slices")
+		var stair_b_bounds: AABB = stair_b.spatial_bounds
+		var hub_pit_ok: bool = demo.prologue_layout != "hub" or (
+			entry_bounds.end.x <= demo.GALLERY_PIT.position.x + 0.01
+			and low_floor != null and low_floor.spatial_bounds.end.x >= 14.5
+			and low_floor.w_intersects(0.5, 0.35) and not low_floor.w_intersects(4.5, 0.35)
+			and stair_b_bounds.end.y > demo.JUMP_SPEED * demo.JUMP_SPEED / (2.0 * demo.GRAVITY))
+		calibration_setup_is_valid = (
+			entry_bounds.position.x <= -1.5
+			and (demo.prologue_layout == "hub" or entry_bounds.end.x >= 14.5)
+			and hub_pit_ok
+			and partition_bounds.end.y >= 8.5
+			and phase_partition.w_intersects(0.5, 0.35)
+			and not phase_partition.w_intersects(4.5, 0.35)
+			and partition_bounds.position.z <= -5.2
+			and partition_bounds.end.z >= 5.2
+			and stair_b.w_intersects(4.5, 0.35)
+			and not stair_b.w_intersects(0.5, 0.35)
+			and calibration_landing.w_intersects(4.5, 0.35)
+		)
+	return calibration_setup_is_valid
+
+
 func _press_key(target: Node, keycode: Key) -> void:
 	var event := InputEventKey.new()
 	event.keycode = keycode
@@ -2639,6 +2648,26 @@ func _test_compass_rose() -> void:
 	_press_key(hub, KEY_H)
 	await process_frame
 	_check(not hub.message_history_panel.visible, "H again closes the hub's field log.")
+	_check(_calibration_setup_valid(hub),
+		"Calibration in the hub: a full-height partition, the glaziers' pit in its open slices, and stair B past a jump.")
+	# "Every freestanding candelabrum casts warm light", in its hub form: the
+	# hub merges candle lights per cluster (PRO-7), so a stand owns none. Each
+	# stand must be in a warm cluster light's reach.
+	var keys := hub.get_tree().get_nodes_in_group("candle_cluster_light").filter(
+		func(n): return hub.is_ancestor_of(n))
+	var unlit_stands: Array[String] = []
+	for stand: Node3D in hub.get_tree().get_nodes_in_group("level_candelabrum"):
+		if not hub.is_ancestor_of(stand):
+			continue
+		var warmed := false
+		for key: OmniLight3D in keys:
+			if key.light_color.r > key.light_color.b and key.light_energy >= 1.0 \
+					and key.global_position.distance_to(stand.global_position) < key.omni_range:
+				warmed = true
+		if not warmed:
+			unlit_stands.append(str(stand.global_position))
+	_check(keys.size() > 0 and unlit_stands.is_empty(),
+		"PRO-7: every hub candelabrum is in a warm cluster light's reach (%d keys; outside: %s)." % [keys.size(), unlit_stands])
 	hub.queue_free()
 
 
