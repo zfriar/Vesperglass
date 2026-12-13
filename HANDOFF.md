@@ -633,6 +633,9 @@ recommendation. Mark one accepted (or pick another option) and it gets built.
   numbers put it 47 degrees south of that (same 120 m distance). Move it
   to its true bearing (recommended), move the Ward's Keep west, or keep
   the liberty for the look-back composition. The site table waits for it.
+- [ADR 0050](docs/adr/0050-decoration-counts-floor-and-targets.md)
+  (accepted 2026-12-12): decoration counts are a floor at today's Keep,
+  with the corridor's richer counts printed as targets.
 - [ADR 0049](docs/adr/0049-slice-platform-supports.md): **floating slice
   platforms** (54 bare slabs in four levels; review finding 9). Recommended:
   chains to the vault or a corbel into a near wall, visual, in the slab's

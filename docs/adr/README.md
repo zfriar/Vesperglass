@@ -56,5 +56,6 @@ function). A note says so. A changed mind is a new record that supersedes the ol
 | [0047](0047-saltbreak-outer-stair-treads.md) | Saltbreak's outer stair gets treads over a ramp | proposed |
 | [0048](0048-saltbreak-frames-sheds-or-ruins.md) | The Saltbreak's frames are a ruined gallery, with torn roof in two bays | proposed |
 | [0049](0049-slice-platform-supports.md) | A floating slice platform hangs from chains or sits on a corbel, in its own w band | proposed |
+| [0050](0050-decoration-counts-floor-and-targets.md) | Decoration counts are a floor today, with the richer counts as printed targets | accepted |
 
 Template: copy [0000-template.md](0000-template.md).

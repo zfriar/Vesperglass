@@ -193,5 +193,6 @@ nav:
           - "0047 Saltbreak stair treads": adr/0047-saltbreak-outer-stair-treads.md
           - "0048 Saltbreak frames": adr/0048-saltbreak-frames-sheds-or-ruins.md
           - "0049 Slice platform supports": adr/0049-slice-platform-supports.md
+          - "0050 Decoration targets": adr/0050-decoration-counts-floor-and-targets.md
           - Template: adr/0000-template.md
       - License: LICENSE.md
