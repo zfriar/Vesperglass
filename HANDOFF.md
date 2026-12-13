@@ -566,6 +566,31 @@ relief PR, though, the story and level-design pass comes first (spec 012).
      lights, and the renderer kept a different 16 at each launch. **Fixed**
      (ADR 0051, accepted): the cap is 48, and the light audit fails
      `make test` on a drop (REN-2 verified).
+8c. **The camera passes through drawn surfaces** (M; TRV-10, found
+   2026-12-12 after the maintainer jumped up through a roof). The traversal
+   copies each scene's visible, opaque meshes into a physics space of its own
+   and reports where the camera touches one. It reports and does not fail
+   yet. Fix each place (move the dressing, or give it collision), or show it
+   is meant, then make TRV-10 fail. The first run (route, place):
+   - **Prologue:** the hatch drop ("through the hatch, down to the ledge":
+     the gallery's south wall top juts over the drop, at 3.7, 8.3, -4.8);
+     stair B's west end (the gallery's Fourfold chandelier hangs into the
+     head space); the two lectern walks in the Orrery chamber (through the
+     orrery's brass drum, 4.0, 3.7, 64.6); the Heart plinth ("back into the
+     hall", the camera at 0.5 to 0.9 m: check whether this is a fall);
+     the small Throat's crown (a KeepBuildings mesh at 26.8, 13.4, 6.1);
+     the Salt Orchard island after a respawn on span one (4.7, -1.1, 46.6).
+   - **Level One (the Ward):** the belfry landing's edge (WardBuildings, 24.7,
+     6.8, -15.5).
+   - **Level Two (the Saltbreak):** the undertide's walk one (three meshes at
+     27.9, 0.6) and walk five (an arch inlay and plaque at 50.2, 5.5); the
+     helix spans' far edges, spans 1 to 4 (possibly the spans' own pieces in
+     other slices: check); out along the sluice gangway; into the beacon's
+     gallery; through the lit wall to the tide stair head; the sea door
+     (the lamp-walk footings, 64.4, -5.4); the black tide on the way to the
+     wick (23.2, -7.2: water, probably meant).
+   - **Level Three (the Index):** through the sea door (the entrance's
+     chandelier, 104.4, 7.8); to the rotor cradle (48.4, 1.6).
 8b. **Decrepit, not ruined** (M, the maintainer's direction of 2026-12-11):
    a decaying gothic keep, held back. Cobwebs in corners, under arches and on
    the chandeliers; chips, cracks, stains and the odd broken or tilted

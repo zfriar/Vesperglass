@@ -130,6 +130,10 @@ func _run() -> void:
 		await process_frame
 	for line in route_log:
 		print(line)
+	# TRV-10 reports for now (HANDOFF lists the places); it fails once they
+	# are fixed or each one is shown to be meant.
+	print("TRV-10: %d drawn surfaces the camera passes through on the routes" % visual_clips.size())
+	_free_visual_space()
 	if failures == 0:
 		print("Traversal tests passed.")
 		quit(0)
@@ -156,6 +160,7 @@ func _load_prologue(scene_path := "res://main.tscn") -> void:
 		demo.warden_enabled = false
 	await process_frame
 	await _frames(5)
+	_build_visual_space()
 
 
 func _frames(count: int) -> void:
@@ -163,6 +168,8 @@ func _frames(count: int) -> void:
 		await physics_frame
 		frames += 1
 		_check_no_solid_inside_player()
+		if frames % 4 == 0:
+			_check_camera_outside_surfaces()
 		if frame_probe.is_valid():
 			frame_probe.call()
 		if decision_probe.is_valid():
@@ -194,6 +201,119 @@ func _check_no_solid_inside_player() -> void:
 		if overlap_violations <= 3:
 			_fail("TRV-6: '%s' is solid inside the player at %s, w %.2f" % [
 				block.name, demo.player.global_position, demo.current_w])
+
+
+# TRV-10: the camera never passes through a surface that is drawn solid (the
+# maintainer jumped up through a roof, 2026-12-12). Each scene's visible,
+# opaque meshes are copied into a physics space of their own, which the game
+# cannot see (its sight rays use every layer of its own space); a small
+# sphere at the camera queries that space every 4th frame.
+var _visual_space := RID()
+var _visual_bodies: Array[RID] = []
+var _visual_shapes: Array[Shape3D] = []
+var _visual_meshes := {}  # body RID id -> MeshInstance3D
+var _visual_probe: SphereShape3D
+var visual_clips := {}  # mesh path -> first message
+var route_label := ""  # the walk the bot is on, for TRV-10's message
+
+
+func _free_visual_bodies() -> void:
+	for body in _visual_bodies:
+		PhysicsServer3D.free_rid(body)
+	_visual_bodies.clear()
+	_visual_shapes.clear()
+	_visual_meshes.clear()
+
+
+## Free the bodies and the space before quitting: a leaked RID fails the run.
+func _free_visual_space() -> void:
+	_free_visual_bodies()
+	_visual_probe = null
+	if _visual_space.is_valid():
+		PhysicsServer3D.free_rid(_visual_space)
+		_visual_space = RID()
+
+
+func _build_visual_space() -> void:
+	_free_visual_bodies()
+	if not _visual_space.is_valid():
+		_visual_space = PhysicsServer3D.space_create()
+		PhysicsServer3D.space_set_active(_visual_space, true)
+	if demo == null or demo.get("player") == null:
+		return
+	for node in demo.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := node as MeshInstance3D
+		if not _drawn_solid(mesh_instance):
+			continue
+		var shape := mesh_instance.mesh.create_trimesh_shape()
+		if shape == null:
+			continue
+		var body := PhysicsServer3D.body_create()
+		PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_STATIC)
+		PhysicsServer3D.body_add_shape(body, shape.get_rid())
+		PhysicsServer3D.body_set_space(body, _visual_space)
+		PhysicsServer3D.body_set_state(body, PhysicsServer3D.BODY_STATE_TRANSFORM,
+			mesh_instance.global_transform)
+		_visual_bodies.append(body)
+		_visual_shapes.append(shape)
+		_visual_meshes[body.get_id()] = mesh_instance
+
+
+## A mesh the player reads as solid: visible, opaque, not the player's own
+## hands or body, not glass, cobweb or light.
+func _drawn_solid(mesh_instance: MeshInstance3D) -> bool:
+	if mesh_instance.mesh == null or not mesh_instance.is_visible_in_tree():
+		return false
+	if demo.player.is_ancestor_of(mesh_instance) or demo.follow_camera.is_ancestor_of(mesh_instance):
+		return false
+	var material := mesh_instance.material_override
+	if material == null and mesh_instance.mesh.get_surface_count() > 0:
+		material = mesh_instance.get_active_material(0)
+	var base := material as BaseMaterial3D
+	if base != null and (base.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED
+			or base.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED):
+		return false
+	return true
+
+
+func _check_camera_outside_surfaces() -> void:
+	if _visual_bodies.is_empty() or demo == null or demo.get("follow_camera") == null \
+			or not demo.follow_camera.is_inside_tree():
+		return
+	if _visual_probe == null:
+		_visual_probe = SphereShape3D.new()
+		_visual_probe.radius = 0.12
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = _visual_probe
+	query.transform = Transform3D(Basis.IDENTITY, demo.follow_camera.global_position)
+	var state := PhysicsServer3D.space_get_direct_state(_visual_space)
+	for hit in state.intersect_shape(query, 8):
+		var body: RID = hit["rid"]
+		var mesh_instance: MeshInstance3D = _visual_meshes.get(body.get_id())
+		if mesh_instance == null or not is_instance_valid(mesh_instance) \
+				or not mesh_instance.is_visible_in_tree():
+			continue
+		if not mesh_instance.global_transform.is_equal_approx(
+				PhysicsServer3D.body_get_state(body, PhysicsServer3D.BODY_STATE_TRANSFORM)):
+			# It moved (a door, a drifting block): follow it, judge it next time.
+			PhysicsServer3D.body_set_state(body, PhysicsServer3D.BODY_STATE_TRANSFORM,
+				mesh_instance.global_transform)
+			continue
+		var at := mesh_instance as Node
+		var ghost := false
+		while at != null and at != demo:
+			if at is SliceBlock and not (at as SliceBlock).is_active():
+				ghost = true  # drawn as a ghost in this slice: not a surface here
+				break
+			at = at.get_parent()
+		if ghost:
+			continue
+		var key := str(demo.get_path_to(mesh_instance))
+		if not visual_clips.has(key):
+			visual_clips[key] = "TRV-10: the camera is inside '%s' at %s, w %.2f (on '%s')" % [
+				key, demo.follow_camera.global_position.snapped(Vector3.ONE * 0.1), demo.current_w,
+				route_label]
+			print(visual_clips[key])
 
 
 func _fail(message: String) -> void:
@@ -295,6 +415,7 @@ func _flat_distance(target: Vector3) -> float:
 
 ## Walk on the ground until within `tolerance` of target (x/z only).
 func _walk_to(target: Vector3, label: String, tolerance := 0.15, timeout := 8.0) -> bool:
+	route_label = label
 	bot_step = label
 	var limit := int(timeout / STEP)
 	for i in limit:
@@ -855,6 +976,7 @@ func _load_saltbreak_at_isle() -> void:
 ## Walk while following a drifting block's band with Q/E, as a player keeps
 ## a drifting stone under her feet.
 func _walk_following(block: SliceBlock, target: Vector3, label: String, tolerance := 0.3, timeout := 6.0) -> bool:
+	route_label = label
 	bot_step = label
 	for i in int(timeout / STEP):
 		var centre := clampf((block.w_min + block.w_max) * 0.5, 0.4, 7.6)
@@ -3532,6 +3654,7 @@ func _index_guard(guard_name: String) -> Dictionary:
 
 
 func _walk_path(points: Array, label: String, tolerance := 0.3) -> bool:
+	route_label = label
 	for i in points.size():
 		if not await _walk_to(points[i], "%s (%d)" % [label, i + 1], tolerance, 10.0):
 			return false
@@ -4119,6 +4242,7 @@ func _index_heart_route() -> bool:
 ## Walk the points; stop (false, no failure) if a warden sees her: the wrong
 ## answers expect it, and the right ones check the notice.
 func _walk_unless_seen(points: Array, label: String) -> bool:
+	route_label = label
 	for target: Vector3 in points:
 		bot_step = label
 		for i in int(4.0 / STEP):
