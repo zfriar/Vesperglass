@@ -2,6 +2,9 @@
 
 Outputs:
   assets/sprites/stained_window.png   1024x1208 (matches the 3.9 x 4.6 m wall quad)
+  assets/sprites/stained_window_<w>.png  the same window as a narrower lancet,
+      for each width in LANCET_WIDTHS (1208 high): the Keep's windows pick the
+      nearest shape, so no window stretches the glass (spec 003 LOOK-7)
   assets/sprites/seam_banner.png      512x1024  (matches the 1:2 banner quad)
 
 Both are authored as SVG (original designs built on the Fourfold Rose) and
@@ -62,11 +65,45 @@ def rose(cx: float, cy: float, r: float) -> str:
     return "".join(parts)
 
 
-def stained_window_svg() -> str:
+# The lancets' widths in pixels at 1208 high: aspects 0.26, 0.38, 0.56, 0.76
+# (the full window, 1024, is 0.85). Each window quad takes the nearest one.
+LANCET_WIDTHS = (314, 459, 676, 918)
+
+
+def _arch(left: float, right: float, top: float, radius: float, bottom: float) -> tuple[str, float]:
+    """A pointed arch from `left` to `right` with its apex at `top`: the path
+    and the height where the arcs spring from the jambs."""
+    half = (right - left) / 2
+    spring = top + math.sqrt(radius * radius - (radius - half) ** 2)
+    mid = (left + right) / 2
+    path = (f"M{left:g} {bottom:g}L{left:g} {spring:g}A{radius:g} {radius:g} 0 0 1 {mid:g} {top:g}"
+            f"A{radius:g} {radius:g} 0 0 1 {right:g} {spring:g}L{right:g} {bottom:g}Z")
+    return path, spring
+
+
+def stained_window_svg(W: int = 1024) -> str:
+    """The window at width W (1208 high). At 1024 it is the original window,
+    pixel for pixel; narrower, the arch, the oculus and its ring scale with
+    the width, and the lattice keeps its pane size, so a lancet has fewer panes."""
     rnd = random.Random(7)
-    W, H = 1024, 1208
-    arch = "M40 1168L40 700A617 617 0 0 1 512 100A617 617 0 0 1 984 700L984 1168Z"
-    inner = "M80 1128L80 700A577 577 0 0 1 512 141.5A577 577 0 0 1 944 700L944 1128Z"
+    H = 1208
+    if W == 1024:
+        arch = "M40 1168L40 700A617 617 0 0 1 512 100A617 617 0 0 1 984 700L984 1168Z"
+        inner = "M80 1128L80 700A577 577 0 0 1 512 141.5A577 577 0 0 1 944 700L944 1128Z"
+        inner_top, oculus = 141.5, 206.0
+    else:
+        # The same arch proportions: radius 0.654 of the span, apex at 100.
+        radius = 0.654 * (W - 80)
+        arch, spring = _arch(40, W - 40, 100, radius, 1168)
+        inner_radius = radius - 40
+        inner_half = (W - 160) / 2
+        inner_top = spring - math.sqrt(inner_radius ** 2 - (inner_radius - inner_half) ** 2)
+        inner = (f"M80 1128L80 {spring:g}A{inner_radius:g} {inner_radius:g} 0 0 1 {W / 2:g} {inner_top:g}"
+                 f"A{inner_radius:g} {inner_radius:g} 0 0 1 {W - 80:g} {spring:g}L{W - 80:g} 1128Z")
+        oculus = min(206.0, (W - 160) / 2 - 10)  # inside the inner jambs
+    cx = W / 2
+    cy = inner_top + oculus + 24.5
+    k = oculus / 206.0
     weights = ["teal", "teal", "ox", "ox", "amber", "blue", "blue", "pale"]
     body = []
 
@@ -76,7 +113,7 @@ def stained_window_svg() -> str:
     y = 130.0
     while y < 1170:
         x = 30 + (step_x / 2 if row % 2 else 0)
-        while x < 1000:
+        while x < W - 24:
             colour = rnd.choice(weights)
             body.append(pane(diamond_path(x, y, step_x / 2, step_y / 2), colour))
             x += step_x
@@ -84,14 +121,14 @@ def stained_window_svg() -> str:
         row += 1
 
     # Rose oculus: deep blue glass ring, lead surround, luminous backing
-    body.append(f'<circle cx="512" cy="372" r="206" fill="{LEAD}"/>')
-    body.append('<circle cx="512" cy="372" r="190" fill="url(#g_blue)" stroke="#0d1115" stroke-width="10"/>')
-    body.append('<circle cx="512" cy="372" r="168" fill="url(#g_pale)" opacity="0.55"/>')
-    body.append(rose(512, 372, 164))
+    body.append(f'<circle cx="{cx:g}" cy="{cy:g}" r="{206 * k:g}" fill="{LEAD}"/>')
+    body.append(f'<circle cx="{cx:g}" cy="{cy:g}" r="{190 * k:g}" fill="url(#g_blue)" stroke="#0d1115" stroke-width="10"/>')
+    body.append(f'<circle cx="{cx:g}" cy="{cy:g}" r="{168 * k:g}" fill="url(#g_pale)" opacity="0.55"/>')
+    body.append(rose(cx, cy, 164 * k))
     for ang in range(0, 360, 45):
         rad = math.radians(ang)
-        cx, cy = 512 + math.sin(rad) * 190, 372 - math.cos(rad) * 190
-        body.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="13" fill="url(#g_amber)" stroke="{LEAD}" stroke-width="6"/>')
+        bx, by = cx + math.sin(rad) * 190 * k, cy - math.cos(rad) * 190 * k
+        body.append(f'<circle cx="{bx:.1f}" cy="{by:.1f}" r="{13 * k:g}" fill="url(#g_amber)" stroke="{LEAD}" stroke-width="6"/>')
 
     defs = f"""
     <defs>
@@ -113,7 +150,7 @@ def stained_window_svg() -> str:
     <path d="{inner}" fill="none" stroke="{LEAD}" stroke-width="18"/>
     <path d="{arch}" fill="none" stroke="url(#brass)" stroke-width="30"/>
     <path d="{arch}" fill="none" stroke="#f0d9a2" stroke-width="3" opacity="0.55" transform="translate(-6 0)"/>
-    <path d="M40 1168H984" stroke="url(#brass)" stroke-width="34"/>
+    <path d="M40 1168H{W - 40}" stroke="url(#brass)" stroke-width="34"/>
     </svg>"""
 
 
@@ -183,6 +220,8 @@ def render(svg: str, width: int, height: int, out_rel: str) -> None:
 
 def main() -> None:
     render(stained_window_svg(), 1024, 1208, "assets/sprites/stained_window.png")
+    for width in LANCET_WIDTHS:
+        render(stained_window_svg(width), width, 1208, f"assets/sprites/stained_window_{width}.png")
     render(banner_svg(), 512, 1024, "assets/sprites/seam_banner.png")
 
 

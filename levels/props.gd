@@ -354,12 +354,29 @@ func _add_character_mesh(
 	return instance
 
 
+## LOOK-7: the window's glass in the shape nearest the quad's, so no window
+## stretches it. The full window is 1024 x 1208; the lancets are narrower
+## (tools/gen_glass_banner.py, LANCET_WIDTHS).
+const LANCET_WIDTHS := [314, 459, 676, 918]
+
+
+func stained_window_path(size: Vector2) -> String:
+	var aspect := size.x / size.y
+	var best := 1024
+	for width: int in LANCET_WIDTHS:
+		if absf(width / 1208.0 - aspect) < absf(best / 1208.0 - aspect):
+			best = width
+	if best == 1024:
+		return main.STAINED_WINDOW_PATH
+	return "res://assets/sprites/stained_window_%d.png" % best
+
+
 func _add_stained_glass_window(
 	parent: Node3D,
 	position_3d: Vector3,
 	size: Vector2
 ) -> void:
-	var texture := main._load_optional_texture(main.STAINED_WINDOW_PATH)
+	var texture := main._load_optional_texture(stained_window_path(size))
 	if texture == null:
 		_add_textured_wall_sprite(parent, main.ROSE_WINDOW_PATH, position_3d, size)
 		return
