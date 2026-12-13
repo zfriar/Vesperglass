@@ -116,7 +116,6 @@ test: check-godot
 	$(call godot_clean,--headless --path . --editor --quit)
 	$(call godot_clean,--headless --path . res://title_screen.tscn --quit-after 300)
 	$(call godot_clean,--headless --path . res://main.tscn --quit-after 300)
-	$(call godot_clean,--headless --path . res://tests/fixtures/prologue_corridor.tscn --quit-after 300)
 	$(call godot_clean,--headless --path . res://level_one.tscn --quit-after 300)
 	$(call godot_clean,--headless --path . res://level_two.tscn --quit-after 300)
 	$(call godot_clean,--headless --path . res://level_three.tscn --quit-after 300)

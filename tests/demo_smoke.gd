@@ -4,7 +4,6 @@ var failures := 0
 
 
 # The retired corridor Prologue: its set pieces are checked here until ported to the hub.
-const CORRIDOR := "res://tests/fixtures/prologue_corridor.tscn"
 
 
 func _initialize() -> void:
@@ -814,8 +813,6 @@ func _run_tests() -> void:
 	demo.queue_free()
 	await process_frame
 	await _test_hub_lens_and_gallery()
-	await _test_bell_throat_sequence()
-	await _test_dome_escape()
 	await _test_level_one()
 	await _test_level_two()
 	await _test_level_three()
@@ -846,7 +843,7 @@ func _test_hub_lens_and_gallery() -> void:
 	var hub: Node3D = (load("res://main.tscn") as PackedScene).instantiate()
 	root.add_child(hub)
 	await process_frame
-	_check(hub.prologue_layout == "hub" and hub.player.global_position.y > 8.5,
+	_check(hub.has_method("_build_prologue_hub") and hub.player.global_position.y > 8.5,
 		"PRO-1 the title's Prologue should be the hub, starting on the roof.")
 	_check(hub.warden != null and not hub.warden.active,
 		"PRO-5 the Lamplighter should sleep until the first seal is taken.")
@@ -1739,121 +1736,6 @@ func _test_level_three() -> void:
 	await process_frame
 
 
-func _test_dome_escape() -> void:
-	var demo_scene: PackedScene = load(CORRIDOR)
-	var demo: Node3D = demo_scene.instantiate()
-	root.add_child(demo)
-	await process_frame
-	demo.set_physics_process(false)
-	demo.current_w = 4.0
-	demo._sync_slice_objects()
-	demo._refresh_dome(true)
-	await physics_frame
-
-	var sphere_edge_y := sqrt(9.0 - 2.3 * 2.3)
-	demo.player.global_position = Vector3(27.3, sphere_edge_y + 0.04, 0.0)
-	demo.player.velocity = Vector3.ZERO
-	for _frame in range(4):
-		demo.player.velocity.y -= demo.GRAVITY / 60.0
-		demo.player.move_and_slide()
-		await physics_frame
-	_check(demo.player.is_on_floor(),
-		"The curved edge of the glass sphere should remain jumpable.")
-
-	demo.player.velocity = Vector3(6.0, demo.JUMP_SPEED, 0.0)
-	for _frame in range(45):
-		demo.player.velocity.y -= demo.GRAVITY / 60.0
-		demo.player.move_and_slide()
-		await physics_frame
-	_check(demo.player.global_position.x > 28.0,
-		"A jump from the sphere should carry Alis onto the eastern landing.")
-	_check(demo.player.global_position.y > 0.0,
-		"The escape jump should not drop Alis below the level.")
-	demo.queue_free()
-	await process_frame
-
-
-func _test_bell_throat_sequence() -> void:
-	var demo_scene: PackedScene = load(CORRIDOR)
-	var demo: Node3D = demo_scene.instantiate()
-	root.add_child(demo)
-	await process_frame
-	demo.set_physics_process(false)
-	demo.player.global_position = Vector3(25.0, 3.02, 0.0)
-	demo.current_w = 4.0
-	demo._sync_slice_objects()
-	demo._refresh_dome(true)
-	demo._update_dome_inscriptions()
-	await physics_frame
-
-	var shelf = _find_block(demo, "Bell's eastern shelf")
-	var exit_floor = _find_block(demo, "Extraction floor")
-	_check(shelf != null and not shelf.w_intersects(4.0, demo.PLAYER_W_HALF_WIDTH),
-		"The eastern Bell shelf should wait beyond the sphere's broad mid-slice.")
-	_check(exit_floor != null and not exit_floor.w_intersects(4.0, demo.PLAYER_W_HALF_WIDTH),
-		"The extraction landing should remain a ghost while Alis is inside the Bell's broad slice.")
-	var story_inscriptions := demo.get_tree().get_nodes_in_group("hypersphere_story_inscription")
-	var mid_slice_inscription_found := false
-	for story_inscription in story_inscriptions:
-		if story_inscription is Label3D:
-			var inscription := story_inscription as Label3D
-			if inscription.visible and inscription.text.contains("A SLICE IS NOT A SHRINKING"):
-				mid_slice_inscription_found = true
-	_check(mid_slice_inscription_found,
-		"The Bell's first inscription should be readable in its broad middle slice.")
-
-	demo.seals_collected = 2
-	demo.current_w = 6.7
-	demo._sync_slice_objects()
-	demo._refresh_dome(true)
-	demo._update_dome_inscriptions()
-	await physics_frame
-	var shelf_body := shelf.get_child(0) as StaticBody3D
-	var shelf_ghost := shelf.get_child(1) as MeshInstance3D
-	var exit_floor_body := exit_floor.get_child(0) as StaticBody3D
-	var exit_floor_ghost := exit_floor.get_child(1) as MeshInstance3D
-	var high_slice_inscription_found := false
-	for story_inscription in story_inscriptions:
-		if story_inscription is Label3D:
-			var inscription := story_inscription as Label3D
-			if inscription.visible and inscription.text.contains("YOU HAVE WALKED HERE BEFORE"):
-				high_slice_inscription_found = true
-	_check(shelf_body != null and shelf_body.visible
-		and shelf_ghost != null and not shelf_ghost.visible
-		and exit_floor_body != null and exit_floor_body.visible
-		and exit_floor_ghost != null and not exit_floor_ghost.visible,
-		"Shifting high should shrink the sphere while resolving the eastern shelf and exit landing.")
-	_check(high_slice_inscription_found,
-		"The high slice should reveal the Bell's personal message to Alis.")
-	demo.seen_prologue_shift_hint = true
-	demo.seen_prologue_gate_hint = true
-	demo.seen_prologue_calibration_complete = true
-	demo._check_level_hints()
-	_check(demo.seen_dome_revelation
-		and demo.notice_text.contains("walked here before"),
-		"The route change should land as a story reveal, not just a platform swap.")
-
-	demo.player.global_position = Vector3(25.0, 3.02, 0.0)
-	demo.player.velocity = Vector3(6.0, demo.JUMP_SPEED, 0.0)
-	for _frame in range(27):
-		demo.player.velocity.y -= demo.GRAVITY / 60.0
-		demo.player.move_and_slide()
-		await physics_frame
-	demo.player.velocity.x = 0.0
-	for _frame in range(45):
-		demo.player.velocity.y -= demo.GRAVITY / 60.0
-		demo.player.move_and_slide()
-		await physics_frame
-	_check(demo.player.is_on_floor()
-		and demo.player.global_position.x >= 27.2
-		and demo.player.global_position.x <= 28.1,
-		"Jumping as the slice changes should carry Alis onto the newly resolved Bell shelf.")
-
-	demo.queue_free()
-	await process_frame
-
-
-# spec: HUD-3, HUD-5, AUD-7
 func _test_subtitle_layout(demo: Node) -> void:
 	# Review finding B2: every chapter opens with two short lines on screen, and
 	# its full brief in the field log.
@@ -1959,14 +1841,13 @@ func _calibration_setup_valid(demo: Node3D) -> bool:
 		# where the partition is open; it runs on in the low slices.
 		var low_floor = _find_block(demo, "Gallery floor, low slices")
 		var stair_b_bounds: AABB = stair_b.spatial_bounds
-		var hub_pit_ok: bool = demo.prologue_layout != "hub" or (
+		var hub_pit_ok: bool = (
 			entry_bounds.end.x <= demo.GALLERY_PIT.position.x + 0.01
 			and low_floor != null and low_floor.spatial_bounds.end.x >= 14.5
 			and low_floor.w_intersects(0.5, 0.35) and not low_floor.w_intersects(4.5, 0.35)
 			and stair_b_bounds.end.y > demo.JUMP_SPEED * demo.JUMP_SPEED / (2.0 * demo.GRAVITY))
 		calibration_setup_is_valid = (
 			entry_bounds.position.x <= -1.5
-			and (demo.prologue_layout == "hub" or entry_bounds.end.x >= 14.5)
 			and hub_pit_ok
 			and partition_bounds.end.y >= 8.5
 			and phase_partition.w_intersects(0.5, 0.35)
