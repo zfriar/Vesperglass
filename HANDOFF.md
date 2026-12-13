@@ -487,13 +487,16 @@ relief PR, though, the story and level-design pass comes first (spec 012).
      - *Superseded by a hub rule:* "every freestanding candelabrum should
        cast warm light" (18 lines). The hub merges candle lights per
        cluster (PRO-7, `_cluster_candlelight`), so a stand owns no light.
-       Check the cluster lights in its place.
+       Ported (2026-12-12): a hub check puts every stand in a warm cluster
+       light's reach (21 keys; mutation, a 0.3 m reach: all 18 outside).
      - *Corridor-only facts:* the low and high bridges, the Orrery Wing's
        tide stone and slanted spans, the safe phase partition, the extraction
        fold's corridor doorway, the doorless vault's facade, the ghost stair's
        readout at the corridor's coordinates. Keep the parts the hub has
        elsewhere (for example the calibration partition) by moving them to
-       hub coordinates.
+       hub coordinates. The calibration check now runs in the hub too
+       (2026-12-12, `_calibration_setup_valid`): it failed there only on
+       the corridor's block name "Vault floor", which the rule does not use.
      - *Check each in the hub (it can be a real gap):* "sit over a
        continuous all-slice gallery floor" was a real gap: two candelabra
        hung over the treasury's pit in every slice but the Heart's (fixed
