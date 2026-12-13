@@ -528,12 +528,17 @@ relief PR, though, the story and level-design pass comes first (spec 012).
        geometry; the hub's routes climb the Bell's Throat
        (`tests/traversal_test.gd` "hub: climb the Bell's Throat"), so they go
        when that branch goes. The last steps, in order:
-       1. In the main flow, move each remaining corridor-only check (the
-          bridges, the Orrery Wing's spans, the safe partition, the extraction
-          fold, the vault facade, the ghost stair's readout) to a hub
-          equivalent, or delete it with a reason in the commit.
-       2. Switch the main flow to `main.tscn` (the trial: line 64) and run it
-          until it is clean.
+       1. ~~Move the main flow's corridor-only checks~~ (done 2026-12-12):
+          the bridges' slice test uses the calibration partition and stair B;
+          the Orrery Wing finds its blocks by name (the hub's treasury curtain
+          drifts too); the ghost stair's readout aims at stair B (it stands
+          at y 2.0 to 2.6 in the hub); the calibration hint is found in the
+          field log; the portal has 3 arches (the return fold); the vault
+          facade and the Bell chamber's recesses were the corridor's own and
+          are gone; checks the hub test already makes are removed here; the
+          content counts take the hub's numbers (look questions above).
+       2. ~~Switch the main flow to `main.tscn`~~ (done 2026-12-12): it runs
+          clean. Only the two Bell tests load the corridor now.
        3. Delete the fixture, the two Bell tests, `prologue_layout`, the
           corridor branch of `_build_level`, `_add_vault` and the unused
           `_dress_keep` parts.
