@@ -279,6 +279,17 @@ func _run_tests() -> void:
 		and glass_material.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED
 		and not glass_material.emission_enabled,
 		"Stained glass should be unshaded so nearby lights cannot wash it out.")
+	# LOOK-7: no window stretches its glass: each quad's shape is within 10% of
+	# its texture's (the maintainer saw a lancet squeezed to a third, 2026-12-12).
+	var stretched: Array[String] = []
+	for node in glass_windows:
+		var window := node as MeshInstance3D
+		var texture := (window.material_override as StandardMaterial3D).albedo_texture
+		var quad := (window.mesh as QuadMesh).size
+		var ratio := (quad.x / quad.y) / (float(texture.get_width()) / texture.get_height())
+		if absf(ratio - 1.0) > 0.10:
+			stretched.append("%s %.2fx%.2f at %s" % [window.name, quad.x, quad.y, window.global_position.round()])
+	_check(stretched.is_empty(), "LOOK-7 no stained-glass window should stretch its glass: %s" % [stretched])
 	# ATM-12: two arms, each one merged mesh of sleeve, brass, leather (and the
 	# left's Seamfinder lens), smooth enough to hold up at the screen's edge.
 	var arms: Array[Node] = []

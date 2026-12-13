@@ -70,6 +70,8 @@ TILING = [
     "assets/textures/leather_albedo.png", "assets/textures/leather_normal.png",
     "assets/textures/leather_rough.png",
     "assets/sprites/stained_window.png", "assets/sprites/seam_banner.png",
+    "assets/sprites/stained_window_314.png", "assets/sprites/stained_window_459.png",
+    "assets/sprites/stained_window_676.png", "assets/sprites/stained_window_918.png",
 ]
 # No mipmaps: the sky and title are shown at one size, and the stone's block ID
 # map must never be averaged (a blend of two block centres is a third block).
