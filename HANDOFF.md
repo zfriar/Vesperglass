@@ -563,9 +563,9 @@ relief PR, though, the story and level-design pass comes first (spec 012).
    - **Found on the way:** a stone block in the `hub_warden` capture is lit
      on some runs and dark on others, on `main` too. The cause is the light
      cap: 15 hub surfaces and 5 Index surfaces are reached by more than 16
-     lights, and the renderer keeps a different 16 at each launch (REN-2
-     fails). A fix is ready in a draft PR; it waits on ADR 0051 (decisions
-     below).
+     lights, and the renderer kept a different 16 at each launch. **Fixed**
+     (ADR 0051, accepted): the cap is 48, and the light audit fails
+     `make test` on a drop (REN-2 verified).
 8b. **Decrepit, not ruined** (M, the maintainer's direction of 2026-12-11):
    a decaying gothic keep, held back. Cobwebs in corners, under arches and on
    the chandeliers; chips, cracks, stains and the odd broken or tilted
@@ -618,16 +618,6 @@ unchanged at the end. Without the sandbox, that check fails.
 Each open decision is a `proposed` ADR with its options and a
 recommendation. Mark one accepted (or pick another option) and it gets built.
 
-- [ADR 0051](docs/adr/0051-light-cap-48-and-audit-in-ci.md): **the light
-  cap** (2026-12-12). Surfaces in the hub and the Index lose lights at random
-  from launch to launch (REN-2 fails). Raise the cap from 16 to 48 (the fix
-  is a draft PR, with the strict audit in `make test`), split the merged
-  meshes, or use fewer lights (ADR 0029's option 1). It touches ADR 0029:
-  the fix costs the Chart Hall about 0.7 to 1.0 ms. The contact sheet is in
-  the draft PR (`shots/contact_89_light_cap_48.jpg`): the dark slabs in the
-  Chart Hall take their candlelight. Recommended: raise the cap now, then
-  decide ADR 0029 with the true numbers.
-
 - **Adversaries (from the enemy art pass, spec 011 ATM-11e):** should the
   Level Two "Index archivist" dress as an archivist (warden-style) instead of
   the sea watch? Should the Lamplighter get the same wear (its solid and
@@ -649,6 +639,10 @@ recommendation. Mark one accepted (or pick another option) and it gets built.
   numbers put it 47 degrees south of that (same 120 m distance). Move it
   to its true bearing (recommended), move the Ward's Keep west, or keep
   the liberty for the look-back composition. The site table waits for it.
+- [ADR 0051](docs/adr/0051-light-cap-48-and-audit-in-ci.md)
+  (accepted 2026-12-12): the light cap is 48 (and 128 lights in a scene), and
+  the light audit fails `make test` on a drop. ADR 0029 (the Chart Hall's
+  budget) stays open: the hall is about 0.7 to 1.0 ms slower now.
 - [ADR 0050](docs/adr/0050-decoration-counts-floor-and-targets.md)
   (accepted 2026-12-12): decoration counts are a floor at today's Keep,
   with the corridor's richer counts printed as targets.

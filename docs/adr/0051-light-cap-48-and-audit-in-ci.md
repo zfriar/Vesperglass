@@ -1,12 +1,12 @@
 # ADR 0051: Light cap 48, and the light audit fails the tests
 
-- **Status:** proposed (a decision for the maintainer: it moves the number
-  that [ADR 0029](0029-the-chart-halls-light-budget.md) decides)
+- **Status:** accepted (the maintainer, 2026-12-12: "Raise the cap to 48
+  and max_renderable_lights to 128"). [ADR 0029](0029-the-chart-halls-light-budget.md)
+  stays open, with the new numbers.
 - **Date:** 2026-12-12
 - **Specs:** 002 (REN-2), 007 (PERF-1), 020 (SHIP-10)
-- **Would supersede:** the cap value in [ADR 0002](0002-compatibility-renderer.md)
+- **Supersedes:** the cap value in [ADR 0002](0002-compatibility-renderer.md)
   (16). The rest of ADR 0002 stays.
-- **The change, ready:** a draft PR (`fix/light-cap-ren2`), not merged.
 
 ## Context
 The Compatibility renderer gives each mesh at most `max_lights_per_object`
@@ -51,7 +51,10 @@ time. Option 1 here adds about 0.7 to 1.0 ms in the same hall, because the
 lights that were dropped now render. The dropped lights were a hidden
 saving that ADR 0029's numbers include.
 
-## Recommendation
+## Decision
+Option 1, with the strict audit in `make test`. The maintainer chose it.
+
+## Recommendation (as proposed)
 Option 1 now, with the strict audit: the look is right, the same on every
 launch, and the cost is small. Then decide ADR 0029 with the true numbers.
 If ADR 0029 takes its option 1 (fewer key lights), the cap can come down
@@ -71,7 +74,7 @@ again, and the strict audit says how far.
   candlelight. ATM-3 in the candle view changes from a miss to a pass; the
   LOOK-3 values change by less than 1%.
 
-## Consequences (with option 1)
+## Consequences
 - A new light that a surface cannot take fails the tests where it is added,
   not in a capture months later.
 - If a later room needs more than 48 lights on one surface, the audit names

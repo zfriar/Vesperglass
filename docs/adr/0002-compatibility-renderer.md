@@ -1,6 +1,6 @@
 # ADR 0002: Stay on the Compatibility renderer; light cap 16
 
-- **Status:** accepted
+- **Status:** accepted (the cap value is superseded by [ADR 0051](0051-light-cap-48-and-audit-in-ci.md): 48)
 - **Date:** 2026-12-01
 - **Specs:** REN-1..5, PERF-1..2
 

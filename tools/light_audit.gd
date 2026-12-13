@@ -4,9 +4,16 @@ extends SceneTree
 ## Usage: godot --headless --path . --script tools/light_audit.gd
 ## For each scene: omni/spot counts, shadow casters, and the meshes touched by
 ## the most lights (Compatibility drops lights past max_lights_per_object).
+## With `-- --strict` (in `make test`), a scene that drops a light on a surface,
+## or has more lights than max_renderable_lights, prints an ERROR and fails:
+## the drop is silent in the game, and which light is lost can change from run
+## to run (REN-2; ADR 0051).
 
 const SCENES := ["res://main.tscn", "res://level_one.tscn", "res://level_two.tscn",
 	"res://level_three.tscn"]
+
+
+var failures: Array[String] = []
 
 
 func _initialize() -> void:
@@ -25,6 +32,11 @@ func _run() -> void:
 		_report(path, scene)
 		scene.queue_free()
 		await process_frame
+	if "--strict" in OS.get_cmdline_user_args():
+		for failure in failures:
+			print("ERROR: REN-2 %s" % failure)
+		quit(1 if not failures.is_empty() else 0)
+		return
 	quit(0)
 
 
@@ -46,6 +58,10 @@ func _report(path: String, scene: Node) -> void:
 			shadowed.append("%s(%s)" % [light.name, light.get_class()])
 	print("\n%s: %d omni, %d spot, %d shadowed: %s" % [path, omni, spot, shadowed.size(),
 		", ".join(shadowed)])
+	var renderable: int = ProjectSettings.get_setting("rendering/limits/opengl/max_renderable_lights")
+	if omni + spot > renderable:
+		failures.append("%s has %d omni and spot lights, over max_renderable_lights (%d)" % [
+			path, omni + spot, renderable])
 	var worst: Array = []
 	for node in scene.find_children("*", "GeometryInstance3D", true, false):
 		var mesh := node as GeometryInstance3D
@@ -66,7 +82,7 @@ func _report(path: String, scene: Node) -> void:
 	worst.sort_custom(func(a, b): return a[0] > b[0])
 	var over := worst.filter(func(entry): return entry[0] > 8).size()
 	print("  meshes touched by >8 lights: %d" % over)
-	# REN-2: past max_lights_per_object (12) Compatibility drops lights silently.
+	# REN-2: past max_lights_per_object Compatibility drops lights silently.
 	# Thin strips (two dimensions under 0.3 m) only lose a glint; surfaces lose pools.
 	var cap: int = ProjectSettings.get_setting("rendering/limits/opengl/max_lights_per_object", 12)
 	var trims := 0
@@ -83,3 +99,6 @@ func _report(path: String, scene: Node) -> void:
 	print("  over the %d-light cap: %d thin trims, %d surfaces" % [cap, trims, surfaces.size()])
 	for entry in surfaces.slice(0, 8):
 		print("  %2d lights  %s  size=%s" % entry)
+	if not surfaces.is_empty():
+		failures.append("%s: %d surfaces are reached by more than %d lights (the worst: %s, %d)" % [
+			path, surfaces.size(), cap, surfaces[0][1], surfaces[0][0]])
