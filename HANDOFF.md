@@ -536,7 +536,10 @@ relief PR, though, the story and level-design pass comes first (spec 012).
           field log; the portal has 3 arches (the return fold); the vault
           facade and the Bell chamber's recesses were the corridor's own and
           are gone; checks the hub test already makes are removed here; the
-          content counts take the hub's numbers (look questions above).
+          content counts take the hub's numbers as a floor, and the
+          corridor's richer counts stay as targets that the smoke test prints
+          each run until met (`TARGET:` lines; the maintainer's choice,
+          2026-12-12: "as long as the rendering is good").
        2. ~~Switch the main flow to `main.tscn`~~ (done 2026-12-12): it runs
           clean. Only the two Bell tests load the corridor now.
        3. Delete the fixture, the two Bell tests, `prologue_layout`, the

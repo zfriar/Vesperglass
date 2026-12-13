@@ -197,6 +197,12 @@ func _run_tests() -> void:
 	_check(demo.get_tree().get_nodes_in_group("stained_glass_window").size() >= 8
 		and demo.get_tree().get_nodes_in_group("lit_banner").size() >= 2,
 		"The Keep should have emissive stained glass and lit heraldic banners.")
+	# The maintainer's choice (2026-12-12): today's Keep is the floor (a check
+	# fails below it); the corridor's richer counts stay as targets, printed
+	# each run until met (not a failure), like shot_stats' ATM MISS lines.
+	_target("lit banners", demo.get_tree().get_nodes_in_group("lit_banner").size(), 4)
+	_target("moonlight shafts", demo.get_tree().get_nodes_in_group("light_shaft").size(), 4)
+	_target("window light pools", demo.get_tree().get_nodes_in_group("window_light_pool").size(), 2)
 	_check(demo.get_tree().get_nodes_in_group("light_shaft").size() >= 1
 		and demo.get_tree().get_nodes_in_group("window_light_pool").size() >= 1,
 		"The windows should throw moonlight shafts and coloured pools across the gallery.")
@@ -427,6 +433,7 @@ func _run_tests() -> void:
 	_check(demo.get_tree().get_nodes_in_group("level_candle_sconce").size() >= 8,
 		"The gallery walls should contain candle sconces.")
 	var wall_buttresses := demo.get_tree().get_nodes_in_group("keep_structural_buttress")
+	_target("structural buttresses", wall_buttresses.size(), 12)
 	_check(wall_buttresses.size() >= 6,  # the hub's facades build their own (the corridor: 12)
 		"The Keep should have repeated structural buttresses, not only flat wall surfaces.")
 	for buttress in wall_buttresses:
@@ -441,6 +448,7 @@ func _run_tests() -> void:
 			_check(not decoration is CollisionObject3D,
 				"Freestanding candelabra should be decorative and non-blocking.")
 	var vitrines := demo.get_tree().get_nodes_in_group("museum_display")
+	_target("museum displays", vitrines.size(), 3)
 	_check(vitrines.size() >= 2, "The Keep should display curated museum artifacts.")  # the hub's two
 	for vitrine in vitrines:
 		for decoration in vitrine.get_children():
@@ -1970,6 +1978,12 @@ func _calibration_setup_valid(demo: Node3D) -> bool:
 			and calibration_landing.w_intersects(4.5, 0.35)
 		)
 	return calibration_setup_is_valid
+
+
+## A richness target above today's floor: printed while short, never a failure.
+func _target(what: String, have: int, want: int) -> void:
+	if have < want:
+		print("TARGET: %s %d of %d (the Keep's richer look; HANDOFF item 7)" % [what, have, want])
 
 
 func _press_key(target: Node, keycode: Key) -> void:
