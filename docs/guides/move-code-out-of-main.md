@@ -4,7 +4,7 @@ Spec: [021 Split main.gd](../specs/021-split-main.md) · ADR: [0037](../adr/0037
 
 Use this guide to move a part of `main.gd` (a chapter, a kit, a system) into
 its own file without a change in behavior. Every move in spec 021 used these
-steps: `progress.gd`, `hud.gd`, `levels/props.gd`, the three chapters and
+steps: `progress.gd`, `hud.gd`, `levels/props.gd`, the four chapters and
 `gadgets.gd`.
 
 ### 1. Find the runs
@@ -97,6 +97,12 @@ Search for callables too (`connect(main._on_x)`), not only for calls with
   relative to the project). Compare the best branch-vs-main pair with the
   main-vs-main pair. Some views (wardens, dust) move up to 5% between two
   runs of the same code, so one run on each side is not enough.
+- If a view stays over the noise, capture only that view 4 to 6 more times
+  on each side before you look for a cause. A view can have two states: in
+  `hub_warden`, a light reaches a block on some runs only, on `main` too.
+  Two runs of `main` can agree by chance and make the noise look small.
+  Compare a small region of the view (its mean brightness) across all the
+  runs: if both sides show the same states, the move did not cause it.
 
 ### 7. Prove the tests reach the moved code
 Break one moved function (`return` at its top) and run the test that should
