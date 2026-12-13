@@ -370,7 +370,6 @@ void fragment() {
 """
 const ROSE_WINDOW_PATH := "res://assets/sprites/fourfold_rose.svg"
 const KEEP_BANNER_PATH := "res://assets/sprites/seam_banner.svg"
-const BELL_LEDGER_PATH := "res://assets/sprites/bell_ledger.svg"
 const OPENING_BRIEFING := (
 	"ALIS COXWELL / JOB: lift the Folded Heart from Vesperglass Keep. "
 	+ "Your Seamfinder maps only the slice you occupy. The first gallery is quiet: "
@@ -2593,13 +2592,6 @@ func _add_index_plaque(parent: Node3D, position_3d: Vector3, inscription: String
 	index_chapter._add_index_plaque(parent, position_3d, inscription)
 
 
-func _add_side_rails(section_name: String, center: Vector3, length: float) -> void:
-	for side in [-1, 1]:
-		_add_block("%s rail %d" % [section_name, side],
-			center + Vector3(0.0, 0.0, float(side) * 5.25),
-			Vector3(length, 0.7, 0.35), 0.0, 8.0, Color("#334457"), saltstone_texture)
-
-
 func _add_echo_latch(latch_name: String, position_3d: Vector3, minimum_w: float, maximum_w: float,
 		return_point: Vector3 = Vector3.INF) -> void:
 	var holder := Node3D.new()
@@ -2726,111 +2718,6 @@ func _add_ward_sweep() -> void:
 	ward_sweep_collision.shape = sweep_shape
 	ward_sweep_collision.disabled = true
 	sweep_body.add_child(ward_sweep_collision)
-
-
-func _dress_bell_chamber(parent: Node3D) -> void:
-	var chamber := Node3D.new()
-	chamber.name = "Bell Chamber Cartography"
-	chamber.add_to_group("bell_chamber_architecture")
-	parent.add_child(chamber)
-
-	var stone := _make_material(Color("#3d4c55"), 1.0, true, saltstone_texture)
-	var cut_stone := _make_material(Color("#59666b"), 1.0, true, saltstone_texture)
-	var dark_inlay := _make_material(Color("#273940"), 1.0, true)
-	dark_inlay.emission_enabled = false
-	var tidal_glass := _make_material(Color("#34757a"), 0.44, false)
-	var deep_glass := _make_material(Color("#653e50"), 0.58, false)
-	var pale_glass := _make_material(Color("#718b88"), 0.5, false)
-
-	for side in [-1, 1]:
-		var side_sign := float(side)
-		var recess := Node3D.new()
-		recess.name = "Bellward cartographer's wall recess"
-		recess.position = Vector3(24.0, 0.0, side_sign * 5.56)
-		recess.rotation.y = side_sign * PI * 0.5
-		recess.add_to_group("bell_chamber_recess")
-		chamber.add_child(recess)
-		_add_pointed_arch(recess, Vector3.ZERO, 1.9, 5.15, 0.32, stone)
-		_add_pointed_arch(recess, Vector3(0.2, 0.0, 0.0),
-			1.58, 4.85, 0.1, cut_stone)
-
-		var glass_panel := _add_visual_box(
-			chamber, Vector3(24.0, 2.45, side_sign * 5.47),
-			Vector3(0.64, 2.35, 0.045), tidal_glass
-		)
-		glass_panel.name = "Fourfold cartography glass"
-		glass_panel.add_to_group("bell_chamber_glass")
-		for panel in [
-			[Vector3(23.84, 2.45, side_sign * 5.425), Vector3(0.24, 1.78, 0.035), deep_glass],
-			[Vector3(24.16, 2.45, side_sign * 5.425), Vector3(0.24, 1.78, 0.035), pale_glass],
-			[Vector3(24.0, 1.95, side_sign * 5.415), Vector3(0.56, 0.055, 0.035), dark_inlay],
-			[Vector3(24.0, 2.45, side_sign * 5.415), Vector3(0.56, 0.055, 0.035), dark_inlay],
-			[Vector3(24.0, 2.95, side_sign * 5.415), Vector3(0.56, 0.055, 0.035), dark_inlay]
-		]:
-			var panel_piece := _add_visual_box(
-				chamber, panel[0], panel[1], panel[2]
-			)
-			panel_piece.add_to_group("bell_chamber_glass_detail")
-
-		var legend := _add_visual_box(
-			chamber, Vector3(24.0, 0.72, side_sign * 5.43),
-			Vector3(1.48, 0.42, 0.12), dark_inlay
-		)
-		legend.name = "Carved slice register"
-		legend.add_to_group("bell_chamber_detail")
-		var legend_text := Label3D.new()
-		legend_text.name = "Cartographer's slice register"
-		legend_text.text = "BELLWARD / W-04" if side_sign < 0.0 else "THE ROOM IS NOT THE MAP"
-		legend_text.position = Vector3(24.0, 0.72, side_sign * 5.35)
-		legend_text.rotation.y = PI if side_sign > 0.0 else 0.0
-		legend_text.font_size = 16
-		legend_text.pixel_size = 0.0035
-		legend_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		legend_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		legend_text.modulate = Color("#a9bcba")
-		legend_text.add_to_group("bell_chamber_detail")
-		chamber.add_child(legend_text)
-
-	for side in [-1.0, 1.0]:
-		for marker_x in [22.8, 27.8]:
-			var marker := _add_visual_box(
-				chamber, Vector3(marker_x, 0.018, side * 4.1),
-				Vector3(0.82, 0.035, 0.48), dark_inlay
-			)
-			marker.name = "Floor chart index"
-			marker.add_to_group("bell_chamber_floor_inlay")
-			for tick_offset in [-0.24, 0.0, 0.24]:
-				var tick := _add_visual_box(
-					chamber,
-					Vector3(marker_x + tick_offset, 0.04, side * 4.1),
-					Vector3(0.035, 0.012, 0.3),
-					cut_stone
-				)
-				tick.add_to_group("bell_chamber_floor_inlay")
-
-	_disable_decorative_shadows(chamber)
-
-
-func _dress_floor_footings(parent: Node3D, stone: Material, trim: Material) -> void:
-	var sections: Array[Vector3]
-	if campaign_stage == "level_one":
-		sections = [
-			Vector3(4.0, 8.0, 0.0),
-			Vector3(20.5, 7.0, 0.0),
-			Vector3(25.5, 3.0, 0.0),
-			Vector3(37.4, 6.0, 0.0)
-		]
-	else:
-		sections = [
-			Vector3(6.5, 16.0, 0.0),
-			Vector3(17.5, 6.0, 0.0),
-			Vector3(30.0, 5.0, 0.0)
-		]
-	for section in sections:
-		_add_visual_box(parent, Vector3(section.x, -1.0, section.z),
-			Vector3(section.y, 0.48, 11.35), stone)
-		_add_visual_box(parent, Vector3(section.x, -1.27, section.z),
-			Vector3(section.y + 0.24, 0.12, 11.55), trim)
 
 
 func _add_candelabrum(parent: Node3D, position_3d: Vector3) -> void:
@@ -3153,31 +3040,6 @@ func _dress_window_tracery(parent: Node3D, window_positions: Array) -> void:
 				Vector3(0.075, 4.45, 0.075), brass)
 			_add_visual_box(parent, Vector3(window_x, 4.1, z - side * 0.022),
 				Vector3(3.78, 0.07, 0.075), oxblood)
-
-
-func _dress_doorless_vault(parent: Node3D) -> void:
-	var facade := Node3D.new()
-	facade.name = "Doorless Vault heraldic facade"
-	facade.add_to_group("doorless_vault_heraldry")
-	parent.add_child(facade)
-	var stone := _make_material(KEEP_STONE_COLOR, 1.0, true, saltstone_texture)
-	var brass := _make_material(KEEP_BRASS_COLOR, 1.0, true)
-	var oxblood := _make_material(Color("#a44d62"), 1.0, true)
-	for side in [-1.0, 1.0]:
-		var x: float = 17.5 + side * 3.25
-		_add_visual_box(facade, Vector3(x, 2.25, 3.13),
-			Vector3(0.36, 4.85, 0.25), stone)
-		_add_visual_box(facade, Vector3(x, 0.43, 3.13),
-			Vector3(0.72, 0.32, 0.36), brass)
-		_add_visual_box(facade, Vector3(x, 4.55, 3.13),
-			Vector3(0.68, 0.28, 0.34), brass)
-	_add_visual_box(facade, Vector3(17.5, 4.78, 3.13),
-		Vector3(6.9, 0.28, 0.28), brass)
-	_add_visual_box(facade, Vector3(17.5, 0.20, 3.13),
-		Vector3(6.9, 0.22, 0.28), brass)
-	_add_visual_box(facade, Vector3(17.5, 3.95, 3.105),
-		Vector3(5.55, 0.075, 0.12), oxblood)
-	_add_fourfold_wall_medallion(facade, Vector3(17.5, 3.0, 3.19))
 
 
 ## The prop kit lives in levels/props.gd (spec 021); these keep the chapter's
@@ -4466,30 +4328,6 @@ func _shoulder(side: float) -> Vector3:
 ## ATM-14: a tool's hand gesture.
 func _hand_gesture(gesture_name: String) -> void:
 	hand_motion.play(gesture_name)
-
-
-func _add_limb(parent: Node3D, from: Vector3, to: Vector3, radius: float, material: Material) -> MeshInstance3D:
-	var span := to - from
-	var length := span.length()
-	var capsule := CapsuleMesh.new()
-	capsule.radius = radius
-	capsule.height = length + radius * 2.0
-	capsule.radial_segments = 12
-	capsule.rings = 4
-	var instance := _add_mesh_instance(parent, capsule, (from + to) * 0.5, material)
-	instance.basis = Basis(Quaternion(Vector3.UP, span / maxf(length, 0.0001)))
-	return instance
-
-
-func _add_ring(parent: Node3D, center: Vector3, axis: Vector3, radius: float, thickness: float, material: Material) -> MeshInstance3D:
-	var cylinder := CylinderMesh.new()
-	cylinder.top_radius = radius
-	cylinder.bottom_radius = radius
-	cylinder.height = thickness
-	cylinder.radial_segments = 16
-	var instance := _add_mesh_instance(parent, cylinder, center, material)
-	instance.basis = Basis(Quaternion(Vector3.UP, axis.normalized()))
-	return instance
 
 
 func _animate_view_model(delta: float) -> void:
