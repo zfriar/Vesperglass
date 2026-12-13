@@ -3,6 +3,9 @@
 - **Status:** proposed (a look decision for the maintainer)
 - **Date:** 2026-12-10
 - **Specs:** 020 (SHIP-10), 010 (PRO-7)
+- **Related:** [ADR 0051](0051-light-cap-48-and-audit-in-ci.md) (proposed,
+  2026-12-12): the lights past the cap are dropped at random from launch to
+  launch, and rendering them costs the hall about 0.7 to 1.0 ms more.
 
 ## Context
 With the frame time measured honestly (ADR 0028), every view passes when the
