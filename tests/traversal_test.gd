@@ -130,8 +130,8 @@ func _run() -> void:
 		await process_frame
 	for line in route_log:
 		print(line)
-	# TRV-10 reports for now (HANDOFF lists the places); it fails once they
-	# are fixed or each one is shown to be meant.
+	_check(visual_clips.is_empty(),
+		"TRV-10: the camera should stay outside every unclassified drawn surface.")
 	print("TRV-10: %d drawn surfaces the camera passes through on the routes" % visual_clips.size())
 	_free_visual_space()
 	if failures == 0:
@@ -259,9 +259,12 @@ func _build_visual_space() -> void:
 
 
 ## A mesh the player reads as solid: visible, opaque, not the player's own
-## hands or body, not glass, cobweb or light.
+## hands or body, glass, cobweb, light, water, or the open rotor hoops.
 func _drawn_solid(mesh_instance: MeshInstance3D) -> bool:
 	if mesh_instance.mesh == null or not mesh_instance.is_visible_in_tree():
+		return false
+	if mesh_instance.is_in_group("nonblocking_water_surface") \
+			or mesh_instance.is_in_group("nonblocking_camera_detail"):
 		return false
 	if demo.player.is_ancestor_of(mesh_instance) or demo.follow_camera.is_ancestor_of(mesh_instance):
 		return false
@@ -309,8 +312,11 @@ func _check_camera_outside_surfaces() -> void:
 			continue
 		var key := str(demo.get_path_to(mesh_instance))
 		if not visual_clips.has(key):
-			visual_clips[key] = "TRV-10: the camera is inside '%s' at %s, w %.2f (on '%s')" % [
-				key, demo.follow_camera.global_position.snapped(Vector3.ONE * 0.1), demo.current_w,
+			var bounds := mesh_instance.mesh.get_aabb()
+			visual_clips[key] = "TRV-10: the camera is inside '%s' (%s at %s, size %s) at %s, w %.2f (on '%s')" % [
+				key, mesh_instance.mesh.get_class(), mesh_instance.global_position.snapped(Vector3.ONE * 0.1),
+				bounds.size.snapped(Vector3.ONE * 0.1),
+				demo.follow_camera.global_position.snapped(Vector3.ONE * 0.1), demo.current_w,
 				bot_step]
 			print(visual_clips[key])
 
@@ -961,7 +967,7 @@ func _test_treasury_wrong_answers() -> void:
 			returned[0] = true
 	var fell := false
 	for i in int(4.0 / STEP):
-		_face(Vector3(35.0, 0.0, 0.0))
+		_face(Vector3(35.0, 0.0, 3.0))
 		_key(KEY_W, true)
 		await _frames(1)
 		fell = fell or _position().y < -1.0
@@ -3342,7 +3348,7 @@ func _test_level_two_whole() -> void:
 	var helix := [
 		[Vector3(27.8, 1.7, 0.0), 5.5, Vector3(29.0, 1.7, 1.2), 4.85],
 		[Vector3(32.0, 2.5, 2.8), 3.45, Vector3(33.2, 2.5, 2.0), 2.9],
-		[Vector3(36.2, 3.3, 0.0), 1.15, Vector3(37.4, 3.3, -1.2), 1.75],
+		[Vector3(36.2, 3.3, 0.0), 1.15, Vector3(37.8, 3.3, -1.2), 1.75],
 		[Vector3(40.4, 2.5, -2.8), 4.9, Vector3(41.6, 2.5, -1.6), 4.25],
 		[Vector3(44.6, 1.9, 0.0), 2.95, Vector3(45.8, 1.9, 0.0), 2.95],
 	]
@@ -3376,6 +3382,24 @@ func _test_level_two_whole() -> void:
 			surge_chandelier_clear = false
 	_check(surge_chandelier_clear,
 		"TRV-10 the sea antechamber chandelier should clear the jump to chain rung three.")
+	var helix_frame_clear := true
+	for message in visual_clips.values():
+		if message.contains("Saltbreak pointed bridge frame") and message.contains("on 'helix:"):
+			helix_frame_clear = false
+	_check(helix_frame_clear,
+		"TRV-10 the Fourfold Helix's bridge frames should clear jumps across the spans.")
+	var sluice_lantern_clear := true
+	var beacon_course_clear := true
+	for message in visual_clips.values():
+		if message.contains("Saltbreak tide lantern") and message.contains("sluice: out along the gangway"):
+			sluice_lantern_clear = false
+		if message.contains("Beacon tower string course") and (
+				message.contains("beacon stair:") or message.contains("tide stair:")):
+			beacon_course_clear = false
+	_check(sluice_lantern_clear,
+		"TRV-10 the sluice gangway should clear its tide lanterns.")
+	_check(beacon_course_clear,
+		"TRV-10 the beacon stair should clear the tower's string courses.")
 	_report_decision_gaps(decisions, start, "Level Two")
 
 

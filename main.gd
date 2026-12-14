@@ -1430,6 +1430,7 @@ func _build_keep_exterior() -> void:
 		tide_materials.append(water_material)
 	var sea := MeshInstance3D.new()
 	sea.name = "Black tide"
+	sea.add_to_group("nonblocking_water_surface")
 	sea.mesh = water
 	var tide_level := -7.2 if campaign_stage == "level_two" else HUB_TIDE_LEVEL
 	var coastal_y_offset := SITE_PLAN.PROLOGUE_COASTAL_LOCAL_Y_OFFSET

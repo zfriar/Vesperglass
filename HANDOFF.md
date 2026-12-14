@@ -580,9 +580,8 @@ relief PR, though, the story and level-design pass comes first (spec 012).
 8c. **The camera passes through drawn surfaces** (M; TRV-10, found
    2026-12-12 after the maintainer jumped up through a roof). The traversal
    copies each scene's visible, opaque meshes into a physics space of its own
-   and reports where the camera touches one. It reports and does not fail
-   yet. Fix each place (move the dressing, or give it collision), or show it
-   is meant, then make TRV-10 fail. The first run (route, place):
+   and fails if the camera touches an unclassified one. The first run
+   (route, place):
    - **Prologue:** the hatch drop ("through the hatch, down to the ledge":
      the gallery's south wall top juts over the drop, at 3.7, 8.3, -4.8);
      stair B's west end (the gallery's Fourfold chandelier hangs into the
@@ -627,10 +626,15 @@ relief PR, though, the story and level-design pass comes first (spec 012).
    with checkpoint restoration included, and the pre-commit suite passes.
    Another Level Two contact showed the sea-antechamber chandelier intersecting
    the jump to chain rung three; it was raised from 8.2 m to 9.2 m.
-   `TRAVERSAL_ONLY=level_two_whole` passes with no chandelier contact and
-   reports seven other contacts within that area. The all-level run has not
-   been repeated after this latest adjustment. Remaining cross-level findings
-   above are open or need classification, so TRV-10 stays report-only.
+   The subsequent continuity pass raised the Fourfold Helix frames and final
+   beacon arch, moved the sluice lanterns clear of the gangway camera path, and
+   changed the beacon tower's full-width string courses to perimeter courses
+   with an opening at the lit east wall. The treasury wrong-answer route now
+   drops beside, rather than through, the Heart plinth. The black tide is
+   explicitly classified as a nonblocking water surface, and the rotor's open
+   armillary hoops as an intentional reach-through detail. The muted full
+   traversal now reports zero unclassified contacts and fails on any new one;
+   `make test` passes.
 8b. **Decrepit, not ruined** (M, the maintainer's direction of 2026-12-11):
    a decaying gothic keep, held back. Cobwebs in corners, under arches and on
    the chandeliers; chips, cracks, stains and the odd broken or tilted

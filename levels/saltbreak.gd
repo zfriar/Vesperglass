@@ -582,12 +582,13 @@ func _dress_saltbreak() -> void:
 	for arch_index in range(arch_positions.size()):
 		var arch_x: float = arch_positions[arch_index]
 		var arch := Node3D.new()
-		arch.name = "Saltbreak pointed bridge frame"
+		arch.name = "Saltbreak pointed bridge frame %02d" % arch_index
 		arch.position = Vector3(arch_x, -1.65, 0.0)
 		arch.add_to_group("saltbreak_arch")
 		architecture.add_child(arch)
-		main._add_pointed_arch(arch, Vector3.ZERO, 10.8, 7.5, 0.68, stone)
-		main._add_visual_box(arch, Vector3(0.0, 7.4, 0.0),
+		var arch_height := 10.5 if arch_index >= 5 and arch_index <= 9 else 7.5
+		main._add_pointed_arch(arch, Vector3.ZERO, 10.8, arch_height, 0.68, stone)
+		main._add_visual_box(arch, Vector3(0.0, arch_height - 0.1, 0.0),
 			Vector3(0.42, 0.12, 0.46), shadow_stone)
 		for side in [-1.0, 1.0]:
 			_add_saltbreak_arch_sconce(arch, side, shadow_stone, tide_glass)
@@ -597,7 +598,7 @@ func _dress_saltbreak() -> void:
 			rose_relief.add_to_group("saltbreak_rose_relief")
 			arch.add_child(rose_relief)
 			_add_saltbreak_arch_inlay(
-				rose_relief, Vector3(0.0, 7.08, 0.38), shadow_stone
+				rose_relief, Vector3(0.0, arch_height - 0.42, 0.38), shadow_stone
 			)
 
 	var pier_xs: Array[float] = [
@@ -700,8 +701,8 @@ func _dress_saltbreak() -> void:
 	for lantern_position in [
 		Vector3(4.0, 0.0, -4.25),
 		Vector3(4.0, 0.0, 4.25),
-		Vector3(21.8, 1.35, -3.2),
-		Vector3(21.8, 1.35, 3.2),
+		Vector3(21.15, 1.35, -3.2),
+		Vector3(21.15, 1.35, 3.2),
 		Vector3(36.2, 3.3, 1.0),
 		Vector3(50.0, 2.1, 3.25)
 	]:
