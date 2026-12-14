@@ -7,6 +7,7 @@ extends RefCounted
 ## main.gd, this code reads and writes it through `main`).
 
 const Main := preload("res://main.gd")
+const KeepBuildingsBuilder := preload("res://levels/keep_buildings.gd")
 
 var main: Main
 
@@ -41,7 +42,7 @@ func _build_prologue_hub() -> void:
 	# Throat's narrow slices. From any section there the jump falls short (a
 	# slice is not a shrinking: the narrow slices are the small ones); from the
 	# full section it clears, if Alis shifts to the corbel's slice in the air.
-	main.dome_center = Vector3(26.8, 8.0, 4.4)
+	main.dome_center = KeepBuildingsBuilder.THROAT_CENTER
 	main._add_dome()
 	main._add_block("Bell ringer's corbel", main.BELL_CORBEL_CENTRE, main.BELL_CORBEL_SIZE,
 		main.BELL_CORBEL_W.x, main.BELL_CORBEL_W.y, main.PHASE_COLOR, main.saltstone_texture)
@@ -77,6 +78,8 @@ func _cluster_candlelight(remove_originals := true) -> Array[OmniLight3D]:
 	var lights: Array[OmniLight3D] = []
 	for group_name in main.CANDLE_GROUPS:
 		for fixture in main.get_tree().get_nodes_in_group(group_name):
+			if not main.is_ancestor_of(fixture):
+				continue
 			for child in (fixture as Node).get_children():
 				if child is OmniLight3D:
 					lights.append(child)
@@ -132,7 +135,7 @@ func _dress_hub_gallery() -> void:
 	var length := 15.0
 	var centre_x := 6.5
 	main._dress_inner_wall_bays(architecture, length, centre_x, stone, trim)
-	main._dress_vault_ribs(architecture, length, centre_x, stone, trim)
+	main._dress_vault_ribs(architecture, length, centre_x, stone, trim, KeepBuildingsBuilder.LANTERN["rect"])
 	main._dress_keep_pilaster_details(architecture, length, centre_x, stone, trim)
 	for arch_x in [1.2, 6.7, 12.2]:
 		main._add_pointed_arch(architecture, Vector3(arch_x, 0.0, 0.0), 10.4, 8.1, 0.52, stone)
@@ -146,8 +149,8 @@ func _dress_hub_gallery() -> void:
 			Vector3(6.8, 6.0, float(side) * 5.48), Vector2(1.35, 2.7))
 		for lamp_x in [1.5, 8.0, 13.5]:
 			main._add_wall_candle(architecture, Vector3(lamp_x, 6.3, float(side) * 5.05), float(side))
-	for chandelier_x in [5.0, 11.5]:
-		main._add_chandelier(architecture, Vector3(chandelier_x, 6.0, 0.0))
+	main._add_chandelier(architecture, Vector3(5.0, 6.0, 3.0))
+	main._add_chandelier(architecture, Vector3(11.5, 6.0, 0.0))
 	for candelabrum in [Vector3(2.6, 0.0, 3.7), Vector3(9.0, 0.0, -3.7)]:
 		main._add_candelabrum(architecture, candelabrum)
 	main._add_museum_vitrine(architecture, Vector3(12.0, 0.0, -3.8), "Bell Without a Tongue", "bell")
@@ -401,30 +404,62 @@ func _add_map_station(position_3d: Vector3) -> void:
 	main._add_world_prompt(station, Vector3(0.0, 1.9, 0.0), func() -> String:
 		return "N  DOWNLOAD CHART" if main.map_station_nearby and not main.map_chart_downloaded else "")
 
-	var dark_brass := main._make_weathered_brass_material()
-	var screen_material := main._make_material(Color("#397f87"), 1.0, false)
-	var desk := main._add_visual_box(
-		station, Vector3(0.0, 0.18, 0.0), Vector3(0.92, 0.36, 0.72), dark_brass
+	var table := Node3D.new()
+	table.name = "Surveyor's chart table"
+	station.add_child(table)
+	var oak := main._make_material(Color("#3a2a1e"), 1.0, true, main.leather_texture)
+	var dark_oak := main._make_material(Color("#29221d"), 1.0, true, main.leather_texture)
+	var brass := main._make_weathered_brass_material()
+	var vellum := main._make_material(Color("#cdb98d"), 1.0, true)
+	var ink := main._make_material(Color("#514638"), 1.0, true)
+	for x in [-0.61, 0.61]:
+		for z in [-0.37, 0.37]:
+			main._add_visual_box(table, Vector3(x, 0.42, z), Vector3(0.1, 0.84, 0.1), oak)
+	for z in [-0.37, 0.37]:
+		main._add_visual_box(table, Vector3(0.0, 0.32, z), Vector3(1.12, 0.1, 0.08), dark_oak)
+	var tabletop := main._add_visual_box(
+		table, Vector3(0.0, 0.88, 0.0), Vector3(1.48, 0.12, 0.96), oak
 	)
-	desk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var console := main._add_visual_box(
-		station, Vector3(0.0, 0.52, -0.08), Vector3(0.58, 0.34, 0.48), dark_brass
+	tabletop.name = "Survey tabletop"
+	for x in [-0.7, 0.7]:
+		main._add_visual_box(table, Vector3(x, 0.885, 0.0), Vector3(0.025, 0.13, 0.98), brass)
+	for z in [-0.46, 0.46]:
+		main._add_visual_box(table, Vector3(0.0, 0.885, z), Vector3(1.42, 0.13, 0.025), brass)
+	var sheet := main._add_visual_box(
+		table, Vector3(0.0, 0.951, -0.02), Vector3(0.94, 0.012, 0.64), vellum
 	)
-	console.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var screen := main._add_visual_box(
-		station, Vector3(0.0, 0.82, -0.3), Vector3(0.52, 0.42, 0.06), screen_material
-	)
-	screen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
+	sheet.name = "Vellum survey"
+	for x in [-0.49, 0.49]:
+		main._add_visual_box(table, Vector3(x, 0.96, -0.02), Vector3(0.025, 0.025, 0.7), brass)
+	for z in [-0.37, 0.33]:
+		main._add_visual_box(table, Vector3(0.0, 0.96, z - 0.02), Vector3(1.0, 0.025, 0.025), brass)
+	_add_survey_ink(table, Vector3(0.0, 0.961, -0.19), Vector3(0.56, 0.006, 0.014), 0.08, ink)
+	_add_survey_ink(table, Vector3(-0.18, 0.961, -0.02), Vector3(0.014, 0.006, 0.32), 0.0, ink)
+	_add_survey_ink(table, Vector3(0.12, 0.961, 0.01), Vector3(0.014, 0.006, 0.26), 0.0, ink)
+	_add_survey_ink(table, Vector3(0.2, 0.961, 0.08), Vector3(0.22, 0.006, 0.014), -0.22, ink)
+	var compass := CylinderMesh.new()
+	compass.top_radius = 0.075
+	compass.bottom_radius = 0.075
+	compass.height = 0.014
+	main._add_mesh_instance(table, compass, Vector3(-0.34, 0.963, 0.19), brass)
+	main._add_visual_box(table, Vector3(-0.34, 0.973, 0.19), Vector3(0.13, 0.008, 0.012), ink)
+	main._add_visual_box(table, Vector3(-0.34, 0.973, 0.19), Vector3(0.012, 0.008, 0.13), ink)
+	main._add_visual_box(table, Vector3(0.0, 0.86, -0.493), Vector3(0.7, 0.09, 0.02), brass)
 	var label := Label3D.new()
-	label.name = "Survey glyph"
-	label.text = "FIELD\nCHART"
-	label.position = Vector3(0.0, 0.81, -0.34)
+	label.name = "Survey plaque"
+	label.text = "FIELD CHART"
+	label.position = Vector3(0.0, 0.86, -0.507)
 	label.rotation.y = PI
-	label.font_size = 24
-	label.modulate = Color("#d4eee5")
+	label.font_size = 22
+	label.pixel_size = 0.003
+	label.modulate = Color("#e0c58a")
 	label.no_depth_test = false  # LD-12: a hidden station must not show through stone
-	station.add_child(label)
+	table.add_child(label)
+
+
+func _add_survey_ink(table: Node3D, position_3d: Vector3, size: Vector3, angle: float, ink: Material) -> void:
+	var stroke := main._add_visual_box(table, position_3d, size, ink, Vector3(0.0, angle, 0.0))
+	stroke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _build_parallax_annex() -> void:

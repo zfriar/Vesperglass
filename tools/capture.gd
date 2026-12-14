@@ -38,6 +38,8 @@ const VIEWPOINTS := [
 	# ATM-12: the first-person hands, lit by the candelabrum, over the flags.
 	{"name": "hands", "scene": "res://main.tscn",
 		"eye": Vector3(4.6, 1.7, 1.4), "look": Vector3(2.6, 1.2, 3.7), "w": 0.5},
+	{"name": "survey_table", "scene": "res://main.tscn",
+		"eye": Vector3(2.0, 1.6, 2.0), "look": Vector3(2.0, 0.85, 3.8), "w": 0.5},
 	{"name": "vault", "scene": "res://main.tscn",
 		"eye": Vector3(30.6, 1.57, -3.5), "look": Vector3(37.0, 2.0, 2.5), "w": 4.5},
 	{"name": "bell_throat", "scene": "res://main.tscn",

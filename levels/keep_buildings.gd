@@ -24,6 +24,8 @@ const LANTERN_SILL := 8.5
 const GALLERY := {"name": "The surveyors' gallery", "rect": Rect2(-1.5, -5.5, 16.0, 11.0), "floor": 0.0, "roof": 8.5}
 ## `reach`: she climbs the Bell's Throat (a hypersphere, not a block) to the
 ## ringer's corbel, which the clearance test's climb over blocks cannot see.
+const THROAT_CENTER := Vector3(26.8, 8.0, 4.4)
+const THROAT_STAGE_CLEARANCE_RADIUS := 3.4
 const TOWER := {"name": "The Bell Tower", "rect": Rect2(15.0, -8.0, 15.0, 16.0), "floor": 0.0, "roof": 17.4,
 	"reach": 12.6}
 const LOW_ROOMS := [
@@ -40,7 +42,7 @@ const LOW_ROOMS := [
 ## tidal stepping stone, a roof a jump and a head over the dais.
 const ANNEX := {"name": "The Parallax Annex", "rect": Rect2(1.7, 5.4, 6.0, 15.8), "floor": 0.0, "roof": 7.0}
 const ANNEX_DOOR := Vector2(3.0, 6.4)
-const ANNEX_DOOR_HEAD := 5.6
+const ANNEX_DOOR_HEAD := 6.6
 ## The Orrery chamber, round its floor (x -1.8 to 11.2, z 57 to 72), its door
 ## where span two lands.
 const ORRERY := {"name": "The Orrery chamber", "rect": Rect2(-2.2, 56.6, 13.8, 15.8), "floor": 2.1, "roof": 10.6}
@@ -162,8 +164,25 @@ func _tower() -> void:
 	Roofs.lid(main, "Bell Tower roof", outer, top)
 	main.roofed_rooms.append(TOWER)
 	var stage := 13.4  # the bell stage, over the old loft wall top
-	main._add_visual_box(root, Vector3(c.x, stage - 0.2, c.y), Vector3(outer.size.x + 0.3, 0.3, outer.size.y + 0.3),
-		dark_stone)  # a string course
+	var course_size := outer.size + Vector2.ONE * 0.3
+	var course := Rect2(c - course_size * 0.5, course_size)
+	var throat := Vector2(THROAT_CENTER.x, THROAT_CENTER.z)
+	var opening := Rect2(throat - Vector2.ONE * THROAT_STAGE_CLEARANCE_RADIUS,
+		Vector2.ONE * THROAT_STAGE_CLEARANCE_RADIUS * 2.0)
+	var course_pieces := [
+		Rect2(course.position.x, course.position.y, course.size.x, opening.position.y - course.position.y),
+		Rect2(course.position.x, opening.end.y, course.size.x, course.end.y - opening.end.y),
+		Rect2(course.position.x, opening.position.y, opening.position.x - course.position.x, opening.size.y),
+		Rect2(opening.end.x, opening.position.y, course.end.x - opening.end.x, opening.size.y),
+	]
+	for piece: Rect2 in course_pieces:
+		if piece.size.x <= 0.0 or piece.size.y <= 0.0:
+			continue
+		var course_piece: MeshInstance3D = main._add_visual_box(root,
+			Vector3(piece.get_center().x, stage - 0.2, piece.get_center().y),
+			Vector3(piece.size.x, 0.3, piece.size.y), dark_stone)
+		course_piece.name = "Bell stage string course"
+		course_piece.add_to_group("keep_bell_stage_course")
 	var frames := Vaults.begin()
 	var louvres := Vaults.begin()
 	for side: float in [-1.0, 1.0]:

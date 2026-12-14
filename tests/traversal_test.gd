@@ -214,7 +214,6 @@ var _visual_shapes: Array[Shape3D] = []
 var _visual_meshes := {}  # body RID id -> MeshInstance3D
 var _visual_probe: SphereShape3D
 var visual_clips := {}  # mesh path -> first message
-var route_label := ""  # the walk the bot is on, for TRV-10's message
 
 
 func _free_visual_bodies() -> void:
@@ -312,7 +311,7 @@ func _check_camera_outside_surfaces() -> void:
 		if not visual_clips.has(key):
 			visual_clips[key] = "TRV-10: the camera is inside '%s' at %s, w %.2f (on '%s')" % [
 				key, demo.follow_camera.global_position.snapped(Vector3.ONE * 0.1), demo.current_w,
-				route_label]
+				bot_step]
 			print(visual_clips[key])
 
 
@@ -415,7 +414,6 @@ func _flat_distance(target: Vector3) -> float:
 
 ## Walk on the ground until within `tolerance` of target (x/z only).
 func _walk_to(target: Vector3, label: String, tolerance := 0.15, timeout := 8.0) -> bool:
-	route_label = label
 	bot_step = label
 	var limit := int(timeout / STEP)
 	for i in limit:
@@ -462,10 +460,12 @@ func _shift_to(target_w: float, label: String, tolerance := 0.05, timeout := 4.0
 
 
 ## Jump toward target, optionally shifting w mid-air, and land on the floor.
-## midair_w: the slice to shift to once airborne; past_x, if set, waits until
-## Alis has crossed that x (heading west) first, as over the gallery partition.
-func _jump_to(target: Vector3, label: String, midair_w := -1.0, tolerance := 0.4, past_x := INF) -> bool:
+## midair_w: the slice to shift to once airborne; shift_after_x, if set, waits
+## until Alis crosses that x in the direction of the jump before shifting.
+func _jump_to(target: Vector3, label: String, midair_w := -1.0, tolerance := 0.4,
+		shift_after_x := INF) -> bool:
 	bot_step = label
+	var start_x := _position().x
 	_face(target)
 	_key(KEY_W, true)
 	_key(KEY_SPACE, true)
@@ -474,7 +474,13 @@ func _jump_to(target: Vector3, label: String, midair_w := -1.0, tolerance := 0.4
 	var airborne := false
 	for i in int(3.0 / STEP):
 		_face(target)
-		if midair_w >= 0.0 and airborne and _position().x < past_x:
+		var crossed_shift_line := shift_after_x == INF
+		if not crossed_shift_line:
+			if target.x < start_x:
+				crossed_shift_line = _position().x < shift_after_x
+			elif target.x > start_x:
+				crossed_shift_line = _position().x > shift_after_x
+		if midair_w >= 0.0 and airborne and crossed_shift_line:
 			var delta: float = midair_w - demo.current_w
 			_key(KEY_E, delta > 0.04)
 			_key(KEY_Q, delta < -0.04)
@@ -543,6 +549,11 @@ func _test_orrery_wing() -> void:
 	var start := frames
 	if not await _orrery_wing_route():
 		return
+	var annex_head_clear := true
+	for message in visual_clips.values():
+		if message.contains("Parallax annex door head"):
+			annex_head_clear = false
+	_check(annex_head_clear, "TRV-10 the jumping route through the Parallax annex door should clear its arch.")
 	_log_time("Orrery Wing total (bot, no hesitation)", start)
 	_check(overlap_violations == 0, "TRV-6 violations during the wing: %d" % overlap_violations)
 
@@ -628,8 +639,13 @@ func _orrery_wing_route(prefix := "") -> bool:
 func _read_orrery_records(prefix: String) -> bool:
 	var read_start := frames
 	for lectern in demo.get_tree().get_nodes_in_group("record_lectern"):
+		if not demo.is_ancestor_of(lectern):
+			continue
 		var spot: Vector3 = (lectern as Node3D).global_position
 		var approach := spot + (Vector3(4.7, spot.y, 64.5) - spot).normalized() * 1.3
+		if int(lectern.get_meta("record_index", -1)) == 2:
+			if not await _walk_to(Vector3(4.7, spot.y, 61.2), "around the Orrery's southern aisle"):
+				return false
 		if not await _walk_to(approach, "to lectern %s" % spot, 0.2): return false
 		await _tap(KEY_F)
 		await _frames(30)
@@ -914,7 +930,8 @@ func _cross_treasury_curtain() -> bool:
 	if not await _wait_for(func(): return curtain.w_min > 3.55, 12.0, "hub: the curtain's high tide"):
 		return false
 	if not await _shift_to(curtain.w_min - 0.45, "hub: just below the curtain's band", 0.08): return false
-	return await _jump_to(Vector3(33.4, 0.0, -1.6), "hub: over the threshold, shifting up in the air", 4.4)
+	return await _jump_to(Vector3(33.4, 0.0, -1.6), "hub: over the threshold, shifting up in the air",
+		4.4, 0.4, curtain.spatial_bounds.end.x + 0.45)
 
 
 ## LD-10: the answers that look right fail, and fail safely. Setup puts Alis on
@@ -981,7 +998,6 @@ func _load_saltbreak_at_isle() -> void:
 ## Walk while following a drifting block's band with Q/E, as a player keeps
 ## a drifting stone under her feet.
 func _walk_following(block: SliceBlock, target: Vector3, label: String, tolerance := 0.3, timeout := 6.0) -> bool:
-	route_label = label
 	bot_step = label
 	for i in int(timeout / STEP):
 		var centre := clampf((block.w_min + block.w_max) * 0.5, 0.4, 7.6)
@@ -3035,6 +3051,18 @@ func _test_level_one_whole() -> void:
 	if not await _shift_to(demo.BELFRY_SLICE, "ward: the crossing slice, on the perch"): return
 	if not await _catch_bell("Belfry far bell", "ward: the far bell swings into the slice"): return
 	if not await _jump_to(_bell_top("Belfry far bell"), "ward: back past the baffle to the far bell"): return
+	var belfry_camera_bounds := AABB(
+		Vector3(24.7, 6.8, -15.5) - Vector3.ONE * 0.12, Vector3.ONE * 0.24
+	)
+	var belfry_courses := demo.get_tree().get_nodes_in_group("ward_belfry_string_course").filter(
+		func(n): return demo.is_ancestor_of(n))
+	var belfry_course_clear := not belfry_courses.is_empty()
+	for course_node in belfry_courses:
+		var course_piece := course_node as MeshInstance3D
+		if course_piece != null and (course_piece.global_transform * course_piece.get_aabb()).intersects(belfry_camera_bounds):
+			belfry_course_clear = false
+	_check(belfry_course_clear,
+		"The belfry's string course should frame, not cross, the measured jump to the far bell.")
 	if not await _wait_for(func(): return _block("Belfry near bell").is_active(), 6.0,
 		"ward: the near bell holds the slice"): return
 	if not await _jump_to(_bell_top("Belfry near bell"), "ward: down to the near bell"): return
@@ -3669,7 +3697,6 @@ func _index_guard(guard_name: String) -> Dictionary:
 
 
 func _walk_path(points: Array, label: String, tolerance := 0.3) -> bool:
-	route_label = label
 	for i in points.size():
 		if not await _walk_to(points[i], "%s (%d)" % [label, i + 1], tolerance, 10.0):
 			return false
@@ -4257,7 +4284,6 @@ func _index_heart_route() -> bool:
 ## Walk the points; stop (false, no failure) if a warden sees her: the wrong
 ## answers expect it, and the right ones check the notice.
 func _walk_unless_seen(points: Array, label: String) -> bool:
-	route_label = label
 	for target: Vector3 in points:
 		bot_step = label
 		for i in int(4.0 / STEP):

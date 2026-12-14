@@ -419,9 +419,10 @@ relief PR, though, the story and level-design pass comes first (spec 012).
    filled the oculus above the Bell climb (the same foundation), and two
    candelabra stood in the way (the window walk's stair, the service
    passage); tests now probe every doorway, the oculus and every candelabrum.
+   Fixed: the cartography station is now a walnut-and-brass survey table with
+   an inlaid vellum chart and a mounted brass plaque, replacing the teal box
+   and floating label.
    Next, in order:
-    - the cartography station: a teal box with a floating FIELD CHART label;
-      rebuild it as a surveyor's chart table that belongs to the Keep;
     - the tide engine and sea gate (the maintainer's screenshot): a deeper
       pass to make them gritty and match the mood board ("I love the
       elements but it is simple");
@@ -591,7 +592,9 @@ relief PR, though, the story and level-design pass comes first (spec 012).
      the small Throat's crown (a KeepBuildings mesh at 26.8, 13.4, 6.1);
      the Salt Orchard island after a respawn on span one (4.7, -1.1, 46.6).
    - **Level One (the Ward):** the belfry landing's edge (WardBuildings, 24.7,
-     6.8, -15.5).
+     6.8, -15.5). The full-width string course was replaced with a perimeter
+     course over the walls; `TRAVERSAL_ONLY=level_one_whole` now reports zero
+     camera clips.
    - **Level Two (the Saltbreak):** the undertide's walk one (three meshes at
      27.9, 0.6) and walk five (an arch inlay and plaque at 50.2, 5.5); the
      helix spans' far edges, spans 1 to 4 (possibly the spans' own pieces in
@@ -601,6 +604,29 @@ relief PR, though, the story and level-design pass comes first (spec 012).
      wick (23.2, -7.2: water, probably meant).
    - **Level Three (the Index):** through the sea door (the entrance's
      chandelier, 104.4, 7.8); to the rotor cradle (48.4, 1.6).
+   Follow-up on the Prologue critical path: the hatch-drop ribs now frame the
+   lantern opening; only the chandelier crossing stair B was moved into the
+   side aisle, leaving its companion centered; the Bell Tower's stage course
+   now frames an opening at the Throat's measured center. The muted smoke suite
+   passes, and `TRAVERSAL_ONLY=hub_critical_path` reports zero camera clips.
+   The complete muted traversal suite also passed, reporting 23 TRV-10
+   contacts across all four areas. Subsequent Prologue checks classified and
+   cleared two more: the Orrery report was the bot's straight-line path
+   through the centerpiece between lecterns, so it now takes the southern
+   aisle; the Parallax Annex door arch was raised from 5.6 m to 6.2 m to clear
+   the jump from the dais to the tide stone. `TRAVERSAL_ONLY=orrery_wing` and
+   the hub critical path now each report zero clips. A later full muted run
+   completed all four areas and reported 28 TRV-10 contacts; it also caught
+   the Annex door head on the jump to the tide stone. Raising
+   `ANNEX_DOOR_HEAD` to 6.6 m has since made `TRAVERSAL_ONLY=orrery_wing`
+   report zero clips, and the muted smoke suite passes. The subsequent
+   pre-commit `make test` run reported 23 contacts and found that the
+   checkpoint-restoration route shifted up before clearing the treasury
+   curtain, landing at x=31.24 instead of x=33.4. The jump now waits until
+   Alis has crossed the curtain before shifting; `TRAVERSAL_ONLY=hub_` passes
+   with checkpoint restoration included. A full test run after this fix is
+   still needed. Remaining cross-level findings above are open or need
+   classification, so TRV-10 stays report-only.
 8b. **Decrepit, not ruined** (M, the maintainer's direction of 2026-12-11):
    a decaying gothic keep, held back. Cobwebs in corners, under arches and on
    the chandeliers; chips, cracks, stains and the odd broken or tilted

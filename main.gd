@@ -3022,13 +3022,29 @@ func _dress_vault_ribs(
 	keep_length: float,
 	keep_center_x: float,
 	stone: Material,
-	trim: Material
+	trim: Material,
+	roof_opening: Rect2 = Rect2()
 ) -> void:
 	for z in [-4.65, -3.1, -1.55, 0.0, 1.55, 3.1, 4.65]:
-		_add_visual_box(parent, Vector3(keep_center_x, 8.2, z),
-			Vector3(keep_length - 0.8, 0.16, 0.16), stone)
-		_add_visual_box(parent, Vector3(keep_center_x, 8.29, z),
-			Vector3(keep_length - 1.0, 0.045, 0.19), trim)
+		var rib_start := keep_center_x - (keep_length - 0.8) * 0.5
+		var rib_end := keep_center_x + (keep_length - 0.8) * 0.5
+		var spans: Array[Vector2] = [Vector2(rib_start, rib_end)]
+		if roof_opening.size.x > 0.0 and roof_opening.size.y > 0.0 \
+				and z >= roof_opening.position.y - 0.2 and z <= roof_opening.end.y + 0.2:
+			spans.clear()
+			var opening_left := roof_opening.position.x - 0.2
+			var opening_right := roof_opening.end.x + 0.2
+			if opening_left > rib_start:
+				spans.append(Vector2(rib_start, opening_left))
+			if opening_right < rib_end:
+				spans.append(Vector2(opening_right, rib_end))
+		for span: Vector2 in spans:
+			var stone_rib := _add_visual_box(parent, Vector3(span.x + (span.y - span.x) * 0.5, 8.2, z),
+				Vector3(span.y - span.x, 0.16, 0.16), stone)
+			stone_rib.add_to_group("keep_gallery_vault_rib")
+			var trim_rib := _add_visual_box(parent, Vector3(span.x + (span.y - span.x) * 0.5, 8.29, z),
+				Vector3(span.y - span.x, 0.045, 0.19), trim)
+			trim_rib.add_to_group("keep_gallery_vault_rib")
 
 	var arch_positions := [1.2, 6.7, 12.2, 17.7, 23.2, 28.7]
 	if campaign_stage == "level_one":

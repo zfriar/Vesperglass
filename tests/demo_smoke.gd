@@ -96,11 +96,57 @@ func _run_tests() -> void:
 		and Input.mouse_mode == demo.history_mouse_mode_before_open,
 		"Closing the field log should restore the previous mouse-capture state.")
 	var map_stations := demo.get_tree().get_nodes_in_group("map_download_station")
-	var station_glyph: Label3D
+	var station_table: Node3D
+	var station_sheet: MeshInstance3D
+	var station_plaque: Label3D
 	if not map_stations.is_empty():
-		station_glyph = map_stations[0].get_node("Survey glyph") as Label3D
-	_check(station_glyph != null and is_equal_approx(station_glyph.rotation.y, PI),
-		"The cartography station's writing should face the approaching player, not read backward.")
+		station_table = map_stations[0].get_node_or_null("Surveyor's chart table") as Node3D
+		if station_table != null:
+			station_sheet = station_table.get_node_or_null("Vellum survey") as MeshInstance3D
+			station_plaque = station_table.get_node_or_null("Survey plaque") as Label3D
+	_check(station_table != null
+		and station_sheet != null
+		and station_plaque != null
+		and station_plaque.text == "FIELD CHART"
+		and station_plaque.get_parent() == station_table
+		and is_equal_approx(station_plaque.rotation.y, PI)
+		and station_table.get_node_or_null("Survey screen") == null,
+		"The chart station should read as a physical survey table, not a floating screen.")
+	var hatch_camera_bounds := AABB(
+		Vector3(3.7, 8.4, -4.8) - Vector3.ONE * 0.18, Vector3.ONE * 0.36
+	)
+	var gallery_ribs := demo.get_tree().get_nodes_in_group("keep_gallery_vault_rib")
+	var hatch_drop_clear := not gallery_ribs.is_empty()
+	for rib_node in gallery_ribs:
+		var rib := rib_node as MeshInstance3D
+		if rib != null and (rib.global_transform * rib.get_aabb()).intersects(hatch_camera_bounds):
+			hatch_drop_clear = false
+	_check(hatch_drop_clear,
+		"The gallery's vault ribs should frame, not cross, the measured clerestory hatch drop.")
+	var throat_camera_bounds := AABB(
+		Vector3(26.8, 13.4, 4.8) - Vector3.ONE * 0.18, Vector3.ONE * 0.36
+	)
+	var bell_stage_courses := demo.get_tree().get_nodes_in_group("keep_bell_stage_course").filter(
+		func(n): return demo.is_ancestor_of(n))
+	var throat_climb_clear := not bell_stage_courses.is_empty()
+	for course_node in bell_stage_courses:
+		var course_piece := course_node as MeshInstance3D
+		if course_piece != null and (course_piece.global_transform * course_piece.get_aabb()).intersects(throat_camera_bounds):
+			throat_climb_clear = false
+	_check(throat_climb_clear,
+		"The Bell Tower's stage course should frame, not cross, the measured Bell's Throat climb.")
+	var stair_jump_camera_bounds := AABB(
+		Vector3(6.1, 5.8, 0.0) - Vector3.ONE * 0.18, Vector3.ONE * 0.36
+	)
+	var chandeliers := demo.get_tree().get_nodes_in_group("level_chandelier")
+	var stair_jump_clear := not chandeliers.is_empty()
+	for chandelier_node in chandeliers:
+		for mesh_node in chandelier_node.find_children("*", "MeshInstance3D", true, false):
+			var mesh := mesh_node as MeshInstance3D
+			if mesh != null and (mesh.global_transform * mesh.get_aabb()).intersects(stair_jump_camera_bounds):
+				stair_jump_clear = false
+	_check(stair_jump_clear,
+		"The gallery chandeliers should stay outside the measured stair-A-to-B jump arc.")
 	var goggle_view_model := demo.follow_camera.get_node_or_null("Goggle View Model") as Node3D
 	var third_person_model := demo.player.get_node("Alis Coxwell") as Node3D
 	_check(demo.follow_camera.fov >= 75.0
@@ -928,20 +974,32 @@ func _test_hub_lens_and_gallery() -> void:
 		"PRO-4 the hub gallery should keep its chandeliers, sconces, candelabra, glass, banners and buttresses.")
 	var fixtures: Array = []
 	for group_name in hub.CANDLE_GROUPS:
-		fixtures.append_array(tree.get_nodes_in_group(group_name))
-	var keys := tree.get_nodes_in_group("candle_cluster_light")
+		for fixture in tree.get_nodes_in_group(group_name):
+			if hub.is_ancestor_of(fixture):
+				fixtures.append(fixture)
+	var keys := tree.get_nodes_in_group("candle_cluster_light").filter(
+		func(n): return hub.is_ancestor_of(n))
 	_check(not keys.is_empty() and keys.size() < fixtures.size(),
 		"PRO-7 the hub's candles should share fewer key lights than there are fixtures (%d for %d)." % [keys.size(), fixtures.size()])
 	for fixture in fixtures:
 		_check((fixture as Node).find_children("*", "OmniLight3D", true, false).is_empty(),
 			"PRO-7 %s should not keep its own light once clustered." % fixture.name)
 		var lit := false
+		var closest_warm_pool := INF
+		var closest_warm_pool_half_range := 0.0
+		var closest_warm_pool_position := Vector3.ZERO
 		for key in keys:
 			var light := key as OmniLight3D
 			# Well inside the pool: under half its range, where it is still bright.
-			lit = lit or (light.light_color.r > light.light_color.b and light.light_energy >= 0.8
-				and light.global_position.distance_to((fixture as Node3D).global_position) < light.omni_range * 0.5)
-		_check(lit, "PRO-7 %s should stand in a warm cluster light's pool." % fixture.name)
+			if light.light_color.r > light.light_color.b and light.light_energy >= 0.8:
+				var distance := light.global_position.distance_to((fixture as Node3D).global_position)
+				if distance < closest_warm_pool:
+					closest_warm_pool = distance
+					closest_warm_pool_half_range = light.omni_range * 0.5
+					closest_warm_pool_position = light.global_position
+				lit = lit or distance < light.omni_range * 0.5
+		_check(lit, "PRO-7 %s at %s should stand in a warm cluster light's pool (nearest %.2f m, half-range %.2f m, key at %s)."
+			% [fixture.name, (fixture as Node3D).global_position, closest_warm_pool, closest_warm_pool_half_range, closest_warm_pool_position])
 	hub.queue_free()
 	await process_frame
 
