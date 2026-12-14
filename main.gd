@@ -2,6 +2,7 @@ extends Node3D
 
 const SLICE_BLOCK_SCRIPT := preload("res://slice_block.gd")
 const TACTICAL_MAP_SCRIPT := preload("res://tactical_map.gd")
+const SITE_PLAN := preload("res://levels/site_plan.gd")
 const FIELD_LOG_ROOT_META := "vesperglass_field_log"
 
 const GRAVITY := 22.0
@@ -108,7 +109,9 @@ const KEEP_STONE_COLOR := Color("#c0c6cc")
 ## Flagstone floors (ATM-11): a shade under the walls, as worn floors read.
 const FLAG_COLOR := Color("#a9aeb3")
 const KEEP_BRASS_COLOR := Color("#bd9b68")
-const HUB_TIDE_LEVEL := -13.5
+const HUB_TIDE_LEVEL := SITE_PLAN.SITE_TIDE_LEVEL
+const KEEP_SUMMIT := SITE_PLAN.KEEP_SUMMIT_ABOVE_WARD
+const KEEP_TIDE_LEVEL := SITE_PLAN.PROLOGUE_KEEP_TIDE_LEVEL
 const SALTSTONE_TEXTURE_PATH := "res://assets/textures/saltstone_albedo.png"
 const SALTSTONE_NORMAL_PATH := "res://assets/textures/saltstone_normal.png"
 const SALTSTONE_ROUGH_PATH := "res://assets/textures/saltstone_rough.png"
@@ -1401,6 +1404,13 @@ func _build_drowned_index_environment() -> void:
 func _build_keep_exterior() -> void:
 	var exterior := Node3D.new()
 	exterior.name = "Tidal Keep Exterior"
+	var prologue_to_site := SITE_PLAN.prologue_to_site_transform(KeepModel.bell_local())
+	var chapter_to_site := prologue_to_site
+	if campaign_stage == "level_one":
+		chapter_to_site = SITE_PLAN.ward_to_site_transform()
+	elif campaign_stage == "level_two":
+		chapter_to_site = SITE_PLAN.saltbreak_to_site_transform()
+	exterior.transform = SITE_PLAN.prologue_to_chapter_transform(prologue_to_site, chapter_to_site)
 	add_child(exterior)
 
 	var water := PlaneMesh.new()
@@ -1422,7 +1432,8 @@ func _build_keep_exterior() -> void:
 	sea.name = "Black tide"
 	sea.mesh = water
 	var tide_level := -7.2 if campaign_stage == "level_two" else HUB_TIDE_LEVEL
-	sea.position = Vector3(15.0, tide_level, 0.0)
+	var coastal_y_offset := SITE_PLAN.PROLOGUE_COASTAL_LOCAL_Y_OFFSET
+	sea.position = Vector3(15.0, tide_level + coastal_y_offset, 0.0)
 	sea.material_override = water_material
 	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	exterior.add_child(sea)
@@ -1467,17 +1478,12 @@ func _build_keep_exterior() -> void:
 
 	var ripple_material := _make_material(Color(0.18, 0.42, 0.47, 0.22), 0.34, true)
 	ripple_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	for tower_position in [
-		Vector3(-10.0, 0.0, -21.0),
-		Vector3(11.0, 0.0, -25.0),
-		Vector3(36.0, 0.0, -20.0),
-		Vector3(-7.0, 0.0, 20.0),
-		Vector3(30.0, 0.0, 23.0)
-	]:
-		_add_tide_tower(exterior, tower_position, stone, trim)
+	for tower_position: Vector3 in SITE_PLAN.TIDE_TOWER_LOCAL_POSITIONS:
+		var placed_tower := tower_position + Vector3.UP * coastal_y_offset
+		_add_tide_tower(exterior, placed_tower, stone, trim)
 		var reflection := Node3D.new()
 		reflection.name = "Tidal reflection ripples"
-		reflection.position = Vector3(tower_position.x, tide_level + 0.08, tower_position.z)
+		reflection.position = Vector3(placed_tower.x, tide_level + coastal_y_offset + 0.08, placed_tower.z)
 		reflection.add_to_group("keep_tide_ripple")
 		exterior.add_child(reflection)
 		for radius in [1.4, 2.25, 3.1]:
@@ -1492,12 +1498,13 @@ func _build_keep_exterior() -> void:
 			)
 			ripple.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	_build_farshore_vista(exterior, stone, trim)
+	_build_farshore_vista(exterior, stone, trim, coastal_y_offset)
 
 
-func _build_farshore_vista(parent: Node3D, stone: Material, trim: Material) -> void:
+func _build_farshore_vista(parent: Node3D, stone: Material, trim: Material, coastal_y_offset: float) -> void:
 	var vista := Node3D.new()
 	vista.name = "Farshore Archipelago"
+	vista.position.y = coastal_y_offset
 	parent.add_child(vista)
 
 	var cliff_stone := _make_material(Color("#192832"), 1.0, true)
@@ -1506,36 +1513,48 @@ func _build_farshore_vista(parent: Node3D, stone: Material, trim: Material) -> v
 	var tide_glass := _make_material(Color(0.20, 0.47, 0.49, 0.38), 0.3, true)
 	tide_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 
-	_add_farshore_island(vista, "The Bellward Crown", Vector3(-22.0, 0.0, -30.0),
-		14.0, 9.5, 7, 10.0, cliff_stone, cliff_shelf, ruin_stone, trim, Color("#d9b477"))
-	_add_farshore_island(vista, "The Sable Reach", Vector3(14.0, 0.0, -47.0),
-		17.0, 10.5, 8, 15.0, cliff_stone, cliff_shelf, ruin_stone, trim, Color("#72b5ad"))
-	_add_farshore_island(vista, "The Broken Quays", Vector3(53.0, 0.0, -30.0),
-		13.0, 9.0, 7, 0.0, cliff_stone, cliff_shelf, ruin_stone, trim, Color("#d9b477"))
-	_add_farshore_island(vista, "The Lantern March", Vector3(68.0, 0.0, 8.0),
-		15.0, 10.0, 8, 12.0, cliff_stone, cliff_shelf, ruin_stone, trim, Color("#d9b477"))
-	_add_farshore_island(vista, "The Outer Reliquary", Vector3(43.0, 0.0, 47.0),
-		17.0, 12.0, 8, 17.0, cliff_stone, cliff_shelf, ruin_stone, trim, Color("#72b5ad"))
-	_add_farshore_island(vista, "The Salt Orchard", Vector3(5.0, 0.0, 54.0),
-		13.0, 9.5, 7, 0.0, cliff_stone, cliff_shelf, ruin_stone, trim, Color("#d9b477"))
-	_add_farshore_island(vista, "The Unwritten Shoal", Vector3(-29.0, 0.0, 31.0),
-		15.0, 11.0, 8, 13.0, cliff_stone, cliff_shelf, ruin_stone, trim, Color("#d9b477"))
+	for island: Dictionary in SITE_PLAN.FARSHORE_LOCAL_ISLANDS:
+		_add_farshore_island(
+			vista,
+			island["name"],
+			island["position"],
+			island["radius"],
+			island["cliff_height"],
+			island["radial_segments"],
+			island["beacon_height"],
+			cliff_stone,
+			cliff_shelf,
+			ruin_stone,
+			trim,
+			island["beacon_color"]
+		)
 
 	# From curtain wall to curtain wall: 0.61 of each island's radius.
-	_add_farshore_causeway(vista, Vector3(-22.0, 0.0, -30.0), Vector3(14.0, 0.0, -47.0), 8.6, 10.4)
-	_add_farshore_causeway(vista, Vector3(14.0, 0.0, -47.0), Vector3(53.0, 0.0, -30.0), 10.4, 8.0)
-	_add_farshore_causeway(vista, Vector3(-29.0, 0.0, 31.0), Vector3(5.0, 0.0, 54.0), 9.2, 8.0)
-	_add_farshore_causeway(vista, Vector3(5.0, 0.0, 54.0), Vector3(43.0, 0.0, 47.0), 8.0, 10.4)
+	for causeway: Dictionary in SITE_PLAN.FARSHORE_LOCAL_CAUSEWAYS:
+		_add_farshore_causeway(
+			vista,
+			causeway["start"],
+			causeway["finish"],
+			causeway["start_radius"],
+			causeway["finish_radius"]
+		)
 	if campaign_stage == "prologue":
 		_build_keep_links(vista)
 
 	# The far breakwaters: arcades on the sea, five spans a side (PLC-7).
 	var kit := KeepVista.new(self)
 	for side in [-1.0, 1.0]:
-		for span_index in range(5):
-			var x := -30.0 + float(span_index) * 20.0
-			kit.link(vista, "Far breakwater pointed arcade", "farshore_breakwater", Vector2(x, side * 68.0),
-				Vector2(x + 20.0, side * 68.0), -5.2, "bridge")
+		for span_index in SITE_PLAN.BREAKWATER_SPAN_COUNT:
+			var x := SITE_PLAN.BREAKWATER_FIRST_X + float(span_index) * SITE_PLAN.BREAKWATER_SPAN_LENGTH
+			kit.link(
+				vista,
+				"Far breakwater pointed arcade",
+				"farshore_breakwater",
+				Vector2(x, side * SITE_PLAN.BREAKWATER_Z),
+				Vector2(x + SITE_PLAN.BREAKWATER_SPAN_LENGTH, side * SITE_PLAN.BREAKWATER_Z),
+				SITE_PLAN.BREAKWATER_FLOOR_Y,
+				"bridge"
+			)
 
 	_disable_decorative_shadows(vista)
 
@@ -1975,8 +1994,7 @@ const WARD_ARCHES := [
 ## nearer than the Bell: at 70 m it filled the view from the water stair. At
 ## 110 m the spire fell to 26 degrees over the square, under its south wall
 ## (it needs 29; L1-7). At 88 m it stands at about 31.
-const KEEP_SUMMIT := 20.0
-const WARD_KEEP_BELL := Vector3(4.0, 39.4, -88.0)
+const WARD_KEEP_BELL := SITE_PLAN.WARD_KEEP_BELL_LOCAL
 ## L1-8: Scriveners' Row. Every door's name is painted out, but for one: in
 ## the alcove the watch guards, behind the racks, A. COXWELL in fresh paint.
 const WARD_NAME_DOOR := Vector3(-5.95, 0.0, 8.6)
@@ -2219,7 +2237,14 @@ const LAMP_BRACKET_TWO_DRIFT := 0.9
 const LAMP_BRACKET_TWO_PERIOD := 8.0
 const LAMP_COPING := Vector3(54.8, 2.85, -1.0)
 const LAMP_POST := Vector3(67.2, 2.6, 0.0)
+const LAMP_POST_SIZE := Vector3(5.6, 0.8, 5.0)
+const LAMP_POST_TOP := LAMP_POST.y + LAMP_POST_SIZE.y * 0.5
 const LAMP_POST_W := Vector2(4.6, 8.0)
+const LAMP_STAIR_STEP_COUNT := 15
+const LAMP_STAIR_START_X := LAMP_POST.x + LAMP_POST_SIZE.x * 0.5
+const LAMP_STAIR_RUN := (SITE_PLAN.WARD_EXIT_LOCAL.x - LAMP_STAIR_START_X) / float(LAMP_STAIR_STEP_COUNT)
+const LAMP_STAIR_RISE := LAMP_POST_TOP / float(LAMP_STAIR_STEP_COUNT)
+const LAMP_STAIR_WIDTH := 4.0
 ## East end first: walking toward it, his back is to the gate.
 const LAMP_WATCH_ROUND: Array[Vector3] = [Vector3(51.5, LAMP_WALK_TOP, 0.0), Vector3(47.5, LAMP_WALK_TOP, 0.0)]
 ## FUL-2: past the gate, the walk is her checkpoint (a fall from a bracket does
@@ -5365,8 +5390,8 @@ func _check_extraction() -> void:
 	var player_center := player.global_position + Vector3(0, 0.85, 0)
 	if player_center.distance_to(exit_position + Vector3(0, 0.5, 0)) > 1.6:
 		return
-	# Standing at the fold, not jumping past it (GAD-3: the beacon plinth).
-	if player.global_position.y < exit_floor_y - 0.15:
+	# Standing on the fold's deck, not on a nearby stair or in midair.
+	if not player.is_on_floor() or absf(player.global_position.y - exit_floor_y) > 0.1:
 		return
 	if campaign_stage == "level_one" and echo_latches_activated < 3:
 		if notice_timer <= 0.0:

@@ -427,8 +427,13 @@ func _walk_to(target: Vector3, label: String, tolerance := 0.15, timeout := 8.0)
 		_key(KEY_W, true)
 		await _frames(1)
 	_key(KEY_W, false)
-	return _check(false, "%s: could not walk to %s (stuck at %s, w %.2f)" % [
-		label, target, _position(), demo.current_w])
+	var contacts: Array[String] = []
+	for index in range(demo.player.get_slide_collision_count()):
+		var contact: KinematicCollision3D = demo.player.get_slide_collision(index)
+		var collider := contact.get_collider() as Node
+		contacts.append("%s %s" % [collider.name if collider != null else "unknown", contact.get_normal()])
+	return _check(false, "%s: could not walk to %s (stuck at %s, velocity %s, grounded %s, w %.2f; collisions: %s)" % [
+		label, target, _position(), demo.player.velocity, demo.player.is_on_floor(), demo.current_w, contacts])
 
 
 ## Shift w with Q/E until within tolerance of the target slice.
@@ -1156,14 +1161,24 @@ func _lamp_walk_after_gate() -> bool:
 	if not await _jump_to(two.spatial_bounds.get_center() + Vector3(0.0, 0.15, 0.0), "lamp-walk: to bracket two, shifting up", 5.9): return false
 	if not await _jump_to(Vector3(65.4, 3.0, -0.2), "lamp-walk: onto the post"): return false
 	if not await _shift_to(7.2, "lamp-walk: the fold's slice"): return false
-	for i in int(6.0 / STEP):
-		if demo.won:
-			break
-		_face(demo.exit_position)
-		_key(KEY_W, true)
-		await _frames(1)
+	if not await _walk_to(Vector3(74.4, 0.0, 0.0), "lamp-walk: the stair above the landing"):
+		return false
+	var near_stair_exit: bool = (
+		(demo.player.global_position + Vector3(0.0, 0.85, 0.0))
+		.distance_to(demo.exit_position + Vector3(0.0, 0.5, 0.0)) <= 1.6
+	)
+	_check(near_stair_exit and not demo.won \
+		and absf(demo.player.global_position.y - demo.exit_floor_y) > 0.35,
+		"FUL-2: the nearby exit must not extract Alis while she is still above its landing (at %s)."
+		% _position())
+	if not await _walk_to(demo.exit_position, "lamp-walk: down the stair to the lower landing", 0.15, 12.0):
+		return false
 	_release_all()
-	return _check(demo.won, "FUL-2: the Lamp-walk should lead out of the Ward (at %s, w %.2f)" % [_position(), demo.current_w])
+	var on_lower_landing: bool = demo.player.is_on_floor() \
+		and absf(demo.player.global_position.y - demo.exit_floor_y) < 0.35
+	return _check(demo.won and on_lower_landing,
+		"FUL-2: the Lamp-walk stair should lead to its supported exit landing (at %s, w %.2f)."
+		% [_position(), demo.current_w])
 
 
 ## The wrong answer that looks right: the slab ahead is solid at the top of the
@@ -2324,10 +2339,10 @@ func _test_entrance_shown() -> void:
 			_check(point.y >= parapet["sill"] + 0.02 and _in_crenel(point.x, parapet),
 				"STO-4: the line crosses the parapet over the sill in a crenel (at %s)" % point)
 	_check(over >= 2, "STO-4: the line is laid over the parapet's top (%d points on it)" % over)
-	_check(absf(line.back().y - demo.HUB_TIDE_LEVEL) < 0.3, "STO-4: the line reaches the tide")
+	_check(absf(line.back().y - demo.KEEP_TIDE_LEVEL) < 0.3, "STO-4: the line reaches the tide")
 	var lamp: Vector3 = built["lamp"]
-	_check(lamp.z < parapet["outer"] - 20.0 and lamp.y > demo.HUB_TIDE_LEVEL
-		and lamp.y < demo.HUB_TIDE_LEVEL + 4.0, "STO-4: the skiff's lantern is offshore, on the tide")
+	_check(lamp.z < parapet["outer"] - 20.0 and lamp.y > demo.KEEP_TIDE_LEVEL
+		and lamp.y < demo.KEEP_TIDE_LEVEL + 4.0, "STO-4: the skiff's lantern is offshore, on the tide")
 	# In sight from the spawn: the eye-to-lamp line crosses both parapet faces
 	# above the sill and inside a crenel (the parapet's collider is taller than
 	# the stone, so a physics ray cannot judge this).

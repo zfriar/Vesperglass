@@ -11,9 +11,10 @@ const DOOR_WIDTH := 3.0
 const DOOR_HEIGHT := 3.4
 const WALL_THICKNESS := 0.6
 const FLOOR_THICKNESS := 0.8
-## ADR 0044: the Keep's plinths go down below the tide (main.HUB_TIDE_LEVEL - 1),
+const SITE_PLAN := preload("res://levels/site_plan.gd")
+## ADR 0044: the Keep's local foundations reach below the shared site tide,
 ## not to y -9, 4.5 m above it.
-const FOUNDATION_BOTTOM := -14.5
+const FOUNDATION_BOTTOM := SITE_PLAN.KEEP_FOUNDATION_BOTTOM
 const MEZZANINE_THICKNESS := 0.4
 const STEP_RISE := 0.42
 ## Architecture review finding 3: the stairs looked like toys (0.42 m risers).
@@ -1180,7 +1181,7 @@ func _build_foundations() -> void:
 		main._add_visual_box(parent, Vector3(r.get_center().x, (top + bottom) * 0.5, r.get_center().y),
 			Vector3(r.size.x, top - bottom, r.size.y), rock)
 		# A battered (sloped) skirt at the waterline.
-		main._add_visual_box(parent, Vector3(r.get_center().x, main.HUB_TIDE_LEVEL + 1.0, r.get_center().y),
+		main._add_visual_box(parent, Vector3(r.get_center().x, main.KEEP_TIDE_LEVEL + 1.0, r.get_center().y),
 			Vector3(r.size.x + 1.6, 4.0, r.size.y + 1.6), rock)
 
 
@@ -1197,7 +1198,7 @@ func _build_rock() -> void:
 	var parent := Node3D.new()
 	parent.name = "Keep rock"
 	main.add_child(parent)
-	var bottom: float = main.HUB_TIDE_LEVEL - 1.5
+	var bottom: float = main.KEEP_TIDE_LEVEL - 1.5
 	var index := 0
 	for name: String in rooms:
 		var room: Dictionary = rooms[name]
@@ -1233,7 +1234,7 @@ func _rock_hash(a: int, b: int) -> float:
 ## it. Its walls go on down to the sea as a shaft, so a look down the drop sees
 ## the shaft and the water, not the open sea under the walls.
 func _line_well(parent: Node3D, r: Rect2, top: float, rock: Material) -> void:
-	var bottom: float = main.HUB_TIDE_LEVEL - 0.5
+	var bottom: float = main.KEEP_TIDE_LEVEL - 0.5
 	var tall := top - bottom
 	var y := (top + bottom) * 0.5
 	var c := r.get_center()
@@ -1461,7 +1462,7 @@ const MERLON_WIDTH := 0.55
 const LINE_CRENEL := Vector3(2.0, 10.0, -9.45)
 # Straight out to sea from the start, through the crenel in front of her: Alis's
 # eye is 0.6 m above the sill, so the parapet hides the sea for the first ~43 m.
-const SKIFF_AT := Vector3(3.5, -13.45, -98.0)
+const SKIFF_AT := Vector3(3.5, SITE_PLAN.PROLOGUE_KEEP_TIDE_LEVEL + 0.05, -98.0)
 const SKIFF_LAMP_HEIGHT := 2.6
 # The roof stair's door, at the walk's west end beside where Alis starts (the
 # east end would hide the Bell and the Rose from the roof).
@@ -1494,7 +1495,7 @@ func _dress_entrance(dress: Node3D, r: Rect2, y: float, parapet_z: float, merlon
 	var lip_in := Vector3(LINE_CRENEL.x, LINE_CRENEL.y + 0.04, parapet_z + 0.27)
 	var lip_out := Vector3(LINE_CRENEL.x, LINE_CRENEL.y + 0.04, parapet_z - 0.27)
 	var face := Vector3(LINE_CRENEL.x, LINE_CRENEL.y - 0.4, parapet_z - 0.33)
-	var foot := Vector3(LINE_CRENEL.x, main.HUB_TIDE_LEVEL, parapet_z - 0.45)
+	var foot := Vector3(LINE_CRENEL.x, main.KEEP_TIDE_LEVEL, parapet_z - 0.45)
 	var points: Array[Vector3] = []
 	for i in 7:  # a shallow catenary-like sag from the ring up to the wall top
 		var t := i / 6.0
@@ -1596,7 +1597,7 @@ func _build_skiff(parent: Node3D, iron: Material) -> Vector3:
 	var streak := QuadMesh.new()
 	streak.size = Vector2(1.2, 16.0)
 	var lamp_world := skiff.transform * lamp_at
-	var on_tide := Vector3(lamp_world.x, main.HUB_TIDE_LEVEL + 0.03, lamp_world.z + 7.0)
+	var on_tide := Vector3(lamp_world.x, main.KEEP_TIDE_LEVEL + 0.03, lamp_world.z + 7.0)
 	pieces.append(main._add_mesh_instance(parent, streak, on_tide, glint, Vector3(-PI * 0.5, 0.0, 0.0)))
 	for piece in pieces:
 		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

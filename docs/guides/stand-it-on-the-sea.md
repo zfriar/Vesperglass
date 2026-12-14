@@ -7,14 +7,17 @@ that the player can see from the sea, or a view of the keep from far away. The k
 Nothing in it stands on the air, and nothing stops above the water.
 
 ### 1. Find the water
-Each scene has its own tide:
-- the Prologue and the Ward: `main.HUB_TIDE_LEVEL` (-13.5);
-- the Saltbreak causeway: `SaltbreakBuildings.SEA` (-7.2).
+The Ward's floor is the site's vertical datum and its sea is at
+`main.HUB_TIDE_LEVEL` (-13.5). The Keep summit is 20 m above the Ward, so
+the Prologue's local sea is at `main.KEEP_TIDE_LEVEL` (-33.5); its coastal
+vista is lowered by the same 20 m. The Saltbreak causeway is at its high
+tide, `SaltbreakBuildings.SEA` (-7.2).
 
-A support goes down to 1 m below its tide. The constants that do this are
-`HubBuilder.FOUNDATION_BOTTOM` and `KeepBuildings.SEA_FOOT` (both -14.5).
-If you add a new depth, add it as a constant and add it to the smoke
-check that compares it with the tide.
+A support goes down to 1 m below the local sea. The Keep's
+`HubBuilder.FOUNDATION_BOTTOM` and `KeepBuildings.SEA_FOOT` are both -34.5;
+Ward and Saltbreak footings use their own scene's tide. If you add a new
+depth, add it as a constant and to the smoke check that compares it with
+that scene's tide.
 
 ### 2. Carry the walls, not only the floor
 A room's walls stand outside its rectangle. A plinth that is the size of

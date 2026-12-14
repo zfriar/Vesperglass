@@ -46,9 +46,10 @@ const ANNEX_DOOR_HEAD := 5.6
 const ORRERY := {"name": "The Orrery chamber", "rect": Rect2(-2.2, 56.6, 13.8, 15.8), "floor": 2.1, "roof": 10.6}
 const ORRERY_DOOR := Vector2(3.0, 6.4)
 const ORRERY_DOOR_HEAD := 6.4
-## Walls of the wing go down into the sea, where the islands' piers stand:
-## below the tide (main.HUB_TIDE_LEVEL - 1), not 5.5 m above it (ADR 0044).
-const SEA_FOOT := -14.5
+## Walls of the wing go below the shared site tide, transformed into the
+## Prologue's local frame (ADR 0044).
+const SITE_PLAN := preload("res://levels/site_plan.gd")
+const SEA_FOOT := SITE_PLAN.KEEP_FOUNDATION_BOTTOM
 ## The Keep's gates: the calibrated wards in the doorways (PLC-4). Not the
 ## treasury's thread curtain, which hides its body.
 const ENAMEL := ["Ward_ *"]

@@ -1,4 +1,5 @@
 extends SceneTree
+const SitePlan := preload("res://levels/site_plan.gd")
 ## Boots each scene, poses the goggle camera at fixed named viewpoints and saves
 ## PNGs, plus the screen rectangles of key objects (regions.json) for stats.
 ##
@@ -179,7 +180,10 @@ const VIEWPOINTS := [
 		"eye": Vector3(8.0, 1.62, 3.0), "look": Vector3(14.0, 1.6, 0.0), "w": 2.0},
 	# L1-7: looking back from the water stair: the Keep, the Bell, the Rose.
 	{"name": "ward_keep", "scene": "res://level_one.tscn",
-		"eye": Vector3(6.0, 0.44, -16.5), "look": Vector3(4.0, 26.0, -88.0), "w": 2.0},
+		"eye": Vector3(6.0, 0.44, -16.5), "look": SitePlan.WARD_KEEP_BELL_LOCAL, "w": 2.0},
+	# ADR 0043: from the upper post down the stair to the shared lower landing.
+	{"name": "ward_exit_stair", "scene": "res://level_one.tscn",
+		"eye": Vector3(68.0, 4.2, -4.5), "look": Vector3(73.5, 0.8, 0.0), "w": 7.2},
 	# L1-8: the alcove behind the racks, her name on the door.
 	{"name": "ward_name_door", "scene": "res://level_one.tscn",
 		"eye": Vector3(-2.2, 1.62, 6.6), "look": Vector3(-5.95, 2.4, 8.6), "w": 0.85},

@@ -39,17 +39,27 @@ build order:
    below the tide and carry the walls (built 2026-12-12, ADR 0044); the rock
    itself is built in the Prologue (2026-12-12, ADR 0043: three ragged
    tiers to y -10; feel question: the tiers read a little like terraces,
-   and a sculpted cliff mesh may be wanted). The
+   and a sculpted cliff mesh may be wanted). The Ward sea datum is now
+   shared with the Prologue vista; Keep-local sea and foundation bottoms are
+   -33.5 and -34.5 m (2026-12-13, ADRs 0043-0044). The
    Ward's sea wall and lamp-walk post, Saltbreak's low outer stairs, Loft
    yard, second sluice pillar and far arch piers now stand on footings
    (built 2026-12-12).
 2. **The chapters copy the Prologue's sea:** `_build_keep_exterior` runs in
    Levels One and Two at the same positions. The undercroft arcade is now
-   the Prologue's only (2026-12-12); the site table for the islands and the
-   tide towers is still open (ADR 0043). The far Keep is now the real Keep at true scale
-   (`KeepModel`, built 2026-12-12). Look question: its rock is one plain
-   block (a battered cliff may be wanted), and from the water stair the
-   front rooms hide the Bell Tower's rose.
+   the Prologue's only (2026-12-12). Initial Prologue/Ward/Saltbreak reference
+   transforms now place the shared coast vista and true-scale Keep, and the
+   Prologue's water and coastal vista are lowered 20 m locally. The full site
+   table is not settled: its X/Z origin now uses the lower landing of the
+   Ward-exit/Saltbreak-arrival seam, and the accepted Keep bearing is measured
+   from that point. A 15-step stair descends 3.0 m over 5.5 m from the
+   Lamp-walk post deck to the lower landing; that deck aligns with the
+   Saltbreak departure pier. Farshore island/tide-tower coordinates remain
+   Prologue-local.
+   See ADRs 0043 and 0046 for source measurements and open questions. The far
+   Keep is now the real Keep at true scale (`KeepModel`, built 2026-12-12).
+   Look question: its rock is one plain block (a battered cliff may be
+   wanted), and from the water stair the front rooms hide the Bell Tower's rose.
 3. **Thin walls and toy stairs:** walls 0.4 to 0.6 m; stair risers 0.42 m
    (hub) and 0.7 m (Saltbreak); visual treads at about 0.2 m, collision
    unchanged. The hub's stairs are built (`HubBuilder.VISUAL_RISE` 0.2;
@@ -659,11 +669,12 @@ recommendation. Mark one accepted (or pick another option) and it gets built.
   Prologue and the Index). Claude accepted this alone; it is a difficulty
   call. Options: keep it, a fall reloads the checkpoint like `R`
   (recommended: harsher, one line), or the old chapter restart.
-- [ADR 0043](docs/adr/0043-one-site-plan.md), a bearing finding: from the
-  causeway the far Keep stands due west behind the Ward; the Ward's own
-  numbers put it 47 degrees south of that (same 120 m distance). Move it
-  to its true bearing (recommended), move the Ward's Keep west, or keep
-  the liberty for the look-back composition. The site table waits for it.
+- [ADR 0043](docs/adr/0043-one-site-plan.md): the maintainer chose the
+  measured south-west Keep bearing and the Ward sea datum (2026-12-13).
+  Initial reference transforms are implemented and covered by the Godot
+  smoke suite. The canonical origin/causeway-head relationship, Farshore
+  placements, and Index/islet/crypt connection remain open; do not describe
+  the site frame as complete.
 - [ADR 0051](docs/adr/0051-light-cap-48-and-audit-in-ci.md)
   (accepted 2026-12-12): the light cap is 48 (and 128 lights in a scene), and
   the light audit fails `make test` on a drop. ADR 0029 (the Chart Hall's

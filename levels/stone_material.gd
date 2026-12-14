@@ -10,6 +10,7 @@ extends RefCounted
 const SHADER := preload("res://shaders/stone.gdshader")
 const FACE := preload("res://assets/textures/saltstone_face.png")
 const MACRO := preload("res://assets/textures/saltstone_macro.png")
+const SITE_PLAN := preload("res://levels/site_plan.gd")
 
 
 ## Per-kit uniforms, by ID map. joint_share is the map's mean joint coverage
@@ -33,11 +34,10 @@ const KITS := {
 ## bleached and salt-bloomed over a wet causeway; the Drowned Index is
 ## sea-green, wet to a tide line with algae under it.
 const LOOKS := {
-	# HANDOFF 8b, damp by the sea: the Keep and the Ward stand in the sea at
-	# y -13.5 (main.HUB_TIDE_LEVEL); their foundations are wet to a tide line
-	# 1.5 m above it, with algae under it and salt over it.
+	# HANDOFF 8b, damp by the sea: the Keep's local frame is 20 m above the
+	# Ward's, so its tide line is offset with the Prologue's site transform.
 	"keep": {"streaks": 0.22, "bloom": 0.25, "weather": 0.5, "weather_base": 8.6,   # the roofs and parapets
-		"tide_height": -12.0, "tide_band": 0.5},
+		"tide_height": SITE_PLAN.PROLOGUE_KEEP_TIDE_LEVEL + 1.5, "tide_band": 0.5},
 	"ward": {"level_tint": Color(1.05, 1.0, 0.92), "cool_bias": 0.0, "streaks": 0.30, "bloom": 0.10,
 		"tide_height": -12.0, "tide_band": 0.5},
 	"saltbreak": {"level_tint": Color(1.06, 1.08, 1.08), "bloom": 0.50, "bloom_height": 2.2,

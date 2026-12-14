@@ -7,6 +7,7 @@ extends RefCounted
 ## through `main`).
 
 const Main := preload("res://main.gd")
+const SitePlan := preload("res://levels/site_plan.gd")
 
 var main: Main
 
@@ -16,8 +17,8 @@ func _init(owner: Main) -> void:
 
 
 func _build_level_one() -> void:
-	# FUL-2: the chapter ends on the Lamp-walk post, over the stair to the pier.
-	main.exit_position = Vector3(68.4, 3.8, 0.0)
+	# FUL-2: the chapter ends at the lower landing of the stair to the pier.
+	main.exit_position = SitePlan.WARD_EXIT_LOCAL
 	main.spawn_position = main.WARD_SPAWN
 	main.checkpoint_position = main.spawn_position
 	main.camera_yaw = PI  # north, up the water stair into the square
@@ -257,7 +258,9 @@ func _build_ward_skyline() -> void:
 	main.add_child(keep)
 	# ADR 0043: the real Keep at true scale, turned so its Orrery wing runs
 	# away north, beyond the Bell Tower.
-	KeepModel.build(main, keep, main.WARD_KEEP_BELL, PI)
+	var site_bell := SitePlan.keep_bell_at(SitePlan.KEEP_BELL_SITE_Y)
+	var ward_bell := SitePlan.site_point_in_ward(site_bell)
+	KeepModel.build(main, keep, ward_bell, PI)
 
 
 ## Spec 017 SIX-11: Level Two looks back west along the causeway at where she
@@ -267,14 +270,21 @@ func _build_ward_skyline() -> void:
 func _build_saltbreak_skyline() -> void:
 	var view := Node3D.new()
 	view.name = "The Ward and the Keep behind the causeway"
-	view.rotation.y = PI * 0.5  # local +z is world +x; local z -d is d meters west
+	view.rotation.y = SitePlan.SALTBREAK_SKYLINE_YAW  # local +z is world +x
 	main.add_child(view)
 	var stone := main._make_material(Color("#1b252e"), 1.0, true, main.saltstone_texture)
 	var roof := main._make_material(Color("#141a20"), 1.0, true)
 	var lit := main._make_material(Color("#ffc27a"), 1.0, false)
 	var teal := main._make_material(main.WATCH_LANTERN, 1.0, false)
 	# The Ward's sea wall, where the gate opened, and its roofs behind it.
-	main._add_visual_box(view, Vector3(0.0, 0.5, -34.0), Vector3(70.0, 5.0, 3.0), stone)
+	main._add_visual_box(
+		view,
+		SitePlan.site_point_in_saltbreak_view(
+			SitePlan.ward_lamp_walk_end_at_site(main.LAMP_WALK_END_X)
+		),
+		Vector3(70.0, 5.0, 3.0),
+		stone
+	)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2026
 	for i in 14:
@@ -296,7 +306,7 @@ func _build_saltbreak_skyline() -> void:
 	spire.radial_segments = 8
 	main._add_mesh_instance(view, spire, Vector3(-4.0, 28.7, -46.0), roof)
 	# And the Keep beyond the Ward, the Bell in its tower.
-	KeepModel.build(main, view, Vector3(6.0, main.WARD_KEEP_BELL.y, -120.0), PI)
+	KeepModel.build(main, view, SitePlan.keep_bell_in_saltbreak_view(SitePlan.KEEP_BELL_SITE_Y), PI)
 
 
 func _build_row_doors() -> void:
