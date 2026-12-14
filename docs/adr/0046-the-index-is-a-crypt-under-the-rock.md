@@ -33,3 +33,24 @@ the Keep's rock to the Index.
   Level Three bots.
 - A lancet in the Index looks out on the rock face and the Bell Tower
   (ADR 0043's connecting marks).
+
+## Source reconciliation (2026-12-13)
+The accepted descent is not present in the current builders. In Level Two,
+`IndexNave.SEA_ENTRANCE` places the sea-door wall at x=94.6 and its exterior
+footprint at x=94.2–148.0. The named Saltbreak tide-isle platform occupies
+x=18.9–24.7. Under the current unrotated Saltbreak frame, the sea door is 93.6 m east of
+the causeway head; the named tide-isle centre is 20.8 m east, leaving 72.8 m
+between that platform and the door. There is no separate terrain footprint
+for an islet at the door. Level Three builds `IndexNave.DROWNED`
+in its own local frame from x=-0.4 to 170.2 and starts Alis near x=1. The
+chapter transition from the Level Two exit at x=146.4 does not build a stair
+or map these frames.
+
+Level Three builds a local blackwater plane and the interior nave, but does
+not place the Keep rock, the shared coast vista or a view through to the Bell
+Tower; the accepted lancet landmark is also absent.
+
+Do not solve this with an arbitrary translation: first settle the causeway,
+islet and sea-door site anchors in ADR 0043, then design the descending route
+and align the crypt beneath the actual Keep rock. Keep the requested lancet
+view of the rock and Bell Tower in that review.
