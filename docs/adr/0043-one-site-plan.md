@@ -1,6 +1,6 @@
 # ADR 0043: The keep has one real site plan
 
-- **Status:** accepted (decided by the maintainer 2026-12-11; partly built 2026-12-12)
+- **Status:** accepted (decided by the maintainer 2026-12-11; implementation in progress 2026-12-13)
 - **Date:** 2026-12-11
 - **Specs:** 011, 019 (each level a place in the keep)
 - **Source:** the architecture review (finding 2, question 1)
@@ -34,6 +34,11 @@ Option 1 (the maintainer's choice). The site:
   ends at the causeway head.
 - **The Saltbreak causeway** goes out from that head to a tidal islet.
   The Index's sea entrance is on the islet (ADR 0046).
+
+The canonical X/Z origin is the Level One exit / Level Two arrival seam.
+The vertical datum remains the Ward floor, so the causeway head's site Y is
+not forced to zero. +X is east and +Z north; chapter orientations remain
+subject to landmark verification.
 
 ## Consequences
 - One table of site transforms (offset and turn per chapter) places the
@@ -75,9 +80,10 @@ Option 1 (the maintainer's choice). The site:
   it now counts Saltbreak's own (196, at least 190). `tests/demo_smoke.gd`
   (mutation: the arcade in every chapter fails);
   `shots/contact_75_prologue_only_arcade.jpg` (no visible change: the copy
-  was under the chapters' floors). The Farshore islands remain a shared
-  vista until the site table places them.
-- A bearing finding (2026-12-12, measured, not changed): the two skylines
+  was under the chapters' floors). At that point, the Farshore islands
+  still shared Prologue-local positions. They now follow provisional chapter
+  transforms, but their final site coordinates remain open.
+- A bearing finding (2026-12-12, measured before the decision): the two skylines
   agree on the Keep's distance but not on its bearing. In the Ward's frame
   the lamp-walk ends at x 52 (`main.LAMP_WALK_END_X`) and the Keep's Bell
   is at (4, -88) (`WARD_KEEP_BELL`): from the causeway head the Keep is
@@ -96,6 +102,36 @@ Option 1 (the maintainer's choice). The site:
   3. Keep the 47-degree liberty for the composition, and name it in the
      site table as a known exception.
   Recommended: 1. It is what "the player's bearings stay true" asks for,
-  and the Keep stays in a wide look back. This decides the site table's
-  numbers, so the table waits for it.
+  and the Keep stays in a wide look back. This was the open question; the
+  maintainer's decision is recorded below.
+- **Bearing decision (2026-12-13, maintainer):** option 1. The Saltbreak
+  skyline places the Keep's Bell at `(-82, -88)` from the causeway head,
+  about 120 m away and 47 degrees south of west. Its look-back composition
+  must not move that landmark back due west. The site-frame implementation
+  is in progress; this decision does not by itself resolve the remaining
+  chapter transforms or the Farshore island table.
+- **Vertical datum decision (2026-12-13, maintainer):** the Ward's local
+  floor and tide define the site elevation frame; the Keep summit remains
+  20 m above the Ward. The Prologue's sea and coastal vista are lowered by
+  20 m in its local frame so they meet the Ward's site-level tide.
+- **Initial frame extraction (2026-12-13, in progress):** `levels/site_plan.gd`
+  now centralizes the current Prologue, Ward, and Saltbreak reference
+  transforms. The Prologue Keep Bell at `(22.5, 19.4, 0)` maps to site
+  `(-82, 39.4, -88)`, yielding translation `(-104.5, 20, -88)`. The Ward
+  exit now sits at the lower landing `(75.5, 0, 0)` of a 15-step stair
+  descending from the Lamp-walk post deck at y=3.0 over a 5.5 m run. Its
+  landing and the Saltbreak departure pier deck at y=0.0 share the site X/Z
+  origin and elevation; Saltbreak arrives at local `(1, 0.02, 0)`. This
+  replaces the earlier 3.78 m estimate, which compared Saltbreak's spawn to
+  the Ward exit trigger y=3.8 rather than to its supported deck. The Ward Bell
+  is placed at local `(-7.5, 39.4, -88)`, which maps to the accepted
+  `(-82, 39.4, -88)` site landmark. The Ward's x=52 lamp-walk end maps to
+  site x=-23.5. Saltbreak maps with translation `(-1, 0, 0)`. The shared coast
+  vista follows these transforms; the Prologue and Ward sea planes resolve to
+  site y=-13.5, and Saltbreak remains at its -7.2 high-water scene level.
+- **Still open:** the Farshore island/tide-tower site coordinates and the
+  relation between Level Two's sea entrance and Level Three's crypt. See
+  ADR 0046: the sea entrance is about 94 m east of the causeway head, but no
+  separate islet terrain is defined there; the Index nave is a separate
+  x=-0.4–170.2 frame, and its descent back under the Keep's rock is not built.
 

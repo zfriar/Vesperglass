@@ -432,6 +432,8 @@ func _build_rotor_cradle() -> void:
 		torus.outer_radius = 0.58
 		ring.mesh = torus
 		ring.material_override = brass
+		# The key is reached through these open hoops; they are not route barriers.
+		ring.add_to_group("nonblocking_camera_detail")
 		ring.position = Vector3(0.0, 1.35, 0.0)
 		ring.rotation = Vector3(0.0, 0.0, PI * 0.5) if plane_axis.x > 0.0 else Vector3(PI * 0.5, 0.0, 0.0)
 		cradle.add_child(ring)

@@ -110,8 +110,24 @@ func _belfry() -> void:
 		main._add_block("Belfry upper wall", Vector3(x, (low + top) * 0.5, c.y), Vector3(0.6, top - low, r.size.y - 1.2),
 			0.0, 8.0, STONE, main.saltstone_texture)
 	_lid(BELFRY, r)
-	# A string course where the bell stage begins.
-	main._add_visual_box(root, Vector3(c.x, low, c.y), Vector3(r.size.x + 0.3, 0.3, r.size.y + 0.3), dark_stone)
+	# A string course over the walls, leaving the bell stage open below.
+	var course_size := r.size + Vector2.ONE * 0.3
+	var course := Rect2(c - course_size * 0.5, course_size)
+	var opening := Rect2(r.position + Vector2.ONE * 0.6, r.size - Vector2.ONE * 1.2)
+	var course_pieces := [
+		Rect2(course.position.x, course.position.y, course.size.x, opening.position.y - course.position.y),
+		Rect2(course.position.x, opening.end.y, course.size.x, course.end.y - opening.end.y),
+		Rect2(course.position.x, opening.position.y, opening.position.x - course.position.x, opening.size.y),
+		Rect2(opening.end.x, opening.position.y, course.end.x - opening.end.x, opening.size.y),
+	]
+	for piece: Rect2 in course_pieces:
+		if piece.size.x <= 0.0 or piece.size.y <= 0.0:
+			continue
+		var course_piece: MeshInstance3D = main._add_visual_box(root,
+			Vector3(piece.get_center().x, low, piece.get_center().y),
+			Vector3(piece.size.x, 0.3, piece.size.y), dark_stone)
+		course_piece.name = "Belfry string course"
+		course_piece.add_to_group("ward_belfry_string_course")
 	_gable_roof("Belfry", r, top + 0.3, 3.4)
 	# Louvred lancets in the bell stage: two on each long face, one on the east.
 	var frames := Vaults.begin()

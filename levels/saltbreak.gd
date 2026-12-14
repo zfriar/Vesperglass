@@ -44,10 +44,26 @@ func _build_lamp_walk() -> void:
 	main.dynamic_blocks.append(two)
 	main._add_block("Lamp-walk fallen coping", main.LAMP_COPING, Vector3(1.8, 0.3, 1.4),
 		0.0, 0.9, wall_color, main.saltstone_texture)
-	main._add_block("Lamp-walk post", main.LAMP_POST, Vector3(5.6, 0.8, 5.0),
+	main._add_block("Lamp-walk post", main.LAMP_POST, main.LAMP_POST_SIZE,
 		main.LAMP_POST_W.x, main.LAMP_POST_W.y, main.FLAG_COLOR, main.flagstone_texture)
-	main._add_block("Lamp-walk post wall", Vector3(main.LAMP_POST.x, -1.0, 0.0), Vector3(5.6, 6.4, 5.0),
+	main._add_block("Lamp-walk post wall", Vector3(main.LAMP_POST.x, -1.0, 0.0),
+		Vector3(main.LAMP_POST_SIZE.x, 6.4, main.LAMP_POST_SIZE.z),
 		0.0, 8.0, wall_color, main.saltstone_texture)
+	main._add_block("Lamp-walk stair landing", Vector3(SitePlan.WARD_EXIT_LOCAL.x, -0.2, 0.0),
+		Vector3(1.8, 0.4, main.LAMP_STAIR_WIDTH), 0.0, 8.0,
+		main.FLAG_COLOR, main.flagstone_texture)
+	for step_index in range(main.LAMP_STAIR_STEP_COUNT):
+		var step_top := main.LAMP_POST_TOP - float(step_index + 1) * main.LAMP_STAIR_RISE
+		var step_x := main.LAMP_STAIR_START_X + (float(step_index) + 0.5) * main.LAMP_STAIR_RUN
+		var tread := main._add_visual_box(main, Vector3(step_x, step_top - main.LAMP_STAIR_RISE * 0.5, 0.0),
+			Vector3(main.LAMP_STAIR_RUN + 0.05, main.LAMP_STAIR_RISE, main.LAMP_STAIR_WIDTH),
+			main._make_material(main.FLAG_COLOR, 1.0, true, main.flagstone_texture))
+		tread.name = "Lamp-walk descent step %02d" % (step_index + 1)
+		for side: float in [-1.0, 1.0]:
+			main._add_block("Lamp-walk descent rail %02d %d" % [step_index + 1, int(side)],
+				Vector3(step_x, step_top + 0.4, side * (main.LAMP_STAIR_WIDTH * 0.5 - 0.15)),
+				Vector3(main.LAMP_STAIR_RUN + 0.05, 0.8, 0.3), 0.0, 8.0,
+				wall_color, main.saltstone_texture)
 	# ADR 0044: the sea wall and the post wall stood about 9.5 m over the Ward's
 	# sea. Their footings go down below the tide, with a battered skirt.
 	var rock: Material = main._make_material(Color("#1b2833"), 1.0, true, main.saltstone_texture)
@@ -56,13 +72,40 @@ func _build_lamp_walk() -> void:
 	main.add_child(footings)
 	var foot: float = main.HUB_TIDE_LEVEL - 1.0
 	for wall: Array in [[Vector3(40.4 + walk_length * 0.5, -3.8, 0.0), Vector2(walk_length, 3.0)],
-			[Vector3(main.LAMP_POST.x, -4.2, 0.0), Vector2(5.6, 5.0)]]:
+			[Vector3(main.LAMP_POST.x, -4.2, 0.0), Vector2(main.LAMP_POST_SIZE.x, main.LAMP_POST_SIZE.z)]]:
 		var underside: Vector3 = wall[0]
 		var size: Vector2 = wall[1]
 		main._add_visual_box(footings, Vector3(underside.x, (underside.y + foot) * 0.5 + 0.05, underside.z),
 			Vector3(size.x, underside.y - foot + 0.1, size.y), rock)
 		main._add_visual_box(footings, Vector3(underside.x, main.HUB_TIDE_LEVEL + 1.0, underside.z),
 			Vector3(size.x + 1.2, 4.0, size.y + 1.2), rock)
+	var stair_run := main.LAMP_STAIR_RUN * float(main.LAMP_STAIR_STEP_COUNT)
+	var stair_rise := main.LAMP_POST_TOP
+	var stair_angle := atan2(stair_rise, stair_run)
+	var stair_length := Vector2(stair_run, stair_rise).length()
+	var stair_thickness := 0.7
+	var stair_normal := Vector2(sin(stair_angle), cos(stair_angle))
+	var stair_midpoint := Vector2(main.LAMP_STAIR_START_X + stair_run * 0.5, stair_rise * 0.5)
+	var stair_core_center := stair_midpoint - stair_normal * (stair_thickness * 0.5 + 0.15)
+	main._add_visual_box(footings, Vector3(stair_core_center.x, stair_core_center.y, 0.0),
+		Vector3(stair_length, stair_thickness, main.LAMP_STAIR_WIDTH), rock, Vector3(0.0, 0.0, -stair_angle))
+	var ramp := StaticBody3D.new()
+	ramp.name = "Lamp-walk descent ramp"
+	ramp.position = Vector3(stair_midpoint.x, stair_midpoint.y - 0.08, 0.0)
+	ramp.rotation.z = -stair_angle
+	main.add_child(ramp)
+	var ramp_collision := CollisionShape3D.new()
+	ramp_collision.name = "Lamp-walk ramp collision"
+	var ramp_shape := BoxShape3D.new()
+	ramp_shape.size = Vector3(stair_length, 0.2, main.LAMP_STAIR_WIDTH - 0.6)
+	ramp_collision.shape = ramp_shape
+	ramp.add_child(ramp_collision)
+	for support_step in [4, 9, 14]:
+		var support_x := main.LAMP_STAIR_START_X + (float(support_step) + 0.5) * main.LAMP_STAIR_RUN
+		var support_top := stair_rise - float(support_step + 1) * main.LAMP_STAIR_RISE - main.LAMP_STAIR_RISE
+		main._add_visual_box(footings,
+			Vector3(support_x, (support_top + foot) * 0.5, 0.0),
+			Vector3(1.2, support_top - foot, main.LAMP_STAIR_WIDTH - 0.4), rock)
 	# The watch's lamp, lit, on the post; the walk's lamps are out.
 	var lamp := OmniLight3D.new()
 	lamp.name = "Lamp-walk post lamp"
@@ -539,12 +582,13 @@ func _dress_saltbreak() -> void:
 	for arch_index in range(arch_positions.size()):
 		var arch_x: float = arch_positions[arch_index]
 		var arch := Node3D.new()
-		arch.name = "Saltbreak pointed bridge frame"
+		arch.name = "Saltbreak pointed bridge frame %02d" % arch_index
 		arch.position = Vector3(arch_x, -1.65, 0.0)
 		arch.add_to_group("saltbreak_arch")
 		architecture.add_child(arch)
-		main._add_pointed_arch(arch, Vector3.ZERO, 10.8, 7.5, 0.68, stone)
-		main._add_visual_box(arch, Vector3(0.0, 7.4, 0.0),
+		var arch_height := 10.5 if arch_index >= 5 and arch_index <= 9 else 7.5
+		main._add_pointed_arch(arch, Vector3.ZERO, 10.8, arch_height, 0.68, stone)
+		main._add_visual_box(arch, Vector3(0.0, arch_height - 0.1, 0.0),
 			Vector3(0.42, 0.12, 0.46), shadow_stone)
 		for side in [-1.0, 1.0]:
 			_add_saltbreak_arch_sconce(arch, side, shadow_stone, tide_glass)
@@ -554,7 +598,7 @@ func _dress_saltbreak() -> void:
 			rose_relief.add_to_group("saltbreak_rose_relief")
 			arch.add_child(rose_relief)
 			_add_saltbreak_arch_inlay(
-				rose_relief, Vector3(0.0, 7.08, 0.38), shadow_stone
+				rose_relief, Vector3(0.0, arch_height - 0.42, 0.38), shadow_stone
 			)
 
 	var pier_xs: Array[float] = [
@@ -657,8 +701,8 @@ func _dress_saltbreak() -> void:
 	for lantern_position in [
 		Vector3(4.0, 0.0, -4.25),
 		Vector3(4.0, 0.0, 4.25),
-		Vector3(21.8, 1.35, -3.2),
-		Vector3(21.8, 1.35, 3.2),
+		Vector3(21.15, 1.35, -3.2),
+		Vector3(21.15, 1.35, 3.2),
 		Vector3(36.2, 3.3, 1.0),
 		Vector3(50.0, 2.1, 3.25)
 	]:
@@ -872,6 +916,7 @@ func _build_saltbreak() -> void:
 	# FUL-3: the chapter ends at the Index's sea door, down the Tide Stair; the
 	# plinth (GAD-3, GAD-5) now lights the beacon.
 	main.exit_position = main.INDEX_EXIT
+	main.spawn_position = SitePlan.SALTBREAK_SPAWN_LOCAL
 	main.chalk_drill_slab = main._add_block("Chalk drill slab", main.CHALK_DRILL_SLAB, Vector3(1.6, 0.5, 1.6), 6.6, 7.4,
 		Color("#c9c2b0"), main.saltstone_texture)
 	main._build_anchor_drill()
@@ -881,8 +926,8 @@ func _build_saltbreak() -> void:
 		Vector3(3.2, 0.55, 4.4), 0.2, 2.0, main.PLATFORM_COLOR, main.saltstone_texture)
 	main._add_block("Saltbreak west phase span", Vector3(14.5, 0.70, 1.35),
 		Vector3(3.4, 0.48, 3.2), 2.8, 4.1, main.PHASE_COLOR, main.saltstone_texture)
-	main._add_block("Saltbreak tide isle", Vector3(21.8, 1.0, 0.0),
-		Vector3(5.8, 0.7, 8.0), 0.0, 8.0, main.FLAG_COLOR, main.flagstone_texture)
+	main._add_block("Saltbreak tide isle", SitePlan.SALTBREAK_TIDE_ISLE_CENTER,
+		SitePlan.SALTBREAK_TIDE_ISLE_SIZE, 0.0, 8.0, main.FLAG_COLOR, main.flagstone_texture)
 	main._add_block("Farshore memory plinth", Vector3(22.5, 2.1, 4.6),
 		Vector3(2.4, 0.45, 2.4), 5.4, 7.7, Color("#6a7cbb"), main.saltstone_texture)
 	main._add_block("Beacon crown stair one", Vector3(25.0, 3.5, 3.4),

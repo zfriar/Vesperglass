@@ -1,5 +1,7 @@
 extends SceneTree
 
+const SitePlan := preload("res://levels/site_plan.gd")
+
 var failures := 0
 
 
@@ -94,11 +96,57 @@ func _run_tests() -> void:
 		and Input.mouse_mode == demo.history_mouse_mode_before_open,
 		"Closing the field log should restore the previous mouse-capture state.")
 	var map_stations := demo.get_tree().get_nodes_in_group("map_download_station")
-	var station_glyph: Label3D
+	var station_table: Node3D
+	var station_sheet: MeshInstance3D
+	var station_plaque: Label3D
 	if not map_stations.is_empty():
-		station_glyph = map_stations[0].get_node("Survey glyph") as Label3D
-	_check(station_glyph != null and is_equal_approx(station_glyph.rotation.y, PI),
-		"The cartography station's writing should face the approaching player, not read backward.")
+		station_table = map_stations[0].get_node_or_null("Surveyor's chart table") as Node3D
+		if station_table != null:
+			station_sheet = station_table.get_node_or_null("Vellum survey") as MeshInstance3D
+			station_plaque = station_table.get_node_or_null("Survey plaque") as Label3D
+	_check(station_table != null
+		and station_sheet != null
+		and station_plaque != null
+		and station_plaque.text == "FIELD CHART"
+		and station_plaque.get_parent() == station_table
+		and is_equal_approx(station_plaque.rotation.y, PI)
+		and station_table.get_node_or_null("Survey screen") == null,
+		"The chart station should read as a physical survey table, not a floating screen.")
+	var hatch_camera_bounds := AABB(
+		Vector3(3.7, 8.4, -4.8) - Vector3.ONE * 0.18, Vector3.ONE * 0.36
+	)
+	var gallery_ribs := demo.get_tree().get_nodes_in_group("keep_gallery_vault_rib")
+	var hatch_drop_clear := not gallery_ribs.is_empty()
+	for rib_node in gallery_ribs:
+		var rib := rib_node as MeshInstance3D
+		if rib != null and (rib.global_transform * rib.get_aabb()).intersects(hatch_camera_bounds):
+			hatch_drop_clear = false
+	_check(hatch_drop_clear,
+		"The gallery's vault ribs should frame, not cross, the measured clerestory hatch drop.")
+	var throat_camera_bounds := AABB(
+		Vector3(26.8, 13.4, 4.8) - Vector3.ONE * 0.18, Vector3.ONE * 0.36
+	)
+	var bell_stage_courses := demo.get_tree().get_nodes_in_group("keep_bell_stage_course").filter(
+		func(n): return demo.is_ancestor_of(n))
+	var throat_climb_clear := not bell_stage_courses.is_empty()
+	for course_node in bell_stage_courses:
+		var course_piece := course_node as MeshInstance3D
+		if course_piece != null and (course_piece.global_transform * course_piece.get_aabb()).intersects(throat_camera_bounds):
+			throat_climb_clear = false
+	_check(throat_climb_clear,
+		"The Bell Tower's stage course should frame, not cross, the measured Bell's Throat climb.")
+	var stair_jump_camera_bounds := AABB(
+		Vector3(6.1, 5.8, 0.0) - Vector3.ONE * 0.18, Vector3.ONE * 0.36
+	)
+	var chandeliers := demo.get_tree().get_nodes_in_group("level_chandelier")
+	var stair_jump_clear := not chandeliers.is_empty()
+	for chandelier_node in chandeliers:
+		for mesh_node in chandelier_node.find_children("*", "MeshInstance3D", true, false):
+			var mesh := mesh_node as MeshInstance3D
+			if mesh != null and (mesh.global_transform * mesh.get_aabb()).intersects(stair_jump_camera_bounds):
+				stair_jump_clear = false
+	_check(stair_jump_clear,
+		"The gallery chandeliers should stay outside the measured stair-A-to-B jump arc.")
 	var goggle_view_model := demo.follow_camera.get_node_or_null("Goggle View Model") as Node3D
 	var third_person_model := demo.player.get_node("Alis Coxwell") as Node3D
 	_check(demo.follow_camera.fov >= 75.0
@@ -748,6 +796,17 @@ func _run_tests() -> void:
 		and demo.get_tree().get_nodes_in_group("farshore_causeway").size() >= 4
 		and demo.get_tree().get_nodes_in_group("farshore_breakwater").size() >= 10,
 		"The Keep should sit within a layered coastal world, not a lone hallway above empty water.")
+	_check(SitePlan.FARSHORE_LOCAL_ISLANDS.size() == 7
+		and SitePlan.FARSHORE_LOCAL_CAUSEWAYS.size() == 4
+		and SitePlan.TIDE_TOWER_LOCAL_POSITIONS.size() == 5,
+		"SitePlan should retain source-local vista data for its chapter transforms.")
+	for island: Dictionary in SitePlan.FARSHORE_LOCAL_ISLANDS:
+		var island_node := demo.find_child(island["name"], true, false) as Node3D
+		_check(island_node != null
+			and island_node.position.distance_to(Vector3(
+				island["position"].x, -13.35, island["position"].z
+			)) < 0.01,
+			"Farshore island %s should match its source-local coordinates." % island["name"])
 	for group_name in [
 		"farshore_island",
 		"farshore_beacon",
@@ -798,7 +857,10 @@ func _run_tests() -> void:
 	demo.current_w = 7.2
 	demo._sync_slice_objects()
 	_check(demo.exit_active_visual.visible, "The extraction fold should open after the relics are collected.")
-	demo.player.global_position = demo.exit_position + Vector3(0, -0.85, 0)
+	demo.player.global_position = demo.exit_position
+	demo.player.global_position.y = demo.exit_floor_y
+	demo.player.velocity = Vector3.ZERO
+	await physics_frame
 	demo._check_extraction()
 	_check(demo.won, "Reaching the open extraction fold should complete the heist.")
 
@@ -912,20 +974,32 @@ func _test_hub_lens_and_gallery() -> void:
 		"PRO-4 the hub gallery should keep its chandeliers, sconces, candelabra, glass, banners and buttresses.")
 	var fixtures: Array = []
 	for group_name in hub.CANDLE_GROUPS:
-		fixtures.append_array(tree.get_nodes_in_group(group_name))
-	var keys := tree.get_nodes_in_group("candle_cluster_light")
+		for fixture in tree.get_nodes_in_group(group_name):
+			if hub.is_ancestor_of(fixture):
+				fixtures.append(fixture)
+	var keys := tree.get_nodes_in_group("candle_cluster_light").filter(
+		func(n): return hub.is_ancestor_of(n))
 	_check(not keys.is_empty() and keys.size() < fixtures.size(),
 		"PRO-7 the hub's candles should share fewer key lights than there are fixtures (%d for %d)." % [keys.size(), fixtures.size()])
 	for fixture in fixtures:
 		_check((fixture as Node).find_children("*", "OmniLight3D", true, false).is_empty(),
 			"PRO-7 %s should not keep its own light once clustered." % fixture.name)
 		var lit := false
+		var closest_warm_pool := INF
+		var closest_warm_pool_half_range := 0.0
+		var closest_warm_pool_position := Vector3.ZERO
 		for key in keys:
 			var light := key as OmniLight3D
 			# Well inside the pool: under half its range, where it is still bright.
-			lit = lit or (light.light_color.r > light.light_color.b and light.light_energy >= 0.8
-				and light.global_position.distance_to((fixture as Node3D).global_position) < light.omni_range * 0.5)
-		_check(lit, "PRO-7 %s should stand in a warm cluster light's pool." % fixture.name)
+			if light.light_color.r > light.light_color.b and light.light_energy >= 0.8:
+				var distance := light.global_position.distance_to((fixture as Node3D).global_position)
+				if distance < closest_warm_pool:
+					closest_warm_pool = distance
+					closest_warm_pool_half_range = light.omni_range * 0.5
+					closest_warm_pool_position = light.global_position
+				lit = lit or distance < light.omni_range * 0.5
+		_check(lit, "PRO-7 %s at %s should stand in a warm cluster light's pool (nearest %.2f m, half-range %.2f m, key at %s)."
+			% [fixture.name, (fixture as Node3D).global_position, closest_warm_pool, closest_warm_pool_half_range, closest_warm_pool_position])
 	hub.queue_free()
 	await process_frame
 
@@ -1122,7 +1196,10 @@ func _test_level_one() -> void:
 		"The optional Ward recording should reveal that the Heart has returned before.")
 	level.current_w = 5.0
 	level._sync_slice_objects()
-	level.player.global_position = level.exit_position + Vector3(0, -0.85, 0)
+	var exit_standing_position := Vector3(
+		level.exit_position.x, level.exit_floor_y + 0.05, level.exit_position.z
+	)
+	level.player.global_position = exit_standing_position
 	level._check_extraction()
 	_check(not level.won,
 		"The Ward exit should refuse extraction until Alis is in its w-slice.")
@@ -1132,7 +1209,7 @@ func _test_level_one() -> void:
 	level.current_w = 7.2
 	level._sync_slice_objects()
 	_check(level.exit_active_visual.visible, "The Ward exit should open after all latches are tuned.")
-	level.player.global_position = level.exit_position + Vector3(0, -0.85, 0)
+	level.player.global_position = exit_standing_position
 	level._check_extraction()
 	_check(level.won, "Reaching the open Ward exit should complete Level One.")
 
@@ -1192,8 +1269,38 @@ func _test_level_two() -> void:
 	_check(saltbreak_environment != null
 		and saltbreak_environment.environment.background_mode == Environment.BG_SKY,
 		"Saltbreak should open into the same coastal dusk as the Keep.")
+	var saltbreak_keep := level.find_child("The Keep at true scale", true, false) as Node3D
+	var saltbreak_keep_bell := saltbreak_keep.global_transform * KeepModel.bell_local() \
+		if saltbreak_keep != null else Vector3.ZERO
+	var expected_site_bell := SitePlan.keep_bell_at(SitePlan.KEEP_BELL_SITE_Y)
+	var saltbreak_bell_in_site := SitePlan.saltbreak_to_site_transform() * saltbreak_keep_bell
+	_check(saltbreak_keep != null and saltbreak_bell_in_site.distance_to(expected_site_bell) < 0.01,
+		"ADR 0043: the Saltbreak skyline places the Keep at its measured south-west bearing (%s vs %s)."
+		% [saltbreak_bell_in_site, expected_site_bell])
+	var transformed_ward_bell := SitePlan.ward_to_site_transform() * SitePlan.WARD_KEEP_BELL_LOCAL
+	_check(transformed_ward_bell.distance_to(expected_site_bell) < 0.01,
+		"ADR 0043: the Ward and Saltbreak Keep landmarks resolve to the same site coordinate.")
+	var farshore_source: Vector3 = SitePlan.FARSHORE_LOCAL_ISLANDS[0]["position"]
+	var saltbreak_farshore := level.find_child(
+		SitePlan.FARSHORE_LOCAL_ISLANDS[0]["name"], true, false
+	) as Node3D
+	var expected_farshore_site := SitePlan.prologue_to_site_transform(KeepModel.bell_local()) \
+		* farshore_source
+	var saltbreak_farshore_site := SitePlan.saltbreak_to_site_transform() \
+		* (saltbreak_farshore.global_position if saltbreak_farshore != null else Vector3.ZERO)
+	_check(saltbreak_farshore != null
+		and Vector2(
+			saltbreak_farshore_site.x - expected_farshore_site.x,
+			saltbreak_farshore_site.z - expected_farshore_site.z
+		).length() < 0.01,
+		"ADR 0043: Saltbreak's Farshore island shares its Prologue site X/Z.")
+	var ward_exit_site := SitePlan.ward_to_site_transform() * SitePlan.WARD_EXIT_LOCAL
+	var saltbreak_spawn_site := SitePlan.saltbreak_to_site_transform() * SitePlan.SALTBREAK_SPAWN_LOCAL
+	_check(Vector2(ward_exit_site.x, ward_exit_site.z).length() < 0.01
+		and Vector2(saltbreak_spawn_site.x, saltbreak_spawn_site.z).length() < 0.01,
+		"ADR 0043: the Ward exit and Saltbreak arrival share the causeway-head X/Z origin.")
 	var black_tide := level.get_node_or_null("Tidal Keep Exterior/Black tide") as MeshInstance3D
-	_check(black_tide != null and is_equal_approx(black_tide.position.y, -7.2),
+	_check(black_tide != null and is_equal_approx(black_tide.global_position.y, -7.2),
 		"The Saltbreak route should stand above a visible, rough open sea.")
 	var alis := level.player.get_node_or_null("Alis Coxwell") as Node3D
 	_check(alis != null
@@ -1466,6 +1573,9 @@ func _test_level_two() -> void:
 	level.current_w = 7.2
 	level._sync_slice_objects()
 	level.player.global_position = level.exit_position
+	level.player.global_position.y = level.exit_floor_y
+	level.player.velocity = Vector3.ZERO
+	await physics_frame
 	level.notice_timer = 0.0  # as if the last notice had faded
 	level._check_extraction()
 	_check(not level.exit_active_visual.visible and not level.won
@@ -1477,6 +1587,9 @@ func _test_level_two() -> void:
 	_check(level.exit_active_visual.visible,
 		"The Outer Beacon fold should resolve when the player shifts into its high slice.")
 	level.player.global_position = level.exit_position
+	level.player.global_position.y = level.exit_floor_y
+	level.player.velocity = Vector3.ZERO
+	await physics_frame
 	level._check_extraction()
 	_check(level.won
 		and level.win_label.text.contains("SALTBREAK BEACON")
@@ -2226,12 +2339,103 @@ func _test_footings() -> void:
 		if found != 1:
 			missing.append("%s x%d" % [name, found])
 	_check(missing.is_empty(), "ADR 0044: each footed Saltbreak block is found once by name (%s)." % [missing])
+	var departure_pier: SliceBlock = _find_block(causeway, "Saltbreak departure pier")
+	var has_departure_pier := departure_pier != null
+	var saltbreak_deck_top: float = departure_pier.spatial_bounds.end.y if departure_pier != null else INF
 	causeway.queue_free()
 	await process_frame
 	var ward: Node3D = (load("res://level_one.tscn") as PackedScene).instantiate()
 	root.add_child(ward)
 	await process_frame
 	await physics_frame
+	var stair_steps: Array[MeshInstance3D] = []
+	for mesh: MeshInstance3D in ward.find_children("*", "MeshInstance3D", true, false):
+		if String(mesh.name).begins_with("Lamp-walk descent step "):
+			stair_steps.append(mesh)
+	stair_steps.sort_custom(func(a: MeshInstance3D, b: MeshInstance3D) -> bool:
+		return a.global_position.x < b.global_position.x
+	)
+	var stair_valid: bool = stair_steps.size() == ward.LAMP_STAIR_STEP_COUNT
+	var invalid_step: int = -1
+	if stair_valid:
+		for step_index in range(stair_steps.size()):
+			var step_top: float = ward.LAMP_POST_TOP - float(step_index + 1) * ward.LAMP_STAIR_RISE
+			var step_bounds: AABB = stair_steps[step_index].global_transform \
+				* stair_steps[step_index].get_aabb()
+			if not is_equal_approx(step_bounds.end.y, step_top):
+				stair_valid = false
+				invalid_step = step_index
+			if step_index > 0:
+				var previous_bounds: AABB = stair_steps[step_index - 1].global_transform \
+					* stair_steps[step_index - 1].get_aabb()
+				if previous_bounds.end.x < step_bounds.position.x:
+					stair_valid = false
+					invalid_step = step_index
+	var lower_landing: SliceBlock = _find_block(ward, "Lamp-walk stair landing")
+	var lower_landing_bounds := lower_landing.spatial_bounds if lower_landing != null else AABB()
+	var stair_ramp := ward.find_child("Lamp-walk descent ramp", true, false) as StaticBody3D
+	var stair_ramp_collision := stair_ramp.find_child("Lamp-walk ramp collision", true, false) as CollisionShape3D \
+		if stair_ramp != null else null
+	stair_valid = stair_valid and lower_landing != null \
+		and lower_landing_bounds.end.y == 0.0 \
+		and lower_landing_bounds.position.x <= SitePlan.WARD_EXIT_LOCAL.x \
+		and lower_landing_bounds.end.x >= SitePlan.WARD_EXIT_LOCAL.x \
+		and stair_ramp_collision != null
+	var ward_deck_top: float = ward._exit_floor_height()
+	var ward_deck_site := SitePlan.ward_to_site_transform() * Vector3(
+		SitePlan.WARD_EXIT_LOCAL.x, ward_deck_top, SitePlan.WARD_EXIT_LOCAL.z
+	)
+	var saltbreak_deck_site := SitePlan.saltbreak_to_site_transform() * Vector3(
+		SitePlan.SALTBREAK_SPAWN_LOCAL.x, saltbreak_deck_top, SitePlan.SALTBREAK_SPAWN_LOCAL.z
+	)
+	var last_step_bounds: AABB = stair_steps.back().global_transform * stair_steps.back().get_aabb() \
+		if not stair_steps.is_empty() else AABB()
+	_check(has_departure_pier
+		and stair_valid
+		and is_equal_approx(ward.LAMP_POST_TOP - (
+			last_step_bounds.end.y
+		), 3.0)
+		and is_equal_approx(ward_deck_top, 0.0)
+		and is_equal_approx(saltbreak_deck_top, 0.0)
+		and is_equal_approx(ward_deck_site.y, saltbreak_deck_site.y),
+		("ADR 0043: a 15-step, 3.0 m stair connects aligned decks (decks %.1f/%.1f; " \
+		+ "steps %d/%d, valid %s at %d, final tread top %.3f, landing %s, ramp %s/%s).") % [
+			ward_deck_top, saltbreak_deck_top, stair_steps.size(), ward.LAMP_STAIR_STEP_COUNT,
+			stair_valid, invalid_step, last_step_bounds.end.y, lower_landing != null,
+			stair_ramp != null, stair_ramp_collision != null
+		])
+	var prologue: Node3D = (load("res://main.tscn") as PackedScene).instantiate()
+	root.add_child(prologue)
+	await process_frame
+	var prologue_site_y := _tide_surface_y(prologue) + SitePlan.PROLOGUE_SITE_Y_OFFSET
+	var ward_site_y := _tide_surface_y(ward) + SitePlan.WARD_SITE_Y_OFFSET
+	_check(is_finite(prologue_site_y) and is_finite(ward_site_y)
+		and is_equal_approx(prologue_site_y, SitePlan.SITE_TIDE_LEVEL)
+		and is_equal_approx(ward_site_y, SitePlan.SITE_TIDE_LEVEL),
+		"ADR 0043: the Prologue and Ward water planes share the same site elevation (%.1f, %.1f; site %.1f)."
+		% [prologue_site_y, ward_site_y, SitePlan.SITE_TIDE_LEVEL])
+	var farshore_name: String = SitePlan.FARSHORE_LOCAL_ISLANDS[0]["name"]
+	var prologue_farshore := prologue.find_child(farshore_name, true, false) as Node3D
+	var ward_farshore := ward.find_child(farshore_name, true, false) as Node3D
+	var prologue_farshore_site := SitePlan.prologue_to_site_transform(KeepModel.bell_local()) \
+		* (prologue_farshore.global_position if prologue_farshore != null else Vector3.ZERO)
+	var ward_farshore_site := SitePlan.ward_to_site_transform() \
+		* (ward_farshore.global_position if ward_farshore != null else Vector3.ZERO)
+	_check(prologue_farshore != null and ward_farshore != null
+		and Vector2(
+			prologue_farshore_site.x - ward_farshore_site.x,
+			prologue_farshore_site.z - ward_farshore_site.z
+		).length() < 0.01,
+		"ADR 0043: the Prologue and Ward Farshore island resolve to the same site X/Z.")
+	var ward_keep := ward.find_child("The Keep at true scale", true, false) as Node3D
+	var ward_keep_bell := ward_keep.global_transform * KeepModel.bell_local() \
+		if ward_keep != null else Vector3.ZERO
+	var ward_keep_bell_site := SitePlan.ward_to_site_transform() * ward_keep_bell
+	_check(ward_keep != null
+		and ward_keep_bell_site.distance_to(SitePlan.keep_bell_at(SitePlan.KEEP_BELL_SITE_Y)) < 0.01,
+		"ADR 0043: the Ward skyline model's Bell shares the canonical site landmark.")
+	prologue.queue_free()
+	await process_frame
 	_check_skin(ward, "the Ward", 10)
 	# Item 4, the Registry's blind exterior: the Ward's halls have buttresses
 	# and lancets now, and no buttress stands where she walks.
@@ -2292,6 +2496,27 @@ func _test_footings() -> void:
 	await process_frame
 
 
+func _tide_surface_y(level: Node3D) -> float:
+	var tide_material: StandardMaterial3D = null
+	for material in level.get("tide_materials"):
+		if material is StandardMaterial3D and material.normal_enabled and material.roughness < 0.3:
+			tide_material = material
+			break
+	if tide_material == null:
+		return INF
+	for node in level.find_children("*", "MeshInstance3D", true, false):
+		var drawn := node as MeshInstance3D
+		var carries_tide := drawn.material_override == tide_material
+		if not carries_tide and drawn.mesh != null:
+			for surface in drawn.mesh.get_surface_count():
+				if drawn.mesh.surface_get_material(surface) == tide_material:
+					carries_tide = true
+					break
+		if carries_tide:
+			return (drawn.global_transform * drawn.get_aabb()).position.y
+	return INF
+
+
 func _test_compass_rose() -> void:
 	var hub: Node3D = (load("res://main.tscn") as PackedScene).instantiate()
 	root.add_child(hub)
@@ -2326,12 +2551,13 @@ func _test_compass_rose() -> void:
 	var foundations := hub.find_child("Keep foundations", true, false)
 	for node in (foundations.find_children("*", "MeshInstance3D", true, false) if foundations != null else []):
 		var box: AABB = (node as MeshInstance3D).global_transform * (node as MeshInstance3D).get_aabb()
-		if box.position.y > hub.HUB_TIDE_LEVEL:
+		if box.position.y > hub.KEEP_TIDE_LEVEL:
 			shallow.append("%.1f" % box.position.y)
 	# (The plinths are merged with their skirts, so a bounds check alone cannot
 	# see a short plinth: the builders' depths are checked too.)
 	_check(foundations != null and foundations.get_child_count() > 0 and shallow.is_empty()
-		and HubBuilder.FOUNDATION_BOTTOM < hub.HUB_TIDE_LEVEL and KeepBuildings.SEA_FOOT < hub.HUB_TIDE_LEVEL,
+		and HubBuilder.FOUNDATION_BOTTOM < hub.KEEP_TIDE_LEVEL
+		and KeepBuildings.SEA_FOOT < hub.KEEP_TIDE_LEVEL,
 		"ADR 0044: the Keep's foundations and the wing's walls go down below the tide (bottoms above it: %s)." % [shallow])
 	_check_skin(hub, "the Prologue", 10)
 	# The corridor's check, in the hub: every candelabrum and museum display
@@ -2423,7 +2649,7 @@ func _test_compass_rose() -> void:
 		var box: AABB = (node as MeshInstance3D).global_transform * (node as MeshInstance3D).get_aabb()
 		rock_low = minf(rock_low, box.position.y)
 		rock_high = maxf(rock_high, box.end.y)
-	_check(rock != null and rock_low < hub.HUB_TIDE_LEVEL and rock_high <= HubBuilder.ROCK_TOP + 0.01
+	_check(rock != null and rock_low < hub.KEEP_TIDE_LEVEL and rock_high <= HubBuilder.ROCK_TOP + 0.01
 		and rock_high < -9.45,
 		"ADR 0043: the Keep stands on a rock from below the tide (%.1f) to under the arcade (%.2f)." % [rock_low, rock_high])
 	# The review's stone findings (2026-12-11): every stone surface knows the

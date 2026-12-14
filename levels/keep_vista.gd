@@ -13,8 +13,8 @@ extends RefCounted
 ## every chapter that shows it. The links to the Keep are the Prologue's
 ## (`links`): only there does the Keep stand at the centre of the vista.
 
-## The sea's tide line in the Prologue (main.gd `HUB_TIDE_LEVEL`); the
-## structures go down below it.
+## The shared site's sea floor; the Prologue vista is offset to its local
+## chapter elevation before these structures are built.
 const SEA_FLOOR := -14.5
 
 var main: Node3D

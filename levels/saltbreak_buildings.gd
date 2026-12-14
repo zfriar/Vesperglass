@@ -96,6 +96,7 @@ func _well_house() -> void:
 ## lancet on each face, and a brass finial.
 func _beacon_tower() -> void:
 	var r: Rect2 = BEACON_TOWER["rect"]
+	var c := r.get_center()
 	var low: float = BEACON_TOWER["wall_top"]
 	var roof: float = BEACON_TOWER["roof"]
 	for z: float in [r.position.y + 0.2, r.end.y - 0.2]:
@@ -110,10 +111,29 @@ func _beacon_tower() -> void:
 		(low + roof) * 0.5, r.get_center().y), Vector3(0.4, roof - low, r.size.y - 0.8), 0.0, 8.0,
 		Color("#41545c"), main.saltstone_texture)
 	_lid(BEACON_TOWER, r.grow(0.35))
-	# A string course at the old wall top, a cornice under the spire.
+	# String courses over the walls, leaving the stair's interior clear.
+	var course_size := r.size + Vector2.ONE * 0.4
+	var course := Rect2(c - course_size * 0.5, course_size)
+	var opening_size := r.size - Vector2.ONE * 0.8
+	var opening := Rect2(c - opening_size * 0.5, opening_size)
+	var course_pieces := [
+		Rect2(course.position.x, course.position.y, course.size.x, opening.position.y - course.position.y),
+		Rect2(course.position.x, opening.end.y, course.size.x, course.end.y - opening.end.y),
+		Rect2(course.position.x, opening.position.y, opening.position.x - course.position.x, opening.size.y),
+		Rect2(opening.end.x, course.position.y, course.end.x - opening.end.x,
+			c.y - 1.4 - course.position.y),
+		Rect2(opening.end.x, c.y + 1.4, course.end.x - opening.end.x,
+			course.end.y - c.y - 1.4),
+	]
 	for y: float in [low, roof - 0.2]:
-		main._add_visual_box(root, Vector3(r.get_center().x, y, r.get_center().y),
-			Vector3(r.size.x + 0.4, 0.3, r.size.y + 0.4), trim)
+		for piece: Rect2 in course_pieces:
+			if piece.size.x <= 0.0 or piece.size.y <= 0.0:
+				continue
+			var course_piece: MeshInstance3D = main._add_visual_box(root,
+				Vector3(piece.get_center().x, y, piece.get_center().y),
+				Vector3(piece.size.x, 0.3, piece.size.y), trim)
+			course_piece.name = "Beacon tower string course"
+			course_piece.add_to_group("beacon_tower_string_course")
 	var spire := CylinderMesh.new()
 	spire.top_radius = 0.05
 	spire.bottom_radius = r.size.y * 0.62
@@ -132,7 +152,6 @@ func _beacon_tower() -> void:
 	glass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var frames := Vaults.begin()
 	var panes := Vaults.begin()
-	var c := r.get_center()
 	for side: float in [-1.0, 1.0]:
 		var face_z: float = c.y + side * (r.size.y * 0.5 + 0.01)
 		Vaults.lancet(frames, c.x, low + 2.4, face_z, side, 1.2, 3.0, 0.14)

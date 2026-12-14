@@ -1,6 +1,6 @@
 # ADR 0044: Outer walls look like a sea fortress's
 
-- **Status:** accepted (decided by the maintainer 2026-12-11; partly built 2026-12-12)
+- **Status:** accepted (decided by the maintainer 2026-12-11; partly built 2026-12-13)
 - **Date:** 2026-12-11
 - **Specs:** 011, 019
 - **Source:** the architecture review (findings 1, 3 to 7, question 2)
@@ -88,3 +88,8 @@ Option 1 (the maintainer's choice).
   skin too.
 - Still open: the skin on Saltbreak's buildings and the Index exterior
   (not `HubBuilder` rooms; each needs its own pass).
+- Site elevation (2026-12-13): the Ward's sea level is the shared site datum.
+  The Keep summit is 20 m higher, so its Prologue-local tide is -33.5 m and
+  its foundation bottoms are -34.5 m (`HubBuilder.FOUNDATION_BOTTOM` and
+  `KeepBuildings.SEA_FOOT`). The Prologue coastal vista is lowered 20 m;
+  its site-level water and the Ward's water now both sit at -13.5 m.

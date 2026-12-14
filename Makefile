@@ -97,7 +97,7 @@ level-three: import
 define godot_clean
 	@set -eu; \
 	log=$$(mktemp); \
-	if ! $(GODOT) $(1) > "$$log" 2>&1; then \
+	if ! $(GODOT) --audio-driver Dummy $(1) > "$$log" 2>&1; then \
 		cat "$$log"; rm -f "$$log"; exit 1; \
 	fi; \
 	if grep -qE 'SCRIPT ERROR:|Parse Error:|ERROR:|WARNING:' "$$log"; then \

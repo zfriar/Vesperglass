@@ -4,18 +4,28 @@ Where the project stands, what is next, and what needs a human. This file
 holds the current state only: the history lives in `git log`, the
 [ADRs](docs/adr/README.md) and the devlog (`docs/devlog/`).
 
-**Status (2026-12-10).** The Prologue and three chapters are playable end to
-end, and bots play all four. The player's shell is in: save and continue at
-every checkpoint (ADRs 0021, 0022), pause, settings, a chapter select
-that keeps the save (ADR 0035), and credits after the last chapter that say
-how the game is made (SHIP-6). Release builds for Linux
-and Windows boot every chapter in CI and go to a GitHub release on a version
-tag (ADR 0023); the first tag, `v0.5.0`, is the maintainer's call. The frame
+**Status (2026-12-13).** The Prologue and three chapters are playable end to
+end, and bots play all four. The current `feat/world-reconciliation` branch
+contains the committed TRV-10 camera-clearance fixes (`c98c89d`); it has not
+been pushed. The pre-commit `make test docs` gate passed. A muted Level Three
+whole-route run also passed: 53 decisions in 98 seconds; PLC-1 found zero of
+182 standing points open to the sky, and TRV-10 found zero unclassified
+camera contacts.
+
+The Level Three interior is complete; its physical connection from the
+Saltbreak sea entrance to the crypt under the Keep is not. That site-plan
+work is a follow-up, not part of the current PR. The player's shell is in:
+save and continue at every checkpoint (ADRs 0021, 0022), pause, settings, a
+chapter select that keeps the save (ADR 0035), and credits after the last
+chapter that say how the game is made (SHIP-6). Release builds for Linux and
+Windows boot every chapter in CI and go to a GitHub release on a version tag
+(ADR 0023); the first tag, `v0.5.0`, is the maintainer's call. The frame
 budget is measured honestly now (ADR 0028): it holds when the laptop is cool
 and is over by up to 1.5 ms in two views when it is warm. The arc is decided
-(ADR 0024) and not built. **The weak points:** no playtests yet, the Chart
-Hall's light budget (ADR 0029). Open decisions are `proposed` ADRs
-(0029-0033, and the fall cost in 0031); the list is under "Decisions needed".
+(ADR 0024) and not built. **The weak points:** no human playtests yet and the
+Chart Hall's light budget (ADR 0029). Open decisions are proposed ADRs 0029,
+0030, 0032, 0033, 0047, 0048, and 0049; ADR 0031 is built but still awaits
+the maintainer's difficulty decision. See "Decisions needed".
 
 ## Goal for the next milestone (M6: atmosphere and proof)
 
@@ -39,17 +49,27 @@ build order:
    below the tide and carry the walls (built 2026-12-12, ADR 0044); the rock
    itself is built in the Prologue (2026-12-12, ADR 0043: three ragged
    tiers to y -10; feel question: the tiers read a little like terraces,
-   and a sculpted cliff mesh may be wanted). The
+   and a sculpted cliff mesh may be wanted). The Ward sea datum is now
+   shared with the Prologue vista; Keep-local sea and foundation bottoms are
+   -33.5 and -34.5 m (2026-12-13, ADRs 0043-0044). The
    Ward's sea wall and lamp-walk post, Saltbreak's low outer stairs, Loft
    yard, second sluice pillar and far arch piers now stand on footings
    (built 2026-12-12).
 2. **The chapters copy the Prologue's sea:** `_build_keep_exterior` runs in
    Levels One and Two at the same positions. The undercroft arcade is now
-   the Prologue's only (2026-12-12); the site table for the islands and the
-   tide towers is still open (ADR 0043). The far Keep is now the real Keep at true scale
-   (`KeepModel`, built 2026-12-12). Look question: its rock is one plain
-   block (a battered cliff may be wanted), and from the water stair the
-   front rooms hide the Bell Tower's rose.
+   the Prologue's only (2026-12-12). Initial Prologue/Ward/Saltbreak reference
+   transforms now place the shared coast vista and true-scale Keep, and the
+   Prologue's water and coastal vista are lowered 20 m locally. The full site
+   table is not settled: its X/Z origin now uses the lower landing of the
+   Ward-exit/Saltbreak-arrival seam, and the accepted Keep bearing is measured
+   from that point. A 15-step stair descends 3.0 m over 5.5 m from the
+   Lamp-walk post deck to the lower landing; that deck aligns with the
+   Saltbreak departure pier. Farshore island/tide-tower coordinates remain
+   Prologue-local.
+   See ADRs 0043 and 0046 for source measurements and open questions. The far
+   Keep is now the real Keep at true scale (`KeepModel`, built 2026-12-12).
+   Look question: its rock is one plain block (a battered cliff may be
+   wanted), and from the water stair the front rooms hide the Bell Tower's rose.
 3. **Thin walls and toy stairs:** walls 0.4 to 0.6 m; stair risers 0.42 m
    (hub) and 0.7 m (Saltbreak); visual treads at about 0.2 m, collision
    unchanged. The hub's stairs are built (`HubBuilder.VISUAL_RISE` 0.2;
@@ -77,6 +97,16 @@ build order:
    per object on the long walk mesh); the Ward's halls, the
    Registry's long face among them, have buttresses and lancets (PLC-9,
    `shots/contact_81_ward_facades.jpg`).
+5. **The Index's site connection is not built.** In the current site frame,
+   the sea door is 93.6 m east of the causeway head; the named tide-isle
+   center is 20.8 m east, leaving a 72.8 m gap. There is no islet terrain at
+   the door. Level Three's nave is in a separate local frame (x=-0.4 to
+   170.2, spawn near x=1), with no shared transform or descent. First settle
+   source-backed anchors. Then build the agreed playable hybrid: a roofed
+   stone stair with a tide-washed but walkable section to the existing West
+   Seal. Keep the chapter transition and six-hall route; do not assume
+   swimming or move the halls by guesswork. See "Now: spec 019" and ADRs
+   0043/0046.
 
 **Review findings (2026-12-11).** A review agent ran the maintainer's brief
 (captures, one probe, the code; no live input). The maintainer decided its
@@ -145,12 +175,15 @@ the buildings, the Ward's gates in brass, lanterns at the lamp-walk gate).
 Done: Level Two (the Index's sea entrance as one roofed building in the sea,
 the beacon gallery raised to a lantern tower, a well-house over the cistern,
 footings under everything that stood on the air; `levels/saltbreak_buildings.gd`
-and the `SEA_ENTRANCE` plan in `levels/index_nave.gd`). Done: Level Three. The Drowned Index is one vaulted nave of six halls
+and the `SEA_ENTRANCE` plan in `levels/index_nave.gd`). Done: Level Three's
+interior. The Drowned Index is one vaulted nave of six halls
 (`levels/index_nave.gd`, meshes from `levels/vaults.gd`): the Stacks, the
 Turning Gallery (wheels, the chasm's tidewater), the Sounding Choir (organ
 pipes), the Drift Locks (iron lock frames, valves), the Fold Cradle (a turning
 armillary) and the Heart (the Fourfold Rose, candle stands, the reliquary
-under a pinnacle). Done: the Keep from
+under a pinnacle). The physical connection from the sea entrance to this
+crypt is still open; see the site-connection item under "Next, in priority
+order". Done: the Keep from
 the sea (PLC-7, `levels/keep_vista.gd`): stone lighthouses, walled islands,
 aqueducts and covered walkways to the Keep. The shots in CI (PLC-6) are deferred: too
 slow in software. Done: SHIP-1a, save and
@@ -409,9 +442,10 @@ relief PR, though, the story and level-design pass comes first (spec 012).
    filled the oculus above the Bell climb (the same foundation), and two
    candelabra stood in the way (the window walk's stair, the service
    passage); tests now probe every doorway, the oculus and every candelabrum.
+   Fixed: the cartography station is now a walnut-and-brass survey table with
+   an inlaid vellum chart and a mounted brass plaque, replacing the teal box
+   and floating label.
    Next, in order:
-    - the cartography station: a teal box with a floating FIELD CHART label;
-      rebuild it as a surveyor's chart table that belongs to the Keep;
     - the tide engine and sea gate (the maintainer's screenshot): a deeper
       pass to make them gritty and match the mood board ("I love the
       elements but it is simple");
@@ -569,9 +603,8 @@ relief PR, though, the story and level-design pass comes first (spec 012).
 8c. **The camera passes through drawn surfaces** (M; TRV-10, found
    2026-12-12 after the maintainer jumped up through a roof). The traversal
    copies each scene's visible, opaque meshes into a physics space of its own
-   and reports where the camera touches one. It reports and does not fail
-   yet. Fix each place (move the dressing, or give it collision), or show it
-   is meant, then make TRV-10 fail. The first run (route, place):
+   and fails if the camera touches an unclassified one. The first run
+   (route, place):
    - **Prologue:** the hatch drop ("through the hatch, down to the ledge":
      the gallery's south wall top juts over the drop, at 3.7, 8.3, -4.8);
      stair B's west end (the gallery's Fourfold chandelier hangs into the
@@ -581,7 +614,9 @@ relief PR, though, the story and level-design pass comes first (spec 012).
      the small Throat's crown (a KeepBuildings mesh at 26.8, 13.4, 6.1);
      the Salt Orchard island after a respawn on span one (4.7, -1.1, 46.6).
    - **Level One (the Ward):** the belfry landing's edge (WardBuildings, 24.7,
-     6.8, -15.5).
+     6.8, -15.5). The full-width string course was replaced with a perimeter
+     course over the walls; `TRAVERSAL_ONLY=level_one_whole` now reports zero
+     camera clips.
    - **Level Two (the Saltbreak):** the undertide's walk one (three meshes at
      27.9, 0.6) and walk five (an arch inlay and plaque at 50.2, 5.5); the
      helix spans' far edges, spans 1 to 4 (possibly the spans' own pieces in
@@ -591,6 +626,38 @@ relief PR, though, the story and level-design pass comes first (spec 012).
      wick (23.2, -7.2: water, probably meant).
    - **Level Three (the Index):** through the sea door (the entrance's
      chandelier, 104.4, 7.8); to the rotor cradle (48.4, 1.6).
+   Follow-up on the Prologue critical path: the hatch-drop ribs now frame the
+   lantern opening; only the chandelier crossing stair B was moved into the
+   side aisle, leaving its companion centered; the Bell Tower's stage course
+   now frames an opening at the Throat's measured center. The muted smoke suite
+   passes, and `TRAVERSAL_ONLY=hub_critical_path` reports zero camera clips.
+   The complete muted traversal suite also passed, reporting 23 TRV-10
+   contacts across all four areas. Subsequent Prologue checks classified and
+   cleared two more: the Orrery report was the bot's straight-line path
+   through the centerpiece between lecterns, so it now takes the southern
+   aisle; the Parallax Annex door arch was raised from 5.6 m to 6.2 m to clear
+   the jump from the dais to the tide stone. `TRAVERSAL_ONLY=orrery_wing` and
+   the hub critical path now each report zero clips. A later full muted run
+   completed all four areas and reported 28 TRV-10 contacts; it also caught
+   the Annex door head on the jump to the tide stone. Raising
+   `ANNEX_DOOR_HEAD` to 6.6 m has since made `TRAVERSAL_ONLY=orrery_wing`
+   report zero clips, and the muted smoke suite passes. The subsequent
+   pre-commit `make test` run reported 23 contacts and found that the
+   checkpoint-restoration route shifted up before clearing the treasury
+   curtain, landing at x=31.24 instead of x=33.4. The jump now waits until
+   Alis has crossed the curtain before shifting; `TRAVERSAL_ONLY=hub_` passes
+   with checkpoint restoration included, and the pre-commit suite passes.
+   Another Level Two contact showed the sea-antechamber chandelier intersecting
+   the jump to chain rung three; it was raised from 8.2 m to 9.2 m.
+   The subsequent continuity pass raised the Fourfold Helix frames and final
+   beacon arch, moved the sluice lanterns clear of the gangway camera path, and
+   changed the beacon tower's full-width string courses to perimeter courses
+   with an opening at the lit east wall. The treasury wrong-answer route now
+   drops beside, rather than through, the Heart plinth. The black tide is
+   explicitly classified as a nonblocking water surface, and the rotor's open
+   armillary hoops as an intentional reach-through detail. The muted full
+   traversal now reports zero unclassified contacts and fails on any new one;
+   `make test` passes.
 8b. **Decrepit, not ruined** (M, the maintainer's direction of 2026-12-11):
    a decaying gothic keep, held back. Cobwebs in corners, under arches and on
    the chandeliers; chips, cracks, stains and the odd broken or tilted
@@ -659,11 +726,12 @@ recommendation. Mark one accepted (or pick another option) and it gets built.
   Prologue and the Index). Claude accepted this alone; it is a difficulty
   call. Options: keep it, a fall reloads the checkpoint like `R`
   (recommended: harsher, one line), or the old chapter restart.
-- [ADR 0043](docs/adr/0043-one-site-plan.md), a bearing finding: from the
-  causeway the far Keep stands due west behind the Ward; the Ward's own
-  numbers put it 47 degrees south of that (same 120 m distance). Move it
-  to its true bearing (recommended), move the Ward's Keep west, or keep
-  the liberty for the look-back composition. The site table waits for it.
+- [ADR 0043](docs/adr/0043-one-site-plan.md): the maintainer chose the
+  measured south-west Keep bearing and the Ward sea datum (2026-12-13).
+  Initial reference transforms are implemented and covered by the Godot
+  smoke suite. The canonical origin/causeway-head relationship, Farshore
+  placements, and Index/islet/crypt connection remain open; do not describe
+  the site frame as complete.
 - [ADR 0051](docs/adr/0051-light-cap-48-and-audit-in-ci.md)
   (accepted 2026-12-12): the light cap is 48 (and 128 lights in a scene), and
   the light audit fails `make test` on a drop. ADR 0029 (the Chart Hall's
@@ -709,14 +777,11 @@ and the phase baffle's side channel
 
 ## Stale or at risk
 
-- **LOOK-3 fails in 10 views, and nothing runs it** (2026-12-12): `make
-  shots` needs a window, so CI does not run `shot_stats.py --strict`. On
-  `main`, 10 views have more than 20% crushed black: mostly the roofs and
-  the doors to the walks at night (`hub_roof_east` 53%, `hub_shoal_walk_door`
-  50%, `hub_bellward_walk_door` 44%, `hub_roof_arrival` 37%), the clerestory
-  (29-30%), the loft, the bell corbel and the Ward's belfry (21-22%). Look
-  question: is the night sky meant to be that dark, so that the limit does
-  not fit exterior night views, or do these views need fill light?
+- **Image-stat gate is local, not in CI.** The 2026-12-12 report of ten
+  LOOK-3 failures describes the old `main` baseline; spec 019 records that
+  those views were fixed and `make shots --strict` now passes for the whole
+  game. CI still does not render the shots because capture is too slow. Run
+  the strict shot check before a look PR.
 
 - **Frame time is noisy on the reference machine** (spec 007, 2026-12-12):
   the same build's GPU time moves by about 25% between runs (thermal).

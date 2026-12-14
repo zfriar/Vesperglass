@@ -417,8 +417,13 @@ func _test_stone_upgrade() -> void:
 		"the Drowned Index loses floor stones, and fewer wall stones (floor %s, wall %s)" % [floor_lost, wall_lost])
 	# HANDOFF 8b: damp by the sea. Each place over the sea has a tide line just
 	# above its water (the Keep's and the Ward's sea is at -13.5).
-	var sea: float = (load("res://main.gd") as GDScript).get_script_constant_map()["HUB_TIDE_LEVEL"]
+	var main_constants := (load("res://main.gd") as GDScript).get_script_constant_map()
+	var sea_by_place := {
+		"keep": float(main_constants["KEEP_TIDE_LEVEL"]),
+		"ward": float(main_constants["HUB_TIDE_LEVEL"]),
+	}
 	for place: String in ["keep", "ward"]:
+		var sea: float = sea_by_place[place]
 		var line: float = float((StoneMaterial.LOOKS[place] as Dictionary).get("tide_height", -1000.0))
 		_check(line > sea and line < sea + 2.5, "the %s's stone is damp to a tide line just above its sea (%.1f)" % [place, line])
 	_check(StoneMaterial.LOST_BY_PLACE.keys().all(func(k): return StoneMaterial.LOOKS.has(k)),

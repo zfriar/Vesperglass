@@ -130,8 +130,8 @@ func _run() -> void:
 		await process_frame
 	for line in route_log:
 		print(line)
-	# TRV-10 reports for now (HANDOFF lists the places); it fails once they
-	# are fixed or each one is shown to be meant.
+	_check(visual_clips.is_empty(),
+		"TRV-10: the camera should stay outside every unclassified drawn surface.")
 	print("TRV-10: %d drawn surfaces the camera passes through on the routes" % visual_clips.size())
 	_free_visual_space()
 	if failures == 0:
@@ -214,7 +214,6 @@ var _visual_shapes: Array[Shape3D] = []
 var _visual_meshes := {}  # body RID id -> MeshInstance3D
 var _visual_probe: SphereShape3D
 var visual_clips := {}  # mesh path -> first message
-var route_label := ""  # the walk the bot is on, for TRV-10's message
 
 
 func _free_visual_bodies() -> void:
@@ -260,9 +259,12 @@ func _build_visual_space() -> void:
 
 
 ## A mesh the player reads as solid: visible, opaque, not the player's own
-## hands or body, not glass, cobweb or light.
+## hands or body, glass, cobweb, light, water, or the open rotor hoops.
 func _drawn_solid(mesh_instance: MeshInstance3D) -> bool:
 	if mesh_instance.mesh == null or not mesh_instance.is_visible_in_tree():
+		return false
+	if mesh_instance.is_in_group("nonblocking_water_surface") \
+			or mesh_instance.is_in_group("nonblocking_camera_detail"):
 		return false
 	if demo.player.is_ancestor_of(mesh_instance) or demo.follow_camera.is_ancestor_of(mesh_instance):
 		return false
@@ -310,9 +312,12 @@ func _check_camera_outside_surfaces() -> void:
 			continue
 		var key := str(demo.get_path_to(mesh_instance))
 		if not visual_clips.has(key):
-			visual_clips[key] = "TRV-10: the camera is inside '%s' at %s, w %.2f (on '%s')" % [
-				key, demo.follow_camera.global_position.snapped(Vector3.ONE * 0.1), demo.current_w,
-				route_label]
+			var bounds := mesh_instance.mesh.get_aabb()
+			visual_clips[key] = "TRV-10: the camera is inside '%s' (%s at %s, size %s) at %s, w %.2f (on '%s')" % [
+				key, mesh_instance.mesh.get_class(), mesh_instance.global_position.snapped(Vector3.ONE * 0.1),
+				bounds.size.snapped(Vector3.ONE * 0.1),
+				demo.follow_camera.global_position.snapped(Vector3.ONE * 0.1), demo.current_w,
+				bot_step]
 			print(visual_clips[key])
 
 
@@ -415,7 +420,6 @@ func _flat_distance(target: Vector3) -> float:
 
 ## Walk on the ground until within `tolerance` of target (x/z only).
 func _walk_to(target: Vector3, label: String, tolerance := 0.15, timeout := 8.0) -> bool:
-	route_label = label
 	bot_step = label
 	var limit := int(timeout / STEP)
 	for i in limit:
@@ -427,8 +431,13 @@ func _walk_to(target: Vector3, label: String, tolerance := 0.15, timeout := 8.0)
 		_key(KEY_W, true)
 		await _frames(1)
 	_key(KEY_W, false)
-	return _check(false, "%s: could not walk to %s (stuck at %s, w %.2f)" % [
-		label, target, _position(), demo.current_w])
+	var contacts: Array[String] = []
+	for index in range(demo.player.get_slide_collision_count()):
+		var contact: KinematicCollision3D = demo.player.get_slide_collision(index)
+		var collider := contact.get_collider() as Node
+		contacts.append("%s %s" % [collider.name if collider != null else "unknown", contact.get_normal()])
+	return _check(false, "%s: could not walk to %s (stuck at %s, velocity %s, grounded %s, w %.2f; collisions: %s)" % [
+		label, target, _position(), demo.player.velocity, demo.player.is_on_floor(), demo.current_w, contacts])
 
 
 ## Shift w with Q/E until within tolerance of the target slice.
@@ -457,10 +466,12 @@ func _shift_to(target_w: float, label: String, tolerance := 0.05, timeout := 4.0
 
 
 ## Jump toward target, optionally shifting w mid-air, and land on the floor.
-## midair_w: the slice to shift to once airborne; past_x, if set, waits until
-## Alis has crossed that x (heading west) first, as over the gallery partition.
-func _jump_to(target: Vector3, label: String, midair_w := -1.0, tolerance := 0.4, past_x := INF) -> bool:
+## midair_w: the slice to shift to once airborne; shift_after_x, if set, waits
+## until Alis crosses that x in the direction of the jump before shifting.
+func _jump_to(target: Vector3, label: String, midair_w := -1.0, tolerance := 0.4,
+		shift_after_x := INF) -> bool:
 	bot_step = label
+	var start_x := _position().x
 	_face(target)
 	_key(KEY_W, true)
 	_key(KEY_SPACE, true)
@@ -469,7 +480,13 @@ func _jump_to(target: Vector3, label: String, midair_w := -1.0, tolerance := 0.4
 	var airborne := false
 	for i in int(3.0 / STEP):
 		_face(target)
-		if midair_w >= 0.0 and airborne and _position().x < past_x:
+		var crossed_shift_line := shift_after_x == INF
+		if not crossed_shift_line:
+			if target.x < start_x:
+				crossed_shift_line = _position().x < shift_after_x
+			elif target.x > start_x:
+				crossed_shift_line = _position().x > shift_after_x
+		if midair_w >= 0.0 and airborne and crossed_shift_line:
 			var delta: float = midair_w - demo.current_w
 			_key(KEY_E, delta > 0.04)
 			_key(KEY_Q, delta < -0.04)
@@ -538,6 +555,11 @@ func _test_orrery_wing() -> void:
 	var start := frames
 	if not await _orrery_wing_route():
 		return
+	var annex_head_clear := true
+	for message in visual_clips.values():
+		if message.contains("Parallax annex door head"):
+			annex_head_clear = false
+	_check(annex_head_clear, "TRV-10 the jumping route through the Parallax annex door should clear its arch.")
 	_log_time("Orrery Wing total (bot, no hesitation)", start)
 	_check(overlap_violations == 0, "TRV-6 violations during the wing: %d" % overlap_violations)
 
@@ -623,8 +645,13 @@ func _orrery_wing_route(prefix := "") -> bool:
 func _read_orrery_records(prefix: String) -> bool:
 	var read_start := frames
 	for lectern in demo.get_tree().get_nodes_in_group("record_lectern"):
+		if not demo.is_ancestor_of(lectern):
+			continue
 		var spot: Vector3 = (lectern as Node3D).global_position
 		var approach := spot + (Vector3(4.7, spot.y, 64.5) - spot).normalized() * 1.3
+		if int(lectern.get_meta("record_index", -1)) == 2:
+			if not await _walk_to(Vector3(4.7, spot.y, 61.2), "around the Orrery's southern aisle"):
+				return false
 		if not await _walk_to(approach, "to lectern %s" % spot, 0.2): return false
 		await _tap(KEY_F)
 		await _frames(30)
@@ -909,7 +936,8 @@ func _cross_treasury_curtain() -> bool:
 	if not await _wait_for(func(): return curtain.w_min > 3.55, 12.0, "hub: the curtain's high tide"):
 		return false
 	if not await _shift_to(curtain.w_min - 0.45, "hub: just below the curtain's band", 0.08): return false
-	return await _jump_to(Vector3(33.4, 0.0, -1.6), "hub: over the threshold, shifting up in the air", 4.4)
+	return await _jump_to(Vector3(33.4, 0.0, -1.6), "hub: over the threshold, shifting up in the air",
+		4.4, 0.4, curtain.spatial_bounds.end.x + 0.45)
 
 
 ## LD-10: the answers that look right fail, and fail safely. Setup puts Alis on
@@ -939,7 +967,7 @@ func _test_treasury_wrong_answers() -> void:
 			returned[0] = true
 	var fell := false
 	for i in int(4.0 / STEP):
-		_face(Vector3(35.0, 0.0, 0.0))
+		_face(Vector3(35.0, 0.0, 3.0))
 		_key(KEY_W, true)
 		await _frames(1)
 		fell = fell or _position().y < -1.0
@@ -976,7 +1004,6 @@ func _load_saltbreak_at_isle() -> void:
 ## Walk while following a drifting block's band with Q/E, as a player keeps
 ## a drifting stone under her feet.
 func _walk_following(block: SliceBlock, target: Vector3, label: String, tolerance := 0.3, timeout := 6.0) -> bool:
-	route_label = label
 	bot_step = label
 	for i in int(timeout / STEP):
 		var centre := clampf((block.w_min + block.w_max) * 0.5, 0.4, 7.6)
@@ -1156,14 +1183,24 @@ func _lamp_walk_after_gate() -> bool:
 	if not await _jump_to(two.spatial_bounds.get_center() + Vector3(0.0, 0.15, 0.0), "lamp-walk: to bracket two, shifting up", 5.9): return false
 	if not await _jump_to(Vector3(65.4, 3.0, -0.2), "lamp-walk: onto the post"): return false
 	if not await _shift_to(7.2, "lamp-walk: the fold's slice"): return false
-	for i in int(6.0 / STEP):
-		if demo.won:
-			break
-		_face(demo.exit_position)
-		_key(KEY_W, true)
-		await _frames(1)
+	if not await _walk_to(Vector3(74.4, 0.0, 0.0), "lamp-walk: the stair above the landing"):
+		return false
+	var near_stair_exit: bool = (
+		(demo.player.global_position + Vector3(0.0, 0.85, 0.0))
+		.distance_to(demo.exit_position + Vector3(0.0, 0.5, 0.0)) <= 1.6
+	)
+	_check(near_stair_exit and not demo.won \
+		and absf(demo.player.global_position.y - demo.exit_floor_y) > 0.35,
+		"FUL-2: the nearby exit must not extract Alis while she is still above its landing (at %s)."
+		% _position())
+	if not await _walk_to(demo.exit_position, "lamp-walk: down the stair to the lower landing", 0.15, 12.0):
+		return false
 	_release_all()
-	return _check(demo.won, "FUL-2: the Lamp-walk should lead out of the Ward (at %s, w %.2f)" % [_position(), demo.current_w])
+	var on_lower_landing: bool = demo.player.is_on_floor() \
+		and absf(demo.player.global_position.y - demo.exit_floor_y) < 0.35
+	return _check(demo.won and on_lower_landing,
+		"FUL-2: the Lamp-walk stair should lead to its supported exit landing (at %s, w %.2f)."
+		% [_position(), demo.current_w])
 
 
 ## The wrong answer that looks right: the slab ahead is solid at the top of the
@@ -2324,10 +2361,10 @@ func _test_entrance_shown() -> void:
 			_check(point.y >= parapet["sill"] + 0.02 and _in_crenel(point.x, parapet),
 				"STO-4: the line crosses the parapet over the sill in a crenel (at %s)" % point)
 	_check(over >= 2, "STO-4: the line is laid over the parapet's top (%d points on it)" % over)
-	_check(absf(line.back().y - demo.HUB_TIDE_LEVEL) < 0.3, "STO-4: the line reaches the tide")
+	_check(absf(line.back().y - demo.KEEP_TIDE_LEVEL) < 0.3, "STO-4: the line reaches the tide")
 	var lamp: Vector3 = built["lamp"]
-	_check(lamp.z < parapet["outer"] - 20.0 and lamp.y > demo.HUB_TIDE_LEVEL
-		and lamp.y < demo.HUB_TIDE_LEVEL + 4.0, "STO-4: the skiff's lantern is offshore, on the tide")
+	_check(lamp.z < parapet["outer"] - 20.0 and lamp.y > demo.KEEP_TIDE_LEVEL
+		and lamp.y < demo.KEEP_TIDE_LEVEL + 4.0, "STO-4: the skiff's lantern is offshore, on the tide")
 	# In sight from the spawn: the eye-to-lamp line crosses both parapet faces
 	# above the sill and inside a crenel (the parapet's collider is taller than
 	# the stone, so a physics ray cannot judge this).
@@ -3020,6 +3057,18 @@ func _test_level_one_whole() -> void:
 	if not await _shift_to(demo.BELFRY_SLICE, "ward: the crossing slice, on the perch"): return
 	if not await _catch_bell("Belfry far bell", "ward: the far bell swings into the slice"): return
 	if not await _jump_to(_bell_top("Belfry far bell"), "ward: back past the baffle to the far bell"): return
+	var belfry_camera_bounds := AABB(
+		Vector3(24.7, 6.8, -15.5) - Vector3.ONE * 0.12, Vector3.ONE * 0.24
+	)
+	var belfry_courses := demo.get_tree().get_nodes_in_group("ward_belfry_string_course").filter(
+		func(n): return demo.is_ancestor_of(n))
+	var belfry_course_clear := not belfry_courses.is_empty()
+	for course_node in belfry_courses:
+		var course_piece := course_node as MeshInstance3D
+		if course_piece != null and (course_piece.global_transform * course_piece.get_aabb()).intersects(belfry_camera_bounds):
+			belfry_course_clear = false
+	_check(belfry_course_clear,
+		"The belfry's string course should frame, not cross, the measured jump to the far bell.")
 	if not await _wait_for(func(): return _block("Belfry near bell").is_active(), 6.0,
 		"ward: the near bell holds the slice"): return
 	if not await _jump_to(_bell_top("Belfry near bell"), "ward: down to the near bell"): return
@@ -3299,7 +3348,7 @@ func _test_level_two_whole() -> void:
 	var helix := [
 		[Vector3(27.8, 1.7, 0.0), 5.5, Vector3(29.0, 1.7, 1.2), 4.85],
 		[Vector3(32.0, 2.5, 2.8), 3.45, Vector3(33.2, 2.5, 2.0), 2.9],
-		[Vector3(36.2, 3.3, 0.0), 1.15, Vector3(37.4, 3.3, -1.2), 1.75],
+		[Vector3(36.2, 3.3, 0.0), 1.15, Vector3(37.8, 3.3, -1.2), 1.75],
 		[Vector3(40.4, 2.5, -2.8), 4.9, Vector3(41.6, 2.5, -1.6), 4.25],
 		[Vector3(44.6, 1.9, 0.0), 2.95, Vector3(45.8, 1.9, 0.0), 2.95],
 	]
@@ -3327,6 +3376,30 @@ func _test_level_two_whole() -> void:
 	if not _check(_block("Beacon causeway").chalked, "beacon: the causeway should be chalked"): return
 	if not await _beacon_gallery_route(): return
 	if not await _tide_stair_route(): return
+	var surge_chandelier_clear := true
+	for message in visual_clips.values():
+		if message.contains("IndexSeaEntrance/Fourfold chandelier"):
+			surge_chandelier_clear = false
+	_check(surge_chandelier_clear,
+		"TRV-10 the sea antechamber chandelier should clear the jump to chain rung three.")
+	var helix_frame_clear := true
+	for message in visual_clips.values():
+		if message.contains("Saltbreak pointed bridge frame") and message.contains("on 'helix:"):
+			helix_frame_clear = false
+	_check(helix_frame_clear,
+		"TRV-10 the Fourfold Helix's bridge frames should clear jumps across the spans.")
+	var sluice_lantern_clear := true
+	var beacon_course_clear := true
+	for message in visual_clips.values():
+		if message.contains("Saltbreak tide lantern") and message.contains("sluice: out along the gangway"):
+			sluice_lantern_clear = false
+		if message.contains("Beacon tower string course") and (
+				message.contains("beacon stair:") or message.contains("tide stair:")):
+			beacon_course_clear = false
+	_check(sluice_lantern_clear,
+		"TRV-10 the sluice gangway should clear its tide lanterns.")
+	_check(beacon_course_clear,
+		"TRV-10 the beacon stair should clear the tower's string courses.")
 	_report_decision_gaps(decisions, start, "Level Two")
 
 
@@ -3654,7 +3727,6 @@ func _index_guard(guard_name: String) -> Dictionary:
 
 
 func _walk_path(points: Array, label: String, tolerance := 0.3) -> bool:
-	route_label = label
 	for i in points.size():
 		if not await _walk_to(points[i], "%s (%d)" % [label, i + 1], tolerance, 10.0):
 			return false
@@ -4242,7 +4314,6 @@ func _index_heart_route() -> bool:
 ## Walk the points; stop (false, no failure) if a warden sees her: the wrong
 ## answers expect it, and the right ones check the notice.
 func _walk_unless_seen(points: Array, label: String) -> bool:
-	route_label = label
 	for target: Vector3 in points:
 		bot_step = label
 		for i in int(4.0 / STEP):
