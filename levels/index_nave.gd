@@ -598,7 +598,7 @@ func _dress_antechamber(hall: Dictionary) -> void:
 			ring.outer_radius = 0.24
 			var r := main._add_mesh_instance(root, ring, Vector3(x, 1.8, side * (half - 0.08)), iron) as Node3D
 			r.rotation.x = PI * 0.5
-	main._add_chandelier(root, Vector3(104.0, 8.2, 0.0))
+	main._add_chandelier(root, Vector3(104.0, 9.2, 0.0))
 
 
 ## The flooded stacks and the reading room above them: the Index's first

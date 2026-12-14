@@ -624,9 +624,13 @@ relief PR, though, the story and level-design pass comes first (spec 012).
    checkpoint-restoration route shifted up before clearing the treasury
    curtain, landing at x=31.24 instead of x=33.4. The jump now waits until
    Alis has crossed the curtain before shifting; `TRAVERSAL_ONLY=hub_` passes
-   with checkpoint restoration included. A full test run after this fix is
-   still needed. Remaining cross-level findings above are open or need
-   classification, so TRV-10 stays report-only.
+   with checkpoint restoration included, and the pre-commit suite passes.
+   Another Level Two contact showed the sea-antechamber chandelier intersecting
+   the jump to chain rung three; it was raised from 8.2 m to 9.2 m.
+   `TRAVERSAL_ONLY=level_two_whole` passes with no chandelier contact and
+   reports seven other contacts within that area. The all-level run has not
+   been repeated after this latest adjustment. Remaining cross-level findings
+   above are open or need classification, so TRV-10 stays report-only.
 8b. **Decrepit, not ruined** (M, the maintainer's direction of 2026-12-11):
    a decaying gothic keep, held back. Cobwebs in corners, under arches and on
    the chandeliers; chips, cracks, stains and the odd broken or tilted

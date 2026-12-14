@@ -3370,6 +3370,12 @@ func _test_level_two_whole() -> void:
 	if not _check(_block("Beacon causeway").chalked, "beacon: the causeway should be chalked"): return
 	if not await _beacon_gallery_route(): return
 	if not await _tide_stair_route(): return
+	var surge_chandelier_clear := true
+	for message in visual_clips.values():
+		if message.contains("IndexSeaEntrance/Fourfold chandelier"):
+			surge_chandelier_clear = false
+	_check(surge_chandelier_clear,
+		"TRV-10 the sea antechamber chandelier should clear the jump to chain rung three.")
 	_report_decision_gaps(decisions, start, "Level Two")
 
 
