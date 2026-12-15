@@ -136,6 +136,7 @@ nav:
       - Each level a place: specs/019-each-level-a-place.md
       - A game you can ship: specs/020-a-game-you-can-ship.md
       - Split main.gd: specs/021-split-main.md
+      - The rest of the chapters: specs/022-the-rest-of-the-chapters.md
       - C++ learning track: specs/100-cpp-learning-track.md
   - Reference:
       - reference/index.md
