@@ -38,6 +38,7 @@ func _run() -> void:
 	_test_game_settings()
 	_test_index_site_anchors()
 	_test_index_descent_seam()
+	_test_chart_plates()
 	if failures == 0:
 		print("Unit tests passed.")
 	quit(1 if failures else 0)
@@ -918,3 +919,40 @@ func _test_index_descent_seam() -> void:
 	var face3 := IndexDescent.face_normal(3)
 	_check(line.distance_to(Vector2(face3.x, face3.z)) < 0.001,
 		"CHP-0b: the stair under the tide runs square between the chambers' diagonal faces.")
+
+
+## Spec 022 CHP-1: the Chart's plates light one per act, are kept across the
+## campaign, and survive every later save: checkpoints, chapters, replays.
+func _test_chart_plates() -> void:
+	SaveGame.path = "user://test_unit_plates.json"
+	SaveGame.clear()
+	SaveGame.replaying = false
+	_check(SaveGame.lit_plates().is_empty(), "CHP-1: a new game's Chart is dark.")
+	# The Heart answers: the prologue ends, the fourth water lights first.
+	SaveGame.store("level_one")
+	SaveGame.light_plate_for("prologue")
+	_check(",".join(SaveGame.lit_plates()) == "E", "CHP-1: the Heart lights E, blue, first (%s)." % [SaveGame.lit_plates()])
+	SaveGame.light_plate_for("level_one")
+	_check(",".join(SaveGame.lit_plates()) == "E", "CHP-1: the Unwritten Ward lights no plate.")
+	SaveGame.store("level_three")
+	SaveGame.light_plate_for("level_two")
+	_check(",".join(SaveGame.lit_plates()) == "E,D", "CHP-1: the beacon lights D, teal.")
+	# SHIP-1b: a checkpoint rewrites the save; the plates are the campaign's.
+	SaveGame.store_checkpoint("level_three", {"blocks": 1})
+	SaveGame.light_plate_for("level_three")
+	SaveGame.store_checkpoint("level_three", {"blocks": 2})
+	_check(",".join(SaveGame.lit_plates()) == "E,D,F" and int(SaveGame.progress("level_three").get("blocks", 0)) == 2,
+		"CHP-1: the Index lights F, gold, and a checkpoint after it keeps it (%s)." % [SaveGame.lit_plates()])
+	SaveGame.replaying = true
+	SaveGame.store("level_one")
+	SaveGame.light_plate_for("level_two")
+	SaveGame.replaying = false
+	_check(",".join(SaveGame.lit_plates()) == "E,D,F" and SaveGame.furthest() == "level_three",
+		"CHP-1: a replay neither lowers the save nor puts a plate out.")
+	# A save from before the plates were kept: her finished chapters light theirs.
+	_write_save('{"version": 2, "chapter": "level_three", "furthest": "level_three"}')
+	_check(",".join(SaveGame.lit_plates()) == "E,D", "CHP-1: an older save lights the plates of what she has finished.")
+	_check(HubBuilder.CHART_NOTES.size() == 4 and HubBuilder.CHART_NOTES[3] == "E" and HubBuilder.CHART_NOTES[0] == "D"
+		and SaveGame.PLATES.size() == 4,
+		"CHP-1: the Chart's plates are D, F, A, E from w 0-2 to w 6-8 (spec 015).")
+	SaveGame.clear()

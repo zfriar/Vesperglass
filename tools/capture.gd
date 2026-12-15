@@ -83,6 +83,9 @@ const VIEWPOINTS := [
 	# HANDOFF art item 2: the Chart Hall's floor, the compass rose round the table.
 	{"name": "hub_compass", "scene": "res://main.tscn",
 		"eye": Vector3(17.0, 6.0, -6.5), "look": Vector3(22.5, 0.0, 0.0), "w": 4.5},
+	# Spec 022 CHP-1: the Chart after the Index (E, D and F lit; A dark).
+	{"name": "hub_chart_plates", "scene": "res://main.tscn", "plates": ["prologue", "level_two", "level_three"],
+		"eye": Vector3(19.6, 2.9, -2.6), "look": Vector3(22.5, 1.4, 0.0), "w": 4.5},
 	# HANDOFF 8b: doorway cobwebs, the hall's west door and its south door.
 	{"name": "hub_cobweb_west_door", "scene": "res://main.tscn",
 		"eye": Vector3(15.9, 2.7, 0.6), "look": Vector3(14.75, 3.25, 1.4), "w": 4.5},
@@ -408,6 +411,9 @@ func _capture(viewpoint: Dictionary) -> void:
 		window.size = resolution
 		for frame in 4:
 			await process_frame
+	SaveGame.clear()  # CHP-1: the Chart reads the save; "plates" lights a campaign's
+	for stage: String in viewpoint.get("plates", []):
+		SaveGame.light_plate_for(stage)
 	var scene: Node = (load(viewpoint["scene"]) as PackedScene).instantiate()
 	root.add_child(scene)
 	await process_frame

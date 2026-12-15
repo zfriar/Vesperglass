@@ -886,6 +886,7 @@ func _run_tests() -> void:
 	demo.queue_free()
 	await process_frame
 	await _test_hub_lens_and_gallery()
+	await _test_chart_plates_lit()
 	await _test_level_one()
 	await _test_level_two()
 	await _test_level_three()
@@ -2104,6 +2105,26 @@ func _test_pause_menu() -> void:
 	_check(_pause_probe(level) != held, "SHIP-2: the world moves again after resume.")
 	level.queue_free()
 	await process_frame
+
+
+## Spec 022 CHP-1: the Chart of Four Waters in the hub draws its plates from
+## the save: lit for each act she has finished, cold glass for the rest.
+func _test_chart_plates_lit() -> void:
+	SaveGame.clear()
+	SaveGame.store("level_three")
+	SaveGame.light_plate_for("level_three")
+	var hub: Node3D = (load("res://main.tscn") as PackedScene).instantiate()
+	root.add_child(hub)
+	await process_frame
+	var lit := {}
+	for plate: MeshInstance3D in hub.get_tree().get_nodes_in_group("chart_plate"):
+		var glass := plate.get_active_material(0) as StandardMaterial3D
+		lit[plate.get_meta("note")] = glass != null and glass.emission_enabled
+	_check(lit == {"D": true, "F": true, "A": false, "E": true},
+		"CHP-1: after the Index the Chart shows E, D and F lit and A dark (%s)." % lit)
+	hub.queue_free()
+	await process_frame
+	SaveGame.clear()
 
 
 ## SHIP-3: each setting reaches the game: field of view, the quality preset

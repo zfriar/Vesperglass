@@ -24,6 +24,11 @@ const READABLE := [1, 2]
 ## the furthest chapter she has reached.
 static var replaying := false
 
+## Spec 022 CHP-1: the Chart of Four Waters' plates, by note, and the chapter
+## whose end lights each. The fourth water lights first: the Heart answers.
+## The Curator's Stair is chapter 6, not built yet.
+const PLATES := {"E": "prologue", "D": "level_two", "F": "level_three", "A": "curators_stair"}
+
 ## Tests point this at a file of their own. JSON, not ConfigFile: a corrupt
 ## ConfigFile prints an engine error; `JSON.parse` only returns one.
 static var path := "user://save.json"
@@ -48,11 +53,13 @@ static func furthest() -> String:
 static func finished() -> Array[String]:
 	var done: Array[String] = []
 	var last := furthest()
+	if last == "":
+		return done  # a ternary here gave an untyped array (CHP-1 found it)
 	for stage: String in CHAPTERS:
 		if stage == last:
 			break
 		done.append(stage)
-	return done if last != "" else [] as Array[String]
+	return done
 
 
 static func order_of(stage: String) -> int:
@@ -72,12 +79,44 @@ static func _write(stage: String, progress_data: Variant) -> bool:
 		"saved_at": Time.get_datetime_string_from_system(true)}
 	if progress_data is Dictionary:
 		data["progress"] = progress_data
+	data["plates"] = lit_plates()  # the campaign's, not the chapter's: kept
+	return _save(data)
+
+
+static func _save(data: Dictionary) -> bool:
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
 		return false
 	file.store_string(JSON.stringify(data, "\t"))
 	file.close()
 	return true
+
+
+## CHP-1: the plates lit, in the Chart's order: those saved, and those of the
+## chapters she has finished (a save from before the plates were kept).
+static func lit_plates() -> Array[String]:
+	var saved: Variant = _read().get("plates", [])
+	var done := finished()
+	var lit: Array[String] = []
+	for note: String in PLATES:
+		if (saved is Array and note in saved) or PLATES[note] in done:
+			lit.append(note)
+	return lit
+
+
+## CHP-1: she has finished `stage`; its plate, if it has one, lights for good.
+## A replay lights it too: the plate is the Chart's, and it never goes out.
+static func light_plate_for(stage: String) -> bool:
+	var note: String = PLATES.find_key(stage) if PLATES.values().has(stage) else ""
+	if note == "" or note in lit_plates():
+		return true
+	var data := _read()
+	if data.is_empty():
+		data = {"version": VERSION, "chapter": "", "furthest": ""}
+	var lit := lit_plates()
+	lit.append(note)
+	data["plates"] = lit
+	return _save(data)
 
 
 static func _read() -> Dictionary:
