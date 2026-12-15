@@ -40,6 +40,7 @@ func _run() -> void:
 	_test_index_descent_seam()
 	_test_chart_plates()
 	_test_trials_open()
+	_test_strongroom_goal()
 	if failures == 0:
 		print("Unit tests passed.")
 	quit(1 if failures else 0)
@@ -976,3 +977,45 @@ func _test_trials_open() -> void:
 	_check(SaveGame.scene_for("strongroom") == "res://strongroom.tscn" and SaveGame.title_for("strongroom").contains("STRONGROOM"),
 		"CHP-2: the trial names its scene and title.")
 	SaveGame.clear()
+
+
+## Spec 022 CHP-2, design R1: over all 24 states of the lock, the ward faces
+## her in exactly one (Z K K, 3 turns from rest), the vault is turned in with
+## the gold cell at the door in exactly one (3 turns from rest), and the
+## shortest way from the first to the second is 4 turns: 7 in all.
+func _test_strongroom_goal() -> void:
+	var seen := {}
+	var frontier: Array = [[]]
+	var ward_states: Array = []
+	var vault_states: Array = []
+	while not frontier.is_empty():
+		var next: Array = []
+		for route: Array in frontier:
+			var lock := TesseractLock.new()
+			for plane: String in route:
+				lock.turn(plane)
+			if seen.has(lock.state()):
+				continue
+			seen[lock.state()] = route
+			if lock.cell_at("+x") == StrongroomTrial.HOME and lock.face_toward(StrongroomTrial.HOME, StrongroomTrial.WARD_FACE) == "-w":
+				ward_states.append(route)
+			if lock.cell_at("-w") == StrongroomTrial.VAULT and lock.cell_at("+x") == StrongroomTrial.BEAD_CELL:
+				vault_states.append(route)
+			for plane: String in TesseractLock.PLANES:
+				next.append(route + [plane])
+		frontier = next
+	_check(seen.size() == 24, "CHP-2: the lock has 24 states (%d)." % seen.size())
+	_check(ward_states.size() == 1 and ",".join(ward_states[0]) == "xw,zw,zw",
+		"CHP-2: the ward faces her in one state, Z K K (%s)." % [ward_states])
+	_check(vault_states.size() == 1 and (vault_states[0] as Array).size() == 3,
+		"CHP-2: the vault turns in with the gold cell at the door in one state, 3 turns from rest (%s)." % [vault_states])
+	# From the ward state, the vault state is 4 turns on (K K K Z).
+	var lock := TesseractLock.new()
+	for plane: String in ["xw", "zw", "zw", "zw", "zw", "zw", "xw"]:
+		lock.turn(plane)
+	_check(lock.cell_at("-w") == StrongroomTrial.VAULT and lock.cell_at("+x") == StrongroomTrial.BEAD_CELL,
+		"CHP-2: Z K K, then K K K Z, turns the vault in: 7 turns in all.")
+	# The bead pin's two throws: the section radius is the mark at w 4.0 +- 0.72.
+	for w: float in [3.28, 4.72]:
+		var r := Hypersphere.section_radius(MainScript.LURE_RADIUS_W, StrongroomTrial.BEAD_PIN_SLICE, w)
+		_check(absf(r - StrongroomTrial.BEAD_MARK) < 0.01, "CHP-2: a bead from w %.2f stands the pin at the mark (%.3f)." % [w, r])

@@ -5186,67 +5186,143 @@ func _test_ward_sees_the_keep() -> void:
 	_check(space.intersect_ray(from_square).is_empty(), "L1-7: from the square the spire clears the south wall")
 
 
-## Spec 022 CHP-2: the strongroom's first cells. Z turns the lock in xw, K in
-## zw (the Rotor Gauntlet's keys). Each wrong answer fails safely and can be
-## turned back; the right order, with the pin chalked, opens the vault.
+## The shortest turns (by the model) from the trial's lock to a state where
+## `goal` holds: what a player reading the plate can work out.
+func _lock_route(from: TesseractLock, goal: Callable) -> Array[String]:
+	var frontier: Array = [[]]
+	for depth in 7:
+		var next: Array = []
+		for route: Array in frontier:
+			var probe := TesseractLock.new()
+			for plane: String in from.turns + route:
+				probe.turn(plane)
+			if goal.call(probe):
+				var found: Array[String] = []
+				found.assign(route)
+				return found
+			for plane: String in TesseractLock.PLANES:
+				next.append(route + [plane])
+		frontier = next
+	return []
+
+
+func _strongroom_turns(planes: Array) -> void:
+	var keys: Array = []
+	for plane: String in planes:
+		keys.append(KEY_Z if plane == "xw" else KEY_K)
+	await _rotor_turns(keys)
+
+
+func _ward_faces(probe: TesseractLock) -> bool:
+	return probe.cell_at("+x") == StrongroomTrial.HOME and probe.face_toward(StrongroomTrial.HOME, StrongroomTrial.WARD_FACE) == "-w"
+
+
+func _vault_turned_in(probe: TesseractLock) -> bool:
+	return probe.cell_at("-w") == StrongroomTrial.VAULT and probe.cell_at("+x") == StrongroomTrial.BEAD_CELL
+
+
+## From the wheel: chalk the ward pin from inside the door room, and come back.
+func _strongroom_chalk_ward(trial: StrongroomTrial) -> bool:
+	if not await _walk_to(StrongroomTrial.FAR_CENTRE - Vector3(1.2, 0.0, 0.0), "strongroom: into the door room", 0.3, 12.0):
+		return false
+	_look_at(trial.ward_pin.spatial_bounds.get_center())
+	await _tap(KEY_V)
+	if not _check(trial.ward_pin.chalked and demo.chalk_sticks_left == 0,
+			"CHP-2: chalk marks the ward pin; the lock's one stick is spent (chalked %s, sticks %d, notice '%s')"
+			% [trial.ward_pin.chalked, demo.chalk_sticks_left, demo.notice_text]):
+		return false
+	return await _walk_to(StrongroomTrial.ROTOR_CONTROL + Vector3(0.6, 0.0, 0.0), "strongroom: back to the wheel", 0.3, 12.0)
+
+
+## From the wheel: throw a Lure through the door from slice `w`, and come back.
+func _strongroom_throw(trial: StrongroomTrial, w: float) -> bool:
+	if not await _walk_to(Vector3(2.6, 0.02, 0.0), "strongroom: a throw from the door", 0.2, 12.0):
+		return false
+	if not await _shift_to(w, "strongroom: the throw's slice"):
+		return false
+	_face(StrongroomTrial.FAR_CENTRE)
+	await _tap(KEY_B)
+	await _frames(int(1.0 / STEP))
+	return true
+
+
+## Spec 022 CHP-2, design R1 (the design study, 2026-12-14). Z turns the lock
+## in xw, K in zw. Every decoy fails safely and is turned back; the unchalked
+## ward pin drops; a bead thrown from the wrong slice stands too high; random
+## turning never opens the vault; and from any state the reasoned answer does.
 func _test_strongroom_trial() -> void:
 	var save_before := SaveGame.chapter()
 	await _load_prologue("res://strongroom.tscn")
 	var trial: StrongroomTrial = demo.strongroom
-	_check(trial != null and demo.stage_label.text.contains("STRONGROOM") and demo.has_tool("rotor") and demo.has_tool("chalk"),
-		"CHP-2: the trial loads with the Rotor and chalk")
+	_check(trial != null and demo.stage_label.text.contains("STRONGROOM") and demo.has_tool("rotor")
+		and demo.has_tool("chalk") and demo.has_tool("lure") and demo.chalk_sticks_left == 1,
+		"CHP-2: the trial loads with the Rotor, the Lure and one stick of chalk")
 	var wheel := StrongroomTrial.ROTOR_CONTROL + Vector3(0.6, 0.0, 0.0)
 	if not await _walk_to(wheel, "strongroom: to the master rotor", 0.3): return
-	# 1. The wrong order: xw then zw turns the keyway under her own feet.
-	await _rotor_turns([KEY_Z, KEY_K])
-	_check(trial.lock.cell_at("-w") == StrongroomTrial.KEYWAY and not trial.pin_set and not trial.pin.visible,
-		"CHP-2: xw then zw puts the keyway under her (%s at the door, %s underfoot), no pin" % [
-			trial.lock.cell_at("+x"), trial.lock.cell_at("-w")])
-	await _rotor_turns([KEY_Z])
-	_check(trial.lock.cell_at("+x") == StrongroomTrial.KEYWAY and trial.pin_set,
-		"CHP-2: no order traps her: one more xw docks the keyway")
-	# 2. A fresh lock, the right order, no chalk: the pin drops and the vault stays shut.
-	await _load_prologue("res://strongroom.tscn")
-	trial = demo.strongroom
-	if not await _walk_to(wheel, "strongroom: to the master rotor", 0.3): return
-	await _rotor_turns([KEY_K, KEY_Z])
-	_check(trial.lock.cell_at("+x") == StrongroomTrial.KEYWAY and trial.pin_set and trial.pin.visible,
-		"CHP-2: zw then xw docks the keyway, and its pin rises")
-	await _rotor_turns([KEY_Z, KEY_Z])
-	_check(trial.lock.cell_at("+x") == StrongroomTrial.VAULT and not trial.pin_held() and trial.grille.visible,
-		"CHP-2: an unchalked pin drops as the lock turns, and the vault's grille stays down")
-	bot_step = "strongroom: into the shut vault"
-	var coffer := StrongroomTrial.COFFER_AT
-	for i in int(6.0 / STEP):
-		_face(coffer)
-		_key(KEY_W, true)
-		await _frames(1)
-	_key(KEY_W, false)
-	await _frames(2)
-	_check(_position().x < StrongroomTrial.GRILLE_X and not trial.won,
-		"CHP-2: the grille holds her out of the vault (x %.2f)" % _position().x)
-	if not await _walk_to(wheel, "strongroom: back to the rotor", 0.3, 12.0): return
-	await _rotor_turns([KEY_Z, KEY_Z])
-	_check(trial.lock.cell_at("+x") == StrongroomTrial.KEYWAY and trial.pin_set,
-		"CHP-2: two more xw turns bring the keyway back, and its pin rises again")
-	# 3. Chalk the pin, turn the vault in, and open it.
-	if not await _walk_to(StrongroomTrial.PIN_AT - Vector3(1.6, 0.6, 0.0), "strongroom: to the keyway's pin", 0.3, 12.0): return
-	_look_at(StrongroomTrial.PIN_AT)
-	await _tap(KEY_V)
-	_check(trial.pin.chalked, "CHP-2: chalk marks the keyway's pin")
-	if not await _walk_to(wheel, "strongroom: back to the rotor", 0.3, 12.0): return
-	await _rotor_turns([KEY_Z, KEY_Z])
-	_check(trial.lock.cell_at("+x") == StrongroomTrial.VAULT and trial.pin_held() and not trial.grille.visible,
-		"CHP-2: the chalked pin holds while the lock turns, and the vault opens")
-	if not await _walk_to(coffer - Vector3(2.0, 0.0, 0.0), "strongroom: before the coffer", 0.3, 12.0): return
-	bot_step = "strongroom: to the coffer"  # the vault ends the trial, and play stops, as she reaches it
-	for i in int(2.0 / STEP):
+	# Decoys from rest, each turned back to rest.
+	await _strongroom_turns(["xw", "xw"])
+	_check(trial.lock.cell_at("-w") == StrongroomTrial.VAULT and not trial.vault_open,
+		"CHP-2: Z Z turns the oxblood vault under her, and with no pins it stays shut")
+	await _strongroom_turns(["xw", "xw"])
+	await _strongroom_turns(["zw", "xw"])
+	_check(trial.lock.cell_at("+x") == StrongroomTrial.BEAD_CELL and not trial.bead_set and not trial.ward_set,
+		"CHP-2: K Z (the old answer) docks the gold cell; its pin needs the bead")
+	await _strongroom_turns(_lock_route(trial.lock, func(p: TesseractLock) -> bool: return p.at_rest()))
+	_check(trial.lock.at_rest(), "CHP-2: every decoy turns back to rest")
+	# Her own cell behind the door, turned like a turntable until its ward faces her.
+	await _strongroom_turns(["xw"])
+	_check(trial.lock.cell_at("+x") == StrongroomTrial.HOME and trial.face_in_room(StrongroomTrial.HOME, "+x") == ["+x", Vector3(1, 0, 0)]
+		and not trial.ward_set, "CHP-2: one Z puts the cell she stood in behind the door, its ward on the far wall")
+	await _strongroom_turns(["zw"])
+	var side: Array = trial.face_in_room(StrongroomTrial.HOME, "+x")
+	_check(trial.lock.cell_at("+x") == StrongroomTrial.HOME and not side.is_empty() and absf((side[1] as Vector3).z) > 0.5 and not trial.ward_set,
+		"CHP-2: K keeps her cell at the door and turns its ward to a side wall (%s)" % [side])
+	await _strongroom_turns(["zw"])
+	_check(trial.ward_set and trial.ward_pin.visible and trial.face_in_room(StrongroomTrial.HOME, "+x") == ["+x", Vector3(-1, 0, 0)],
+		"CHP-2: Z K K turns the ward to face her through the door, and its pin slides out")
+	# Without chalk the pin drops; the bead pin alone does not open the vault.
+	await _strongroom_turns(_lock_route(trial.lock, _vault_turned_in))
+	_check(_vault_turned_in(trial.lock) and not trial.ward_set, "CHP-2: turned away unchalked, the ward pin slides back")
+	if not await _strongroom_throw(trial, StrongroomTrial.BEAD_PIN_SLICE - 0.4): return
+	_check(not trial.bead_set and trial.bead_lift > StrongroomTrial.BEAD_MARK + StrongroomTrial.BEAD_TOLERANCE,
+		"CHP-2: a bead from the wrong slice lifts the pin past the mark (%.2f m), and it does not set" % trial.bead_lift)
+	if not await _strongroom_throw(trial, StrongroomTrial.BEAD_PIN_SLICE - 0.72): return
+	_check(trial.bead_set and not trial.vault_open,
+		"CHP-2: from w 3.28 the bead's section stands the pin at the mark; the ward is down, so the vault stays shut")
+	# Recover without a restart: back to the ward, chalk it, the vault again, the bead again.
+	if not await _walk_to(wheel, "strongroom: back to the wheel", 0.3, 12.0): return
+	await _shift_to(0.5, "strongroom: back to her slice")
+	await _strongroom_turns(_lock_route(trial.lock, _ward_faces))
+	_check(trial.ward_set and not trial.bead_set, "CHP-2: the ward faces her again; the bead pin dropped as its cell turned away")
+	if not await _strongroom_chalk_ward(trial): return
+	await _strongroom_turns(_lock_route(trial.lock, _vault_turned_in))
+	_check(trial.ward_set and not trial.vault_open, "CHP-2: the chalked ward pin holds while the lock turns")
+	if not await _strongroom_throw(trial, StrongroomTrial.BEAD_PIN_SLICE + 0.72): return
+	_check(trial.bead_set and trial.vault_open, "CHP-2: the bead from w 4.72 (the other side) sets the pin, and the vault opens under her")
+	bot_step = "strongroom: onto the coffer"
+	for i in int(4.0 / STEP):
 		if trial.won:
 			break
-		_face(coffer)
+		_face(Vector3.ZERO)
 		_key(KEY_W, true)
 		await _frames(1)
 	_key(KEY_W, false)
 	await _frames(3)
-	_check(trial.won and demo.won and demo.win_panel.visible and SaveGame.chapter() == save_before,
+	_check(trial.won and demo.win_panel.visible and SaveGame.chapter() == save_before,
 		"CHP-2: the coffer ends the trial, and the trial writes no save")
+	# Luck guard: 300 random turns never open it; the reasoned answer from there does.
+	await _load_prologue("res://strongroom.tscn")
+	trial = demo.strongroom
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 20261214
+	for i in 300:
+		trial.turn(TesseractLock.PLANES[dice.randi_range(0, 1)])
+		_check(not trial.vault_open, "CHP-2: random turning opened the vault (turn %d)" % i)
+		if trial.vault_open:
+			return
+	if not await _walk_to(wheel, "strongroom: to the master rotor", 0.3): return
+	await _strongroom_turns(_lock_route(trial.lock, _ward_faces))
+	if not await _strongroom_chalk_ward(trial): return
+	await _strongroom_turns(_lock_route(trial.lock, _vault_turned_in))
+	if not await _strongroom_throw(trial, StrongroomTrial.BEAD_PIN_SLICE - 0.72): return
+	_check(trial.vault_open, "CHP-2: after 300 random turns the reasoned answer still opens the vault")

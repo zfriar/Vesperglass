@@ -968,7 +968,7 @@ func _physics_process(delta: float) -> void:
 	_update_tide_surge(delta)
 	_update_index_act_three()
 	_update_index_heart(delta)
-	if strongroom != null: strongroom.update()
+	if strongroom != null: strongroom.update(delta)
 	_update_tool_drill()
 	if _update_wrack_kites(delta):
 		return

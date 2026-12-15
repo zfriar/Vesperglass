@@ -83,16 +83,18 @@ const VIEWPOINTS := [
 	# HANDOFF art item 2: the Chart Hall's floor, the compass rose round the table.
 	{"name": "hub_compass", "scene": "res://main.tscn",
 		"eye": Vector3(17.0, 6.0, -6.5), "look": Vector3(22.5, 0.0, 0.0), "w": 4.5},
-	# Spec 022 CHP-2: the strongroom trial: the wheel and plate; the keyway
-	# docked behind the door; the vault docked with its grille up.
+	# Spec 022 CHP-2 (design R1): the wheel and plate; her own cell behind the
+	# door (Z), its ward on the far wall; the ward turned to face her (Z K K);
+	# the oxblood vault under her with the gold cell at the door.
 	{"name": "strongroom_rotor", "scene": "res://strongroom.tscn",
 		"eye": Vector3(-0.6, 1.62, 1.8), "look": Vector3(-4.0, 2.4, 0.0), "w": 0.5},
-	{"name": "strongroom_gold_floor", "scene": "res://strongroom.tscn", "lock_turns": ["xw", "zw"],
-		"eye": Vector3(-2.2, 1.62, 1.6), "look": Vector3(0.6, 0.0, -0.4), "w": 0.5},
-	{"name": "strongroom_keyway", "scene": "res://strongroom.tscn", "lock_turns": ["zw", "xw"],
-		"eye": Vector3(2.0, 1.62, -1.2), "look": Vector3(8.6, 0.6, 0.0), "w": 2.6},
-	{"name": "strongroom_vault", "scene": "res://strongroom.tscn", "lock_turns": ["zw", "zw", "zw", "xw"],
-		"eye": Vector3(5.6, 1.62, 1.6), "look": Vector3(11.2, 0.6, 0.0), "w": 0.5},
+	{"name": "strongroom_home_behind_door", "scene": "res://strongroom.tscn", "lock_turns": ["xw"],
+		"eye": Vector3(1.0, 1.62, 0.0), "look": Vector3(12.6, 3.0, 0.0), "w": 0.5},
+	{"name": "strongroom_ward_faces", "scene": "res://strongroom.tscn", "lock_turns": ["xw", "zw", "zw"],
+		"eye": Vector3(10.6, 1.62, 1.4), "look": Vector3(4.0, 3.6, 0.0), "w": 0.5},
+	{"name": "strongroom_vault", "scene": "res://strongroom.tscn",
+		"lock_turns": ["xw", "zw", "zw", "zw", "zw", "zw", "xw"],
+		"eye": Vector3(-3.0, 2.4, 2.4), "look": Vector3(4.0, 0.0, 0.0), "w": 0.5},
 	# Spec 022 CHP-1: the Chart after the Index (E, D and F lit; A dark).
 	{"name": "hub_chart_plates", "scene": "res://main.tscn", "plates": ["prologue", "level_two", "level_three"],
 		"eye": Vector3(19.6, 2.9, -2.6), "look": Vector3(22.5, 1.4, 0.0), "w": 4.5},

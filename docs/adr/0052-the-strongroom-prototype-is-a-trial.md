@@ -24,17 +24,38 @@ chapter stage touches about 90 stage branches in it.
   offers a trial once the chapter before it is won (its Chart plate is lit,
   or a later chapter is reached). A trial writes no save and lights no
   plate.
-- **Two rooms, eight cells.** The rooms are the lock's places -w (the cell
-  she stands in) and +x (behind its door). They never move. A turn changes
-  which cell each room is: its floor mosaic and the lock-state plate show
-  it. Only the keyway (-z) and the vault (+z) are furnished.
+- **Two rooms, eight cells; she stands still.** The rooms are the lock's
+  places -w (the room she stands in) and +x (behind its door). They never
+  move; the cells turn through them. A cell's furniture rides with the
+  cell: its face shared with a neighbor faces that neighbor's place
+  (`TesseractLock.face_toward`). Each room is drawn as the lock's net: in
+  her room game x, y, z are the lock's; behind the door game x is the
+  lock's w. The plate is a plan of the places, the door at the top.
 - **The Rotor Gauntlet is the master rotor.** At the wheel, Z and K turn
-  the lock in xw and zw (`Rotor.quarter`, the gadget's own math).
-- **D's tumbler is the order.** zw then xw docks the keyway, and its pin
-  rises. xw then zw turns the keyway under her own feet: her floor goes
-  gold, and nothing is lost.
-- **Chalk holds the pin.** A turn drops an unmarked pin. A chalked pin
-  stays set, so the vault (xw twice from the keyway) opens.
+  the lock in xw and zw (`Rotor.quarter`, the gadget's own math). zw never
+  changes the door's cell (it spins the door room like a turntable); xw
+  always docks the cell that was under her.
+- **Design R1** (the math audit and the design study, 2026-12-14):
+  - **The ward pin (D)** is on her start cell's own east face. It slides
+    out only when that cell is behind the door with that face toward her:
+    Z K K, the one state of 24 where this is true.
+  - **The bead pin (F)** is in the gold cell (-z). The keyway holds a
+    Lure's bead in the slice it was thrown in, and the pin stands at the
+    bead's section radius, r = sqrt(R^2 - (w - w0)^2), in the pin's slice
+    (w 4.0). It sets at the gauge's mark (0.96 m), from w 3.28 or 4.72. A
+    throw from the wrong slice stands it too high or too low.
+  - **The vault** is +w, her start cell's opposite: the one cell no door of
+    hers can open on. It opens when it is turned under her feet with the
+    gold cell at the door, and both pins set. Its coffer rises from her
+    floor.
+  - **One stick of chalk.** An unchalked pin drops when its cell turns
+    away. The two pins' states differ, so she must chalk one.
+  - **The minimum** is 7 turns, 1 chalk and 1 throw: Z K K, chalk the ward
+    pin, K K K Z, then the Lure. Turning alone never opens the vault (a
+    seeded 300-turn random walk in the bot test), and nothing traps her:
+    quarter turns cycle, and the lock gives each bead back.
+  - Not built yet: the four note pillars as a second readout, and a K
+    wheel in the door room (design O5).
 - In `main.gd` the trial costs 10 lines. To keep `main.gd` under its cap,
   `_build_unwritten_approach` (21 lines, used only by the Ward) moves to
   `levels/ward.gd`.
@@ -50,3 +71,6 @@ chapter stage touches about 90 stage branches in it.
   CHP-3's first job.
 - The trial's look is a first pass: flat inlay mosaics, plain cells. The
   art pass waits for the maintainer's verdict on the feel.
+- The cell moves instantly when the lock turns. An honest animation of a
+  turn in progress (a cell between two places) is not built. The full lock
+  (CHP-9) can grow past 24 states with a third plane or more tumblers.

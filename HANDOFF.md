@@ -431,11 +431,16 @@ relief PR, though, the story and level-design pass comes first (spec 012).
 
     Playtest questions, batched for the maintainer's playthrough at the end:
     - **the strongroom trial (CHP-2, spec 022's pause point): is the lock
-      fun?** "The arc bends if it is not." Can the order be worked out from
-      the plate and the mosaics, or is it trial and error? Is the gold floor
-      under her feet a clear wrong answer? Does chalking the pin feel like
-      the reason chalk exists? (The trial's look is a first pass: flat inlay
-      mosaics, plain cells; the art pass waits for this verdict.)
+      fun?** "The arc bends if it is not." Design R1 (ADR 0052): the ward
+      pin on her own cell, the bead pin set by the Lure's section, the
+      vault turned under her feet; 7 turns, 1 chalk, 1 throw at minimum. The
+      estimate is 8 to 15 minutes for a first solve. Can the turns be worked
+      out from the plate and the wall bands, or is it trial and error? Is
+      seeing her own cell behind the door the moment of 4D strangeness it
+      should be? Is the bead gauge readable? Too hard, too easy? Open
+      choices: stand still or ride the cell (stands still now); one stick
+      or two; an animated turn; the note pillars and a K wheel in the door
+      room. (The look is a first pass: flat inlays, plain cells.)
     - the Chart (CHP-1): in a new game every plate is cold glass; does the
       Chart still read as the Keep's map table, and is a lit plate a reward
       you notice on the way back?
