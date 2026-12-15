@@ -1,6 +1,6 @@
 # ADR 0046: The Drowned Index is a crypt under the rock
 
-- **Status:** accepted (decided by the maintainer 2026-12-11; site anchors set 2026-12-14; the descent not built yet)
+- **Status:** accepted (decided by the maintainer 2026-12-11; site anchors set and the descent built 2026-12-14)
 - **Date:** 2026-12-11
 - **Specs:** 015 (the arc), 019
 - **Source:** the architecture review (finding 12, question 4)
@@ -93,3 +93,33 @@ gave the run the latitude to make this call; it can be changed at review.
 - Known, not changed here: Saltbreak's sea is at local -7.2, and the site
   tide is -13.5. Saltbreak's frame has no Y offset, so its sea stands
   6.3 m over the site tide.
+
+## Built (2026-12-14, spec 022 CHP-0b)
+`levels/index_descent.gd` builds the descent in Level Three. The route and
+the reasons for its shape:
+- **The seam.** Level Three's spawn is Level Two's exit floor in the site
+  (the reading hall's east bay, floor 3.8). A unit test holds it to 5 cm.
+- **Octagonal chambers.** Slice blocks are boxes on the level's axes, and
+  the sea entrance is 45 degrees off them. An octagon squared to the
+  level's axes has its diagonal faces on the sea entrance's axes. The
+  passages keep the building's line between diagonal faces, and each w
+  puzzle is in a chamber, on the level's axes.
+- **The Tide Chamber,** 1 m over Saltbreak's sea. The surge is the world's
+  water, solid in the Sea Slice (w 0 to 1.8): she leaves the slice to
+  pass. Its lancet looks on the Keep (about 23 degrees off its axis).
+- **The Drowned Landing.** Its floor is the world's stone, solid only low
+  in the Sea Slice (w 0.3 to 0.8), over a shaft. She goes back into the
+  slice to cross it. Above the slice she falls and returns to the door's
+  checkpoint (ADR 0031).
+- **The Seal Chamber** and a door in the West Seal. She arrives in w 0.5 at
+  the threshold, as the old spawn stood. The wardens hold until she is in
+  (ADR 0034), and the Index's clocks (`dynamic_clock`, `index_gate_clock`)
+  start there. The drift locks and stones meet her in their old phase; the
+  bot's waits stay under LD-9's 12 s.
+- **The sea.** The sea plane is cut where the stair goes under the
+  waterline; the passage's roof and walls stand over the cut.
+- Level Three now has the moon sky and the site's exterior (the Keep at
+  true scale, the vista, the sea).
+- The bot's Heart route had depended on the clock's phase: it jumped for
+  a drifting stone from w 7.2, and the shift in the air took longer than
+  the jump. It now shifts to w 4.0, a slice neither warden watches, first.

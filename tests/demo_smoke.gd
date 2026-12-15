@@ -1633,9 +1633,11 @@ func _test_level_three() -> void:
 		and level._opening_briefing().contains("DROWNED INDEX"),
 		"Level Three should identify its story, stealth rules, and objectives.")
 	var index_environment := level.get_node_or_null("WorldEnvironment") as WorldEnvironment
+	# Enclosed: PLC-1 proves a roof wherever she stands. The sky shows only
+	# through the stair's lancet (spec 022 CHP-0b), so the fog is the check.
 	_check(index_environment != null
-		and index_environment.environment.background_mode == Environment.BG_COLOR
-		and index_environment.environment.fog_enabled,
+		and index_environment.environment.fog_enabled
+		and index_environment.environment.fog_density > 0.01,
 		"The Drowned Index should read as a fogged, enclosed undercroft rather than another open Keep vista.")
 	# The wrist lens: the satchel names chalk sticks and Lures left, and the
 	# objective names the archive key, which the exit needs too (GAD-7).
@@ -1817,7 +1819,7 @@ func _test_level_three() -> void:
 		% [level.player.global_position, level.relics_collected, level.lures_left, level.notice_text])
 	for guard in level.index_guards:
 		_check(float(guard["suspicion"]) == 0.0, "ADR 0039: every warden forgets her after a sighting (%s)" % guard["name"])
-	_check(level.index_guards[0]["root"].position.distance_to(level.spawn_position) >= 3.9,
+	_check(level.index_guards[0]["root"].position.distance_to(IndexDescent.THRESHOLD) >= 3.9,
 		"ADR 0039: the West warden's post is at least 4 m from the threshold")
 	level.relics_collected = relics_before  # the 2 above was only for the check
 

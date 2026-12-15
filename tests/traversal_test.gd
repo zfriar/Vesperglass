@@ -103,6 +103,7 @@ func _run() -> void:
 		_test_level_two_checkpoints,  # after the whole run: it reads its checkpoints
 		_test_wrack_kites,
 		_test_index_spawn_is_safe,
+		_test_index_descent_rules,
 		_test_level_three_whole,
 		_test_level_three_on_pad,
 		_test_level_three_checkpoints,
@@ -143,7 +144,10 @@ func _run() -> void:
 
 # --- Scenes and invariants ---------------------------------------------------
 
-func _load_prologue(scene_path := "res://main.tscn") -> void:
+## Level Three opens on the stair beneath the tide (spec 022 CHP-0b). Only
+## the whole-route run walks it (`from_descent`); every other Index proof
+## starts at the threshold, as the chapter did before.
+func _load_prologue(scene_path := "res://main.tscn", from_descent := false) -> void:
 	decision_probe = Callable()  # a failed route must not leave its probe on the next scene
 	if demo != null:
 		_release_all()
@@ -160,6 +164,8 @@ func _load_prologue(scene_path := "res://main.tscn") -> void:
 		demo.warden_enabled = false
 	await process_frame
 	await _frames(5)
+	if scene_path.contains("level_three") and not from_descent:
+		demo.index_chapter.descent.skip_to_threshold()  # no frames: TRV-10 samples by the global count
 	_build_visual_space()
 
 
@@ -3726,6 +3732,72 @@ func _index_guard(guard_name: String) -> Dictionary:
 	return {}
 
 
+## Spec 022 CHP-0b: the stair beneath the tide, from Level Two's exit to the
+## Index's threshold. The surge is the world's water: she leaves the Sea Slice
+## (w 2.2) to pass it. The Drowned Landing is the world's stone: she goes back
+## (w 0.5) to cross it, and so reaches the threshold as the old spawn stood.
+func _index_descent_route() -> bool:
+	var west := _index_guard("West Index Warden")
+	var post: Vector3 = west["root"].position
+	for point: Array in IndexDescent.waypoints():
+		var place: String = point[0]
+		if place == "the Tide Chamber's far door":
+			if not await _shift_to(2.2, "descent: out of the Sea Slice, past the surge"): return false
+		if place == "the Drowned Landing":
+			if not await _shift_to(IndexDescent.THRESHOLD_W, "descent: back into the slice, onto the landing"): return false
+		if not await _walk_to(point[1], "descent: " + place, 0.3, 12.0): return false
+	return _check(demo.index_chapter.descent.threshold_reached
+		and absf(demo.current_w - IndexDescent.THRESHOLD_W) < 0.06
+		and west["root"].position.distance_to(post) < 0.01,
+		"CHP-0b: she reaches the threshold in w %.2f, as the old spawn stood, and the West warden has held (moved %.2f m)"
+		% [demo.current_w, west["root"].position.distance_to(post)])
+
+
+## CHP-0b, LD-6: each wrong answer on the stair fails safely. In the Sea Slice
+## the surge stops her; above it, the Drowned Landing is a ghost, and she falls
+## back to the checkpoint at its door with what she has.
+func _test_index_descent_rules() -> void:
+	await _load_prologue("res://level_three.tscn", true)
+	var a := IndexDescent.tide_chamber()
+	var d := IndexDescent.drowned_landing()
+	demo.player.global_position = a + IndexDescent.face_normal(3) * (IndexDescent.R - 0.8) + Vector3(0.0, 0.05, 0.0)
+	demo.current_w = IndexDescent.THRESHOLD_W
+	demo._sync_slice_objects()
+	await _frames(3)
+	var far := a + IndexDescent.face_normal(7) * (IndexDescent.R - 0.8)
+	bot_step = "descent: into the surge in the Sea Slice"
+	for i in int(4.0 / STEP):
+		_face(far)
+		_key(KEY_W, true)
+		await _frames(1)
+	_key(KEY_W, false)
+	await _frames(2)
+	_check(_position().x < a.x - 0.25,
+		"CHP-0b: in the Sea Slice the surge stops her on its near side (x %.2f, the surge at %.2f)" % [_position().x, a.x])
+	var door := d + IndexDescent.face_normal(3) * (IndexDescent.R + 1.0)
+	demo.player.global_position = door + Vector3(0.0, 0.6, 0.0)
+	demo.current_w = 2.2
+	demo._sync_slice_objects()
+	await _frames(int(1.0 / STEP))
+	_check(demo.index_chapter.descent.landing_checkpoint and is_equal_approx(demo.checkpoint_w, 2.2),
+		"CHP-0b: the Drowned Landing's door is a checkpoint (w %.2f)" % demo.checkpoint_w)
+	var fell := [false]
+	bot_step = "descent: onto the ghost landing in w 2.2"
+	for i in int(6.0 / STEP):
+		_face(d)
+		_key(KEY_W, true)
+		await _frames(1)
+		if _position().y < IndexDescent.LANDING_FLOOR - 2.0:
+			fell[0] = true
+		if fell[0] and _position().distance_to(demo.checkpoint_position) < 0.5:
+			break
+	_key(KEY_W, false)
+	await _frames(2)
+	_check(fell[0] and _position().distance_to(demo.checkpoint_position) < 1.0 and is_equal_approx(demo.current_w, 2.2),
+		"CHP-0b: above the slice she falls through the landing and returns to its door (fell %s, at %s)"
+		% [fell[0], _position()])
+
+
 func _walk_path(points: Array, label: String, tolerance := 0.3) -> bool:
 	for i in points.size():
 		if not await _walk_to(points[i], "%s (%d)" % [label, i + 1], tolerance, 10.0):
@@ -3800,10 +3872,11 @@ func _test_index_spawn_is_safe() -> void:
 
 
 func _test_level_three_whole() -> void:
-	await _load_prologue("res://level_three.tscn")
+	await _load_prologue("res://level_three.tscn", true)
 	_record_checkpoints("res://level_three.tscn")
 	var start := frames
 	var decisions := _start_decision_log()
+	if not await _index_descent_route(): return
 	if not await _shift_to(2.2, "index: a slice no warden sees"): return
 	if not await _index_drills_route(): return
 	# The North folio, in the West warden's slice: wait for its back.
@@ -4268,6 +4341,10 @@ func _index_heart_route() -> bool:
 	# reliquary in a slice neither watches; in at the window's low end, in the
 	# pacing warden's slice, behind its back.
 	if not await _walk_to(Vector3(138.8, 3.0, 0.0), "heart: the landing's edge", 0.2): return false
+	# Out of the keeper's slices into one neither watches, near stone one's
+	# drift (w 1.2 to 3.6): from 7.2 the shift in the air took longer than the
+	# jump, and only a stone at the top of its drift was caught (CHP-0b found it).
+	if not await _shift_to(4.0, "heart: a slice neither watches, by the stones"): return false
 	# Stone one drifts: shift with it as she jumps, to where it will be.
 	var one := _block("Heart stone one")
 	var one_at := one.w_range_at(demo.dynamic_clock + 0.55)

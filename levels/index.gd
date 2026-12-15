@@ -8,6 +8,7 @@ extends RefCounted
 const Main := preload("res://main.gd")
 
 var main: Main
+var descent: IndexDescent  # spec 022 CHP-0b: the stair beneath the tide, before the West Seal
 
 
 func _init(owner: Main) -> void:
@@ -22,8 +23,10 @@ func _build_level_three() -> void:
 		Vector3(52.0, 3.6, 0.45), 0.0, 8.0, Color("#41545c"), main.saltstone_texture)
 	main._add_block("Drowned Index south parapet", Vector3(26.0, 1.8, -6.05),
 		Vector3(52.0, 3.6, 0.45), 0.0, 8.0, Color("#41545c"), main.saltstone_texture)
-	main._add_block("Drowned Index west seal", Vector3(-0.2, 1.8, 0.0),
-		Vector3(0.45, 3.6, 12.0), 0.0, 8.0, Color("#41545c"), main.saltstone_texture)
+	# CHP-0b: the West Seal has a door now; the stair beneath the tide comes in through it.
+	for side: float in [-1.0, 1.0]:
+		main._add_block("Drowned Index west seal", Vector3(-0.2, 1.8, side * 3.6),
+			Vector3(0.45, 3.6, 4.8), 0.0, 8.0, Color("#41545c"), main.saltstone_texture)
 	# FUL-4: the east seal has a door now; the archive key opens it.
 	main._add_block("Drowned Index east seal", Vector3(52.2, 1.8, 1.7),
 		Vector3(0.45, 3.6, 8.6), 0.0, 8.0, Color("#41545c"), main.saltstone_texture)
@@ -90,6 +93,8 @@ func _build_level_three() -> void:
 	main._build_rotor_drill()
 	main._add_extraction_portal()
 	_dress_drowned_index()
+	descent = IndexDescent.new(main)
+	descent.build()
 
 
 
@@ -254,6 +259,8 @@ func _build_index_heart() -> void:
 func _update_index_heart(delta: float) -> void:
 	if main.campaign_stage != "level_three" or main.catalogue_visual == null:
 		return
+	if descent != null:
+		descent.update()
 	var at := main.player.global_position
 	if not main.fold_ledge_checkpoint and at.x > main.FOLD_LEDGE_X + 0.3 and at.y > main.HEART_FLOOR_TOP - 0.1 and main.player.is_on_floor():
 		main.fold_ledge_checkpoint = true

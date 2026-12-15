@@ -50,7 +50,7 @@ const HALLS := [
 ## The walls across the nave: x, the level's wall top there, and the doorway
 ## (z span, and the lintel's underside; no door when the span is empty).
 const ENDS := [
-	{"x": -0.2, "top": 3.6, "door": Vector2.ZERO, "lintel": 0.0},
+	{"x": -0.2, "top": 3.6, "door": Vector2(-1.2, 1.2), "lintel": DOOR_LINTEL},  # the West Seal (CHP-0b)
 	{"x": 52.2, "top": 3.6, "door": Vector2(-5.0, -2.6), "lintel": DOOR_LINTEL},
 	{"x": 76.2, "top": 3.6, "door": Vector2(-1.2, 1.2), "lintel": DOOR_LINTEL},
 	{"x": 98.4, "top": 3.6, "door": Vector2(-1.2, 1.2), "lintel": DOOR_LINTEL},
