@@ -41,7 +41,7 @@ strongroom's two cells, CHP-3 the first interlude, then the tools and
 chapters 4 to 6 by act, then the full lock, the blitz, the minds and the
 endings. Feel questions go to "Playtest questions"; they do not stop the run.
 
-Progress: spec written (2026-12-14, #168). CHP-0a, the Index's site anchors (ADR 0046): the Heart under the Keep, the West Seal under the causeway, the floor at site -34. Next: CHP-0b, Level Three opens on the descent (Level Two cannot take it: FUL-1's 5 s margin).
+Progress: spec written (2026-12-14, #168). CHP-0a, the Index's site anchors (ADR 0046): the Heart under the Keep, the West Seal under the causeway, the floor at site -34. CHP-0b, the stair beneath the tide: Level Three opens on it (119 s for the bot, was 98). Next: CHP-1, the Chart lights. Found on the way: TRV-10 samples the camera every 4th frame, and two real clips in Level Two fall between its samples (the undertide gangway's lantern frame at Saltbreak x 27.8 on 'undertide: walk one'; the Fourfold Helix's bridge frame 07 on the jump onto span 4). A shift in the frame count's phase showed them; fix them and sample every frame (CHP-13).
 
 ## Milestone M6 (atmosphere and proof): waits for outside players
 
@@ -113,16 +113,21 @@ build order:
    per object on the long walk mesh); the Ward's halls, the
    Registry's long face among them, have buttresses and lancets (PLC-9,
    `shots/contact_81_ward_facades.jpg`).
-5. **The Index's site connection is not built.** In the current site frame,
-   the sea door is 93.6 m east of the causeway head; the named tide-isle
-   center is 20.8 m east, leaving a 72.8 m gap. There is no islet terrain at
-   the door. Level Three's nave is in a separate local frame (x=-0.4 to
-   170.2, spawn near x=1), with no shared transform or descent. First settle
-   source-backed anchors. Then build the agreed playable hybrid: a roofed
-   stone stair with a tide-washed but walkable section to the existing West
-   Seal. Keep the chapter transition and six-hall route; do not assume
-   swimming or move the halls by guesswork. See "Now: spec 019" and ADRs
-   0043/0046.
+5. **The Index's site connection is built** (spec 022 CHP-0, ADR 0046,
+   2026-12-14). The nave has a site transform: the Heart under the Keep, the
+   West Seal under the causeway's first span, the floor at site -34. Level
+   Three opens on the stair beneath the tide (`levels/index_descent.gd`):
+   from Level Two's exit (the same site point and floor) through the reading
+   hall's south wall, down a flight to the Tide Chamber 1 m over the sea
+   (the surge, solid in the Sea Slice; a lancet on the Keep), under the tide
+   to the Drowned Landing (a floor only low in the Sea Slice, over a shaft),
+   and under the causeway to the West Seal, which has a door now. The
+   chambers are octagons: squared to the nave, their diagonal faces lie on
+   the sea entrance's axes. The Index's clocks and wardens wake at the
+   threshold, so the Index meets her as it did. Not done: the islet terrain
+   at the sea door (Level Two), and the causeway and sea entrance are not
+   drawn in Level Three (only the Keep, the sea and the vista; no view on
+   the stair shows them).
 
 **Review findings (2026-12-11).** A review agent ran the maintainer's brief
 (captures, one probe, the code; no live input). The maintainer decided its
@@ -425,6 +430,10 @@ relief PR, though, the story and level-design pass comes first (spec 012).
    in a later chapter, which needs chapters after Level Three).
 
     Playtest questions, batched for the maintainer's playthrough at the end:
+    - the stair beneath the tide (CHP-0b): is the surge readable as the
+      world's water, and the ghost landing as the world's stone? Is the
+      bay at the stair head too dark (`index_stair_head`)? Does the stair
+      read as a way in, or as a long walk?
     - the Lure bay's sink timing;
     - whether the rotor plaque can be reasoned out;
     - whether hidden chart stations feel found or chored;

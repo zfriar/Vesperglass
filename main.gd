@@ -399,7 +399,7 @@ const SALTBREAK_BRIEFING := (
 	+ "back to it, and X recalls you there, three times a chapter."
 )
 const LEVEL_THREE_BRIEFING := (
-	"CHAPTER THREE: THE DROWNED INDEX. Under the Outer Beacon, a stair goes down below the tide into a maze of catalogue walls "
+	"CHAPTER THREE: THE DROWNED INDEX. From the sea entrance, a stair goes down below the tide and back under the rock to a maze of catalogue walls "
 	+ "and tide-glass aisles. Recover three missing folios and reach the lower archive. "
 	+ "The Index Wardens patrol fixed w-slices. Being seen sends you back to your last "
 	+ "foothold, so study their rhythms and the maze before committing. No weapons—only the Seamfinder, "
@@ -1269,12 +1269,8 @@ func _build_environment() -> void:
 	var world_environment := WorldEnvironment.new()
 	world_environment.name = "WorldEnvironment"
 	var environment := Environment.new()
-	if drowned_index:
-		environment.background_mode = Environment.BG_COLOR
-		environment.background_color = Color("#0b151b")
-	else:
-		environment.background_mode = Environment.BG_SKY
-		environment.sky = _make_moon_sky()
+	environment.background_mode = Environment.BG_SKY  # the Index too: its lancet looks out (CHP-0b)
+	environment.sky = _make_moon_sky()
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	# ATM-1..3: a dim, nearly neutral fill. A strong blue ambient lifted every
 	# shadow and tinted all stone powder blue; moon and candles do the lighting.
@@ -1335,8 +1331,7 @@ func _build_environment() -> void:
 	add_child(fill_light)
 	if drowned_index:
 		_build_drowned_index_environment()
-	else:
-		_build_keep_exterior()
+	_build_keep_exterior()  # the Index's through the site plan (ADR 0046)
 
 
 func _moon_direction() -> Vector3:
@@ -1410,6 +1405,8 @@ func _build_keep_exterior() -> void:
 		chapter_to_site = SITE_PLAN.ward_to_site_transform()
 	elif campaign_stage == "level_two":
 		chapter_to_site = SITE_PLAN.saltbreak_to_site_transform()
+	elif campaign_stage == "level_three":
+		chapter_to_site = SITE_PLAN.index_to_site_transform()
 	exterior.transform = SITE_PLAN.prologue_to_chapter_transform(prologue_to_site, chapter_to_site)
 	add_child(exterior)
 
@@ -1432,7 +1429,7 @@ func _build_keep_exterior() -> void:
 	sea.name = "Black tide"
 	sea.add_to_group("nonblocking_water_surface")
 	sea.mesh = water
-	var tide_level := -7.2 if campaign_stage == "level_two" else HUB_TIDE_LEVEL
+	var tide_level := -7.2 if campaign_stage in ["level_two", "level_three"] else HUB_TIDE_LEVEL
 	var coastal_y_offset := SITE_PLAN.PROLOGUE_COASTAL_LOCAL_Y_OFFSET
 	sea.position = Vector3(15.0, tide_level + coastal_y_offset, 0.0)
 	sea.material_override = water_material
@@ -3448,6 +3445,8 @@ func _update_index_guards(delta: float) -> bool:
 		return false
 	if index_wardens_waiting:
 		var here := player.global_position
+		if campaign_stage == "level_three" and index_chapter.descent.before_threshold(here):
+			index_wait_from = Vector4(here.x, here.y, here.z, current_w)  # CHP-0b: they hold until she is in
 		if Vector2(here.x - index_wait_from.x, here.z - index_wait_from.z).length() < WARDENS_WAIT_RADIUS \
 				and absf(current_w - index_wait_from.w) < 0.05:
 			watch_last_w = current_w
@@ -5729,7 +5728,8 @@ func _reset_demo() -> void:
 		ward_sweep_collision.set_deferred("disabled", true)
 		ward_sweep_active_visual.visible = false
 		ward_sweep_open_visual.visible = true
-	player.global_position = Vector3(1.0, 0.02, 0.0)
+	player.global_position = spawn_position if campaign_stage == "level_three" else Vector3(1.0, 0.02, 0.0)
+	if campaign_stage == "level_three": index_chapter.descent.reset()
 	player.velocity = Vector3.ZERO
 	_update_camera(0.0)
 	checkpoint_position = player.global_position

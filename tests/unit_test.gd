@@ -37,6 +37,7 @@ func _run() -> void:
 	_test_launch_chapter()
 	_test_game_settings()
 	_test_index_site_anchors()
+	_test_index_descent_seam()
 	if failures == 0:
 		print("Unit tests passed.")
 	quit(1 if failures else 0)
@@ -877,3 +878,43 @@ func _test_index_site_anchors() -> void:
 	_check(descent.y > 0.0 and descent.y / descent.x <= tan(deg_to_rad(20.0)),
 		"CHP-0: the descent from Level Two is a walkable stair (run %.1f m, drop %.1f m)."
 		% [descent.x, descent.y])
+
+
+## Spec 022 CHP-0b: Level Three starts where Level Two ends, at the same site
+## point and floor, and its stair is one she can walk.
+func _test_index_descent_seam() -> void:
+	var exit_floor := Vector3(MainScript.INDEX_EXIT.x, MainScript.READING_HALL.y + 0.2, MainScript.INDEX_EXIT.z)
+	var exit_site := SitePlan.saltbreak_to_site_transform() * exit_floor
+	var spawn_site := SitePlan.index_to_site_transform() * (IndexDescent.spawn() - Vector3(0.0, 0.02, 0.0))
+	_check(exit_site.distance_to(spawn_site) < 0.05,
+		"CHP-0b: Level Three's spawn is Level Two's exit in the site (%s vs %s)." % [spawn_site, exit_site])
+	# Each stretch between the waypoints is no steeper than 25 degrees.
+	var points: Array = IndexDescent.waypoints()
+	var steepest := 0.0
+	for i in range(1, points.size()):
+		var a: Vector3 = points[i - 1][1]
+		var b: Vector3 = points[i][1]
+		var run := Vector2(b.x - a.x, b.z - a.z).length()
+		if run > 0.5:
+			steepest = maxf(steepest, rad_to_deg(atan2(absf(b.y - a.y), run)))
+	_check(steepest <= 25.0, "CHP-0b: no stretch of the stair is steeper than 25 degrees (%.1f)." % steepest)
+	var tide := IndexDescent.tide_chamber()
+	_check(tide.y - IndexDescent.SEA_LOCAL_Y >= 0.9
+		and is_equal_approx((SitePlan.index_to_site_transform().affine_inverse() * Vector3(0.0, -7.2, 0.0)).y, IndexDescent.SEA_LOCAL_Y),
+		"CHP-0b: the Tide Chamber stands over Saltbreak's sea (floor %.1f, sea %.1f)." % [tide.y, IndexDescent.SEA_LOCAL_Y])
+	# The porch is outside the sea entrance's south wall, in Saltbreak's frame.
+	var top_sb := IndexDescent.saltbreak_to_index().affine_inverse() * IndexDescent.flight_one_top()
+	_check(top_sb.z < -IndexDescent.BAY_HALF - IndexDescent.WALL - IndexDescent.PASSAGE_WIDTH * 0.5
+		and top_sb.x > IndexDescent.BAY_X.x and top_sb.x + IndexDescent.PORCH_LENGTH < IndexDescent.BAY_X.y,
+		"CHP-0b: the stair leaves the bay through its south wall (top at %s)." % top_sb)
+	# The lancet (the Tide Chamber's +x face) looks within 30 degrees of the Bell.
+	var bell := SitePlan.index_to_site_transform().affine_inverse() * SitePlan.keep_bell_at(SitePlan.KEEP_BELL_SITE_Y)
+	var to_bell := Vector2(bell.x - tide.x, bell.z - tide.z).normalized()
+	var off := rad_to_deg(acos(clampf(to_bell.dot(Vector2(1.0, 0.0)), -1.0, 1.0)))
+	_check(off <= 30.0, "CHP-0b: the lancet looks out within 30 degrees of the Bell Tower (%.0f)." % off)
+	# The chambers chain on their faces: the passages meet them square.
+	var d := IndexDescent.drowned_landing()
+	var line := Vector2(tide.x - d.x, tide.z - d.z).normalized()
+	var face3 := IndexDescent.face_normal(3)
+	_check(line.distance_to(Vector2(face3.x, face3.z)) < 0.001,
+		"CHP-0b: the stair under the tide runs square between the chambers' diagonal faces.")

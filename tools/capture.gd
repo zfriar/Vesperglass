@@ -263,6 +263,15 @@ const VIEWPOINTS := [
 		"eye": Vector3(112.4, 4.2, 0.0), "look": Vector3(122.0, 3.2, 0.5), "w": 7.0},
 	{"name": "index_reading_room", "scene": "res://level_two.tscn",
 		"eye": Vector3(126.0, 5.6, -1.6), "look": Vector3(140.0, 4.6, 0.5), "w": 3.9},
+	# Spec 022 CHP-0b: the stair beneath the tide (levels/index_descent.gd).
+	{"name": "index_stair_head", "scene": "res://level_three.tscn",
+		"eye": Vector3(-79.0, 39.42, 96.1), "look": Vector3(-75.45, 38.6, 99.6), "w": 0.5},
+	{"name": "index_tide_chamber", "scene": "res://level_three.tscn",
+		"eye": Vector3(-49.4, 29.42, 76.24), "look": Vector3(-40.6, 30.3, 76.24), "w": 0.5},
+	{"name": "index_lancet_keep", "scene": "res://level_three.tscn",
+		"eye": Vector3(-41.7, 29.7, 76.24), "look": Vector3(-15.9, 35.8, 63.2), "w": 2.2},
+	{"name": "index_drowned_landing", "scene": "res://level_three.tscn",
+		"eye": Vector3(-13.9, 14.42, 44.24), "look": Vector3(-10.0, 11.8, 40.35), "w": 2.2},
 	# FUL-4: Level Three's third act, room by room.
 	{"name": "index_turning_gallery", "scene": "res://level_three.tscn",
 		"eye": Vector3(55.0, 2.2, 2.6), "look": Vector3(66.0, 0.0, 0.0), "w": 4.0},
