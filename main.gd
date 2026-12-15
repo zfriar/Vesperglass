@@ -557,10 +557,10 @@ func progress_fingerprint() -> Dictionary:
 	return progress_store.progress_fingerprint()
 
 
-func _save_progress(stage: String) -> void:
+func _save_progress(stage: String, finished := "") -> void:  # CHP-1: `finished` lights its Chart plate
 	if not _real_play():
 		return
-	if not SaveGame.store(stage):
+	if not SaveGame.store(stage) or (finished != "" and not SaveGame.light_plate_for(finished)):
 		push_warning("SHIP-1a: could not save progress to %s" % SaveGame.path)
 
 
@@ -5440,7 +5440,7 @@ func _check_extraction() -> void:
 			_show_notice("The fold is open, but not in this slice.")
 		return
 	won = true
-	_save_progress(NEXT_CHAPTER.get(campaign_stage, campaign_stage))
+	_save_progress(NEXT_CHAPTER.get(campaign_stage, campaign_stage), campaign_stage)
 	if audio != null:
 		audio.play("bell_toll", -3.0)
 		audio.play("chime_heart", -8.0)

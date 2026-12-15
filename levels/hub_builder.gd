@@ -1866,6 +1866,28 @@ func _lay_compass(parent: Node3D, centre: Vector3) -> void:
 	rose.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+## The Chart's plates, bottom to top (w 0-2 to 6-8): their note and tint.
+const CHART_NOTES := ["D", "F", "A", "E"]
+const CHART_TINTS := [Color("#2f8f95"), Color("#c9a04a"), Color("#8a3f6e"), Color("#3f5fa8")]
+
+
+static func chart_plate_glass(i: int, lit: bool) -> StandardMaterial3D:
+	var glass := StandardMaterial3D.new()
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.roughness = 0.15
+	var tint: Color = CHART_TINTS[i]
+	if lit:
+		glass.albedo_color = Color(tint, 0.5)
+		glass.emission_enabled = true
+		glass.emission = tint
+		glass.emission_energy_multiplier = 1.0
+	else:
+		glass.albedo_color = Color(tint.darkened(0.35), 0.38)
+		glass.metallic = 0.3  # cold glass catches the lamp, gives no light
+		glass.roughness = 0.08
+	return glass
+
+
 # The Keep's map table: the Keep drawn as four stacked glass plates, one for
 # each quarter of w. The cartographers read the building a slice at a time.
 func _build_chart_of_four_waters(parent: Node3D, base: Vector3) -> void:
@@ -1887,21 +1909,20 @@ func _build_chart_of_four_waters(parent: Node3D, base: Vector3) -> void:
 	# The table is solid to walk around and to stand beside, not on.
 	_solid("Chart of Four Waters plinth", base + Vector3(0.0, 0.45, 0.0), Vector3(2.6, 0.9, 2.6),
 		main.KEEP_STONE_COLOR, main.saltstone_texture)
-	var tints := [Color("#2f8f95"), Color("#c9a04a"), Color("#8a3f6e"), Color("#3f5fa8")]
-	for i in tints.size():
+	# CHP-1: a plate lights when its chapter ends, and stays lit (SaveGame);
+	# a dark plate is cold glass. D calls the walls, F opens the way, A names
+	# the door, and E, the fourth water, lights first.
+	var lit := SaveGame.lit_plates()
+	for i in CHART_TINTS.size():
 		var plate := CylinderMesh.new()
 		plate.top_radius = 1.15 - i * 0.1
 		plate.bottom_radius = plate.top_radius
 		plate.height = 0.02
-		var glass := StandardMaterial3D.new()
-		glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		glass.albedo_color = Color(tints[i], 0.42)
-		glass.emission_enabled = true
-		glass.emission = tints[i]
-		glass.emission_energy_multiplier = 0.55
-		glass.roughness = 0.15
-		var instance: MeshInstance3D = main._add_mesh_instance(table, plate, Vector3(0.0, 1.12 + i * 0.32, 0.0), glass)
+		var instance: MeshInstance3D = main._add_mesh_instance(table, plate, Vector3(0.0, 1.12 + i * 0.32, 0.0),
+			chart_plate_glass(i, CHART_NOTES[i] in lit))
 		instance.name = "Plate of w %d-%d" % [i * 2, i * 2 + 2]
+		instance.set_meta("note", CHART_NOTES[i])
+		instance.add_to_group("chart_plate")
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		instance.rotation.y = i * 0.35
 	for post in 4:
