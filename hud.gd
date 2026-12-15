@@ -86,6 +86,8 @@ func _build_hud() -> void:
 		main.stage_label.text = "CHAPTER 02 / THE SALTBREAK CAUSEWAY"
 	elif main.campaign_stage == "level_three":
 		main.stage_label.text = "CHAPTER 03 / THE DROWNED INDEX"
+	elif main.campaign_stage == "strongroom":
+		main.stage_label.text = SaveGame.title_for("strongroom")
 	else:
 		main.stage_label.text = "PROLOGUE / VESPERGLASS KEEP"
 	main.stage_label.add_theme_font_size_override("font_size", 12)
@@ -604,6 +606,8 @@ func _update_objective_hud() -> void:
 			+ "FOLIOS  %d / 3     KEY  %s     CATALOGUE  %s\n"
 			+ "EXIT  %s     SEAM ECHO  %s"
 		) % [main.relics_collected, key_status, catalogue_status, exit_status, echo_status]
+	elif main.strongroom != null:
+		main.objective_label.text = main.strongroom.objective_text()
 	else:
 		var heart_status := "SECURED" if main.heart_stolen else "MISSING"
 		var exit_status := main.prologue_exit_status()

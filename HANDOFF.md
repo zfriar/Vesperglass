@@ -41,7 +41,7 @@ strongroom's two cells, CHP-3 the first interlude, then the tools and
 chapters 4 to 6 by act, then the full lock, the blitz, the minds and the
 endings. Feel questions go to "Playtest questions"; they do not stop the run.
 
-Progress: spec written (2026-12-14, #168). CHP-0a, the Index's site anchors (ADR 0046): the Heart under the Keep, the West Seal under the causeway, the floor at site -34. CHP-0b, the stair beneath the tide: Level Three opens on it (119 s for the bot, was 98). CHP-1, the Chart lights: each act's plate lights when the act is won and stays lit in the save (`hub_chart_plates`). Next: CHP-2, the strongroom's two cells. Found on the way: TRV-10 samples the camera every 4th frame, and two real clips in Level Two fall between its samples (the undertide gangway's lantern frame at Saltbreak x 27.8 on 'undertide: walk one'; the Fourfold Helix's bridge frame 07 on the jump onto span 4). A shift in the frame count's phase showed them; fix them and sample every frame (CHP-13).
+Progress: spec written (2026-12-14, #168). CHP-0a, the Index's site anchors (ADR 0046): the Heart under the Keep, the West Seal under the causeway, the floor at site -34. CHP-0b, the stair beneath the tide: Level Three opens on it (119 s for the bot, was 98). CHP-1, the Chart lights: each act's plate lights when the act is won and stays lit in the save (`hub_chart_plates`). CHP-2, the strongroom's first cells, as a trial on the chapter select once the Index is won (ADR 0052; `strongroom.tscn`). Next: CHP-3, the first interlude; its first job is a cheaper way to add a stage to `main.gd` (ADR 0052). Found on the way: TRV-10 samples the camera every 4th frame, and two real clips in Level Two fall between its samples (the undertide gangway's lantern frame at Saltbreak x 27.8 on 'undertide: walk one'; the Fourfold Helix's bridge frame 07 on the jump onto span 4). A shift in the frame count's phase showed them; fix them and sample every frame (CHP-13).
 
 ## Milestone M6 (atmosphere and proof): waits for outside players
 
@@ -430,6 +430,12 @@ relief PR, though, the story and level-design pass comes first (spec 012).
    in a later chapter, which needs chapters after Level Three).
 
     Playtest questions, batched for the maintainer's playthrough at the end:
+    - **the strongroom trial (CHP-2, spec 022's pause point): is the lock
+      fun?** "The arc bends if it is not." Can the order be worked out from
+      the plate and the mosaics, or is it trial and error? Is the gold floor
+      under her feet a clear wrong answer? Does chalking the pin feel like
+      the reason chalk exists? (The trial's look is a first pass: flat inlay
+      mosaics, plain cells; the art pass waits for this verdict.)
     - the Chart (CHP-1): in a new game every plate is cold glass; does the
       Chart still read as the Keep's map table, and is a lit plate a reward
       you notice on the way back?

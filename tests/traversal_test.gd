@@ -104,6 +104,7 @@ func _run() -> void:
 		_test_wrack_kites,
 		_test_index_spawn_is_safe,
 		_test_index_descent_rules,
+		_test_strongroom_trial,
 		_test_level_three_whole,
 		_test_level_three_on_pad,
 		_test_level_three_checkpoints,
@@ -5183,3 +5184,69 @@ func _test_ward_sees_the_keep() -> void:
 	var from_square := PhysicsRayQueryParameters3D.create(Vector3(6.0, 1.62, -3.0), bell + Vector3(0.0, 14.0, 0.0))
 	from_square.exclude = [demo.player.get_rid()]
 	_check(space.intersect_ray(from_square).is_empty(), "L1-7: from the square the spire clears the south wall")
+
+
+## Spec 022 CHP-2: the strongroom's first cells. Z turns the lock in xw, K in
+## zw (the Rotor Gauntlet's keys). Each wrong answer fails safely and can be
+## turned back; the right order, with the pin chalked, opens the vault.
+func _test_strongroom_trial() -> void:
+	var save_before := SaveGame.chapter()
+	await _load_prologue("res://strongroom.tscn")
+	var trial: StrongroomTrial = demo.strongroom
+	_check(trial != null and demo.stage_label.text.contains("STRONGROOM") and demo.has_tool("rotor") and demo.has_tool("chalk"),
+		"CHP-2: the trial loads with the Rotor and chalk")
+	var wheel := StrongroomTrial.ROTOR_CONTROL + Vector3(0.6, 0.0, 0.0)
+	if not await _walk_to(wheel, "strongroom: to the master rotor", 0.3): return
+	# 1. The wrong order: xw then zw turns the keyway under her own feet.
+	await _rotor_turns([KEY_Z, KEY_K])
+	_check(trial.lock.cell_at("-w") == StrongroomTrial.KEYWAY and not trial.pin_set and not trial.pin.visible,
+		"CHP-2: xw then zw puts the keyway under her (%s at the door, %s underfoot), no pin" % [
+			trial.lock.cell_at("+x"), trial.lock.cell_at("-w")])
+	await _rotor_turns([KEY_Z])
+	_check(trial.lock.cell_at("+x") == StrongroomTrial.KEYWAY and trial.pin_set,
+		"CHP-2: no order traps her: one more xw docks the keyway")
+	# 2. A fresh lock, the right order, no chalk: the pin drops and the vault stays shut.
+	await _load_prologue("res://strongroom.tscn")
+	trial = demo.strongroom
+	if not await _walk_to(wheel, "strongroom: to the master rotor", 0.3): return
+	await _rotor_turns([KEY_K, KEY_Z])
+	_check(trial.lock.cell_at("+x") == StrongroomTrial.KEYWAY and trial.pin_set and trial.pin.visible,
+		"CHP-2: zw then xw docks the keyway, and its pin rises")
+	await _rotor_turns([KEY_Z, KEY_Z])
+	_check(trial.lock.cell_at("+x") == StrongroomTrial.VAULT and not trial.pin_held() and trial.grille.visible,
+		"CHP-2: an unchalked pin drops as the lock turns, and the vault's grille stays down")
+	bot_step = "strongroom: into the shut vault"
+	var coffer := StrongroomTrial.COFFER_AT
+	for i in int(6.0 / STEP):
+		_face(coffer)
+		_key(KEY_W, true)
+		await _frames(1)
+	_key(KEY_W, false)
+	await _frames(2)
+	_check(_position().x < StrongroomTrial.GRILLE_X and not trial.won,
+		"CHP-2: the grille holds her out of the vault (x %.2f)" % _position().x)
+	if not await _walk_to(wheel, "strongroom: back to the rotor", 0.3, 12.0): return
+	await _rotor_turns([KEY_Z, KEY_Z])
+	_check(trial.lock.cell_at("+x") == StrongroomTrial.KEYWAY and trial.pin_set,
+		"CHP-2: two more xw turns bring the keyway back, and its pin rises again")
+	# 3. Chalk the pin, turn the vault in, and open it.
+	if not await _walk_to(StrongroomTrial.PIN_AT - Vector3(1.6, 0.6, 0.0), "strongroom: to the keyway's pin", 0.3, 12.0): return
+	_look_at(StrongroomTrial.PIN_AT)
+	await _tap(KEY_V)
+	_check(trial.pin.chalked, "CHP-2: chalk marks the keyway's pin")
+	if not await _walk_to(wheel, "strongroom: back to the rotor", 0.3, 12.0): return
+	await _rotor_turns([KEY_Z, KEY_Z])
+	_check(trial.lock.cell_at("+x") == StrongroomTrial.VAULT and trial.pin_held() and not trial.grille.visible,
+		"CHP-2: the chalked pin holds while the lock turns, and the vault opens")
+	if not await _walk_to(coffer - Vector3(2.0, 0.0, 0.0), "strongroom: before the coffer", 0.3, 12.0): return
+	bot_step = "strongroom: to the coffer"  # the vault ends the trial, and play stops, as she reaches it
+	for i in int(2.0 / STEP):
+		if trial.won:
+			break
+		_face(coffer)
+		_key(KEY_W, true)
+		await _frames(1)
+	_key(KEY_W, false)
+	await _frames(3)
+	_check(trial.won and demo.won and demo.win_panel.visible and SaveGame.chapter() == save_before,
+		"CHP-2: the coffer ends the trial, and the trial writes no save")

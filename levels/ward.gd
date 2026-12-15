@@ -102,7 +102,7 @@ func _build_level_one() -> void:
 	founder_lamp.shadow_enabled = false
 	main.add_child(founder_lamp)
 	main._register_flicker(founder_lamp, 0.06)
-	main._build_unwritten_approach()
+	_build_unwritten_approach()
 	main._build_lamp_walk()
 	main._build_spool_drill()
 	# L1-5: its band is in the world's slice, so to tune it she stands where
@@ -495,3 +495,25 @@ func _update_ward_gate_checkpoint() -> void:
 ## Which of the Ward's rooms holds `at` ("" outside them all).
 func ward_room_at(at: Vector3) -> String:
 	return main._room_at(WardHub.ROOMS, at)
+
+
+## Moved from main.gd (ADR 0037; CHP-15's room for the strongroom trial).
+func _build_unwritten_approach() -> void:
+	var span := main._add_block("Unwritten ink span", Vector3(28.2, -0.25, 0.0), Vector3(2.4, 0.5, 3.0),
+		0.4, 3.2, Color("#698a91"), main.saltstone_texture)
+	span.make_dynamic(Vector3(1.1, 0.0, 0.0))
+	main.dynamic_blocks.append(span)
+	main._add_block("Unwritten step", main.UNWRITTEN_STEP, Vector3(1.8, 0.5, 2.4), 3.6, 4.8,
+		main.PHASE_COLOR, main.saltstone_texture)
+	for i in main.UNWRITTEN_DECOYS.size():
+		var decoy: Array = main.UNWRITTEN_DECOYS[i]
+		main._add_block("Unwritten decoy %d" % (i + 1), decoy[0], Vector3(1.8, 0.5, 2.4), decoy[1], decoy[2],
+			main.PHASE_COLOR, main.saltstone_texture)
+	# Spec 017 SIX-6: the margin. From a decoy, a jump and a shift up in the air
+	# reached the exit floor without the true step. A page of the Ward's
+	# unwritten margin hangs between the decoys and the exit, solid up to the
+	# exit's high slices, over the decoys' lane only: the true step's lane
+	# (z -4.4 to -2.0) stays clear. It rises past a jump from a decoy (1.85 +
+	# 2.36 m + edge slack), so a jump straight up and a shift does not clear it.
+	main._add_block("Unwritten margin", main.UNWRITTEN_MARGIN_CENTER, main.UNWRITTEN_MARGIN_SIZE,
+		0.0, main.UNWRITTEN_MARGIN_W_TOP, Color("#3a4a52"), main.vault_texture)

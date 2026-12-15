@@ -39,6 +39,7 @@ func _run() -> void:
 	_test_index_site_anchors()
 	_test_index_descent_seam()
 	_test_chart_plates()
+	_test_trials_open()
 	if failures == 0:
 		print("Unit tests passed.")
 	quit(1 if failures else 0)
@@ -955,4 +956,23 @@ func _test_chart_plates() -> void:
 	_check(HubBuilder.CHART_NOTES.size() == 4 and HubBuilder.CHART_NOTES[3] == "E" and HubBuilder.CHART_NOTES[0] == "D"
 		and SaveGame.PLATES.size() == 4,
 		"CHP-1: the Chart's plates are D, F, A, E from w 0-2 to w 6-8 (spec 015).")
+	SaveGame.clear()
+
+
+## Spec 022 CHP-2: a trial opens when the chapter before it is won, and
+## playing it writes nothing to the save.
+func _test_trials_open() -> void:
+	SaveGame.path = "user://test_unit_trials.json"
+	SaveGame.clear()
+	SaveGame.replaying = false
+	_check(SaveGame.trials().is_empty(), "CHP-2: a new game has no trial open.")
+	SaveGame.store("level_three")
+	_check(SaveGame.trials().is_empty(), "CHP-2: reaching the Index does not open the strongroom.")
+	SaveGame.light_plate_for("level_three")
+	_check(",".join(SaveGame.trials()) == "strongroom",
+		"CHP-2: winning the Index opens the strongroom trial (%s)." % [SaveGame.trials()])
+	_check(SaveGame.store("strongroom") and SaveGame.chapter() == "level_three" and SaveGame.furthest() == "level_three",
+		"CHP-2: a trial keeps the save she has.")
+	_check(SaveGame.scene_for("strongroom") == "res://strongroom.tscn" and SaveGame.title_for("strongroom").contains("STRONGROOM"),
+		"CHP-2: the trial names its scene and title.")
 	SaveGame.clear()

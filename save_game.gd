@@ -15,6 +15,13 @@ const CHAPTERS := {
 	"level_two": ["res://level_two.tscn", "CHAPTER 02 / THE SALTBREAK CAUSEWAY"],
 	"level_three": ["res://level_three.tscn", "CHAPTER 03 / THE DROWNED INDEX"],
 }
+## Spec 022 CHP-2: trials are not chapters. One plays from the chapter select
+## once the chapter before it is won (its plate lit, or a chapter after it
+## reached); it writes no save and lights no plate.
+## Each: [scene, title, the chapter that opens it].
+const TRIALS := {
+	"strongroom": ["res://strongroom.tscn", "TRIAL / THE STRONGROOM'S FIRST CELLS", "level_three"],
+}
 const VERSION := 2
 ## Version 1 saves (the chapter only) still continue.
 const READABLE := [1, 2]
@@ -68,6 +75,8 @@ static func order_of(stage: String) -> int:
 
 ## `progress_data` is null for a chapter reached, a Dictionary at a checkpoint.
 static func _write(stage: String, progress_data: Variant) -> bool:
+	if TRIALS.has(stage):
+		return true  # a trial keeps the save she has
 	if not CHAPTERS.has(stage):
 		return false
 	var before := furthest()
@@ -152,11 +161,23 @@ static func progress(stage: String) -> Dictionary:
 
 
 static func scene_for(stage: String) -> String:
-	return CHAPTERS[stage][0] if CHAPTERS.has(stage) else ""
+	return CHAPTERS[stage][0] if CHAPTERS.has(stage) else (TRIALS[stage][0] if TRIALS.has(stage) else "")
 
 
 static func title_for(stage: String) -> String:
-	return CHAPTERS[stage][1] if CHAPTERS.has(stage) else ""
+	return CHAPTERS[stage][1] if CHAPTERS.has(stage) else (TRIALS[stage][1] if TRIALS.has(stage) else "")
+
+
+## CHP-2: the trials she has opened.
+static func trials() -> Array[String]:
+	var open: Array[String] = []
+	var done := finished()
+	var lit := lit_plates()
+	for trial: String in TRIALS:
+		var after: String = TRIALS[trial][2]
+		if after in done or PLATES.find_key(after) in lit:
+			open.append(trial)
+	return open
 
 
 static func clear() -> void:
