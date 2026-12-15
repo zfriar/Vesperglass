@@ -41,7 +41,7 @@ strongroom's two cells, CHP-3 the first interlude, then the tools and
 chapters 4 to 6 by act, then the full lock, the blitz, the minds and the
 endings. Feel questions go to "Playtest questions"; they do not stop the run.
 
-Progress: spec written (2026-12-14, #168). CHP-0a, the Index's site anchors (ADR 0046): the Heart under the Keep, the West Seal under the causeway, the floor at site -34. Next: CHP-0b, the descent at the end of Level Two.
+Progress: spec written (2026-12-14, #168). CHP-0a, the Index's site anchors (ADR 0046): the Heart under the Keep, the West Seal under the causeway, the floor at site -34. Next: CHP-0b, Level Three opens on the descent (Level Two cannot take it: FUL-1's 5 s margin).
 
 ## Milestone M6 (atmosphere and proof): waits for outside players
 

@@ -76,13 +76,17 @@ gave the run the latitude to make this call; it can be changed at review.
   Seal is 124.4 m of run and 38.6 m of drop (17 degrees). It goes down
   and back under the sea entrance and the causeway. That length crosses
   LD-9's 12 s limit, so the descent is built as play with its own
-  decisions, in its own PR (CHP-0b). **Level Two builds it,** as the end
-  of its last act: its ending already reaches the Index "by a stair
-  beneath the tide", Level Two already draws the sea and the true-scale
-  Keep, and Level Three's arrival (ADRs 0034, 0039) stays as it is. The
-  chapter changes at the West Seal. The descent holds the lancet: near its
-  top, above the tide, a window looks west to the rock and the Bell
-  Tower. It is the last sight of the sky.
+  decisions, in its own PR (CHP-0b). **Level Three opens on it.** Level
+  Two ends "by a stair beneath the tide", and Level Three starts at the top
+  of that stair, at the same site point as Level Two's exit (the seam).
+  The descent cannot be Level Two's: Level Two's bot takes 92 s and Level
+  Three's 98 s, and FUL-1 needs 5 s between them. The wardens' hold (ADR
+  0034) then waits for her at the West Seal, not at the spawn: their
+  rounds start at her first step past the threshold, so ADR 0039's 20 s
+  still holds. The descent holds the lancet: near its top, above the tide,
+  a window looks to the rock and the Bell Tower. It is the last sight of
+  the sky, so Level Three draws the Keep (`KeepModel`), the sea and the
+  sky through the site transform, as the Ward and Saltbreak do.
 - A unit test (`_test_index_site_anchors`) holds these numbers: the Heart's
   four corners lie in the Keep's measured footprint, every crown is 2 m
   or more under the foundations, and the descent is 20 degrees or less.
