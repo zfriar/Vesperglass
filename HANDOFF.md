@@ -4,17 +4,15 @@ Where the project stands, what is next, and what needs a human. This file
 holds the current state only: the history lives in `git log`, the
 [ADRs](docs/adr/README.md) and the devlog (`docs/devlog/`).
 
-**Status (2026-12-13).** The Prologue and three chapters are playable end to
-end, and bots play all four. The current `feat/world-reconciliation` branch
-contains the committed TRV-10 camera-clearance fixes (`c98c89d`); it has not
-been pushed. The pre-commit `make test docs` gate passed. A muted Level Three
-whole-route run also passed: 53 decisions in 98 seconds; PLC-1 found zero of
-182 standing points open to the sky, and TRV-10 found zero unclassified
-camera contacts.
+**Status (2026-12-14).** The Prologue and three chapters are playable end to
+end, and bots play all four. The TRV-10 camera-clearance fixes and the shared
+coast are on `main` (#166, #167). A muted Level Three whole-route run passed:
+53 decisions in 98 seconds; PLC-1 found zero of 182 standing points open to
+the sky, and TRV-10 found zero unclassified camera contacts.
 
 The Level Three interior is complete; its physical connection from the
-Saltbreak sea entrance to the crypt under the Keep is not. That site-plan
-work is a follow-up, not part of the current PR. The player's shell is in:
+Saltbreak sea entrance to the crypt under the Keep is not. That is step 0 of
+the goal run (spec 022, CHP-0). The player's shell is in:
 save and continue at every checkpoint (ADRs 0021, 0022), pause, settings, a
 chapter select that keeps the save (ADR 0035), and credits after the last
 chapter that say how the game is made (SHIP-6). Release builds for Linux and
@@ -27,7 +25,25 @@ Chart Hall's light budget (ADR 0029). Open decisions are proposed ADRs 0029,
 0030, 0032, 0033, 0047, 0048, and 0049; ADR 0031 is built but still awaits
 the maintainer's difficulty decision. See "Decisions needed".
 
-## Goal for the next milestone (M6: atmosphere and proof)
+## Goal run (2026-12-14): the rest of the chapters
+
+> Build the arc of spec 015 (ADR 0024) on `main`: chapters 4 to 6 and the
+> finale, from the title to the credits, with the bots finishing the whole
+> campaign. Keep the architecture review's rules as gates for each new
+> chapter from its first PR.
+
+The goal is [spec 022](specs/022-the-rest-of-the-chapters.md) (SHIP-11).
+Each step is one branch from `origin/main` and one squash-merged PR; `main`
+stays green and playable after each merge (CHP-14). New chapters are
+builders in `levels/`, and `main.gd` does not grow (CHP-15). The order:
+CHP-0 the Index's site connection, CHP-1 the Chart lights, CHP-2 the
+strongroom's two cells, CHP-3 the first interlude, then the tools and
+chapters 4 to 6 by act, then the full lock, the blitz, the minds and the
+endings. Feel questions go to "Playtest questions"; they do not stop the run.
+
+Progress: spec written (2026-12-14). No step built yet.
+
+## Milestone M6 (atmosphere and proof): waits for outside players
 
 > Three uncoached players finish the **desktop** Prologue in 8-15 minutes and
 > none of them calls it cartoony in their written notes (`specs/playtests/`, to
