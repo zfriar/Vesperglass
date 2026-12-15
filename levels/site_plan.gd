@@ -29,6 +29,23 @@ const WARD_KEEP_BELL_LOCAL := Vector3(
 )
 const SALTBREAK_TIDE_ISLE_CENTER := Vector3(21.8, 1.0, 0.0)
 const SALTBREAK_TIDE_ISLE_SIZE := Vector3(5.8, 0.7, 8.0)
+## Level Two's exit, across the Flooded Stacks (main.INDEX_EXIT): the top of
+## the descent to the Index.
+const SALTBREAK_INDEX_EXIT_LOCAL := Vector3(146.4, 4.6, 0.0)
+
+## ADR 0046 (site anchors, 2026-12-14): the Drowned Index is a crypt under
+## the rock. Its nave (Level Three's local +x, from the West Seal at x 0)
+## runs south-west from under the causeway to the Heart under the Keep. The
+## Heart's end wall is placed; the West Seal follows from the nave's length.
+const INDEX_NAVE_LENGTH := 170.2
+const INDEX_HEART_END_SITE_XZ := Vector2(-98.0, -110.0)
+const INDEX_NAVE_BEARING := Vector2(-0.7015, -0.7116)
+## The floor is deep enough that the tallest vault (the choir's crown, local
+## 16.4 m) stays 3 m under the Keep's foundations (site -14.5).
+const INDEX_FLOOR_SITE_Y := -34.0
+## The Prologue Keep's room footprint in the site frame (x, z), measured
+## from PrologueHub.ROOMS through prologue_to_site_transform.
+const KEEP_FOOTPRINT_SITE := Rect2(-106.8, -119.0, 40.3, 96.0)
 
 ## Existing Prologue-local vista data; chapter transforms are applied separately.
 const FARSHORE_LOCAL_ISLANDS := [
@@ -108,6 +125,27 @@ static func site_point_in_ward(site_point: Vector3) -> Vector3:
 
 static func ward_lamp_walk_end_at_site(lamp_walk_end_x: float) -> Vector3:
 	return ward_to_site_transform() * Vector3(lamp_walk_end_x, WARD_LAMP_WALK_END_LOCAL_Y, 0.0)
+
+
+## Level Three's frame in the site: local +x along the nave's bearing, +y up.
+static func index_to_site_transform() -> Transform3D:
+	var bearing := INDEX_NAVE_BEARING.normalized()
+	var x_axis := Vector3(bearing.x, 0.0, bearing.y)
+	var axes := Basis(x_axis, UP, x_axis.cross(UP))
+	var heart_end := Vector3(INDEX_HEART_END_SITE_XZ.x, INDEX_FLOOR_SITE_Y, INDEX_HEART_END_SITE_XZ.y)
+	return Transform3D(axes, heart_end - axes * Vector3(INDEX_NAVE_LENGTH, 0.0, 0.0))
+
+
+static func index_point_at_site(index_point: Vector3) -> Vector3:
+	return index_to_site_transform() * index_point
+
+
+## The descent the Level Three arrival must build (ADR 0046): from Level
+## Two's exit to the West Seal, as (horizontal run, drop) in metres.
+static func index_descent() -> Vector2:
+	var top := saltbreak_to_site_transform() * SALTBREAK_INDEX_EXIT_LOCAL
+	var seal := index_point_at_site(Vector3.ZERO)
+	return Vector2(Vector2(top.x - seal.x, top.z - seal.z).length(), top.y - seal.y)
 
 
 static func site_point_in_saltbreak_view(site_point: Vector3) -> Vector3:
