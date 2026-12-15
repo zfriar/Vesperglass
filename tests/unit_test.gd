@@ -36,6 +36,7 @@ func _run() -> void:
 	_test_save_game()
 	_test_launch_chapter()
 	_test_game_settings()
+	_test_index_site_anchors()
 	if failures == 0:
 		print("Unit tests passed.")
 	quit(1 if failures else 0)
@@ -820,3 +821,59 @@ func _test_belief_disc_and_peak() -> void:
 	var peak := belief.peak(3.0)
 	_check(Vector2(peak.x, peak.y).distance_to(Vector2(15.0, 12.0)) < 1.5 and absf(peak.z - 6.0) < 1.0,
 		"SIX-13: the peak should follow a sighting (peak %s)" % peak)
+
+
+## ADR 0046 site anchors (spec 022 CHP-0): the Index is a crypt under the
+## rock. The nave's Heart lies under the Keep, every vault under its
+## foundations, and the descent from Level Two is a stair, not a cliff.
+func _test_index_site_anchors() -> void:
+	var ends: Array = IndexNave.ENDS
+	var halls: Array = IndexNave.HALLS
+	_check(is_equal_approx(SitePlan.INDEX_NAVE_LENGTH, float(ends[-1]["x"]))
+		and is_equal_approx(SitePlan.INDEX_NAVE_LENGTH, (halls[-1]["x"] as Vector2).y),
+		"CHP-0: the site's nave length is the Index's own (%.1f)." % SitePlan.INDEX_NAVE_LENGTH)
+	_check(SitePlan.SALTBREAK_INDEX_EXIT_LOCAL.is_equal_approx(MainScript.INDEX_EXIT),
+		"CHP-0: the descent starts at Level Two's exit.")
+	var to_site := SitePlan.index_to_site_transform()
+	_check(to_site.basis.is_conformal() and is_equal_approx(to_site.basis.determinant(), 1.0)
+		and to_site.basis.y.is_equal_approx(Vector3.UP),
+		"CHP-0: the Index frame is a rotation about the vertical (no mirror, no tilt).")
+	# The footprint constant is the measured one.
+	var prologue := SitePlan.prologue_to_site_transform(KeepModel.bell_local())
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for room_name: String in PrologueHub.ROOMS:
+		var room: Dictionary = PrologueHub.ROOMS[room_name]
+		var centre: Vector3 = prologue * (room["centre"] as Vector3)
+		var size: Vector2 = room["size"]
+		lo = Vector2(minf(lo.x, centre.x - size.x * 0.5), minf(lo.y, centre.z - size.y * 0.5))
+		hi = Vector2(maxf(hi.x, centre.x + size.x * 0.5), maxf(hi.y, centre.z + size.y * 0.5))
+	var footprint := SitePlan.KEEP_FOOTPRINT_SITE
+	_check(footprint.position.distance_to(lo) < 0.05 and footprint.end.distance_to(hi) < 0.05,
+		"CHP-0: KEEP_FOOTPRINT_SITE is the Keep's measured footprint (%s .. %s)." % [lo, hi])
+	# The Heart, wall to wall, lies under the Keep.
+	var heart: Vector2 = halls[-1]["x"]
+	var outside := []
+	for x: float in [heart.x, heart.y]:
+		for z: float in [-IndexNave.WALL_Z, IndexNave.WALL_Z]:
+			var corner := to_site * Vector3(x, 0.0, z)
+			if not footprint.has_point(Vector2(corner.x, corner.z)):
+				outside.append(corner)
+	_check(outside.is_empty(), "CHP-0: the Heart lies under the Keep (corners outside: %s)." % [outside])
+	# Every vault's crown stays 2 m or more under the Keep's foundations.
+	var foundations := SitePlan.KEEP_FOUNDATION_BOTTOM + SitePlan.PROLOGUE_SITE_Y_OFFSET
+	var crown := -INF
+	for hall: Dictionary in halls:
+		crown = maxf(crown, float(hall["spring"]) + float(hall.get("rise", IndexNave.RISE)))
+	_check(SitePlan.INDEX_FLOOR_SITE_Y + crown <= foundations - 2.0,
+		"CHP-0: the highest vault (site %.1f) stays under the Keep's foundations (site %.1f)."
+		% [SitePlan.INDEX_FLOOR_SITE_Y + crown, foundations])
+	# The West Seal lies under the causeway's first span, east of the Keep.
+	var seal := SitePlan.index_point_at_site(Vector3.ZERO)
+	_check(Vector2(seal.x, seal.z).length() < 30.0 and seal.x > footprint.end.x,
+		"CHP-0: the West Seal lies under the causeway's first span (site %s)." % seal)
+	# The descent is a stair she can walk: no steeper than 20 degrees overall.
+	var descent := SitePlan.index_descent()
+	_check(descent.y > 0.0 and descent.y / descent.x <= tan(deg_to_rad(20.0)),
+		"CHP-0: the descent from Level Two is a walkable stair (run %.1f m, drop %.1f m)."
+		% [descent.x, descent.y])

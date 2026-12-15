@@ -1,6 +1,6 @@
 # ADR 0046: The Drowned Index is a crypt under the rock
 
-- **Status:** accepted (decided by the maintainer 2026-12-11; not built yet)
+- **Status:** accepted (decided by the maintainer 2026-12-11; site anchors set 2026-12-14; the descent not built yet)
 - **Date:** 2026-12-11
 - **Specs:** 015 (the arc), 019
 - **Source:** the architecture review (finding 12, question 4)
@@ -54,3 +54,38 @@ Do not solve this with an arbitrary translation: first settle the causeway,
 islet and sea-door site anchors in ADR 0043, then design the descending route
 and align the crypt beneath the actual Keep rock. Keep the requested lancet
 view of the rock and Bell Tower in that review.
+
+## Site anchors (2026-12-14, spec 022 CHP-0)
+The goal run settles the anchors in `levels/site_plan.gd`. The maintainer
+gave the run the latitude to make this call; it can be changed at review.
+- **The Heart is under the Keep.** The nave keeps its own frame and its
+  six halls. `SitePlan.index_to_site_transform()` places it: the Heart's end
+  wall at site (-98, -110), the nave on a bearing of about 225 degrees (to
+  the south-west). The Heart starts at site (-74.1, -85.8), 8 m from under
+  the Bell. The Bell Under the Keep (the finale) is then directly above the
+  Index's Heart.
+- **The West Seal is under the causeway's first span,** at site
+  (21.5, 11.2). The names "west" and "east" in Level Three's node names
+  are the nave's local axes; in the site, the West Seal is the nave's
+  north-east end. No player sees these names.
+- **The floor is at site -34.** The choir's crown (local 16.4 m) is then
+  at site -17.6, 3.1 m under the Keep's foundations (site -14.5). The
+  crypt's blackwater (local -2.1) is 22 m under the tide: the Index is
+  drowned and sealed.
+- **The descent:** from Level Two's exit (site 145.4, 4.6, 0) to the West
+  Seal is 124.4 m of run and 38.6 m of drop (17 degrees). It goes down
+  and back under the sea entrance and the causeway. That length crosses
+  LD-9's 12 s limit, so the descent is built as play with its own
+  decisions, in its own PR (CHP-0b). **Level Two builds it,** as the end
+  of its last act: its ending already reaches the Index "by a stair
+  beneath the tide", Level Two already draws the sea and the true-scale
+  Keep, and Level Three's arrival (ADRs 0034, 0039) stays as it is. The
+  chapter changes at the West Seal. The descent holds the lancet: near its
+  top, above the tide, a window looks west to the rock and the Bell
+  Tower. It is the last sight of the sky.
+- A unit test (`_test_index_site_anchors`) holds these numbers: the Heart's
+  four corners lie in the Keep's measured footprint, every crown is 2 m
+  or more under the foundations, and the descent is 20 degrees or less.
+- Known, not changed here: Saltbreak's sea is at local -7.2, and the site
+  tide is -13.5. Saltbreak's frame has no Y offset, so its sea stands
+  6.3 m over the site tide.
