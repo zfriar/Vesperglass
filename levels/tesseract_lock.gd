@@ -9,10 +9,17 @@ extends RefCounted
 ## (`Rotor.quarter`, the Rotor Gauntlet's own math). A turn changes which cell
 ## sits at each place, never which cells are neighbors.
 ##
-## The two planes share w, so the turns do not commute: from any state, xw
-## then zw brings the cell now at -w to the door (+x), and zw then xw brings
-## the cell now at -z. Four turns in one plane put the lock back as it was, so
-## no order of turns can trap her.
+## The two planes share w, so the turns do not commute. At the door (+x) the
+## lock is a two-stage shift register: zw never changes the cell at the door
+## (it loads the place -w), and xw always docks the cell now at -w. So from any
+## state, xw then zw docks the cell now at -w, and zw then xw the cell now at
+## -z. Four turns in one plane put the lock back as it was, so no order of
+## turns can trap her (rest is at most 5 turns away).
+##
+## The places of the cells fix the whole rotation, so each cell's orientation
+## is known too: the face a cell shares with a neighbor faces that neighbor's
+## place (`face_toward`). xw and zw never move y, so a cell's floor stays its
+## own -y face: a docked cell differs only by a yaw.
 
 ## The cells by name, and each one's place when the lock is at rest.
 const CELLS := {
@@ -52,6 +59,27 @@ func place_of(cell: String) -> String:
 		if (CELLS[place] as Vector4).is_equal_approx(at):
 			return place
 	return ""
+
+
+## The place that `cell`'s face toward `neighbor` (their shared face) faces now.
+func face_toward(cell: String, neighbor: String) -> String:
+	assert(adjacent(cell, neighbor))
+	return place_of(neighbor)
+
+
+## Which of `cell`'s own faces (named by the neighbor it is shared with) faces
+## `place` now; "" for the cell's own place and the place opposite it.
+func face_facing(cell: String, place: String) -> String:
+	for neighbor: String in CELLS:
+		if adjacent(cell, neighbor) and place_of(neighbor) == place:
+			return neighbor
+	return ""
+
+
+## The lock's rotation as a 4x4 matrix: its columns are the places of +x, +y,
+## +z and +w.
+func matrix() -> Projection:
+	return Projection(places["+x"], places["+y"], places["+z"], places["+w"])
 
 
 ## Two cells share a face when they are not the same and not opposite.
