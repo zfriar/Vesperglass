@@ -1015,6 +1015,20 @@ func _test_strongroom_goal() -> void:
 		lock.turn(plane)
 	_check(lock.cell_at("-w") == StrongroomTrial.VAULT and lock.cell_at("+x") == StrongroomTrial.BEAD_CELL,
 		"CHP-2: Z K K, then K K K Z, turns the vault in: 7 turns in all.")
+	# The plate's engraved rings are the turns: each key steps a cell one
+	# place round its ring and leaves the places off its ring alone.
+	for plane: String in StrongroomTrial.RINGS:
+		var ring: Array = StrongroomTrial.RINGS[plane]
+		var probe := TesseractLock.new()
+		var before := {}
+		for place: String in TesseractLock.CELLS:
+			before[place] = probe.cell_at(place)
+		probe.turn(plane)
+		for place: String in TesseractLock.CELLS:
+			var k := ring.find(place)
+			var want: String = place if k < 0 else ring[(k + 1) % ring.size()]
+			_check(probe.place_of(before[place]) == want,
+				"CHP-2: the plate's %s ring: the cell at %s goes to %s (%s)." % [plane, place, want, probe.place_of(before[place])])
 	# The bead pin's two throws: the section radius is the mark at w 4.0 +- 0.72.
 	for w: float in [3.28, 4.72]:
 		var r := Hypersphere.section_radius(MainScript.LURE_RADIUS_W, StrongroomTrial.BEAD_PIN_SLICE, w)

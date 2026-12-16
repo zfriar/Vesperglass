@@ -14,19 +14,25 @@ extends RefCounted
 ## - Her own cell comes back: one Z (xw) puts the cell she stood in behind the
 ##   door, as she left it. K (zw) never changes the door's cell; it spins the
 ##   room behind the door like a turntable.
-## - The ward pin (D) is on her start cell's east face, above the door she
-##   walked past. It rises only when that cell is behind the door with that
-##   face toward her: Z K K.
+## - The ward pin (D) is on her start cell's east face, beside the door she
+##   faces. It slides out only when that cell is behind the door with that
+##   face toward her (the door's far side): Z K K.
 ## - The vault is the opposite cell (+w): the one cell no door of hers can
 ##   open on. It opens only when it is turned under her feet.
 ## - The bead pin (F) is in the gold cell (-z), in its own slice (w 3.6 to
-##   4.4). The keyway holds a Lure's bead in the slice it was thrown in, and
-##   the pin stands at the bead's section radius r = sqrt(R^2 - (w - w0)^2).
-##   It sets at the gauge's mark, at two w's: w0 = 4.0 +- 0.72.
+##   4.4). The keyway holds a Lure's bead at the pin, and the bead rides the
+##   slice she stands in: the pin stands at the bead's section in the pin's
+##   slice, r = sqrt(R^2 - (w - 4.0)^2). It sets at the gauge's mark (0.96),
+##   from w 3.28 or 4.72: R 1.2, 0.96 and 0.72 are a 3-4-5 triangle, and the
+##   keyway's plaque shows it.
+## - Legibility (the maintainer's playtest, 2026-12-15): the plate engraves
+##   the two rings, Z and K, that each turn sends the cells round; only the
+##   three cells that matter (silver, gold, oxblood) are bright; the
+##   objective's third line says what the lock's state means.
 ## - One stick of chalk for the lock: a pin set and turned away drops unless
 ##   it is chalked, and the two pins' cells cannot both stay set by turning.
 ##
-## The minimum: Z K K, chalk the ward pin, K K K Z, the Lure at w 3.28 or
+## The minimum: Z K K, chalk the ward pin, K K K Z, the Lure, w 3.28 or
 ## 4.72. Turning alone never opens it; nothing here can trap her (quarter
 ## turns cycle, chalk lifts, the lock gives each bead back).
 
@@ -52,15 +58,17 @@ const ROOM_WALLS := {
 	"+x": {"-w": Vector3(-1, 0, 0), "+w": Vector3(1, 0, 0), "+z": Vector3(0, 0, 1), "-z": Vector3(0, 0, -1)},
 }
 const ROTOR_CONTROL := Vector3(-HALF + 1.0, 0.0, 0.0)
-const WARD_HEIGHT := 4.15  # above the door's lintel: the face's centre
+const WARD_HEIGHT := 1.8  # eye height, beside the door on the face
+const WARD_SIDE := 2.6  # along the face, toward the cell's +z face
 const WARD_PIN_W := Vector2(0.0, 2.0)
 const BEAD_PIN_W := Vector2(3.6, 4.4)
 const BEAD_PIN_SLICE := 4.0
 const BEAD_MARK := 0.96  # the gauge's mark: the height the bead pin must stand at (m)
-const BEAD_TOLERANCE := 0.08
+const BEAD_TOLERANCE := 0.1  # about four frames of shifting (W_SPEED 4.2)
 const BEAD_HOLD_TIME := 0.4
 const BEAD_REACH := 1.4  # a bead landing this near the pin is held by the keyway
-const PIN_REST_TOP := 0.0
+const PLAQUE_AT := Vector3(FAR_CENTRE.x - 1.4, 0.0, -2.3)  # the keyway's plaque, facing her door
+const PIN_REST_TOP := 0.12  # a lowered pin shows a stub above the floor
 const PARKED := Vector3(0.0, -40.0, 0.0)
 const SPAWN := Vector3(1.0, 0.02, 0.0)
 const STICKS := 1
@@ -68,24 +76,31 @@ const BRIEFING := (
 	"TRIAL: THE STRONGROOM'S FIRST CELLS. Under the Keep the Bell hangs inside a lock built as a tesseract: "
 	+ "eight cubic cells, each sharing a face with six. The two rooms here are fixed places in the lock; "
 	+ "the cells turn through them. The master rotor on the west wall turns the whole lock a quarter in xw (Z) "
-	+ "or zw (K). The plate above it shows which cell is in each place. "
-	+ "Set the ward pin and the bead pin, and open the oxblood vault. One stick of chalk. No hints."
+	+ "or zw (K). The plate above it shows which cell is in each place, and its two rings show where each turn sends them. "
+	+ "Your cell is silver; its ward is on its east face. Set the ward pin and the gold cell's bead pin, "
+	+ "and bring the oxblood vault to you. One stick of chalk."
 )
 ## Each cell's tint, on the plate, in the floor inlays and on its furniture.
+## Only the three cells that matter are bright; the rest are stone tones.
 const TINTS := {
-	"-w": Color("#c9d0d4"), "+w": Color("#8a3f6e"),
-	"-z": Color("#c9a04a"), "+z": Color("#2f8f95"),
-	"+x": Color("#3f5fa8"), "-x": Color("#6f8a4a"),
-	"+y": Color("#59646a"), "-y": Color("#3a3f44"),
+	"-w": Color("#dfe4e6"), "+w": Color("#a8345e"), "-z": Color("#e0ac3c"),
+	"+z": Color("#4f5b5d"), "+x": Color("#4e5462"), "-x": Color("#5d5749"),
+	"+y": Color("#4a4f53"), "-y": Color("#3a3f44"),
 }
-## The plate is a plan of the places with the door at the top, as if seen from
-## above (+z to the right). Her place is the centre; the antipode a corner.
+const KEY_CELLS := ["-w", "+w", "-z"]
+## The plate: two engraved rings that cross at her place (bottom) and the far
+## place (top). Each key steps the cells one place round its ring: Z on the
+## left (you, door, far, west), K on the right (you, +z, far, -z). The arrows
+## run the way a turn sends a cell. (u is her right as she faces the plate.)
+const RING_CENTRE_U := 0.34
+const RING_RADIUS := 0.52
 const SOCKETS := {
-	"+x": Vector2(0.0, 0.55), "-w": Vector2(0.0, 0.0), "-x": Vector2(0.0, -0.55),
-	"+z": Vector2(0.55, 0.0), "-z": Vector2(-0.55, 0.0), "+w": Vector2(0.55, 0.55),
-	"+y": Vector2(-0.55, -0.55), "-y": Vector2(0.55, -0.55),
+	"-w": Vector2(0.0, -0.3934), "+w": Vector2(0.0, 0.3934),
+	"+x": Vector2(-0.86, 0.0), "-x": Vector2(0.18, 0.0),
+	"+z": Vector2(0.86, 0.0), "-z": Vector2(-0.18, 0.0),
 }
-const PLATE_AT := Vector3(-HALF + 0.06, 3.3, 0.0)
+const RINGS := {"xw": ["-w", "+x", "+w", "-x"], "zw": ["-w", "+z", "+w", "-z"]}
+const PLATE_AT := Vector3(-HALF + 0.06, 3.35, 0.0)
 
 var main: Main
 var lock := TesseractLock.new()
@@ -95,14 +110,13 @@ var bead_pin: SliceBlock
 var ward_set := false
 var bead_set := false
 var bead_held := false  # a thrown bead is held in the keyway
-var bead_hold_w := 0.0
-var bead_clock := 0.0  # the held bead's lifetime when last seen: a new throw resets it
 var bead_on_mark := 0.0
 var bead_lift := 0.0
 var lure_was_active := false
 var won := false
 var vault_open := false
 var gems := {}  # place -> StandardMaterial3D
+var ward_glow: OmniLight3D
 var inlays := {}  # place -> {"disc": material, "edges": {wall place: material}}
 var ward_plate: Node3D
 var coffer: Node3D
@@ -132,18 +146,37 @@ func build() -> void:
 	ward_plate = Node3D.new()
 	ward_plate.name = "Ward plate (the silver cell's east face)"
 	root.add_child(ward_plate)
-	main._add_visual_box(ward_plate, Vector3.ZERO, Vector3(0.08, 0.9, 0.9), main._make_material(TINTS[HOME].darkened(0.35), 1.0, true))
+	var silver := StandardMaterial3D.new()
+	silver.albedo_color = TINTS[HOME].darkened(0.2)
+	silver.emission_enabled = true
+	silver.emission = TINTS[HOME]
+	silver.emission_energy_multiplier = 0.45
+	silver.metallic = 0.5
+	silver.roughness = 0.35
+	main._add_visual_box(ward_plate, Vector3.ZERO, Vector3(0.08, 1.0, 1.0), silver)
+	var ward_label := _engraving("WARD", 26)
+	ward_label.position = Vector3(-0.06, -0.62, 0.0)
+	ward_label.rotation = Vector3(0.0, -PI * 0.5, 0.0)  # the plate faces the room (-x)
+	ward_plate.add_child(ward_label)
+	ward_glow = OmniLight3D.new()
+	ward_glow.light_color = TINTS[HOME]
+	ward_glow.light_energy = 1.2
+	ward_glow.omni_range = 3.0
+	ward_glow.position = Vector3(-0.6, 0.0, 0.0)
+	ward_plate.add_child(ward_glow)
 	var ring := TorusMesh.new()
 	ring.inner_radius = 0.16
 	ring.outer_radius = 0.24
-	var collar: MeshInstance3D = main._add_mesh_instance(ward_plate, ring, Vector3(0.05, 0.0, 0.0), brass)
+	var collar: MeshInstance3D = main._add_mesh_instance(ward_plate, ring, Vector3(-0.05, 0.0, 0.0), brass)
 	collar.rotation = Vector3(0.0, 0.0, PI * 0.5)
 	ward_pin = main._add_block("Ward pin", PARKED, Vector3(0.34, 0.34, 0.34), WARD_PIN_W.x, WARD_PIN_W.y,
 		TINTS[HOME], main.saltstone_texture)
 	bead_pin = main._add_block("Bead pin", PARKED, Vector3(0.3, 1.2, 0.3), BEAD_PIN_W.x, BEAD_PIN_W.y,
 		TINTS[BEAD_CELL], main.saltstone_texture)
+	# The keyway's gauge and plaque are brass: they belong to the door's place.
 	bead_gauge = Node3D.new()
-	bead_gauge.name = "Bead pin gauge"
+	bead_gauge.name = "Keyway gauge"
+	bead_gauge.position = FAR_CENTRE
 	root.add_child(bead_gauge)
 	var mark := TorusMesh.new()
 	mark.inner_radius = 0.2
@@ -157,9 +190,65 @@ func build() -> void:
 	root.add_child(coffer)
 	main._add_visual_box(coffer, Vector3(0.0, 0.45, 0.0), Vector3(1.4, 0.9, 0.9), main._make_material(TINTS[VAULT], 1.0, true))
 	main._add_visual_box(coffer, Vector3(0.0, 0.93, 0.0), Vector3(1.46, 0.08, 0.96), brass)
+	_build_plaque(brass)
 	for at: Vector3 in [Vector3(-2.6, 4.2, 2.8), Vector3(2.6, 4.2, -2.8), FAR_CENTRE + Vector3(0.0, 4.2, 2.8)]:
 		_lamp(at)
 	_sync(false)
+
+
+## The keyway's plaque: the bead seen as a 3-4-5 triangle. The bead's radius
+## (1.2) is the long side, the pin's height at the mark (0.96) one leg, and
+## the slice's distance from the pin's (0.72) the other. A light hint: the
+## gauge also shows the pin live as she shifts.
+func _build_plaque(brass: Material) -> void:
+	var plaque := Node3D.new()
+	plaque.name = "Keyway plaque"
+	plaque.position = PLAQUE_AT
+	plaque.rotation = Vector3(0.0, -PI * 0.5, 0.0)  # its face (+z) toward her door (-x)
+	root.add_child(plaque)
+	main._add_visual_box(plaque, Vector3(0.0, 0.55, -0.04), Vector3(0.12, 1.1, 0.12), brass)
+	var face := main._make_material(Color("#2a2622"), 1.0, true)
+	main._add_visual_box(plaque, Vector3(0.0, 1.45, 0.0), Vector3(1.3, 0.95, 0.04), face, Vector3(-0.35, 0.0, 0.0))
+	var board := Node3D.new()
+	board.position = Vector3(0.0, 1.45, 0.03)
+	board.rotation = Vector3(-0.35, 0.0, 0.0)
+	plaque.add_child(board)
+	# The triangle: the pin (up), the slice's distance (across), the bead's radius.
+	var metres := 0.55
+	var origin := Vector3(-0.25, -0.33, 0.0)
+	var up := Vector3(0.0, 0.96 * metres, 0.0)
+	var across := Vector3(0.72 * metres, 0.0, 0.0)
+	_engraved_line(board, origin, origin + up, brass)
+	_engraved_line(board, origin, origin + across, brass)
+	_engraved_line(board, origin + across, origin + up, brass)
+	for text_at: Array in [["0.96", origin + up * 0.5 + Vector3(-0.14, 0.0, 0.0)],
+			["0.72", origin + across * 0.5 + Vector3(0.0, -0.08, 0.0)],
+			["R 1.2", origin + (up + across) * 0.5 + Vector3(0.18, 0.06, 0.0)]]:
+		var number := _engraving(text_at[0], 30)
+		number.position = text_at[1] + Vector3(0.0, 0.0, 0.01)
+		board.add_child(number)
+	var title := _engraving("THE BEAD, CUT IN THE PIN'S SLICE (W 4.0)", 20)
+	title.position = Vector3(0.0, 0.38, 0.01)
+	board.add_child(title)
+
+
+func _engraved_line(parent: Node3D, from: Vector3, to: Vector3, material: Material) -> void:
+	var span := to - from
+	var bar: MeshInstance3D = main._add_visual_box(parent, (from + to) * 0.5, Vector3(span.length(), 0.012, 0.01), material)
+	bar.rotation = Vector3(0.0, 0.0, atan2(span.y, span.x))
+
+
+func _engraving(text: String, size: int) -> Label3D:
+	var label := Label3D.new()
+	label.text = text
+	label.font_size = size
+	label.pixel_size = 0.004
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.modulate = Color("#e0c58f")
+	label.outline_size = 4
+	label.outline_modulate = Color("#1a1612")
+	return label
 
 
 ## The master rotor is the Rotor Gauntlet's: Z and K at the wheel.
@@ -229,52 +318,76 @@ func update(delta: float) -> void:
 			_win()
 
 
-## F: the keyway holds a bead in its slice; the pin stands at its section.
+## F: the keyway holds a bead at the pin, and the bead rides her slice. The
+## pin stands at the bead's section in the pin's own slice (w 4.0).
 func _update_bead(delta: float) -> void:
 	if lure_was_active and not main.lure_active:
 		bead_held = false
-		if not bead_set:
-			bead_lift = 0.0
-			_sync(false)
 		# The lock keeps no bead: it rolls back out to her.
 		if main.lures_left < main.LURES_PER_CHAPTER:
 			main.lures_left += 1
 	lure_was_active = main.lure_active
-	if not main.lure_active or lock.cell_at(DOOR) != BEAD_CELL:
-		return
 	var pin_at: Vector3 = ROOM_CENTRES[DOOR]
-	if bead_held and main.lure_timer > bead_clock + 0.001:
-		bead_held = false  # a new bead replaced the held one
-	bead_clock = main.lure_timer
-	if not bead_held:
-		if Vector2(main.lure_position.x - pin_at.x, main.lure_position.z - pin_at.z).length() > BEAD_REACH:
-			return
+	var near := main.lure_active and lock.cell_at(DOOR) == BEAD_CELL \
+		and Vector2(main.lure_position.x - pin_at.x, main.lure_position.z - pin_at.z).length() <= BEAD_REACH
+	if bead_held and not near:
+		bead_held = false
+	if near and not bead_held and not bead_set:
 		bead_held = true
-		bead_hold_w = main.lure_w
 		bead_on_mark = 0.0
-	main.lure_w = bead_hold_w  # held in the slice it was thrown in
-	if bead_set:
+		main._show_notice("The keyway takes the bead. Shift (Q, E): the bead rides your slice, and the pin rises and falls with it.")
+	if not bead_held:
+		if not bead_set and bead_lift > 0.0:
+			bead_lift = 0.0
+			_place_bead_pin()
 		return
-	bead_lift = Hypersphere.section_radius(main.LURE_RADIUS_W, BEAD_PIN_SLICE, bead_hold_w)
+	main.lure_w = main.current_w  # the bead rides her slice while the keyway holds it
+	main.lure_timer = maxf(main.lure_timer, 1.0)
+	main.lure_position = pin_at + Vector3(0.0, 0.02, 0.0)  # seated round the pin's foot
+	bead_lift = Hypersphere.section_radius(main.LURE_RADIUS_W, BEAD_PIN_SLICE, main.current_w)
 	if absf(bead_lift - BEAD_MARK) <= BEAD_TOLERANCE:
 		bead_on_mark += delta
 		if bead_on_mark >= BEAD_HOLD_TIME:
 			bead_set = true
+			bead_held = false
 			bead_lift = BEAD_MARK
+			main.lure_timer = 0.0  # the pin is set; the bead rolls back to her
 			main._show_notice("The bead pin stands at the gauge's mark, and the keyway's ward takes it.")
 			if main.audio != null:
 				main.audio.play("chime_checkpoint", -6.0)
+			_sync(true)
+			return
 	else:
 		bead_on_mark = 0.0
-	_sync(bead_set)
+	_place_bead_pin()
 
 
 func objective_text() -> String:
 	return (
 		"TRIAL  Set the ward pin and the bead pin; open the oxblood vault\n"
-		+ "TURNS  %d     WARD  %s     BEAD  %s     VAULT  %s"
+		+ "TURNS  %d     WARD  %s     BEAD  %s     VAULT  %s\n%s"
 	) % [lock.turns.size(), _pin_word(ward_set, ward_pin), _pin_word(bead_set, bead_pin),
-		"OPEN" if vault_open else "SHUT"]
+		"OPEN" if vault_open else "SHUT", state_line()]
+
+
+## What the lock's state means now: a description, like a notice, not a hint.
+func state_line() -> String:
+	if vault_open:
+		return "The coffer has risen from your floor. Step onto it."
+	if lock.cell_at(DOOR) == BEAD_CELL and not bead_set:
+		if bead_held:
+			return "The bead rides your slice. The pin stands where the pin's slice cuts the bead."
+		return "Gold is behind the door. Its pin rises on a Lure's bead (B)."
+	if lock.cell_at(DOOR) == HOME:
+		if ward_set and not ward_pin.chalked:
+			return "Your ward faces you from the door's far side, pin out. Turn away and it slides back, unless chalked (V)."
+		if not ward_set:
+			return "Your own silver cell is behind the door. Its ward is not facing you."
+	if lock.cell_at("-w") == VAULT:
+		return "Oxblood under you: the vault. It opens when both pins hold."
+	if ward_set and ward_pin.chalked:
+		return "The ward pin holds by chalk."
+	return "The plate's rings show where Z and K send each cell."
 
 
 func _pin_word(is_set: bool, pin: SliceBlock) -> String:
@@ -285,22 +398,28 @@ func _pin_word(is_set: bool, pin: SliceBlock) -> String:
 
 func _sync(changed: bool) -> void:
 	for place: String in gems:
-		var tint: Color = TINTS[lock.cell_at(place)]
+		var cell := lock.cell_at(place)
+		var tint: Color = TINTS[cell]
 		(gems[place] as StandardMaterial3D).albedo_color = tint
 		(gems[place] as StandardMaterial3D).emission = tint
+		(gems[place] as StandardMaterial3D).emission_energy_multiplier = 1.4 if cell in KEY_CELLS else 0.15
 	for place: String in inlays:
 		var cell := lock.cell_at(place)
 		var inlay: Dictionary = inlays[place]
-		_tint(inlay["disc"], TINTS[cell], 0.3)
+		_tint(inlay["disc"], TINTS[cell], 0.35 if cell in KEY_CELLS else 0.05)
 		for wall: String in inlay["edges"]:
-			_tint(inlay["edges"][wall], TINTS[lock.cell_at(wall)], 0.5)
+			var beyond := lock.cell_at(wall)
+			_tint(inlay["edges"][wall], TINTS[beyond], 0.6 if beyond in KEY_CELLS else 0.05)
 	# The ward plate and its pin ride on the silver cell's east face.
 	var ward := face_in_room(HOME, WARD_FACE)
 	ward_plate.visible = not ward.is_empty()
 	var pin_out := ward_set and not ward.is_empty()
 	if not ward.is_empty():
 		var normal: Vector3 = ward[1]
-		var face_at: Vector3 = ROOM_CENTRES[ward[0]] + normal * (HALF - 0.04) + Vector3(0.0, WARD_HEIGHT, 0.0)
+		var along: Array = face_in_room(HOME, "+z")
+		var side: Vector3 = along[1] if not along.is_empty() else Vector3.ZERO
+		var face_at: Vector3 = ROOM_CENTRES[ward[0]] + normal * (HALF - 0.04) + side * WARD_SIDE \
+			+ Vector3(0.0, WARD_HEIGHT, 0.0)
 		ward_plate.position = face_at
 		ward_plate.rotation = Vector3(0.0, atan2(-normal.z, normal.x), 0.0)
 		if pin_out:
@@ -308,18 +427,8 @@ func _sync(changed: bool) -> void:
 	if not pin_out:
 		ward_pin.move_to(PARKED)
 	ward_pin.visible = pin_out
-	# The bead pin and its gauge stand at the gold cell's centre.
-	var gold := lock.place_of(BEAD_CELL)
-	var bead_shown := ROOM_CENTRES.has(gold)
-	bead_gauge.visible = bead_shown
-	bead_pin.visible = bead_shown
-	if bead_shown:
-		var centre: Vector3 = ROOM_CENTRES[gold]
-		bead_gauge.position = centre
-		var lift := bead_lift if lock.cell_at(DOOR) == BEAD_CELL or bead_set else 0.0
-		bead_pin.move_to(centre + Vector3(0.0, PIN_REST_TOP - 0.6 + lift, 0.0))
-	else:
-		bead_pin.move_to(PARKED + Vector3(2.0, 0.0, 0.0))
+	ward_glow.visible = pin_out
+	_place_bead_pin()
 	# The vault's coffer rides with the oxblood cell; it rises when it opens.
 	var oxblood := lock.place_of(VAULT)
 	coffer.visible = ROOM_CENTRES.has(oxblood)
@@ -328,6 +437,17 @@ func _sync(changed: bool) -> void:
 	if changed:
 		main._sync_slice_objects()
 		main._update_objective_hud()
+
+
+## The bead pin stands at the gold cell's centre, lifted by the bead.
+func _place_bead_pin() -> void:
+	var gold := lock.place_of(BEAD_CELL)
+	bead_pin.visible = ROOM_CENTRES.has(gold)
+	if bead_pin.visible:
+		var lift := bead_lift if lock.cell_at(DOOR) == BEAD_CELL or bead_set else 0.0
+		bead_pin.move_to(ROOM_CENTRES[gold] + Vector3(0.0, PIN_REST_TOP - 0.6 + lift, 0.0))
+	else:
+		bead_pin.move_to(PARKED + Vector3(2.0, 0.0, 0.0))
 
 
 func _tint(material: StandardMaterial3D, tint: Color, glow: float) -> void:
@@ -393,29 +513,75 @@ func _build_rotor() -> void:
 	main._add_visual_box(root, Vector3(-HALF + 0.12, 1.5, 0.0), Vector3(0.24, 0.24, 0.24), brass)
 
 
-## The lock-state plate: a socket for each place, a gem for the cell in it.
+## The lock-state plate: a gem for the cell in each place, on two engraved
+## rings with arrows the way a turn sends the cells (Z left, K right).
 func _build_plate() -> void:
 	var brass: Material = main._make_material(main.KEEP_BRASS_COLOR, 1.0, true)
-	main._add_visual_box(root, PLATE_AT, Vector3(0.05, 1.6, 1.6), main._make_material(Color("#2a2622"), 1.0, true))
+	main._add_visual_box(root, PLATE_AT, Vector3(0.05, 1.75, 2.15), main._make_material(Color("#2a2622"), 1.0, true))
+	for plane: String in RINGS:
+		var side := -1.0 if plane == "xw" else 1.0
+		var centre := Vector2(side * RING_CENTRE_U, 0.0)
+		var ring := TorusMesh.new()
+		ring.inner_radius = RING_RADIUS - 0.012
+		ring.outer_radius = RING_RADIUS + 0.012
+		var band: MeshInstance3D = main._add_mesh_instance(root, ring, _on_plate(centre, 0.03), brass)
+		band.rotation = Vector3(0.0, 0.0, PI * 0.5)
+		var order: Array = RINGS[plane]
+		for k in order.size():
+			var from := (SOCKETS[order[k]] as Vector2) - centre
+			var to := (SOCKETS[order[(k + 1) % order.size()]] as Vector2) - centre
+			var a0 := atan2(from.y, from.x)
+			var sweep := wrapf(atan2(to.y, to.x) - a0, -PI, PI)
+			var mid := a0 + sweep * 0.5
+			var at := centre + Vector2(cos(mid), sin(mid)) * RING_RADIUS
+			var heading := Vector2(-sin(mid), cos(mid)) * signf(sweep)
+			_arrow(at, heading, brass)
+		var key := _engraving("Z" if plane == "xw" else "K", 48)
+		key.position = _on_plate(centre + Vector2(side * 0.36, 0.48), 0.04)
+		key.rotation = Vector3(0.0, PI * 0.5, 0.0)
+		root.add_child(key)
 	for place: String in SOCKETS:
-		var slot: Vector2 = SOCKETS[place]
-		var at := PLATE_AT + Vector3(0.06, slot.y, -slot.x)  # facing the plate, her right is -z
+		var at := _on_plate(SOCKETS[place], 0.06)
 		var gem := SphereMesh.new()
-		gem.radius = 0.09
-		gem.height = 0.18
+		gem.radius = 0.085
+		gem.height = 0.17
 		var glass := StandardMaterial3D.new()
 		glass.emission_enabled = true
-		glass.emission_energy_multiplier = 1.2
 		glass.roughness = 0.2
 		gems[place] = glass
 		main._add_mesh_instance(root, gem, at, glass)
+		var word: String = {"-w": "YOU", "+x": "DOOR", "+w": "FAR"}.get(place, "")
+		if word != "":
+			var tag := _engraving(word, 18)
+			var below := Vector2(0.0, 0.16) if place == "+w" else Vector2(0.0, -0.22)
+			tag.position = _on_plate(SOCKETS[place] + below, 0.08)
+			tag.rotation = Vector3(0.0, PI * 0.5, 0.0)
+			root.add_child(tag)
 		if place in [DOOR, "-w"]:  # the door's arch and her place's ring
-			var ring := TorusMesh.new()
-			ring.inner_radius = 0.13
-			ring.outer_radius = 0.17
-			var frame: MeshInstance3D = main._add_mesh_instance(root, ring, at, brass if place == DOOR
-				else main._make_material(Color("#c9d0d4"), 1.0, true))
+			var rim := TorusMesh.new()
+			rim.inner_radius = 0.12
+			rim.outer_radius = 0.155
+			var frame: MeshInstance3D = main._add_mesh_instance(root, rim, at, brass if place == DOOR
+				else main._make_material(TINTS[HOME], 1.0, true))
 			frame.rotation = Vector3(0.0, 0.0, PI * 0.5)
+	var legend := _engraving("SILVER  your cell     GOLD  the bead pin     OXBLOOD  the vault", 14)
+	legend.position = _on_plate(Vector2(0.0, -0.78), 0.04)
+	legend.rotation = Vector3(0.0, PI * 0.5, 0.0)
+	root.add_child(legend)
+
+
+## A point on the plate: u is her right as she faces it (-z), v is up.
+func _on_plate(uv: Vector2, out: float) -> Vector3:
+	return PLATE_AT + Vector3(out, uv.y, -uv.x)
+
+
+func _arrow(uv: Vector2, heading: Vector2, material: Material) -> void:
+	var head := PrismMesh.new()
+	head.size = Vector3(0.09, 0.08, 0.02)
+	var y := Vector3(0.0, heading.y, -heading.x).normalized()
+	var z := Vector3(1.0, 0.0, 0.0)
+	var arrow: MeshInstance3D = main._add_mesh_instance(root, head, _on_plate(uv, 0.04), material)
+	arrow.basis = Basis(y.cross(z), y, z)
 
 
 ## A room's floor inlay: the cell's tint in the middle, and at each wall a

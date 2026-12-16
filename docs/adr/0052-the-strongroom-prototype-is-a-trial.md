@@ -56,6 +56,21 @@ chapter stage touches about 90 stage branches in it.
     quarter turns cycle, and the lock gives each bead back.
   - Not built yet: the four note pillars as a second readout, and a K
     wheel in the door room (design O5).
+- **Legibility** (the maintainer's playtest, 2026-12-15: "I can't figure
+  out what to do at all"). Hard means reasoning, not unknown rules:
+  - The plate shows the operators as well as the state: two engraved
+    rings, Z and K, that cross at her place and the far place, with arrows
+    the way each turn sends a cell. A unit test proves the rings are the
+    turns.
+  - Only the three cells that matter are bright (silver, gold, oxblood),
+    with a legend; the other five are stone tones.
+  - The bead rides her slice while the keyway holds it, so the pin rises
+    and falls as she shifts. The keyway's plaque shows the bead as a
+    3-4-5 triangle (R 1.2, 0.96, 0.72): she can find the mark by feel or
+    by calculation.
+  - The objective's third line says what the lock's state means. Like the
+    notices, this is a description, not a hint.
+  - The ward plate is at eye height beside the door, and glows.
 - In `main.gd` the trial costs 10 lines. To keep `main.gd` under its cap,
   `_build_unwritten_approach` (21 lines, used only by the Ward) moves to
   `levels/ward.gd`.

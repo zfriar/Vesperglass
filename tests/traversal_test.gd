@@ -5284,11 +5284,12 @@ func _test_strongroom_trial() -> void:
 	await _strongroom_turns(_lock_route(trial.lock, _vault_turned_in))
 	_check(_vault_turned_in(trial.lock) and not trial.ward_set, "CHP-2: turned away unchalked, the ward pin slides back")
 	if not await _strongroom_throw(trial, StrongroomTrial.BEAD_PIN_SLICE - 0.4): return
-	_check(not trial.bead_set and trial.bead_lift > StrongroomTrial.BEAD_MARK + StrongroomTrial.BEAD_TOLERANCE,
-		"CHP-2: a bead from the wrong slice lifts the pin past the mark (%.2f m), and it does not set" % trial.bead_lift)
-	if not await _strongroom_throw(trial, StrongroomTrial.BEAD_PIN_SLICE - 0.72): return
+	_check(trial.bead_held and not trial.bead_set and trial.bead_lift > StrongroomTrial.BEAD_MARK + StrongroomTrial.BEAD_TOLERANCE,
+		"CHP-2: the keyway holds the bead; from w 3.6 its section stands the pin past the mark (%.2f m), and it does not set" % trial.bead_lift)
+	await _shift_to(StrongroomTrial.BEAD_PIN_SLICE - 0.72, "strongroom: the bead rides her slice down", 0.03)
+	await _frames(int(0.8 / STEP))
 	_check(trial.bead_set and not trial.vault_open,
-		"CHP-2: from w 3.28 the bead's section stands the pin at the mark; the ward is down, so the vault stays shut")
+		"CHP-2: shifting to w 3.28 brings the pin to the mark and it sets; the ward is down, so the vault stays shut")
 	# Recover without a restart: back to the ward, chalk it, the vault again, the bead again.
 	if not await _walk_to(wheel, "strongroom: back to the wheel", 0.3, 12.0): return
 	await _shift_to(0.5, "strongroom: back to her slice")
