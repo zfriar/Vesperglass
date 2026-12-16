@@ -5300,17 +5300,24 @@ func _test_strongroom_trial() -> void:
 	_check(trial.ward_set and not trial.vault_open, "CHP-2: the chalked ward pin holds while the lock turns")
 	if not await _strongroom_throw(trial, StrongroomTrial.BEAD_PIN_SLICE + 0.72): return
 	_check(trial.bead_set and trial.vault_open, "CHP-2: the bead from w 4.72 (the other side) sets the pin, and the vault opens under her")
-	bot_step = "strongroom: onto the coffer"
-	for i in int(4.0 / STEP):
-		if trial.won:
+	bot_step = "strongroom: to the coffer"
+	for i in int(5.0 / STEP):
+		if trial.reveal_clock >= 0.0:
 			break
 		_face(Vector3.ZERO)
 		_key(KEY_W, true)
 		await _frames(1)
 	_key(KEY_W, false)
-	await _frames(3)
-	_check(trial.won and demo.win_panel.visible and SaveGame.chapter() == save_before,
-		"CHP-2: the coffer ends the trial, and the trial writes no save")
+	_check(trial.reveal_clock >= 0.0 and trial.marenne_tag.visible and trial.tongue.visible and not trial.won,
+		"CHP-2: the risen coffer opens: Marenne's tag, and the Bell's tongue above it")
+	await _shift_to(StrongroomTrial.TONGUE_W, "strongroom: into the tongue's slice")
+	for i in int(6.0 / STEP):
+		if trial.won:
+			break
+		await _frames(1)
+	_check(trial.tolled_at >= 0.0 and trial.tolled_at < StrongroomTrial.TOLL_BY and trial.won
+		and demo.win_panel.visible and SaveGame.chapter() == save_before,
+		"CHP-2: in the tongue's slice it tolls once and the trial ends; the trial writes no save")
 	# Luck guard: 300 random turns never open it; the reasoned answer from there does.
 	await _load_prologue("res://strongroom.tscn")
 	trial = demo.strongroom

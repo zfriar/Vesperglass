@@ -118,6 +118,8 @@ The Bell hangs inside **a lock built as a tesseract**: eight cubic rooms, one pe
 
 Quarter turns undo themselves, so no wrong order traps her. Each tumbler is a checkpoint.
 
+**The Bell's tongue** (proposed, 2026-12-15, with the strongroom trial's reveal; ADR 0052). What hangs inside the lock is the Bell's tongue: the Bell Without a Tongue in the hub's loft is its body, and the teal seam where its tongue should be is the tongue's light. The tongue's ball is a 4D ball, met first as the Lure's bead, so Alis sees it swell and shrink as it sways through w. A tag in Marenne's hand waits with it ("FOUR NOTES."): she has stood here before.
+
 ### The blitz: the Keep folds
 The Bell sounds once. **One water collapses every ~25 s**: its band goes dark and its geometry falls away. The route is the Prologue hub **run backwards**: tide engine, the Chart Hall (its plates going out), the gallery, and up through the clerestory pane, the first move reversed. Each collapse removes a shortcut she knows.
 - **If she rang it,** the waters fold down into the Sea Slice. The last stretch is run in the one slice she has avoided all game, among Marenne's crew, with every barred door now open.

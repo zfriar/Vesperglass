@@ -441,6 +441,12 @@ relief PR, though, the story and level-design pass comes first (spec 012).
       choices: stand still or ride the cell (stands still now); one stick
       or two; an animated turn; the note pillars and a K wheel in the door
       room. (The look is a first pass: flat inlays, plain cells.)
+      After the maintainer's first try (2026-12-15, "can't figure out what
+      to do at all"): the plate's Z and K rings, muted cells, the live bead
+      gauge and its 3-4-5 plaque, a state line. Is it now hard for the
+      right reasons? The reveal: is the Bell's tongue, swelling through w
+      over the coffer, the payoff the lock needs? Is the tongue (and
+      Marenne's tag) the right story move (spec 015, proposed)?
     - the Chart (CHP-1): in a new game every plate is cold glass; does the
       Chart still read as the Keep's map table, and is a lit plate a reward
       you notice on the way back?

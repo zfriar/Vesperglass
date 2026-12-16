@@ -71,6 +71,17 @@ chapter stage touches about 90 stage branches in it.
   - The objective's third line says what the lock's state means. Like the
     notices, this is a description, not a hint.
   - The ward plate is at eye height beside the door, and glows.
+- **The reveal** (the maintainer asked for "a bigger dramatic reveal").
+  The vault is her own room once it is turned in, so what it holds hangs
+  there, in a slice she is not in: the Bell's tongue. Its ball is a 4D
+  ball, like the Lure's bead, so it swells and shrinks as it sways through
+  w. The coffer rises and opens on a brass tag in Marenne's hand, "FOUR
+  NOTES." When she shifts into the tongue's slice (or after 9 s), it tolls
+  once, and the trial ends: two of the lock's four tumblers are set.
+- **Canon** (proposed, 2026-12-15): the strongroom joins the story in
+  CHP-3, the first interlude: after the Index, Alis follows the Heart down
+  to the lock, sets two tumblers, and sees what the Bell is missing. Until
+  then it stays a trial (no save, no plate).
 - In `main.gd` the trial costs 10 lines. To keep `main.gd` under its cap,
   `_build_unwritten_approach` (21 lines, used only by the Ward) moves to
   `levels/ward.gd`.

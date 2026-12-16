@@ -71,6 +71,15 @@ const PLAQUE_AT := Vector3(FAR_CENTRE.x - 1.4, 0.0, -2.3)  # the keyway's plaque
 const PIN_REST_TOP := 0.12  # a lowered pin shows a stub above the floor
 const PARKED := Vector3(0.0, -40.0, 0.0)
 const SPAWN := Vector3(1.0, 0.02, 0.0)
+const COFFER_RISE_TIME := 2.0
+const REVEAL_REACH := 2.2  # she comes this near the risen coffer, and it opens
+const TONGUE_W := 2.2  # the tongue's slice, round which it sways
+const TONGUE_SWAY := 0.6
+const TONGUE_RADIUS_W := 2.2
+const TONGUE_METRES_PER_W := 0.24
+const TONGUE_HEIGHT := 2.3
+const TOLL_BY := 9.0  # it tolls by itself if she never shifts into its slice
+const WIN_AFTER_TOLL := 3.0
 const STICKS := 1
 const BRIEFING := (
 	"TRIAL: THE STRONGROOM'S FIRST CELLS. Under the Keep the Bell hangs inside a lock built as a tesseract: "
@@ -120,6 +129,16 @@ var ward_glow: OmniLight3D
 var inlays := {}  # place -> {"disc": material, "edges": {wall place: material}}
 var ward_plate: Node3D
 var coffer: Node3D
+var coffer_rise := 0.0
+var coffer_body: StaticBody3D
+var coffer_hinge: Node3D
+var marenne_tag: Node3D
+var tongue: Node3D
+var tongue_ball: MeshInstance3D
+var tongue_glow: OmniLight3D
+var dust: CPUParticles3D
+var reveal_clock := -1.0
+var tolled_at := -1.0
 var bead_gauge: Node3D
 
 
@@ -189,7 +208,7 @@ func build() -> void:
 	coffer.name = "Vault coffer"
 	root.add_child(coffer)
 	main._add_visual_box(coffer, Vector3(0.0, 0.45, 0.0), Vector3(1.4, 0.9, 0.9), main._make_material(TINTS[VAULT], 1.0, true))
-	main._add_visual_box(coffer, Vector3(0.0, 0.93, 0.0), Vector3(1.46, 0.08, 0.96), brass)
+	_build_reveal(brass)
 	_build_plaque(brass)
 	for at: Vector3 in [Vector3(-2.6, 4.2, 2.8), Vector3(2.6, 4.2, -2.8), FAR_CENTRE + Vector3(0.0, 4.2, 2.8)]:
 		_lamp(at)
@@ -312,10 +331,7 @@ func update(delta: float) -> void:
 		if main.audio != null:
 			main.audio.play("chime_checkpoint", -4.0)
 		_sync(true)
-	if vault_open:
-		var at := main.player.global_position
-		if Vector2(at.x, at.z).length() < 1.1:
-			_win()
+	_update_reveal(delta)
 
 
 ## F: the keyway holds a bead at the pin, and the bead rides her slice. The
@@ -373,7 +389,11 @@ func objective_text() -> String:
 ## What the lock's state means now: a description, like a notice, not a hint.
 func state_line() -> String:
 	if vault_open:
-		return "The coffer has risen from your floor. Step onto it."
+		if tolled_at >= 0.0:
+			return "The Bell's tongue, in a slice of its own."
+		if reveal_clock >= 0.0:
+			return "Above the coffer something hangs in a slice you are not in."
+		return "The coffer has risen from your floor. Go to it."
 	if lock.cell_at(DOOR) == BEAD_CELL and not bead_set:
 		if bead_held:
 			return "The bead rides your slice. The pin stands where the pin's slice cuts the bead."
@@ -433,7 +453,7 @@ func _sync(changed: bool) -> void:
 	var oxblood := lock.place_of(VAULT)
 	coffer.visible = ROOM_CENTRES.has(oxblood)
 	if coffer.visible:
-		coffer.position = ROOM_CENTRES[oxblood] + Vector3(0.0, 0.0 if vault_open else -1.0, 0.0)
+		coffer.position = ROOM_CENTRES[oxblood] + Vector3(0.0, lerpf(-1.0, 0.0, smoothstep(0.0, 1.0, coffer_rise)), 0.0)
 	if changed:
 		main._sync_slice_objects()
 		main._update_objective_hud()
@@ -466,9 +486,9 @@ func _win() -> void:
 	main._update_objective_hud()
 	main.win_label.text = (
 		"TRIAL COMPLETE / THE STRONGROOM'S FIRST CELLS\n\n"
-		+ "The vault was the one cell no door of yours could reach. The lock brought it to you instead: "
-		+ "your own cell behind the door, turned until its ward faced you, then the opposite cell under your feet. "
-		+ "Under the Keep the full lock has eight cells and four tumblers, one for each note.\n\n"
+		+ "The vault was the one cell no door of yours could reach, so the lock brought it to you. "
+		+ "It held the Bell's tongue, hung in a slice of its own, and a tag in Marenne's hand: FOUR NOTES.\n\n"
+		+ "Two of the lock's four tumblers are set. The Bell will wait.\n\n"
 		+ "Turns: %d\n\nPress Enter to return to the title."
 	) % lock.turns.size()
 	main.win_panel.visible = true
@@ -640,3 +660,132 @@ func _lamp(at: Vector3) -> void:
 	root.add_child(lamp)
 	main._register_flicker(lamp, 0.05)
 	main._add_visual_box(root, at + Vector3(0.0, 0.25, 0.0), Vector3(0.3, 0.4, 0.3), main._make_material(Color("#ffc27a"), 1.0, false))
+
+
+## The reveal (the maintainer, 2026-12-15: "a bigger dramatic reveal"). The
+## vault is her own room now, so what it holds hangs here, in a slice she is
+## not in: the Bell's tongue, the one the Bell in the Keep hangs without. Its
+## ball is a 4D ball, like the Lure's bead: her slice cuts it in a ball of
+## radius sqrt(R^2 - (w - w_t)^2), and it sways through w, so it swells and
+## shrinks. When she shifts into its slice (or after a while) it tolls once.
+func _update_reveal(delta: float) -> void:
+	if not vault_open:
+		return
+	coffer_rise = minf(coffer_rise + delta / COFFER_RISE_TIME, 1.0)
+	coffer.position.y = lerpf(-1.0, 0.0, smoothstep(0.0, 1.0, coffer_rise))
+	var at := main.player.global_position
+	var near := Vector2(at.x, at.z).length()
+	coffer_body.process_mode = Node.PROCESS_MODE_INHERIT if coffer_rise >= 1.0 and near > 1.3 \
+		else Node.PROCESS_MODE_DISABLED
+	if reveal_clock < 0.0:
+		if coffer_rise >= 1.0 and near < REVEAL_REACH:
+			reveal_clock = 0.0
+			open_coffer()
+			main._show_notice("In the coffer, a brass tag in Marenne's hand: FOUR NOTES. Above it, something hangs in a slice you are not in.")
+			if main.audio != null:
+				main.audio.play("record_open", -6.0)
+		return
+	reveal_clock += delta
+	var sway := TONGUE_W + sin(reveal_clock * 1.1) * TONGUE_SWAY
+	var r := Hypersphere.section_radius(TONGUE_RADIUS_W, main.current_w, sway) * TONGUE_METRES_PER_W
+	tongue_ball.visible = r > 0.02
+	tongue_ball.scale = Vector3.ONE * maxf(r, 0.02)
+	tongue_glow.light_energy = 0.2 + r * 1.6
+	if tolled_at < 0.0 and (absf(main.current_w - sway) < 0.35 or reveal_clock > TOLL_BY):
+		tolled_at = reveal_clock
+		dust.emitting = true
+		main._show_notice("The Bell's tongue. The Bell in the Keep has hung without it all along.")
+		if main.audio != null:
+			main.audio.play("bell_toll", -2.0, 0.62)
+	if tolled_at >= 0.0 and reveal_clock - tolled_at > WIN_AFTER_TOLL:
+		_win()
+
+
+func open_coffer() -> void:
+	coffer_hinge.rotation.x = -1.95  # the lid swings up on its back hinge
+	marenne_tag.visible = true
+	tongue.visible = true
+
+
+func _build_reveal(brass: Material) -> void:
+	coffer_body = StaticBody3D.new()
+	coffer_body.name = "Vault coffer body"
+	coffer.add_child(coffer_body)
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.4, 0.95, 0.9)
+	shape.shape = box
+	shape.position = Vector3(0.0, 0.475, 0.0)
+	coffer_body.add_child(shape)
+	coffer_body.process_mode = Node.PROCESS_MODE_DISABLED
+	coffer_hinge = Node3D.new()
+	coffer_hinge.position = Vector3(0.0, 0.97, -0.48)
+	coffer.add_child(coffer_hinge)
+	main._add_visual_box(coffer_hinge, Vector3(0.0, -0.04, 0.48), Vector3(1.46, 0.08, 0.96), brass)
+	marenne_tag = Node3D.new()
+	marenne_tag.name = "Marenne's tag"
+	marenne_tag.position = Vector3(0.0, 0.92, 0.0)
+	marenne_tag.visible = false
+	coffer.add_child(marenne_tag)
+	main._add_visual_box(marenne_tag, Vector3.ZERO, Vector3(0.5, 0.02, 0.9), brass)
+	var words := _engraving("FOUR NOTES.\n— M.", 24)
+	words.position = Vector3(0.0, 0.015, 0.0)
+	# Face up; read from the door side (+x): its lines run to her right (-z).
+	words.basis = Basis(Vector3(0.0, 0.0, -1.0), Vector3(-1.0, 0.0, 0.0), Vector3(0.0, 1.0, 0.0))
+	words.modulate = Color("#3a2a14")
+	words.outline_size = 0
+	marenne_tag.add_child(words)
+	# The tongue: a rod from the vault's ceiling and a 4D ball at its end.
+	tongue = Node3D.new()
+	tongue.name = "The Bell's tongue"
+	tongue.position = Vector3(0.0, 0.0, 0.0)
+	tongue.visible = false
+	coffer.add_child(tongue)
+	var bronze := StandardMaterial3D.new()
+	bronze.albedo_color = Color("#a8814c")  # the hub Bell's bronze
+	bronze.metallic = 0.35
+	bronze.roughness = 0.5
+	bronze.emission_enabled = true
+	bronze.emission = Color("#5fd3d0")  # the hub Bell's tongueless seam glow, faint
+	bronze.emission_energy_multiplier = 0.06
+	var rod := CylinderMesh.new()
+	rod.top_radius = 0.05
+	rod.bottom_radius = 0.05
+	rod.height = HEIGHT - TONGUE_HEIGHT
+	main._add_mesh_instance(tongue, rod, Vector3(0.0, (HEIGHT + TONGUE_HEIGHT) * 0.5, 0.0), bronze)
+	var ball := SphereMesh.new()
+	ball.radius = 1.0
+	ball.height = 2.0
+	ball.radial_segments = 32
+	ball.rings = 16
+	tongue_ball = main._add_mesh_instance(tongue, ball, Vector3(0.0, TONGUE_HEIGHT, 0.0), bronze)
+	for band_y: float in [0.0, 0.55]:  # forged bands; they scale with the section
+		var band := TorusMesh.new()
+		band.inner_radius = sqrt(1.0 - band_y * band_y) - 0.02
+		band.outer_radius = sqrt(1.0 - band_y * band_y) + 0.05
+		main._add_mesh_instance(tongue_ball, band, Vector3(0.0, band_y, 0.0), brass)
+	tongue_glow = OmniLight3D.new()
+	tongue_glow.light_color = Color("#5fd3d0")
+	tongue_glow.omni_range = 5.0
+	tongue_glow.position = Vector3(0.0, TONGUE_HEIGHT, 0.0)
+	tongue.add_child(tongue_glow)
+	dust = CPUParticles3D.new()
+	dust.name = "Dust from the vault's ceiling"
+	dust.position = Vector3(0.0, HEIGHT - 0.1, 0.0)
+	dust.emitting = false
+	dust.one_shot = true
+	dust.amount = 160
+	dust.lifetime = 3.0
+	dust.explosiveness = 0.7
+	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	dust.emission_box_extents = Vector3(HALF - 0.5, 0.05, HALF - 0.5)
+	dust.gravity = Vector3(0.0, -2.0, 0.0)
+	dust.scale_amount_min = 0.5
+	dust.scale_amount_max = 1.5
+	var mote := BoxMesh.new()
+	mote.size = Vector3(0.03, 0.03, 0.03)
+	var grey := StandardMaterial3D.new()
+	grey.albedo_color = Color("#9a8f80")
+	mote.material = grey
+	dust.mesh = mote
+	coffer.add_child(dust)
