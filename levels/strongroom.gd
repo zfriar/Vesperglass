@@ -124,6 +124,7 @@ var bead_lift := 0.0
 var lure_was_active := false
 var won := false
 var vault_open := false
+var dressing: StrongroomDressing
 var gems := {}  # place -> StandardMaterial3D
 var ward_glow: OmniLight3D
 var inlays := {}  # place -> {"disc": material, "edges": {wall place: material}}
@@ -157,6 +158,8 @@ func build() -> void:
 	main.chalk_sticks_left = STICKS
 	main.lures_left = main.LURES_PER_CHAPTER
 	_build_shell()
+	dressing = StrongroomDressing.new(main, root)
+	dressing.build()
 	_build_rotor()
 	_build_plate()
 	for place: String in ROOM_CENTRES:
@@ -207,11 +210,15 @@ func build() -> void:
 	coffer = Node3D.new()
 	coffer.name = "Vault coffer"
 	root.add_child(coffer)
-	main._add_visual_box(coffer, Vector3(0.0, 0.45, 0.0), Vector3(1.4, 0.9, 0.9), main._make_material(TINTS[VAULT], 1.0, true))
+	main._add_visual_box(coffer, Vector3(0.0, 0.45, 0.0), Vector3(1.4, 0.9, 0.9), main._make_material(TINTS[VAULT].darkened(0.35), 1.0, true))
+	var strap := main._make_material(Color("#1e2a31"), 1.0, true)
+	for along: float in [-0.42, 0.42]:  # iron straps over the lid and down the sides
+		main._add_visual_box(coffer, Vector3(along, 0.45, 0.0), Vector3(0.1, 0.92, 0.94), strap)
+	for corner_x: float in [-0.68, 0.68]:
+		for corner_z: float in [-0.43, 0.43]:
+			main._add_visual_box(coffer, Vector3(corner_x, 0.45, corner_z), Vector3(0.08, 0.94, 0.08), brass)
 	_build_reveal(brass)
 	_build_plaque(brass)
-	for at: Vector3 in [Vector3(-2.6, 4.2, 2.8), Vector3(2.6, 4.2, -2.8), FAR_CENTRE + Vector3(0.0, 4.2, 2.8)]:
-		_lamp(at)
 	_sync(false)
 
 
@@ -294,6 +301,7 @@ func ward_facing() -> bool:
 
 func turn(plane: String) -> void:
 	lock.turn(plane)
+	dressing.turn(plane)
 	main._hand_gesture("rotor")
 	if main.audio != null:
 		main.audio.play("prism_ping", -6.0)
@@ -648,18 +656,6 @@ func _solid(centre: Vector3, size: Vector3, material: Material) -> StaticBody3D:
 	if material != null:
 		main._add_visual_box(body, Vector3.ZERO, size, material)
 	return body
-
-
-func _lamp(at: Vector3) -> void:
-	var lamp := OmniLight3D.new()
-	lamp.name = "Strongroom lamp"
-	lamp.position = at
-	lamp.light_color = Color("#ffb46a")
-	lamp.light_energy = 1.6
-	lamp.omni_range = 9.0
-	root.add_child(lamp)
-	main._register_flicker(lamp, 0.05)
-	main._add_visual_box(root, at + Vector3(0.0, 0.25, 0.0), Vector3(0.3, 0.4, 0.3), main._make_material(Color("#ffc27a"), 1.0, false))
 
 
 ## The reveal (the maintainer, 2026-12-15: "a bigger dramatic reveal"). The

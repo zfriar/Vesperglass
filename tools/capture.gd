@@ -88,6 +88,10 @@ const VIEWPOINTS := [
 	# the oxblood vault under her with the gold cell at the door.
 	{"name": "strongroom_rotor", "scene": "res://strongroom.tscn",
 		"eye": Vector3(-0.6, 1.62, 1.8), "look": Vector3(-4.0, 2.4, 0.0), "w": 0.5},
+	{"name": "strongroom_room", "scene": "res://strongroom.tscn",
+		"eye": Vector3(3.2, 1.62, 3.2), "look": Vector3(-3.0, 2.6, -2.0), "w": 0.5},
+	{"name": "strongroom_door", "scene": "res://strongroom.tscn",
+		"eye": Vector3(-1.5, 1.62, 1.6), "look": Vector3(4.0, 2.4, 0.0), "w": 0.5},
 	{"name": "strongroom_plate", "scene": "res://strongroom.tscn",
 		"eye": Vector3(-1.6, 3.2, 0.0), "look": Vector3(-4.0, 3.3, 0.0), "w": 0.5},
 	{"name": "strongroom_keyway", "scene": "res://strongroom.tscn", "lock_turns": ["zw", "xw"],

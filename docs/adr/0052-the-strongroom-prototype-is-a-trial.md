@@ -78,6 +78,15 @@ chapter stage touches about 90 stage branches in it.
   w. The coffer rises and opens on a brass tag in Marenne's hand, "FOUR
   NOTES." When she shifts into the tongue's slice (or after 9 s), it tolls
   once, and the trial ends: two of the lock's four tumblers are set.
+- **Architecture** (`levels/strongroom_dressing.gd`): the places are brass
+  and iron, the cells stone and inlay. Each room is drawn as a cube of the
+  lock: brass posts on its vertical edges, brass beams on its top edges,
+  stone ribs across the ceiling, and a cog boss where they cross. The cogs
+  turn with every turn of the lock, and the master rotor's shaft climbs the
+  west wall to them. The Keep's masonry (plinth, cornice, a doorway with a
+  pointed hood and the lock's emblem in its tympanum) and sparse decay
+  (webs, a cracked flag, fallen chips, wall candles with soot) make it a
+  place under the Keep. The tongue hangs from the vault's ceiling cog.
 - **Canon** (proposed, 2026-12-15): the strongroom joins the story in
   CHP-3, the first interlude: after the Index, Alis follows the Heart down
   to the lock, sets two tumblers, and sees what the Bell is missing. Until
@@ -95,8 +104,9 @@ chapter stage touches about 90 stage branches in it.
 - A trial is a second kind of stage. Later stages (the interludes, chapters
   4 to 6) still need a cheaper way to add a stage to `main.gd`; that is
   CHP-3's first job.
-- The trial's look is a first pass: flat inlay mosaics, plain cells. The
-  art pass waits for the maintainer's verdict on the feel.
+- The trial's look is a second pass: the architecture is in, but the
+  inlays are still flat and the coffer is plain boxes. A full art pass
+  (spec 019's per-place deep dive) waits for the maintainer's verdict.
 - The cell moves instantly when the lock turns. An honest animation of a
   turn in progress (a cell between two places) is not built. The full lock
   (CHP-9) can grow past 24 states with a third plane or more tumblers.
