@@ -338,9 +338,21 @@ func _settle(notice: String) -> void:
 		bead_lift = 0.0
 		notice += " The bead pin drops as its cell turns away."
 	if lock.cell_at("-w") == VAULT:
-		notice += " The floor under you is oxblood."
+		notice += " The floor under you is oxblood. " + vault_waits()
 	_sync(true)
 	main._show_notice(notice)
+
+
+## What the vault under her still waits for, said plainly: which pin is down.
+func vault_waits() -> String:
+	if ward_set and bead_set:
+		return "Both pins hold."
+	if ward_set:
+		return "It waits for the bead pin" + (", and gold is behind the door." if lock.cell_at(DOOR) == BEAD_CELL
+			else "; gold is not behind the door.")
+	if bead_set:
+		return "It waits for the ward bolt."
+	return "It waits for both pins."
 
 
 func vault_ready() -> bool:
@@ -435,7 +447,7 @@ func state_line() -> String:
 		if not ward_set:
 			return "Your own silver cell is behind the door. Its ward is not facing you."
 	if lock.cell_at("-w") == VAULT:
-		return "Oxblood under you: the vault. It opens when both pins hold."
+		return "Oxblood under you: the vault. " + vault_waits()
 	if ward_set and ward_pin.chalked:
 		return "The ward bolt is frozen by chalk."
 	return "The plate's rings show where Z and K send each cell."
