@@ -14,14 +14,15 @@ const CHAPTERS := {
 	"level_one": ["res://level_one.tscn", "CHAPTER 01 / THE UNWRITTEN WARD"],
 	"level_two": ["res://level_two.tscn", "CHAPTER 02 / THE SALTBREAK CAUSEWAY"],
 	"level_three": ["res://level_three.tscn", "CHAPTER 03 / THE DROWNED INDEX"],
+	# Spec 022 CHP-2 (ADR 0052): under the Index's Heart, the lock's first cells.
+	# An interlude, so the chapters after it keep their numbers.
+	"strongroom": ["res://strongroom.tscn", "INTERLUDE / THE STRONGROOM'S FIRST CELLS"],
 }
-## Spec 022 CHP-2: trials are not chapters. One plays from the chapter select
-## once the chapter before it is won (its plate lit, or a chapter after it
-## reached); it writes no save and lights no plate.
-## Each: [scene, title, the chapter that opens it].
-const TRIALS := {
-	"strongroom": ["res://strongroom.tscn", "TRIAL / THE STRONGROOM'S FIRST CELLS", "level_three"],
-}
+## Trials are not chapters. One plays from the chapter select once the
+## chapter before it is won (its plate lit, or a chapter after it reached);
+## it writes no save and lights no plate. Each: [scene, title, the chapter
+## that opens it]. None now: the strongroom joined the campaign (CHP-2).
+const TRIALS := {}
 const VERSION := 2
 ## Version 1 saves (the chapter only) still continue.
 const READABLE := [1, 2]

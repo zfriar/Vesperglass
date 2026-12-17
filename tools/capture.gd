@@ -86,6 +86,12 @@ const VIEWPOINTS := [
 	# Spec 022 CHP-2 (design R1): the wheel and plate; her own cell behind the
 	# door (Z), its ward on the far wall; the ward turned to face her (Z K K);
 	# the oxblood vault under her with the gold cell at the door.
+	{"name": "strongroom_approach", "scene": "res://strongroom.tscn",
+		"eye": Vector3(-2.0, 10.05, -11.9), "look": Vector3(-2.0, 7.0, -4.0)},
+	{"name": "strongroom_crown", "scene": "res://strongroom.tscn",
+		"eye": Vector3(-1.6, 7.3, -3.0), "look": Vector3(2.4, 5.6, 0.0)},
+	{"name": "strongroom_hatch_shut", "scene": "res://strongroom.tscn",
+		"eye": Vector3(0.6, 1.62, 1.6), "look": Vector3(2.4, 5.0, 0.0)},
 	{"name": "strongroom_rotor", "scene": "res://strongroom.tscn",
 		"eye": Vector3(-0.6, 1.62, 1.8), "look": Vector3(-4.0, 2.4, 0.0), "w": 0.5},
 	{"name": "strongroom_room", "scene": "res://strongroom.tscn",
@@ -507,6 +513,9 @@ func _pose(scene: Node, viewpoint: Dictionary) -> void:
 		scene.camera_yaw = atan2(-direction.x, -direction.z)
 		scene.camera_pitch = atan2(direction.y, Vector2(direction.x, direction.z).length())
 		scene.player.global_position = eye - Vector3(0.0, EYE_HEIGHT, 0.0)
+		if scene.get("strongroom") != null and scene.strongroom != null \
+				and eye.y - EYE_HEIGHT < StrongroomApproach.SEAL_BELOW:
+			scene.strongroom.drop_in(true)  # a shot in the cells: the crown's hatch is shut
 	if viewpoint.has("spool"):
 		scene.echo_spool_w = viewpoint["spool"]
 		scene.echo_spool_set = true

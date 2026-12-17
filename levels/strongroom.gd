@@ -73,7 +73,7 @@ const MODEL_AT := Vector3(-2.0, 1.6, -2.0)  # the tesseract figure, at her right
 const WARD_BOLT := 0.6
 const PIN_REST_TOP := 0.12  # a lowered pin shows a stub above the floor
 const PARKED := Vector3(0.0, -40.0, 0.0)
-const SPAWN := Vector3(1.0, 0.02, 0.0)
+const SPAWN := Vector3(1.0, 0.02, 0.0)  # in her cell: the checkpoint once she is through the hatch
 const COFFER_RISE_TIME := 2.0
 const REVEAL_REACH := 2.2  # she comes this near the risen coffer, and it opens
 const TONGUE_W := 2.2  # the tongue's slice, round which it sways
@@ -85,7 +85,7 @@ const TOLL_BY := 9.0  # it tolls by itself if she never shifts into its slice
 const WIN_AFTER_TOLL := 3.0
 const STICKS := 1
 const BRIEFING := (
-	"TRIAL: THE STRONGROOM'S FIRST CELLS. Under the Keep the Bell hangs inside a lock built as a tesseract: "
+	"INTERLUDE: THE STRONGROOM'S FIRST CELLS. Under the Index's Heart the Bell hangs inside a lock built as a tesseract: "
 	+ "eight cubic cells, each sharing a face with six. The two rooms here are fixed places in the lock; "
 	+ "the cells turn through them. The master rotor on the west wall turns the whole lock a quarter in xw (Z) "
 	+ "or zw (K). The plate above it shows which cell is in each place, and its two rings show where each turn sends them. "
@@ -149,6 +149,10 @@ var dust: CPUParticles3D
 var reveal_clock := -1.0
 var tolled_at := -1.0
 var bead_gauge: Node3D
+var approach: StrongroomApproach  # the stair and the crown's hatch: the way in
+var wheel: Node3D  # the master rotor, which turns with the lock
+var wheel_tween: Tween
+var wheel_target := 0.0
 
 
 func _init(owner: Main) -> void:
@@ -159,15 +163,17 @@ func build() -> void:
 	root = Node3D.new()
 	root.name = "Strongroom"
 	main.add_child(root)
-	main.spawn_position = SPAWN  # the player is built after the level
-	main.checkpoint_position = SPAWN
-	main.camera_yaw = -PI * 0.5  # toward the door (+x)
+	main.spawn_position = StrongroomApproach.SPAWN  # the player is built after the level
+	main.checkpoint_position = StrongroomApproach.SPAWN
+	main.camera_yaw = PI  # down the stair (+z), toward the crown
 	main.map_station_position = Vector3(0.0, -1000.0, 0.0)  # the trial has no chart station
 	main.chalk_sticks_left = STICKS
 	main.lures_left = main.LURES_PER_CHAPTER
 	_build_shell()
 	dressing = StrongroomDressing.new(main, root)
 	dressing.build()
+	approach = StrongroomApproach.new(main, root)
+	approach.build()
 	_build_rotor()
 	_build_plate()
 	for place: String in ROOM_CENTRES:
@@ -221,13 +227,41 @@ func build() -> void:
 	coffer = Node3D.new()
 	coffer.name = "Vault coffer"
 	root.add_child(coffer)
-	main._add_visual_box(coffer, Vector3(0.0, 0.45, 0.0), Vector3(1.4, 0.9, 0.9), main._make_material(TINTS[VAULT].darkened(0.35), 1.0, true))
+	# A reliquary: oxblood leather over oak, on a stepped plinth and four
+	# feet, iron straps studded with brass, and the lock's keyhole in front.
+	var leather := main._make_material(TINTS[VAULT].darkened(0.3), 1.0, true)
+	leather.roughness = 0.75
 	var strap := main._make_material(Color("#1e2a31"), 1.0, true)
-	for along: float in [-0.42, 0.42]:  # iron straps over the lid and down the sides
-		main._add_visual_box(coffer, Vector3(along, 0.45, 0.0), Vector3(0.1, 0.92, 0.94), strap)
+	strap.metallic = 0.5
+	strap.roughness = 0.6
+	var dark_oak := main._make_material(Color("#2c1f16"), 1.0, true)
+	main._add_visual_box(coffer, Vector3(0.0, 0.07, 0.0), Vector3(1.52, 0.08, 1.02), dark_oak)
+	for fx: float in [-0.66, 0.66]:
+		for fz: float in [-0.4, 0.4]:
+			main._add_visual_box(coffer, Vector3(fx, 0.03, fz), Vector3(0.14, 0.06, 0.14), brass)
+	main._add_visual_box(coffer, Vector3(0.0, 0.5, 0.0), Vector3(1.4, 0.78, 0.9), leather)
+	main._add_visual_box(coffer, Vector3(0.0, 0.14, 0.0), Vector3(1.44, 0.06, 0.94), brass)  # the skirt
+	var stud := SphereMesh.new()
+	stud.radius = 0.022
+	stud.height = 0.03
+	for along: float in [-0.42, 0.42]:  # iron straps down the sides
+		main._add_visual_box(coffer, Vector3(along, 0.5, 0.0), Vector3(0.1, 0.8, 0.94), strap)
+		for k in 4:
+			var y := 0.24 + 0.18 * k
+			for zs: float in [-0.475, 0.475]:
+				main._add_mesh_instance(coffer, stud, Vector3(along, y, zs), brass)
 	for corner_x: float in [-0.68, 0.68]:
 		for corner_z: float in [-0.43, 0.43]:
-			main._add_visual_box(coffer, Vector3(corner_x, 0.45, corner_z), Vector3(0.08, 0.94, 0.08), brass)
+			main._add_visual_box(coffer, Vector3(corner_x, 0.5, corner_z), Vector3(0.08, 0.8, 0.08), brass)
+	# The escutcheon on the door side (+x): a brass plate and its keyhole.
+	main._add_visual_box(coffer, Vector3(0.71, 0.64, 0.0), Vector3(0.02, 0.3, 0.22), brass)
+	var hole := main._make_material(Color("#0b0b0c"), 1.0, true)
+	var eye := CylinderMesh.new()
+	eye.top_radius = 0.028
+	eye.bottom_radius = 0.028
+	eye.height = 0.01
+	main._add_mesh_instance(coffer, eye, Vector3(0.722, 0.68, 0.0), hole, Vector3(0.0, 0.0, PI * 0.5))
+	main._add_visual_box(coffer, Vector3(0.722, 0.625, 0.0), Vector3(0.01, 0.1, 0.03), hole)
 	_build_reveal(brass)
 	_build_ghost()
 	_build_model(brass)
@@ -307,6 +341,7 @@ func turn(plane: String) -> void:
 	var before := lock.matrix()
 	lock.turn(plane)
 	dressing.turn(plane)
+	_spin_wheel(plane)
 	model.animate(before, plane)
 	main._hand_gesture("rotor")
 	if main.audio != null:
@@ -368,6 +403,8 @@ func vault_ready() -> bool:
 func update(delta: float) -> void:
 	if won:
 		return
+	if not approach.sealed and main.player != null and main.player.global_position.y < StrongroomApproach.SEAL_BELOW:
+		drop_in(false)
 	model.update(delta)
 	if ghost.visible:  # the ghost breathes, so it reads as a ghost and not a thing
 		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.004)
@@ -433,9 +470,29 @@ func _update_bead(delta: float) -> void:
 	_place_bead_pin()
 
 
+## She is through the crown's hatch: it falls shut above her, and her cell's
+## sixth face is whole. From here a checkpoint puts her in the cell.
+func drop_in(instant: bool) -> void:
+	approach.seal(instant)
+	main.checkpoint_position = SPAWN
+	if instant or approach.lid_tween == null:
+		dressing.her_hatch.visible = true
+	else:
+		approach.lid_tween.tween_callback(func() -> void: dressing.her_hatch.visible = true)
+		if main.audio != null:
+			main.audio.play("chime_seal", -4.0, 0.6)
+		main._show_notice("The hatch falls shut above her. The only way on is through the lock.")
+		main._update_objective_hud()
+
+
 func objective_text() -> String:
+	if not approach.sealed:
+		return (
+			"DESCEND  Under the Index's Heart, the lock where the Bell hangs\n"
+			+ "Every face of the lock is shared but one: its crown. A hatch stands open in the crown's floor."
+		)
 	return (
-		"TRIAL  Set the ward pin and the bead pin; open the oxblood vault\n"
+		"LOCK  Set the ward pin and the bead pin; open the oxblood vault\n"
 		+ "TURNS  %d     WARD  %s     BEAD  %s     VAULT  %s\n%s"
 	) % [lock.turns.size(), _pin_word(ward_set, ward_pin), _pin_word(bead_set, bead_pin),
 		"OPEN" if vault_open else "SHUT", state_line()]
@@ -481,10 +538,11 @@ func _sync(changed: bool) -> void:
 	for place: String in inlays:
 		var cell := lock.cell_at(place)
 		var inlay: Dictionary = inlays[place]
-		_tint(inlay["disc"], TINTS[cell], 0.35 if cell in KEY_CELLS else 0.05)
-		for wall: String in inlay["edges"]:
-			var beyond := lock.cell_at(wall)
-			_tint(inlay["edges"][wall], TINTS[beyond], 0.6 if beyond in KEY_CELLS else 0.05)
+		_tint(inlay["disc"], TINTS[cell].darkened(0.55), 0.08 if cell in KEY_CELLS else 0.0)
+		_tint(inlay["tiles"], TINTS[cell].darkened(0.15), 0.3 if cell in KEY_CELLS else 0.05)
+	for key: String in dressing.faces:  # each sealed face glows with the cell beyond it
+		var beyond := lock.cell_at(key.get_slice("|", 1))
+		_tint(dressing.faces[key], TINTS[beyond], 0.9 if beyond in KEY_CELLS else 0.12)
 	# The ward plate and its pin ride on the silver cell's east face.
 	var ward := face_in_room(HOME, WARD_FACE)
 	ward_plate.visible = not ward.is_empty()
@@ -505,7 +563,7 @@ func _sync(changed: bool) -> void:
 	ward_glow.visible = pin_out
 	for place: String in dressing.frames:
 		var cell := lock.cell_at(place)
-		_tint(dressing.frames[place], TINTS[cell].lightened(0.1), 0.25 if cell in KEY_CELLS else 0.0)
+		_tint(dressing.frames[place], TINTS[cell].darkened(0.2), 0.18 if cell in KEY_CELLS else 0.0)
 	_place_bead_pin()
 	# The vault's coffer rides with the oxblood cell; it rises when it opens.
 	var oxblood := lock.place_of(VAULT)
@@ -547,17 +605,18 @@ func _tint(material: StandardMaterial3D, tint: Color, glow: float) -> void:
 func _win() -> void:
 	won = true
 	main.won = true
+	main._save_progress("strongroom", "strongroom")  # CHP-2: a stage of the campaign; no plate of its own
 	main._hand_gesture("pickup")
 	if main.audio != null:
 		main.audio.play("bell_toll", -3.0)
 		main.audio.play("chime_heart", -8.0)
 	main._update_objective_hud()
 	main.win_label.text = (
-		"TRIAL COMPLETE / THE STRONGROOM'S FIRST CELLS\n\n"
+		"INTERLUDE COMPLETE / THE STRONGROOM'S FIRST CELLS\n\n"
 		+ "The vault was the one cell no door of yours could reach, so the lock brought it to you. "
 		+ "It held the Bell's tongue, hung in a slice of its own, and a tag in Marenne's hand: FOUR NOTES.\n\n"
 		+ "Two of the lock's four tumblers are set. The Bell will wait.\n\n"
-		+ "Turns: %d\n\nPress Enter to return to the title."
+		+ "Turns: %d\n\nPress Enter for the credits."
 	) % lock.turns.size()
 	main.win_panel.visible = true
 
@@ -568,8 +627,17 @@ func _build_shell() -> void:
 	var length := FAR_CENTRE.x + HALF + WALL * 2.0 + HALF
 	var mid_x := (FAR_CENTRE.x + HALF + WALL - HALF - WALL) * 0.5
 	_solid(Vector3(mid_x, -0.3, 0.0), Vector3(length, 0.6, 2.0 * (HALF + WALL)), stone)
-	_solid(Vector3(mid_x, HEIGHT + 0.3, 0.0), Vector3(length, 0.6, 2.0 * (HALF + WALL)),
-		main._make_material(Color("#6f777b"), 1.0, true, main.saltstone_texture))
+	# The roof, with the crown hatch's opening (StrongroomApproach.HOLE).
+	var roof: Material = main._make_material(Color("#6f777b"), 1.0, true, main.saltstone_texture)
+	var hole := StrongroomApproach.HOLE
+	var west := -HALF - WALL
+	var east := FAR_CENTRE.x + HALF + WALL
+	var deep := HALF + WALL
+	_solid(Vector3((west + hole.position.x) * 0.5, HEIGHT + 0.3, 0.0), Vector3(hole.position.x - west, 0.6, 2.0 * deep), roof)
+	_solid(Vector3((hole.end.x + east) * 0.5, HEIGHT + 0.3, 0.0), Vector3(east - hole.end.x, 0.6, 2.0 * deep), roof)
+	for span: Vector2 in [Vector2(-deep, hole.position.y), Vector2(hole.end.y, deep)]:
+		_solid(Vector3(hole.get_center().x, HEIGHT + 0.3, (span.x + span.y) * 0.5),
+			Vector3(hole.size.x, 0.6, span.y - span.x), roof)
 	for side: float in [-1.0, 1.0]:
 		_solid(Vector3(mid_x, HEIGHT * 0.5, side * (HALF + WALL * 0.5)), Vector3(length, HEIGHT, WALL), walls)
 	_solid(Vector3(-HALF - WALL * 0.5, HEIGHT * 0.5, 0.0), Vector3(WALL, HEIGHT, 2.0 * HALF), walls)
@@ -587,18 +655,54 @@ func _build_shell() -> void:
 	main._add_visual_box(root, Vector3(face_x, DOOR_HEIGHT + 0.05, 0.0), Vector3(WALL + 0.1, 0.1, 2.0 * DOOR_HALF + 0.2), brass)
 
 
+## The master rotor: a ship's wheel of brass on an iron boss. It turns a
+## sixth of the way round with each quarter turn of the lock (Z one way, K
+## the other), as the cogs above do.
 func _build_rotor() -> void:
 	var brass: Material = main._make_material(main.KEEP_BRASS_COLOR, 1.0, true)
-	var wheel := TorusMesh.new()
-	wheel.inner_radius = 0.55
-	wheel.outer_radius = 0.68
-	var instance: MeshInstance3D = main._add_mesh_instance(root, wheel, Vector3(-HALF + 0.25, 1.5, 0.0), brass)
-	instance.rotation = Vector3(0.0, 0.0, PI * 0.5)
-	instance.name = "Master rotor"
-	for spoke in 2:
-		main._add_visual_box(root, Vector3(-HALF + 0.25, 1.5, 0.0), Vector3(0.06, 1.2, 0.06), brass,
-			Vector3(PI * 0.25 + spoke * PI * 0.5, 0.0, 0.0))
-	main._add_visual_box(root, Vector3(-HALF + 0.12, 1.5, 0.0), Vector3(0.24, 0.24, 0.24), brass)
+	var iron := main._make_material(Color("#1e2a31"), 1.0, true)
+	iron.metallic = 0.5
+	iron.roughness = 0.6
+	var boss := CylinderMesh.new()  # into the wall
+	boss.top_radius = 0.2
+	boss.bottom_radius = 0.26
+	boss.height = 0.24
+	main._add_mesh_instance(root, boss, Vector3(-HALF + 0.12, 1.5, 0.0), iron, Vector3(0.0, 0.0, PI * 0.5))
+	wheel = Node3D.new()
+	wheel.name = "Master rotor"
+	wheel.position = Vector3(-HALF + 0.27, 1.5, 0.0)
+	root.add_child(wheel)
+	var rim := TorusMesh.new()
+	rim.inner_radius = 0.55
+	rim.outer_radius = 0.66
+	main._add_mesh_instance(wheel, rim, Vector3.ZERO, brass, Vector3(0.0, 0.0, PI * 0.5))
+	var hub := CylinderMesh.new()
+	hub.top_radius = 0.12
+	hub.bottom_radius = 0.12
+	hub.height = 0.12
+	main._add_mesh_instance(wheel, hub, Vector3.ZERO, brass, Vector3(0.0, 0.0, PI * 0.5))
+	var knob := CapsuleMesh.new()
+	knob.radius = 0.04
+	knob.height = 0.22
+	for k in 6:
+		var a := TAU * float(k) / 6.0
+		var out := Vector3(0.0, cos(a), sin(a))
+		main._add_visual_box(wheel, out * 0.3, Vector3(0.05, 0.6, 0.05), brass, Vector3(a, 0.0, 0.0))
+		main._add_mesh_instance(wheel, knob, out * 0.76, brass, Vector3(a, 0.0, 0.0))
+
+
+## The lock turns: the wheel goes round with it.
+func _spin_wheel(plane: String) -> void:
+	if wheel_tween != null:
+		wheel_tween.kill()
+		wheel.rotation.x = wheel_target
+	wheel_target += (TAU / 6.0) * (1.0 if plane == "xw" else -1.0)
+	if not main.is_inside_tree():
+		wheel.rotation.x = wheel_target
+		return
+	wheel_tween = main.create_tween()
+	wheel_tween.tween_property(wheel, "rotation:x", wheel_target, TesseractModel.TURN_TIME) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 ## The lock-state plate: a gem for the cell in each place, on two engraved
@@ -606,6 +710,17 @@ func _build_rotor() -> void:
 func _build_plate() -> void:
 	var brass: Material = main._make_material(main.KEEP_BRASS_COLOR, 1.0, true)
 	main._add_visual_box(root, PLATE_AT, Vector3(0.05, 1.75, 2.15), main._make_material(Color("#2a2622"), 1.0, true))
+	# A brass frame with a rivet at each corner, and a cornice over it.
+	for v: float in [-1.0, 1.0]:
+		main._add_visual_box(root, PLATE_AT + Vector3(0.03, v * 0.91, 0.0), Vector3(0.07, 0.08, 2.31), brass)
+		main._add_visual_box(root, PLATE_AT + Vector3(0.03, 0.0, v * 1.115), Vector3(0.07, 1.9, 0.08), brass)
+	var rivet := SphereMesh.new()
+	rivet.radius = 0.035
+	rivet.height = 0.05
+	for v: float in [-1.0, 1.0]:
+		for u: float in [-1.0, 1.0]:
+			main._add_mesh_instance(root, rivet, PLATE_AT + Vector3(0.07, v * 0.91, u * 1.115), brass)
+	main._add_visual_box(root, PLATE_AT + Vector3(0.06, 1.02, 0.0), Vector3(0.14, 0.08, 2.45), brass)
 	for plane: String in RINGS:
 		var side := -1.0 if plane == "xw" else 1.0
 		var centre := Vector2(side * RING_CENTRE_U, 0.0)
@@ -672,28 +787,45 @@ func _arrow(uv: Vector2, heading: Vector2, material: Material) -> void:
 	arrow.basis = Basis(y.cross(z), y, z)
 
 
-## A room's floor inlay: the cell's tint in the middle, and at each wall a
-## band in the tint of the cell beyond it (the cell its face is shared with).
+## A room's floor inlay: a dark ground in the cell's tint and rings of its
+## tesserae, a few lost to age, in a brass rim. (The cells beyond each face
+## show at the grates and hatches: `StrongroomDressing`.)
 func _inlay(centre: Vector3, place: String) -> Dictionary:
 	var disc := CylinderMesh.new()
 	disc.top_radius = 1.8
 	disc.bottom_radius = 1.8
 	disc.height = 0.02
-	var middle := _inlay_material()
-	main._add_mesh_instance(root, disc, centre + Vector3(0.0, 0.012, 0.0), middle)
+	var ground := _inlay_material()
+	main._add_mesh_instance(root, disc, centre + Vector3(0.0, 0.012, 0.0), ground)
 	var rim := TorusMesh.new()
 	rim.inner_radius = 1.8
 	rim.outer_radius = 1.94
 	main._add_mesh_instance(root, rim, centre + Vector3(0.0, 0.02, 0.0), main._make_material(main.KEEP_BRASS_COLOR, 1.0, true))
-	var edges := {}
-	var walls: Dictionary = ROOM_WALLS[place]
-	for wall: String in walls:
-		var out: Vector3 = walls[wall]
-		var band := _inlay_material()
-		var size := Vector3(0.5, 0.02, 2.4) if absf(out.x) > 0.5 else Vector3(2.4, 0.02, 0.5)
-		main._add_visual_box(root, centre + out * 2.5 + Vector3(0.0, 0.012, 0.0), size, band)
-		edges[wall] = band
-	return {"disc": middle, "edges": edges}
+	var tiles := _inlay_material()
+	var tile := BoxMesh.new()
+	tile.size = Vector3(0.11, 0.02, 0.11)
+	var spots: Array[Transform3D] = []
+	var salt := 7 if place == "-w" else 19
+	for ring: float in [0.45, 0.8, 1.15, 1.5]:
+		var count := roundi(TAU * ring / 0.14)
+		for k in count:
+			if (k * 37 + salt * int(ring * 10.0)) % 13 == 0:
+				continue  # a tessera lost to age
+			var a := TAU * (float(k) + (0.5 if int(ring * 20.0) % 2 == 1 else 0.0)) / float(count)
+			var lift := 0.024 + float((k * 11 + salt) % 5) * 0.0015
+			spots.append(Transform3D(Basis(Vector3.UP, -a), centre + Vector3(cos(a) * ring, lift, sin(a) * ring)))
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.mesh = tile
+	multi.instance_count = spots.size()
+	for k in spots.size():
+		multi.set_instance_transform(k, spots[k])
+	var mosaic := MultiMeshInstance3D.new()
+	mosaic.name = "Inlay tesserae"
+	mosaic.multimesh = multi
+	mosaic.material_override = tiles
+	root.add_child(mosaic)
+	return {"disc": ground, "tiles": tiles}
 
 
 func _inlay_material() -> StandardMaterial3D:
@@ -777,7 +909,16 @@ func _build_reveal(brass: Material) -> void:
 	coffer_hinge = Node3D.new()
 	coffer_hinge.position = Vector3(0.0, 0.97, -0.48)
 	coffer.add_child(coffer_hinge)
+	var lid_leather := main._make_material(TINTS[VAULT].darkened(0.38), 1.0, true)
 	main._add_visual_box(coffer_hinge, Vector3(0.0, -0.04, 0.48), Vector3(1.46, 0.08, 0.96), brass)
+	main._add_visual_box(coffer_hinge, Vector3(0.0, 0.02, 0.48), Vector3(1.34, 0.06, 0.84), lid_leather)
+	for along: float in [-0.42, 0.42]:
+		main._add_visual_box(coffer_hinge, Vector3(along, 0.03, 0.48), Vector3(0.1, 0.07, 0.98), main._make_material(Color("#1e2a31"), 1.0, true))
+	var boss := CylinderMesh.new()
+	boss.top_radius = 0.07
+	boss.bottom_radius = 0.1
+	boss.height = 0.05
+	main._add_mesh_instance(coffer_hinge, boss, Vector3(0.0, 0.07, 0.48), brass)
 	marenne_tag = Node3D.new()
 	marenne_tag.name = "Marenne's tag"
 	marenne_tag.position = Vector3(0.0, 0.92, 0.0)

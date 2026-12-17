@@ -1,7 +1,8 @@
 # ADR 0052: The strongroom prototype is a trial, not a chapter
 
-- **Status:** proposed (the run's decision, 2026-12-14; the maintainer
-  judges the lock's feel at the end-of-run playtest, spec 022's pause point)
+- **Status:** accepted (the lock's design; the maintainer played it three
+  times, 2026-12-15 to 2026-12-16). The staging (a trial, not a chapter) is
+  superseded by ADR 0053: the strongroom is an interlude after the Index.
 - **Date:** 2026-12-14
 - **Specs:** 015 (the final lock, "prototype first"), 022 (CHP-2, CHP-15)
 
@@ -106,10 +107,9 @@ chapter stage touches about 90 stage branches in it.
   pointed hood and the lock's emblem in its tympanum) and sparse decay
   (webs, a cracked flag, fallen chips, wall candles with soot) make it a
   place under the Keep. The tongue hangs from the vault's ceiling cog.
-- **Canon** (proposed, 2026-12-15): the strongroom joins the story in
-  CHP-3, the first interlude: after the Index, Alis follows the Heart down
-  to the lock, sets two tumblers, and sees what the Bell is missing. Until
-  then it stays a trial (no save, no plate).
+- **Canon** (decided, 2026-12-16; ADR 0053): after the Index, Alis follows
+  the Heart down to the lock, sets two tumblers, and sees what the Bell is
+  missing. The strongroom is an interlude of the campaign.
 - In `main.gd` the trial costs 10 lines. To keep `main.gd` under its cap,
   `_build_unwritten_approach` (21 lines, used only by the Ward) moves to
   `levels/ward.gd`.
@@ -123,9 +123,9 @@ chapter stage touches about 90 stage branches in it.
 - A trial is a second kind of stage. Later stages (the interludes, chapters
   4 to 6) still need a cheaper way to add a stage to `main.gd`; that is
   CHP-3's first job.
-- The trial's look is a second pass: the architecture is in, but the
-  inlays are still flat and the coffer is plain boxes. A full art pass
-  (spec 019's per-place deep dive) waits for the maintainer's verdict.
+- The look had a second pass with ADR 0053: tesserae inlays, six faces
+  per room, a turning wheel, a framed plate, a reliquary coffer, salt and
+  damp.
 - The cell moves instantly when the lock turns. An honest animation of a
   turn in progress (a cell between two places) is not built. The full lock
   (CHP-9) can grow past 24 states with a third plane or more tumblers.

@@ -5257,6 +5257,27 @@ func _test_strongroom_trial() -> void:
 	_check(trial != null and demo.stage_label.text.contains("STRONGROOM") and demo.has_tool("rotor")
 		and demo.has_tool("chalk") and demo.has_tool("lure") and demo.chalk_sticks_left == 1,
 		"CHP-2: the trial loads with the Rotor, the Lure and one stick of chalk")
+	# The way in: down the stair from the Keep door, across the crown, and
+	# through its open hatch into her cell; the hatch shuts above her.
+	_check(not trial.approach.sealed and demo.player.global_position.y > StrongroomApproach.CROWN_FLOOR + 2.0
+		and trial.objective_text().begins_with("DESCEND"),
+		"CHP-2: she starts on the landing under the Index's Heart, above the lock")
+	if not await _walk_to(Vector3(StrongroomApproach.STAIR_X, 0.0, -3.2), "strongroom: down the stair into the crown", 0.3, 12.0): return
+	_check(not trial.approach.sealed and absf(demo.player.global_position.y - StrongroomApproach.CROWN_FLOOR) < 0.3,
+		"CHP-2: the stair comes down to the crown's floor (y %.2f)" % demo.player.global_position.y)
+	var hatch := trial.approach.hatch_centre()
+	await _walk_to(Vector3(hatch.x, 0.0, hatch.z), "strongroom: onto the open hatch", 0.3, 8.0)
+	for i in int(3.0 / STEP):
+		if trial.approach.sealed and demo.player.is_on_floor():
+			break
+		await _frames(1)
+	await _frames(40)  # the lid's fall
+	_check(trial.approach.sealed and demo.player.global_position.y < 0.5 and demo.checkpoint_position == StrongroomTrial.SPAWN
+		and trial.dressing.her_hatch.visible and trial.objective_text().begins_with("LOCK"),
+		"CHP-2: she drops through the crown's hatch into her cell, and it shuts above her")
+	var below := PhysicsRayQueryParameters3D.create(hatch + Vector3(0.0, -1.0, 0.0), hatch + Vector3(0.0, 2.0, 0.0))
+	_check(not demo.get_world_3d().direct_space_state.intersect_ray(below).is_empty(),
+		"CHP-2: the shut hatch is solid: there is no way back up")
 	var wheel := StrongroomTrial.ROTOR_CONTROL + Vector3(0.6, 0.0, 0.0)
 	if not await _walk_to(wheel, "strongroom: to the master rotor", 0.3): return
 	# Decoys from rest, each turned back to rest.
@@ -5318,10 +5339,13 @@ func _test_strongroom_trial() -> void:
 		await _frames(1)
 	_check(trial.tolled_at >= 0.0 and trial.tolled_at < StrongroomTrial.TOLL_BY and trial.won
 		and demo.win_panel.visible and SaveGame.chapter() == save_before,
-		"CHP-2: in the tongue's slice it tolls once and the trial ends; the trial writes no save")
+		"CHP-2: in the tongue's slice it tolls once and the interlude ends (a test run writes no save)")
 	# Luck guard: 300 random turns never open it; the reasoned answer from there does.
 	await _load_prologue("res://strongroom.tscn")
 	trial = demo.strongroom
+	demo.player.global_position = StrongroomTrial.SPAWN  # the way in is tested above: start in her cell
+	trial.drop_in(true)
+	await _frames(4)
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 20261214
 	for i in 300:

@@ -2302,6 +2302,16 @@ func _test_credits() -> void:
 	chapter._unhandled_key_input(enter)
 	for i in 6:
 		await process_frame
+	# CHP-2: the Index leads down to the strongroom; its win leads to the credits.
+	chapter = current_scene
+	_check(chapter != null and chapter.get("campaign_stage") == "strongroom",
+		"CHP-2: Enter after the Index goes down to the strongroom (%s)." % [chapter.name if chapter != null else "none"])
+	if chapter == null or chapter.get("campaign_stage") != "strongroom":
+		return
+	chapter.won = true
+	chapter._unhandled_key_input(enter)
+	for i in 6:
+		await process_frame
 	var credits: Node = current_scene
 	_check(credits != null and credits.name == "Credits",
 		"SHIP-6: Enter after the last chapter shows the credits (%s)." % [credits.name if credits != null else "none"])

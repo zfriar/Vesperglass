@@ -419,10 +419,11 @@ const CHAPTER_ARRIVALS := {
 	"level_three": "THE DROWNED INDEX  /  THE DROWNED THRESHOLD\nThree folios, the archive key, and the catalogue from its heart.",
 }
 
-@export_enum("prologue", "level_one", "level_two", "level_three") var campaign_stage := "prologue"
+@export_enum("prologue", "level_one", "level_two", "level_three", "strongroom") var campaign_stage := "prologue"
 ## SHIP-1a (specs/020-a-game-you-can-ship.md): the chapter a win leads to,
 ## saved at the win so CONTINUE starts there.
-const NEXT_CHAPTER := {"prologue": "level_one", "level_one": "level_two", "level_two": "level_three"}
+const NEXT_CHAPTER := {"prologue": "level_one", "level_one": "level_two", "level_two": "level_three",
+	"level_three": "strongroom"}
 
 
 ## SHIP-1b, SHIP-1c: the chapters whose checkpoints save her progress in them.
@@ -1220,7 +1221,10 @@ func _handle_action(event: InputEvent) -> void:
 	elif _pressed(event, "interact") and strongroom != null and not won:
 		strongroom.interact()
 	elif won and strongroom != null and _pressed(event, "confirm"):
-		get_tree().change_scene_to_file("res://title_screen.tscn")
+		# SHIP-6: the last stage built so far ends in the credits.
+		var error := get_tree().change_scene_to_file("res://credits.tscn")
+		if error != OK:
+			push_error("Could not show the credits: %s" % error_string(error))
 	elif (
 		won
 		and campaign_stage == "prologue"
@@ -1250,10 +1254,9 @@ func _handle_action(event: InputEvent) -> void:
 		and campaign_stage == "level_three"
 		and _pressed(event, "confirm")
 	):
-		# SHIP-6: the last chapter built so far ends in the credits.
-		var error := get_tree().change_scene_to_file("res://credits.tscn")
+		var error := get_tree().change_scene_to_file("res://strongroom.tscn")
 		if error != OK:
-			push_error("Could not show the credits: %s" % error_string(error))
+			push_error("Could not start the strongroom: %s" % error_string(error))
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
 		_handle_action(event)
@@ -1730,7 +1733,7 @@ const MAP_STATIONS := {
 
 
 func _build_level() -> void:
-	if campaign_stage == "strongroom":  # spec 022 CHP-2: a trial, not a chapter
+	if campaign_stage == "strongroom":  # spec 022 CHP-2: the interlude under the Index
 		strongroom = StrongroomTrial.new(self)
 		strongroom.build()
 		return
@@ -5473,7 +5476,8 @@ func _check_extraction() -> void:
 			+ "removed from every ordinary map. Their margins name Alis as the witness who "
 			+ "will one day choose whether the hidden routes are restored.\n\n"
 			+ "The client did not merely know the Index was here. They knew what it had recorded.\n\n"
-			+ "Press Enter for the credits."
+			+ "Under the Heart, a stair goes down to the lock where the Bell hangs.\n\n"
+			+ "Press Enter to go down to the strongroom."
 		)
 	if campaign_stage == "prologue":
 		win_label.text = win_label.text.replace(

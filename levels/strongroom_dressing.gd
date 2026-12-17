@@ -20,6 +20,17 @@ var main: Main
 var root: Node3D
 var cogs: Array = []  # [pivot, turn ratio]
 var frames := {}  # place -> the room's frame material, tinted by the cell in it
+## "room|neighbor" -> the glow behind a sealed face, tinted by the cell beyond it.
+## A cell has six faces: each room shows all six (the open door, a grate on
+## each other wall, a hatch in the floor and one in the ceiling).
+var faces := {}
+const GRATES := {
+	"-w": {"-x": Vector3(-4.0, 0.0, 2.4), "+z": Vector3(0.0, 0.0, 4.0), "-z": Vector3(0.0, 0.0, -4.0)},
+	"+x": {"+w": Vector3(4.0, 0.0, 0.0), "+z": Vector3(0.0, 0.0, 4.0), "-z": Vector3(0.0, 0.0, -4.0)},
+}
+const FLOOR_HATCH := {"-w": Vector3(2.2, 0.0, -2.4), "+x": Vector3(2.2, 0.0, 2.4)}
+const CEILING_HATCH := {"-w": Vector3(2.4, 5.0, 0.0), "+x": Vector3(-2.0, 5.0, -2.0)}  # hers is the way in
+var her_hatch: Node3D  # her cell's ceiling hatch: shown once it has shut above her (StrongroomApproach)
 
 
 func _init(owner: Main, parent: Node3D) -> void:
@@ -39,14 +50,16 @@ func build() -> void:
 	for place: String in StrongroomTrial.ROOM_CENTRES:
 		var c: Vector3 = StrongroomTrial.ROOM_CENTRES[place]
 		var frame := StandardMaterial3D.new()
-		frame.metallic = 0.55
-		frame.roughness = 0.4
+		frame.metallic = 0.6
+		frame.roughness = 0.5
+		frame.albedo_texture = main.brass_texture  # worn metal under the cell's tint
 		frame.emission_enabled = true
 		frames[place] = frame
 		_cube_frame(c, frame, iron)
 		_vault_ribs(c, rib_stone, brass)
 		_masonry(c, place, dark_stone)
 		_decay(c, place, dark_stone)
+		_sealed_faces(c, place, rib_stone, iron)
 		main.roofed_rooms.append({"name": "Strongroom " + place,
 			"rect": Rect2(c.x - StrongroomTrial.HALF, c.z - StrongroomTrial.HALF, 2.0 * StrongroomTrial.HALF, 2.0 * StrongroomTrial.HALF),
 			"floor": 0.0})
@@ -65,7 +78,7 @@ func build() -> void:
 	# The doorway, dressed on both faces of the wall between the two places.
 	for face_x: float in [StrongroomTrial.HALF - 0.06, StrongroomTrial.HALF + StrongroomTrial.WALL + 0.06]:
 		_door_surround(face_x, rib_stone, brass)
-	_tesseract_emblem(StrongroomTrial.FAR_CENTRE + Vector3(StrongroomTrial.HALF - 0.05, 2.7, 0.0), brass)
+	_tesseract_emblem(StrongroomTrial.FAR_CENTRE + Vector3(StrongroomTrial.HALF - 0.05, 4.0, 0.0), brass)
 
 
 ## A quarter turn of the lock turns the cogs: one way for Z, the other for K.
@@ -159,6 +172,25 @@ func _decay(c: Vector3, place: String, stone: Material) -> void:
 		var size := 0.08 + float((salt + i * 13) % 7) * 0.025
 		main._add_visual_box(root, c + Vector3(along, size * 0.5, side * (StrongroomTrial.HALF - 0.28)),
 			Vector3(size * 1.4, size, size), stone, Vector3(0.3 * i, 0.7 * i + salt, 0.2))
+	# The sea is on the other side of these walls: salt bloom at the foot of
+	# the walls and damp run down from the vault's seams, a little, not much.
+	var salt_mat := main._make_material(Color("#c9cdc6"), 0.55, true)
+	salt_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	salt_mat.roughness = 1.0
+	var damp := main._make_material(Color("#0f1416"), 0.45, true)
+	damp.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	for i in 4:
+		var n: Vector3 = [Vector3(0, 0, 1), Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(-1, 0, 0)][(i + salt) % 4]
+		var along := -2.6 + float((salt * (i + 2) * 5) % 52) / 10.0
+		var across := Vector3(-n.z, 0.0, n.x)
+		var at := c + n * (StrongroomTrial.HALF - 0.012) + across * along
+		var wide := 0.6 + float((salt + i * 7) % 5) * 0.18
+		var size := Vector3(0.01, 0.0, wide) if absf(n.x) > 0.5 else Vector3(wide, 0.0, 0.01)
+		main._add_visual_box(root, at + Vector3(0.0, 0.62, 0.0), size + Vector3(0.0, 0.16 + 0.04 * (i % 3), 0.0), salt_mat)
+		var tall := 0.9 + float((salt * 3 + i) % 4) * 0.35
+		var streak := Vector3(0.01, tall, 0.12 + 0.05 * (i % 2)) if absf(n.x) > 0.5 else Vector3(0.12 + 0.05 * (i % 2), tall, 0.01)
+		main._add_visual_box(root, at + across * 0.7 + Vector3(0.0, StrongroomTrial.HEIGHT - 0.35 - tall * 0.5, 0.0) - n * 0.002,
+			streak, damp)
 	var corner := Vector3(-1.0 if place == "-w" else 1.0, 0.0, 1.0 if place == "-w" else -1.0)
 	main._add_visual_box(root, c + Vector3(corner.x * 3.2, 0.14, corner.z * 3.3), Vector3(0.55, 0.28, 0.4), stone,
 		Vector3(0.15, 0.6, -0.1))
@@ -221,11 +253,78 @@ func _door_surround(face_x: float, stone: Material, brass: Material) -> void:
 		_wall_line(at, a * emblem * 0.45, a * emblem, brass, 0.025)
 
 
+## Every face of the cell but the open door: a barred grate over the plinth on
+## each other wall, an iron hatch in the floor (the root, -y) and in the
+## ceiling (the crown, +y). Behind each, a glow in the tint of the cell beyond.
+func _sealed_faces(c: Vector3, place: String, stone: Material, iron: Material) -> void:
+	var grates: Dictionary = GRATES[place]
+	for neighbor: String in grates:
+		var n: Vector3 = StrongroomTrial.ROOM_WALLS[place][neighbor]
+		var base: Vector3 = c + grates[neighbor]
+		var glow := _glow()
+		faces[place + "|" + neighbor] = glow
+		_wall_box(base, n, 0.0, 1.85, 0.012, 1.5, 2.3, 0.02, glow)
+		for k in 7:
+			_wall_box(base, n, -0.6 + 0.2 * k, 1.85, 0.06, 0.05, 2.3, 0.05, iron)
+		for band: float in [1.3, 2.4]:
+			_wall_box(base, n, 0.0, band, 0.07, 1.6, 0.08, 0.06, iron)
+		for side: float in [-1.0, 1.0]:
+			_wall_box(base, n, side * 0.95, 1.6, 0.06, 0.3, 3.2, 0.12, stone)
+		_wall_box(base, n, 0.0, 3.3, 0.07, 2.2, 0.3, 0.14, stone)
+		_wall_box(base, n, 0.0, 3.47, 0.09, 0.3, 0.42, 0.18, stone)
+	_hatch(c + FLOOR_HATCH[place], 1.0, place + "|-y", iron)
+	var above := _hatch(c + CEILING_HATCH[place], -1.0, place + "|+y", iron, 0.56 if place != "-w" else 0.74)
+	if place == "-w":
+		above.visible = false  # open: she comes in through it
+		her_hatch = above
+
+
+## A round iron hatch flush with a floor (up = 1) or a ceiling (up = -1).
+func _hatch(at: Vector3, up: float, key: String, iron: Material, radius := 0.56) -> Node3D:
+	var hatch := Node3D.new()
+	hatch.name = "Hatch " + key
+	hatch.position = at
+	root.add_child(hatch)
+	var glow := _glow()
+	faces[key] = glow
+	var disc := CylinderMesh.new()
+	disc.top_radius = radius
+	disc.bottom_radius = radius
+	disc.height = 0.01
+	main._add_mesh_instance(hatch, disc, Vector3(0.0, up * 0.006, 0.0), glow)
+	var ring := TorusMesh.new()
+	ring.inner_radius = radius - 0.02
+	ring.outer_radius = radius + 0.16
+	main._add_mesh_instance(hatch, ring, Vector3(0.0, up * 0.02, 0.0), iron)
+	var bars := 5 if radius < 0.6 else 7
+	for k in bars:
+		var across := (float(k) - float(bars - 1) * 0.5) * 0.2
+		var length := 2.0 * sqrt(radius * radius - across * across)
+		main._add_visual_box(hatch, Vector3(across, up * 0.025, 0.0), Vector3(0.05, 0.03, length), iron)
+	return hatch
+
+
+func _glow() -> StandardMaterial3D:
+	var glow := StandardMaterial3D.new()
+	glow.emission_enabled = true
+	glow.roughness = 0.8
+	return glow
+
+
+## An axis-aligned box on a wall: `along` across the wall, `up` above the
+## floor, `inward` off the wall into the room; sizes in the same terms.
+func _wall_box(base: Vector3, n: Vector3, along: float, up: float, inward: float,
+		size_along: float, size_up: float, size_in: float, material: Material) -> void:
+	var across := Vector3(-n.z, 0.0, n.x)
+	var size := Vector3(size_in, size_up, size_along) if absf(n.x) > 0.5 else Vector3(size_along, size_up, size_in)
+	main._add_visual_box(root, base + across * along + Vector3(0.0, up, 0.0) - n * inward, size, material)
+
+
 ## On the far wall, the tesseract drawn the usual way: a cube within a cube,
 ## corners joined. The lock's maker signed the room with it.
 func _tesseract_emblem(at: Vector3, brass: Material) -> void:
-	var outer := 1.1
-	var inner := 0.48
+	var outer := 0.32
+	var inner := 0.14
 	var corners := [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
 	for k in 4:
 		var a: Vector2 = corners[k]

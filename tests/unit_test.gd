@@ -960,22 +960,21 @@ func _test_chart_plates() -> void:
 	SaveGame.clear()
 
 
-## Spec 022 CHP-2: a trial opens when the chapter before it is won, and
-## playing it writes nothing to the save.
+## Spec 022 CHP-2: the strongroom is a stage of the campaign, after the
+## Index: winning the Index saves it, and it continues and replays as one.
 func _test_trials_open() -> void:
 	SaveGame.path = "user://test_unit_trials.json"
 	SaveGame.clear()
 	SaveGame.replaying = false
-	_check(SaveGame.trials().is_empty(), "CHP-2: a new game has no trial open.")
-	SaveGame.store("level_three")
-	_check(SaveGame.trials().is_empty(), "CHP-2: reaching the Index does not open the strongroom.")
-	SaveGame.light_plate_for("level_three")
-	_check(",".join(SaveGame.trials()) == "strongroom",
-		"CHP-2: winning the Index opens the strongroom trial (%s)." % [SaveGame.trials()])
-	_check(SaveGame.store("strongroom") and SaveGame.chapter() == "level_three" and SaveGame.furthest() == "level_three",
-		"CHP-2: a trial keeps the save she has.")
-	_check(SaveGame.scene_for("strongroom") == "res://strongroom.tscn" and SaveGame.title_for("strongroom").contains("STRONGROOM"),
-		"CHP-2: the trial names its scene and title.")
+	_check(SaveGame.trials().is_empty() and SaveGame.order_of("strongroom") == SaveGame.order_of("level_three") + 1,
+		"CHP-2: the strongroom comes right after the Index, and no trial is left.")
+	_check(MainScript.NEXT_CHAPTER.get("level_three", "") == "strongroom",
+		"CHP-2: winning the Index leads to the strongroom.")
+	SaveGame.store("strongroom")
+	_check(SaveGame.chapter() == "strongroom" and "level_three" in SaveGame.finished(),
+		"CHP-2: reaching the strongroom saves it, and the Index can be replayed.")
+	_check(SaveGame.scene_for("strongroom") == "res://strongroom.tscn" and SaveGame.title_for("strongroom").begins_with("INTERLUDE"),
+		"CHP-2: the strongroom names its scene and title, an interlude.")
 	SaveGame.clear()
 
 
