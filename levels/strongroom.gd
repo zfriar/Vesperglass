@@ -131,6 +131,8 @@ var dressing: StrongroomDressing
 var model: TesseractModel
 var ghost: Node3D  # the gold holder's ghost bead and ghost pin
 var ghost_glass: Array[StandardMaterial3D] = []
+var mark_glow: StandardMaterial3D  # the holder's ring: it lights while the pin stands at it
+var on_mark := false
 var gems := {}  # place -> StandardMaterial3D
 var ward_glow: OmniLight3D
 var inlays := {}  # place -> {"disc": material, "edges": {wall place: material}}
@@ -208,7 +210,11 @@ func build() -> void:
 	var mark := TorusMesh.new()
 	mark.inner_radius = 0.2
 	mark.outer_radius = 0.26
-	main._add_mesh_instance(bead_gauge, mark, Vector3(0.0, PIN_REST_TOP + BEAD_MARK, 0.0), brass)
+	mark_glow = main._make_material(main.KEEP_BRASS_COLOR, 1.0, true)
+	mark_glow.emission_enabled = true
+	mark_glow.emission = Color("#ffd27a")
+	mark_glow.emission_energy_multiplier = 0.0
+	main._add_mesh_instance(bead_gauge, mark, Vector3(0.0, PIN_REST_TOP + BEAD_MARK, 0.0), mark_glow)
 	for side: float in [-1.0, 1.0]:
 		main._add_visual_box(bead_gauge, Vector3(0.0, (PIN_REST_TOP + BEAD_MARK + 0.3) * 0.5, side * 0.26),
 			Vector3(0.04, PIN_REST_TOP + BEAD_MARK + 0.3, 0.04), brass)
@@ -365,7 +371,7 @@ func update(delta: float) -> void:
 	model.update(delta)
 	if ghost.visible:  # the ghost breathes, so it reads as a ghost and not a thing
 		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.004)
-		ghost_glass[0].albedo_color.a = 0.08 + 0.08 * pulse  # the bead, faint
+		ghost_glass[0].albedo_color.a = 0.0 if bead_held else 0.08 + 0.08 * pulse  # the bead, faint
 		ghost_glass[1].albedo_color.a = 0.3 + 0.25 * pulse  # the pin, standing at the ring
 	_update_bead(delta)
 	if vault_ready() and not vault_open:
@@ -404,7 +410,13 @@ func _update_bead(delta: float) -> void:
 	main.lure_timer = maxf(main.lure_timer, 1.0)
 	main.lure_position = pin_at + Vector3(0.0, 0.02, 0.0)  # seated round the pin's foot
 	bead_lift = Hypersphere.section_radius(main.LURE_RADIUS_W, BEAD_PIN_SLICE, main.current_w)
-	if absf(bead_lift - BEAD_MARK) <= BEAD_TOLERANCE:
+	var at_mark := absf(bead_lift - BEAD_MARK) <= BEAD_TOLERANCE
+	if at_mark != on_mark:
+		on_mark = at_mark
+		mark_glow.emission_energy_multiplier = 2.2 if at_mark else 0.0
+		if at_mark and main.audio != null:
+			main.audio.play("prism_ping", -8.0, 1.6)  # a tick as the pin meets the ring
+	if at_mark:
 		bead_on_mark += delta
 		if bead_on_mark >= BEAD_HOLD_TIME:
 			bead_set = true
@@ -513,7 +525,12 @@ func _place_bead_pin() -> void:
 	bead_gauge.visible = bead_pin.visible
 	if bead_gauge.visible:
 		bead_gauge.position = ROOM_CENTRES[gold]
-	ghost.visible = lock.cell_at(DOOR) == BEAD_CELL and not bead_set and not bead_held
+	# The ghost pin stays while the holder has the bead: the real pin beside it
+	# shows, from across the room, whether it stands too high or too low.
+	ghost.visible = lock.cell_at(DOOR) == BEAD_CELL and not bead_set
+	if not bead_held and not bead_set:
+		on_mark = false
+	mark_glow.emission_energy_multiplier = 2.2 if bead_set or on_mark else 0.0  # lit: set, or at the ring
 	if bead_pin.visible:
 		var lift := bead_lift if lock.cell_at(DOOR) == BEAD_CELL or bead_set else 0.0
 		bead_pin.move_to(ROOM_CENTRES[gold] + Vector3(0.0, PIN_REST_TOP - 0.6 + lift, 0.0))
