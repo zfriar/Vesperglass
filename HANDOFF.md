@@ -451,8 +451,9 @@ relief PR, though, the story and level-design pass comes first (spec 012).
       turn with it): does it read as a place under the Keep?
       After the second try: the tesseract figure by the wheel, the brake
       (F), the ghost bead and pin, the ward bolt, frames in the cell's
-      color. Does the figure make the turns click? Is the ghost enough of
-      a hint, or too much?
+      color. Does the figure make the turns click (her teal light in the
+      middle cube, the door's room as the teal arm)? Is the ghost enough
+      of a hint, or too much?
     - the Chart (CHP-1): in a new game every plate is cold glass; does the
       Chart still read as the Keep's map table, and is a lit plate a reward
       you notice on the way back?

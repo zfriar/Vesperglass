@@ -11,6 +11,11 @@ extends RefCounted
 ## turn animates the true rotation in the xw or zw plane, ending on the next
 ## state (a unit test proves it). So the cells slide through one another and
 ## turn inside out the way the real lock does.
+##
+## No words on it (the maintainer's playtest): a teal light, her lens's
+## color, burns at the centre, inside the middle cube, wherever she stands;
+## and the room behind her door is drawn as what it is, the arm out of that
+## cube's east face: its edges in the door's color.
 
 const D := 2.6  # the 4D eye's distance from the centre, along w
 const UNIT := 0.34  # metres per unit of the projected figure
@@ -29,6 +34,7 @@ var cell_materials := {}
 var brass: Material
 var inner_edge: StandardMaterial3D  # her place's cube
 var outer_edge: StandardMaterial3D  # the far place's cube, in its cell's tint
+var door_edge: StandardMaterial3D  # the arm out of her cube's east face: the room behind her door
 var start: Projection
 var plane := ""
 var clock := 0.0
@@ -52,6 +58,20 @@ func _init(owner: Node3D, parent: Node3D, at: Vector3, cell_tints: Dictionary, k
 				edge_pairs.append([a, b])
 	inner_edge = _flat(Color("#eef2f3"), 0.9)
 	outer_edge = _flat(Color.WHITE, 0.7)
+	door_edge = _flat(Color("#7fe0d2"), 0.8)
+	var you := SphereMesh.new()  # she is here: the centre of the middle cube
+	you.radius = 0.035
+	you.height = 0.07
+	var spark := MeshInstance3D.new()
+	spark.name = "You are here"
+	spark.mesh = you
+	spark.material_override = _flat(Color("#5fd3d0"), 2.5)
+	root.add_child(spark)
+	var glow := OmniLight3D.new()
+	glow.light_color = Color("#5fd3d0")
+	glow.light_energy = 0.4
+	glow.omni_range = 0.6
+	root.add_child(glow)
 	for pair: Array in edge_pairs:
 		var rod := CylinderMesh.new()
 		rod.top_radius = 0.009
@@ -156,7 +176,15 @@ func _draw(state: Projection) -> void:
 		rod.transform = Transform3D(Basis(x, up * length, x.cross(up)), (from + to) * 0.5)
 		var inner := now[a].w < -0.999 and now[b].w < -0.999
 		var outer := now[a].w > 0.999 and now[b].w > 0.999
-		rod.material_override = inner_edge if inner else (outer_edge if outer and settled else brass)
+		var door := now[a].x > 0.999 and now[b].x > 0.999 and not inner
+		if inner:
+			rod.material_override = inner_edge
+		elif door and settled:
+			rod.material_override = door_edge
+		else:
+			rod.material_override = outer_edge if outer and settled else brass
+		var thick := 1.6 if inner or (door and settled) else 1.0
+		rod.transform.basis = rod.transform.basis.scaled_local(Vector3(thick, 1.0, thick))
 
 
 ## One cell: its cube's eight corners (the ones whose coordinate along its own

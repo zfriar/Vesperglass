@@ -23,12 +23,14 @@ extends RefCounted
 ##   4.4). The keyway holds a Lure's bead at the pin, and the bead rides the
 ##   slice she stands in: the pin stands at the bead's section in the pin's
 ##   slice, r = sqrt(R^2 - (w - 4.0)^2). It sets at the gauge's mark (0.96),
-##   from w 3.28 or 4.72: R 1.2, 0.96 and 0.72 are a 3-4-5 triangle, and the
-##   keyway's plaque shows it.
-## - Legibility (the maintainer's playtest, 2026-12-15): the plate engraves
+##   from w 3.28 or 4.72 (R 1.2, 0.96 and 0.72 are a 3-4-5 triangle). The
+##   only hint: while gold is behind the door, its holder shows a ghost bead
+##   at its foot and a ghost pin at its ring.
+## - Legibility (the maintainer's playtests, 2026-12-15): the plate engraves
 ##   the two rings, Z and K, that each turn sends the cells round; only the
 ##   three cells that matter (silver, gold, oxblood) are bright; the
-##   objective's third line says what the lock's state means.
+##   objective's third line says what the lock's state means; the tesseract
+##   figure by the wheel turns with the lock; F at the wheel is its brake.
 ## - One stick of chalk for the lock: a pin set and turned away drops unless
 ##   it is chalked, and the two pins' cells cannot both stay set by turning.
 ##
@@ -67,8 +69,7 @@ const BEAD_MARK := 0.96  # the gauge's mark: the height the bead pin must stand 
 const BEAD_TOLERANCE := 0.1  # about four frames of shifting (W_SPEED 4.2)
 const BEAD_HOLD_TIME := 0.4
 const BEAD_REACH := 1.4  # a bead landing this near the pin is held by the keyway
-const PLAQUE_OFFSET := Vector3(-1.4, 0.0, -2.3)  # the gold cell's plaque, from its centre
-const MODEL_AT := Vector3(-2.6, 1.6, -2.6)  # the tesseract figure, at her right hand at the wheel
+const MODEL_AT := Vector3(-2.0, 1.6, -2.0)  # the tesseract figure, at her right hand at the wheel
 const WARD_BOLT := 0.6
 const PIN_REST_TOP := 0.12  # a lowered pin shows a stub above the floor
 const PARKED := Vector3(0.0, -40.0, 0.0)
@@ -222,7 +223,6 @@ func build() -> void:
 		for corner_z: float in [-0.43, 0.43]:
 			main._add_visual_box(coffer, Vector3(corner_x, 0.45, corner_z), Vector3(0.08, 0.94, 0.08), brass)
 	_build_reveal(brass)
-	_build_plaque(brass)
 	_build_ghost()
 	_build_model(brass)
 	_sync(false)
@@ -236,9 +236,6 @@ func _build_model(brass: Material) -> void:
 	main._add_visual_box(root, foot + Vector3(0.0, 0.87, 0.0), Vector3(0.62, 0.06, 0.62), brass)
 	model = TesseractModel.new(main, root, MODEL_AT, TINTS, KEY_CELLS, brass)
 	model.show(lock.matrix())
-	var you := _engraving("YOU: THE CUBE IN THE MIDDLE.   DOOR: EAST", 16)
-	you.position = foot + Vector3(0.0, 0.66, 0.26)  # on the pedestal's face toward the wheel
-	root.add_child(you)
 
 
 ## A ghost of what the holder wants: a bead at its foot, the pin at its ring.
@@ -263,41 +260,6 @@ func _build_ghost() -> void:
 			main._add_mesh_instance(ghost, bead, Vector3(0.0, 0.02, 0.0), glass)
 		else:
 			main._add_visual_box(ghost, Vector3(0.0, PIN_REST_TOP + BEAD_MARK - 0.6, 0.0), Vector3(0.3, 1.2, 0.3), glass)
-
-
-## The gold holder's plaque, a light hint with no numbers: a ball cut by a
-## line, and the right triangle inside it (its radius; how far the line is
-## from the centre; how high the cut stands).
-func _build_plaque(brass: Material) -> void:
-	var plaque := Node3D.new()
-	plaque.name = "Gold holder plaque"
-	plaque.position = PLAQUE_OFFSET
-	plaque.rotation = Vector3(0.0, -PI * 0.5, 0.0)  # its face (+z) toward the door side (-x)
-	bead_gauge.add_child(plaque)
-	main._add_visual_box(plaque, Vector3(0.0, 0.55, -0.04), Vector3(0.12, 1.1, 0.12), brass)
-	var face := main._make_material(Color("#2a2622"), 1.0, true)
-	main._add_visual_box(plaque, Vector3(0.0, 1.45, 0.0), Vector3(1.3, 0.95, 0.04), face, Vector3(-0.35, 0.0, 0.0))
-	var board := Node3D.new()
-	board.position = Vector3(0.0, 1.45, 0.03)
-	board.rotation = Vector3(-0.35, 0.0, 0.0)
-	plaque.add_child(board)
-	var ring := TorusMesh.new()
-	ring.inner_radius = 0.29
-	ring.outer_radius = 0.31
-	var circle: MeshInstance3D = main._add_mesh_instance(board, ring, Vector3(0.0, -0.05, 0.01), brass)
-	circle.rotation = Vector3(PI * 0.5, 0.0, 0.0)
-	var centre := Vector3(0.0, -0.05, 0.01)
-	var foot := centre + Vector3(0.18, 0.0, 0.0)
-	var top := foot + Vector3(0.0, 0.24, 0.0)
-	_engraved_line(board, centre + Vector3(-0.36, 0.0, 0.0), centre + Vector3(0.36, 0.0, 0.0), brass)  # the ball's middle
-	_engraved_line(board, foot + Vector3(0.0, -0.3, 0.0), top, brass)  # the cut
-	_engraved_line(board, centre, top, brass)  # its radius
-
-
-func _engraved_line(parent: Node3D, from: Vector3, to: Vector3, material: Material) -> void:
-	var span := to - from
-	var bar: MeshInstance3D = main._add_visual_box(parent, (from + to) * 0.5, Vector3(span.length(), 0.012, 0.01), material)
-	bar.rotation = Vector3(0.0, 0.0, atan2(span.y, span.x))
 
 
 func _engraving(text: String, size: int) -> Label3D:
