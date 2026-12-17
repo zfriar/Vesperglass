@@ -39,6 +39,8 @@ func _run() -> void:
 	_test_index_site_anchors()
 	_test_index_descent_seam()
 	_test_chart_plates()
+	_test_trials_open()
+	_test_strongroom_goal()
 	if failures == 0:
 		print("Unit tests passed.")
 	quit(1 if failures else 0)
@@ -956,3 +958,100 @@ func _test_chart_plates() -> void:
 		and SaveGame.PLATES.size() == 4,
 		"CHP-1: the Chart's plates are D, F, A, E from w 0-2 to w 6-8 (spec 015).")
 	SaveGame.clear()
+
+
+## Spec 022 CHP-2: the strongroom is a stage of the campaign, after the
+## Index: winning the Index saves it, and it continues and replays as one.
+func _test_trials_open() -> void:
+	SaveGame.path = "user://test_unit_trials.json"
+	SaveGame.clear()
+	SaveGame.replaying = false
+	_check(SaveGame.trials().is_empty() and SaveGame.order_of("strongroom") == SaveGame.order_of("level_three") + 1,
+		"CHP-2: the strongroom comes right after the Index, and no trial is left.")
+	_check(MainScript.NEXT_CHAPTER.get("level_three", "") == "strongroom",
+		"CHP-2: winning the Index leads to the strongroom.")
+	SaveGame.store("strongroom")
+	_check(SaveGame.chapter() == "strongroom" and "level_three" in SaveGame.finished(),
+		"CHP-2: reaching the strongroom saves it, and the Index can be replayed.")
+	_check(SaveGame.scene_for("strongroom") == "res://strongroom.tscn" and SaveGame.title_for("strongroom").begins_with("INTERLUDE"),
+		"CHP-2: the strongroom names its scene and title, an interlude.")
+	SaveGame.clear()
+
+
+## Spec 022 CHP-2, design R1: over all 24 states of the lock, the ward faces
+## her in exactly one (Z K K, 3 turns from rest), the vault is turned in with
+## the gold cell at the door in exactly one (3 turns from rest), and the
+## shortest way from the first to the second is 4 turns: 7 in all.
+func _test_strongroom_goal() -> void:
+	var seen := {}
+	var frontier: Array = [[]]
+	var ward_states: Array = []
+	var vault_states: Array = []
+	while not frontier.is_empty():
+		var next: Array = []
+		for route: Array in frontier:
+			var lock := TesseractLock.new()
+			for plane: String in route:
+				lock.turn(plane)
+			if seen.has(lock.state()):
+				continue
+			seen[lock.state()] = route
+			if lock.cell_at("+x") == StrongroomTrial.HOME and lock.face_toward(StrongroomTrial.HOME, StrongroomTrial.WARD_FACE) == "-w":
+				ward_states.append(route)
+			if lock.cell_at("-w") == StrongroomTrial.VAULT and lock.cell_at("+x") == StrongroomTrial.BEAD_CELL:
+				vault_states.append(route)
+			for plane: String in TesseractLock.PLANES:
+				next.append(route + [plane])
+		frontier = next
+	_check(seen.size() == 24, "CHP-2: the lock has 24 states (%d)." % seen.size())
+	_check(ward_states.size() == 1 and ",".join(ward_states[0]) == "xw,zw,zw",
+		"CHP-2: the ward faces her in one state, Z K K (%s)." % [ward_states])
+	_check(vault_states.size() == 1 and (vault_states[0] as Array).size() == 3,
+		"CHP-2: the vault turns in with the gold cell at the door in one state, 3 turns from rest (%s)." % [vault_states])
+	# From the ward state, the vault state is 4 turns on (K K K Z).
+	var lock := TesseractLock.new()
+	for plane: String in ["xw", "zw", "zw", "zw", "zw", "zw", "xw"]:
+		lock.turn(plane)
+	_check(lock.cell_at("-w") == StrongroomTrial.VAULT and lock.cell_at("+x") == StrongroomTrial.BEAD_CELL,
+		"CHP-2: Z K K, then K K K Z, turns the vault in: 7 turns in all.")
+	# The plate's engraved rings are the turns: each key steps a cell one
+	# place round its ring and leaves the places off its ring alone.
+	for plane: String in StrongroomTrial.RINGS:
+		var ring: Array = StrongroomTrial.RINGS[plane]
+		var probe := TesseractLock.new()
+		var before := {}
+		for place: String in TesseractLock.CELLS:
+			before[place] = probe.cell_at(place)
+		probe.turn(plane)
+		for place: String in TesseractLock.CELLS:
+			var k := ring.find(place)
+			var want: String = place if k < 0 else ring[(k + 1) % ring.size()]
+			_check(probe.place_of(before[place]) == want,
+				"CHP-2: the plate's %s ring: the cell at %s goes to %s (%s)." % [plane, place, want, probe.place_of(before[place])])
+	# The figure: a turn's animation ends exactly on the lock's next state,
+	# from every state; her place draws as the inner cube and the far place
+	# as the outer one; and the brake returns the lock to rest.
+	var walker := TesseractLock.new()
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 1215
+	for i in 200:
+		var plane: String = TesseractLock.PLANES[dice.randi_range(0, 1)]
+		var before := walker.matrix()
+		walker.turn(plane)
+		var landed := TesseractModel.rotation(plane, PI * 0.5) * before
+		var after := walker.matrix()
+		var same := true
+		for column in 4:
+			same = same and (landed[column] as Vector4).is_equal_approx(after[column])
+		_check(same, "CHP-2: the figure's %s turn lands on the lock's next state (turn %d)." % [plane, i])
+		if not same:
+			break
+	var inner := TesseractModel.project(Vector4(1, 1, 1, -1))
+	var outer := TesseractModel.project(Vector4(1, 1, 1, 1))
+	_check(inner.x > 0.0 and outer.x > inner.x * 2.0, "CHP-2: the figure draws w -1 small and w +1 large (%.2f, %.2f)." % [inner.x, outer.x])
+	walker.reset()
+	_check(walker.at_rest() and walker.turns.is_empty(), "CHP-2: the brake returns the lock to rest.")
+	# The bead pin's two throws: the section radius is the mark at w 4.0 +- 0.72.
+	for w: float in [3.28, 4.72]:
+		var r := Hypersphere.section_radius(MainScript.LURE_RADIUS_W, StrongroomTrial.BEAD_PIN_SLICE, w)
+		_check(absf(r - StrongroomTrial.BEAD_MARK) < 0.01, "CHP-2: a bead from w %.2f stands the pin at the mark (%.3f)." % [w, r])

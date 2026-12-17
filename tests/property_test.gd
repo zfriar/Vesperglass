@@ -39,6 +39,13 @@ func _run() -> void:
 	_property("a plane rotation keeps lengths and angles (it is orthonormal)", _rotor_orthonormal)
 	_property("rotations in planes sharing an axis do not commute; in disjoint planes they do", _rotor_commutation)
 	_property("four quarter turns in one plane are the identity", _rotor_four_quarters)
+	# Spec 022 CHP-2: the strongroom is a true tesseract under every turn.
+	_property("the lock's cells stay a tesseract: 8 places, 6 neighbors each, 24 faces", _lock_stays_a_tesseract)
+	_property("xw then zw docks a different cell at the door than zw then xw", _lock_order_matters)
+	_property("four turns in one plane put the lock back; no order traps her", _lock_turns_undo)
+	_property("zw never changes the cell at the door; xw docks the cell at -w", _lock_door_is_a_shift_register)
+	_property("rest is at most 5 turns away from any state of the lock", _lock_rest_within_five)
+	_property("a cell's faces follow its neighbors: the floor stays -y, the door faces -w", _lock_orientation_follows)
 	_property("the hands stay in frame and settle to breathing at rest", _hands_bounded_and_settle)
 	_property("walking swings the arms against each other", _hands_counter_swing)
 	_property("every tool gesture returns the hands to rest", _hands_gestures_return)
@@ -443,4 +450,124 @@ func _hands_gestures_return() -> String:
 	for side: float in [-1.0, 1.0]:
 		if not motion.arm_offset(side).origin.is_equal_approx(still.arm_offset(side).origin):
 			return "after the %s gesture the hands did not come back to rest" % name
+	return ""
+
+
+func _random_lock() -> TesseractLock:
+	var lock := TesseractLock.new()
+	for i in rng.randi_range(0, 12):
+		lock.turn(TesseractLock.PLANES[rng.randi_range(0, 1)])
+	return lock
+
+
+## The turns move cells, never break the lock: every place holds one cell, a
+## pair of cells shares a face exactly when their places do, and so each cell
+## keeps 6 neighbors and the lock 24 faces.
+func _lock_stays_a_tesseract() -> String:
+	var lock := _random_lock()
+	var held := {}
+	for place: String in TesseractLock.CELLS:
+		var cell := lock.cell_at(place)
+		if cell == "" or held.has(cell):
+			return "after %s the place %s holds '%s'" % [lock.turns, place, cell]
+		held[cell] = true
+	var faces := 0
+	for a: String in TesseractLock.CELLS:
+		var neighbors := 0
+		for b: String in TesseractLock.CELLS:
+			if TesseractLock.adjacent(a, b) != TesseractLock.adjacent(lock.place_of(a), lock.place_of(b)):
+				return "after %s, %s and %s share a face but their places do not" % [lock.turns, a, b]
+			if TesseractLock.adjacent(a, b):
+				neighbors += 1
+				faces += 1
+		if neighbors != 6:
+			return "%s has %d neighbors" % [a, neighbors]
+	return "" if faces / 2 == 24 else "%d faces" % (faces / 2)
+
+
+## The Rotor's lesson at the scale of a room: the order of two turns decides
+## which cell comes to the door (+x), from any state of the lock.
+func _lock_order_matters() -> String:
+	var lock := _random_lock()
+	var one := TesseractLock.new()
+	var two := TesseractLock.new()
+	for plane in lock.turns:
+		one.turn(plane)
+		two.turn(plane)
+	var was_at_minus_w := lock.cell_at("-w")
+	var was_at_minus_z := lock.cell_at("-z")
+	one.turn("xw")
+	one.turn("zw")
+	two.turn("zw")
+	two.turn("xw")
+	if one.state() == two.state():
+		return "after %s both orders leave the same lock" % [lock.turns]
+	if one.cell_at("+x") == two.cell_at("+x"):
+		return "after %s both orders dock %s" % [lock.turns, one.cell_at("+x")]
+	if one.cell_at("+x") != was_at_minus_w or two.cell_at("+x") != was_at_minus_z:
+		return "after %s xw-zw docks %s (not %s), zw-xw docks %s (not %s)" % [lock.turns,
+			one.cell_at("+x"), was_at_minus_w, two.cell_at("+x"), was_at_minus_z]
+	return ""
+
+
+func _lock_turns_undo() -> String:
+	var lock := _random_lock()
+	var before := lock.state()
+	var plane: String = TesseractLock.PLANES[rng.randi_range(0, 1)]
+	for i in 4:
+		lock.turn(plane)
+	return "" if lock.state() == before else "four %s turns after %s changed the lock" % [plane, lock.turns]
+
+
+## The math audit's finding, held as a property: at the door, zw only loads.
+func _lock_door_is_a_shift_register() -> String:
+	var lock := _random_lock()
+	var door := lock.cell_at("+x")
+	var under := lock.cell_at("-w")
+	lock.turn("zw")
+	if lock.cell_at("+x") != door:
+		return "after %s a zw turn changed the door cell" % [lock.turns]
+	var loaded := lock.cell_at("-w")
+	lock.turn("xw")
+	if lock.cell_at("+x") != loaded:
+		return "after %s xw docked %s, not %s from -w (was %s)" % [lock.turns, lock.cell_at("+x"), loaded, under]
+	return ""
+
+
+## No order traps her: a breadth-first search finds rest within 5 turns.
+func _lock_rest_within_five() -> String:
+	var lock := _random_lock()
+	var frontier: Array[TesseractLock] = [lock]
+	for depth in 6:
+		var next: Array[TesseractLock] = []
+		for state in frontier:
+			if state.at_rest():
+				return ""
+			for plane: String in TesseractLock.PLANES:
+				var step := TesseractLock.new()
+				for p in state.turns:
+					step.turn(p)
+				step.turn(plane)
+				next.append(step)
+		frontier = next
+	return "rest is more than 5 turns from %s" % [lock.turns]
+
+
+func _lock_orientation_follows() -> String:
+	var lock := _random_lock()
+	var m := lock.matrix()
+	for cell: String in TesseractLock.CELLS:
+		if cell in ["+y", "-y"]:
+			continue
+		if lock.face_toward(cell, "-y") != "-y":
+			return "after %s, %s's floor faces %s" % [lock.turns, cell, lock.face_toward(cell, "-y")]
+	var door := lock.cell_at("+x")
+	if lock.face_facing(door, "-w") != lock.cell_at("-w"):
+		return "after %s the door cell's face toward -w is %s, not the cell at -w" % [lock.turns, lock.face_facing(door, "-w")]
+	# The matrix is the places: M * home = place, for every cell.
+	for cell: String in TesseractLock.CELLS:
+		var home: Vector4 = TesseractLock.CELLS[cell]
+		var moved: Vector4 = m * home
+		if not moved.is_equal_approx(lock.places[cell]):
+			return "after %s the matrix sends %s to %s, not %s" % [lock.turns, cell, moved, lock.places[cell]]
 	return ""

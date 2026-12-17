@@ -259,7 +259,7 @@ func _build_screen() -> void:
 	settings_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	settings_button.pressed.connect(_open_settings)
 	row.add_child(settings_button)
-	if not SaveGame.finished().is_empty():
+	if not SaveGame.finished().is_empty() or not SaveGame.trials().is_empty():
 		var chapters_button := UiStyle.make_button("CHAPTERS", display_font, false, 36.0)
 		chapters_button.name = "OpenChapters"
 		chapters_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -333,7 +333,7 @@ func _open_chapters() -> void:
 		note.add_theme_font_size_override("font_size", 13)
 		note.add_theme_color_override("font_color", Color("#9fb7b4"))
 		list.add_child(note)
-		for stage in SaveGame.finished():
+		for stage in SaveGame.finished() + SaveGame.trials():
 			var button := UiStyle.make_button(SaveGame.title_for(stage), display_font, false, 40.0)
 			button.name = "Replay_" + stage
 			button.pressed.connect(_replay_chapter.bind(stage))

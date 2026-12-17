@@ -664,6 +664,10 @@ func _rotor_in_reach() -> bool:
 
 
 func _turn_rotor(plane: String) -> void:
+	# Spec 022 CHP-2: at the strongroom's wheel the Gauntlet turns the whole lock.
+	if main.strongroom != null and main.strongroom.rotor_in_reach():
+		main.strongroom.turn(plane)
+		return
 	var block_cradle := _block_cradle_in_reach()
 	if not block_cradle.is_empty():
 		_turn_block_cradle(block_cradle, plane)

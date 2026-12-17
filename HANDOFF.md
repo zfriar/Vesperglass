@@ -41,7 +41,7 @@ strongroom's two cells, CHP-3 the first interlude, then the tools and
 chapters 4 to 6 by act, then the full lock, the blitz, the minds and the
 endings. Feel questions go to "Playtest questions"; they do not stop the run.
 
-Progress: spec written (2026-12-14, #168). CHP-0a, the Index's site anchors (ADR 0046): the Heart under the Keep, the West Seal under the causeway, the floor at site -34. CHP-0b, the stair beneath the tide: Level Three opens on it (119 s for the bot, was 98). CHP-1, the Chart lights: each act's plate lights when the act is won and stays lit in the save (`hub_chart_plates`). Next: CHP-2, the strongroom's two cells. Found on the way: TRV-10 samples the camera every 4th frame, and two real clips in Level Two fall between its samples (the undertide gangway's lantern frame at Saltbreak x 27.8 on 'undertide: walk one'; the Fourfold Helix's bridge frame 07 on the jump onto span 4). A shift in the frame count's phase showed them; fix them and sample every frame (CHP-13).
+Progress: spec written (2026-12-14, #168). CHP-0a, the Index's site anchors (ADR 0046): the Heart under the Keep, the West Seal under the causeway, the floor at site -34. CHP-0b, the stair beneath the tide: Level Three opens on it (119 s for the bot, was 98). CHP-1, the Chart lights: each act's plate lights when the act is won and stays lit in the save (`hub_chart_plates`). CHP-2, the strongroom's first cells: played and solved by the maintainer, then joined to the campaign as an interlude after the Index, entered down a stair and through the crown's hatch (ADRs 0052, 0053; `strongroom.tscn`). Next: CHP-3, the first interlude; its first job is a cheaper way to add a stage to `main.gd` (ADR 0052). Found on the way: TRV-10 samples the camera every 4th frame, and two real clips in Level Two fall between its samples (the undertide gangway's lantern frame at Saltbreak x 27.8 on 'undertide: walk one'; the Fourfold Helix's bridge frame 07 on the jump onto span 4). A shift in the frame count's phase showed them; fix them and sample every frame (CHP-13).
 
 ## Milestone M6 (atmosphere and proof): waits for outside players
 
@@ -430,6 +430,34 @@ relief PR, though, the story and level-design pass comes first (spec 012).
    in a later chapter, which needs chapters after Level Three).
 
     Playtest questions, batched for the maintainer's playthrough at the end:
+    - **the strongroom trial (CHP-2, spec 022's pause point): is the lock
+      fun?** "The arc bends if it is not." Design R1 (ADR 0052): the ward
+      pin on her own cell, the bead pin set by the Lure's section, the
+      vault turned under her feet; 7 turns, 1 chalk, 1 throw at minimum. The
+      estimate is 8 to 15 minutes for a first solve. Can the turns be worked
+      out from the plate and the wall bands, or is it trial and error? Is
+      seeing her own cell behind the door the moment of 4D strangeness it
+      should be? Is the bead gauge readable? Too hard, too easy? Open
+      choices: stand still or ride the cell (stands still now); one stick
+      or two; an animated turn; the note pillars and a K wheel in the door
+      room. (The look is a first pass: flat inlays, plain cells.)
+      After the maintainer's first try (2026-12-15, "can't figure out what
+      to do at all"): the plate's Z and K rings, muted cells, the live bead
+      gauge and its 3-4-5 plaque, a state line. Is it now hard for the
+      right reasons? The reveal: is the Bell's tongue, swelling through w
+      over the coffer, the payoff the lock needs? Is the tongue (and
+      Marenne's tag) the right story move (spec 015, proposed)? The
+      architecture (each room a brass-edged cube of the lock, cogs that
+      turn with it): does it read as a place under the Keep?
+      After the second try: the tesseract figure by the wheel, the brake
+      (F), the ghost bead and pin, the ward bolt, frames in the cell's
+      color. Does the figure make the turns click (her teal light in the
+      middle cube, the door's room as the teal arm)? Is the ghost enough
+      of a hint, or too much? Third playtest (2026-12-16): solved, once the
+      oxblood floor named the missing pin. Now in the campaign (ADR 0053):
+      does the drop through the crown's hatch land as the way in? Do the
+      six faces (grates and hatches in the tint of the cell beyond) help
+      the turns click, or add noise?
     - the Chart (CHP-1): in a new game every plate is cold glass; does the
       Chart still read as the Keep's map table, and is a lit plate a reward
       you notice on the way back?

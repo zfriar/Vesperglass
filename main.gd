@@ -419,10 +419,11 @@ const CHAPTER_ARRIVALS := {
 	"level_three": "THE DROWNED INDEX  /  THE DROWNED THRESHOLD\nThree folios, the archive key, and the catalogue from its heart.",
 }
 
-@export_enum("prologue", "level_one", "level_two", "level_three") var campaign_stage := "prologue"
+@export_enum("prologue", "level_one", "level_two", "level_three", "strongroom") var campaign_stage := "prologue"
 ## SHIP-1a (specs/020-a-game-you-can-ship.md): the chapter a win leads to,
 ## saved at the win so CONTINUE starts there.
-const NEXT_CHAPTER := {"prologue": "level_one", "level_one": "level_two", "level_two": "level_three"}
+const NEXT_CHAPTER := {"prologue": "level_one", "level_one": "level_two", "level_two": "level_three",
+	"level_three": "strongroom"}
 
 
 ## SHIP-1b, SHIP-1c: the chapters whose checkpoints save her progress in them.
@@ -571,6 +572,7 @@ const TOOLS_BY_STAGE := {
 	"level_one": ["prism", "spool"],
 	"level_two": ["prism", "spool", "anchor"],  # + chalk, from its case on the beacon deck
 	"level_three": ["prism", "spool", "anchor", "chalk", "lure", "rotor"],
+	"strongroom": ["prism", "spool", "anchor", "chalk", "lure", "rotor"],
 }
 const TOOL_KEYS := {"prism": "PRISM G", "spool": "SPOOL T", "anchor": "ANCHOR C  /  RECALL X",
 	"chalk": "CHALK V", "lure": "LURE B", "rotor": "ROTOR Z / K"}
@@ -745,6 +747,7 @@ var latch_gate_collision: CollisionShape3D
 var latch_gate_visual: Node3D
 var seen_latch_hint := false
 var spawn_position := Vector3(1.0, 0.02, 0.0)
+var strongroom: StrongroomTrial  # spec 022 CHP-2 (levels/strongroom.gd)
 var controls_text := ""
 var exit_floor_y := -INF
 var history_instructions: Label
@@ -966,6 +969,7 @@ func _physics_process(delta: float) -> void:
 	_update_tide_surge(delta)
 	_update_index_act_three()
 	_update_index_heart(delta)
+	if strongroom != null: strongroom.update(delta)
 	_update_tool_drill()
 	if _update_wrack_kites(delta):
 		return
@@ -1214,6 +1218,13 @@ func _handle_action(event: InputEvent) -> void:
 		_use_seam_echo()
 	elif _pressed(event, "interact") and campaign_stage == "prologue" and not won:
 		_try_read_record()
+	elif _pressed(event, "interact") and strongroom != null and not won:
+		strongroom.interact()
+	elif won and strongroom != null and _pressed(event, "confirm"):
+		# SHIP-6: the last stage built so far ends in the credits.
+		var error := get_tree().change_scene_to_file("res://credits.tscn")
+		if error != OK:
+			push_error("Could not show the credits: %s" % error_string(error))
 	elif (
 		won
 		and campaign_stage == "prologue"
@@ -1243,10 +1254,9 @@ func _handle_action(event: InputEvent) -> void:
 		and campaign_stage == "level_three"
 		and _pressed(event, "confirm")
 	):
-		# SHIP-6: the last chapter built so far ends in the credits.
-		var error := get_tree().change_scene_to_file("res://credits.tscn")
+		var error := get_tree().change_scene_to_file("res://strongroom.tscn")
 		if error != OK:
-			push_error("Could not show the credits: %s" % error_string(error))
+			push_error("Could not start the strongroom: %s" % error_string(error))
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
 		_handle_action(event)
@@ -1723,6 +1733,10 @@ const MAP_STATIONS := {
 
 
 func _build_level() -> void:
+	if campaign_stage == "strongroom":  # spec 022 CHP-2: the interlude under the Index
+		strongroom = StrongroomTrial.new(self)
+		strongroom.build()
+		return
 	if campaign_stage == "level_three":
 		_build_level_three()
 		_add_map_station(MAP_STATIONS["level_three"])
@@ -2147,27 +2161,6 @@ const UNWRITTEN_DECOYS := [
 	[Vector3(33.3, 1.6, 0.0), 2.2, 3.4],
 	[Vector3(33.3, 1.6, 3.2), 1.0, 2.0],
 ]
-
-
-func _build_unwritten_approach() -> void:
-	var span := _add_block("Unwritten ink span", Vector3(28.2, -0.25, 0.0), Vector3(2.4, 0.5, 3.0),
-		0.4, 3.2, Color("#698a91"), saltstone_texture)
-	span.make_dynamic(Vector3(1.1, 0.0, 0.0))
-	dynamic_blocks.append(span)
-	_add_block("Unwritten step", UNWRITTEN_STEP, Vector3(1.8, 0.5, 2.4), 3.6, 4.8,
-		PHASE_COLOR, saltstone_texture)
-	for i in UNWRITTEN_DECOYS.size():
-		var decoy: Array = UNWRITTEN_DECOYS[i]
-		_add_block("Unwritten decoy %d" % (i + 1), decoy[0], Vector3(1.8, 0.5, 2.4), decoy[1], decoy[2],
-			PHASE_COLOR, saltstone_texture)
-	# Spec 017 SIX-6: the margin. From a decoy, a jump and a shift up in the air
-	# reached the exit floor without the true step. A page of the Ward's
-	# unwritten margin hangs between the decoys and the exit, solid up to the
-	# exit's high slices, over the decoys' lane only: the true step's lane
-	# (z -4.4 to -2.0) stays clear. It rises past a jump from a decoy (1.85 +
-	# 2.36 m + edge slack), so a jump straight up and a shift does not clear it.
-	_add_block("Unwritten margin", UNWRITTEN_MARGIN_CENTER, UNWRITTEN_MARGIN_SIZE,
-		0.0, UNWRITTEN_MARGIN_W_TOP, Color("#3a4a52"), vault_texture)
 
 
 ## Spec 018 FUL-6: a first-use drill for each tool (maintainer: "if we rely on
@@ -4591,6 +4584,7 @@ func _update_player_audio(delta: float) -> void:
 
 
 func _story_tick(delta: float) -> void:
+	if strongroom != null: return  # the trial tells no story (CHP-2)
 	story_clock += delta
 	var key := "p"
 	match campaign_stage:
@@ -5203,7 +5197,7 @@ func _opening_briefing() -> String:
 		return SALTBREAK_BRIEFING
 	if campaign_stage == "level_three":
 		return LEVEL_THREE_BRIEFING
-	return OPENING_BRIEFING
+	return StrongroomTrial.BRIEFING if strongroom != null else OPENING_BRIEFING
 
 
 func _update_ward_sweep(delta: float) -> void:
@@ -5482,7 +5476,8 @@ func _check_extraction() -> void:
 			+ "removed from every ordinary map. Their margins name Alis as the witness who "
 			+ "will one day choose whether the hidden routes are restored.\n\n"
 			+ "The client did not merely know the Index was here. They knew what it had recorded.\n\n"
-			+ "Press Enter for the credits."
+			+ "Under the Heart, a stair goes down to the lock where the Bell hangs.\n\n"
+			+ "Press Enter to go down to the strongroom."
 		)
 	if campaign_stage == "prologue":
 		win_label.text = win_label.text.replace(
