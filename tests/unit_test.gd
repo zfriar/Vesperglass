@@ -1029,6 +1029,29 @@ func _test_strongroom_goal() -> void:
 			var want: String = place if k < 0 else ring[(k + 1) % ring.size()]
 			_check(probe.place_of(before[place]) == want,
 				"CHP-2: the plate's %s ring: the cell at %s goes to %s (%s)." % [plane, place, want, probe.place_of(before[place])])
+	# The figure: a turn's animation ends exactly on the lock's next state,
+	# from every state; her place draws as the inner cube and the far place
+	# as the outer one; and the brake returns the lock to rest.
+	var walker := TesseractLock.new()
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 1215
+	for i in 200:
+		var plane: String = TesseractLock.PLANES[dice.randi_range(0, 1)]
+		var before := walker.matrix()
+		walker.turn(plane)
+		var landed := TesseractModel.rotation(plane, PI * 0.5) * before
+		var after := walker.matrix()
+		var same := true
+		for column in 4:
+			same = same and (landed[column] as Vector4).is_equal_approx(after[column])
+		_check(same, "CHP-2: the figure's %s turn lands on the lock's next state (turn %d)." % [plane, i])
+		if not same:
+			break
+	var inner := TesseractModel.project(Vector4(1, 1, 1, -1))
+	var outer := TesseractModel.project(Vector4(1, 1, 1, 1))
+	_check(inner.x > 0.0 and outer.x > inner.x * 2.0, "CHP-2: the figure draws w -1 small and w +1 large (%.2f, %.2f)." % [inner.x, outer.x])
+	walker.reset()
+	_check(walker.at_rest() and walker.turns.is_empty(), "CHP-2: the brake returns the lock to rest.")
 	# The bead pin's two throws: the section radius is the mark at w 4.0 +- 0.72.
 	for w: float in [3.28, 4.72]:
 		var r := Hypersphere.section_radius(MainScript.LURE_RADIUS_W, StrongroomTrial.BEAD_PIN_SLICE, w)

@@ -92,6 +92,10 @@ const VIEWPOINTS := [
 		"eye": Vector3(3.2, 1.62, 3.2), "look": Vector3(-3.0, 2.6, -2.0), "w": 0.5},
 	{"name": "strongroom_door", "scene": "res://strongroom.tscn",
 		"eye": Vector3(-1.5, 1.62, 1.6), "look": Vector3(4.0, 2.4, 0.0), "w": 0.5},
+	{"name": "strongroom_figure", "scene": "res://strongroom.tscn",
+		"eye": Vector3(-1.6, 1.75, -0.9), "look": Vector3(-2.6, 1.45, -2.6), "w": 0.5},
+	{"name": "strongroom_figure_gold", "scene": "res://strongroom.tscn", "lock_turns": ["zw", "xw"],
+		"eye": Vector3(-1.6, 1.75, -0.9), "look": Vector3(-2.6, 1.45, -2.6), "w": 0.5},
 	{"name": "strongroom_plate", "scene": "res://strongroom.tscn",
 		"eye": Vector3(-1.6, 3.2, 0.0), "look": Vector3(-4.0, 3.3, 0.0), "w": 0.5},
 	{"name": "strongroom_keyway", "scene": "res://strongroom.tscn", "lock_turns": ["zw", "xw"],
@@ -521,6 +525,8 @@ func _pose(scene: Node, viewpoint: Dictionary) -> void:
 	# CHP-2: turn the strongroom's lock before the shot.
 	for plane: String in viewpoint.get("lock_turns", []):
 		scene.strongroom.turn(plane)
+	if scene.get("strongroom") != null and scene.strongroom != null:
+		scene.strongroom.model.show(scene.strongroom.lock.matrix())  # settled, not mid-turn
 	if viewpoint.get("strongroom_reveal", false):  # the coffer open, the tongue shown
 		var trial: StrongroomTrial = scene.strongroom
 		trial.ward_set = true

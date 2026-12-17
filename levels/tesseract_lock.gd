@@ -44,6 +44,12 @@ func turn(plane: String) -> void:
 
 
 ## The cell at a place, such as "+x" (the door) or "-w" (the cell she stands in).
+## Back to rest: each cell in its own place (the strongroom wheel's brake).
+func reset() -> void:
+	places = CELLS.duplicate()
+	turns.clear()
+
+
 func cell_at(place: String) -> String:
 	var at: Vector4 = CELLS[place]
 	for cell: String in places:

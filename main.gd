@@ -1217,6 +1217,8 @@ func _handle_action(event: InputEvent) -> void:
 		_use_seam_echo()
 	elif _pressed(event, "interact") and campaign_stage == "prologue" and not won:
 		_try_read_record()
+	elif _pressed(event, "interact") and strongroom != null and not won:
+		strongroom.interact()
 	elif won and strongroom != null and _pressed(event, "confirm"):
 		get_tree().change_scene_to_file("res://title_screen.tscn")
 	elif (

@@ -449,6 +449,10 @@ relief PR, though, the story and level-design pass comes first (spec 012).
       Marenne's tag) the right story move (spec 015, proposed)? The
       architecture (each room a brass-edged cube of the lock, cogs that
       turn with it): does it read as a place under the Keep?
+      After the second try: the tesseract figure by the wheel, the brake
+      (F), the ghost bead and pin, the ward bolt, frames in the cell's
+      color. Does the figure make the turns click? Is the ghost enough of
+      a hint, or too much?
     - the Chart (CHP-1): in a new game every plate is cold glass; does the
       Chart still read as the Keep's map table, and is a lit plate a reward
       you notice on the way back?

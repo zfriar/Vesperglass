@@ -67,7 +67,9 @@ const BEAD_MARK := 0.96  # the gauge's mark: the height the bead pin must stand 
 const BEAD_TOLERANCE := 0.1  # about four frames of shifting (W_SPEED 4.2)
 const BEAD_HOLD_TIME := 0.4
 const BEAD_REACH := 1.4  # a bead landing this near the pin is held by the keyway
-const PLAQUE_AT := Vector3(FAR_CENTRE.x - 1.4, 0.0, -2.3)  # the keyway's plaque, facing her door
+const PLAQUE_OFFSET := Vector3(-1.4, 0.0, -2.3)  # the gold cell's plaque, from its centre
+const MODEL_AT := Vector3(-2.6, 1.6, -2.6)  # the tesseract figure, at her right hand at the wheel
+const WARD_BOLT := 0.6
 const PIN_REST_TOP := 0.12  # a lowered pin shows a stub above the floor
 const PARKED := Vector3(0.0, -40.0, 0.0)
 const SPAWN := Vector3(1.0, 0.02, 0.0)
@@ -125,6 +127,9 @@ var lure_was_active := false
 var won := false
 var vault_open := false
 var dressing: StrongroomDressing
+var model: TesseractModel
+var ghost: Node3D  # the gold holder's ghost bead and ghost pin
+var ghost_glass: Array[StandardMaterial3D] = []
 var gems := {}  # place -> StandardMaterial3D
 var ward_glow: OmniLight3D
 var inlays := {}  # place -> {"disc": material, "edges": {wall place: material}}
@@ -175,7 +180,7 @@ func build() -> void:
 	silver.emission_energy_multiplier = 0.45
 	silver.metallic = 0.5
 	silver.roughness = 0.35
-	main._add_visual_box(ward_plate, Vector3.ZERO, Vector3(0.08, 1.0, 1.0), silver)
+	main._add_visual_box(ward_plate, Vector3.ZERO, Vector3(0.08, 1.2, 1.2), silver)
 	var ward_label := _engraving("WARD", 26)
 	ward_label.position = Vector3(-0.06, -0.62, 0.0)
 	ward_label.rotation = Vector3(0.0, -PI * 0.5, 0.0)  # the plate faces the room (-x)
@@ -191,14 +196,13 @@ func build() -> void:
 	ring.outer_radius = 0.24
 	var collar: MeshInstance3D = main._add_mesh_instance(ward_plate, ring, Vector3(-0.05, 0.0, 0.0), brass)
 	collar.rotation = Vector3(0.0, 0.0, PI * 0.5)
-	ward_pin = main._add_block("Ward pin", PARKED, Vector3(0.34, 0.34, 0.34), WARD_PIN_W.x, WARD_PIN_W.y,
-		TINTS[HOME], main.saltstone_texture)
+	ward_pin = main._add_block("Ward bolt", PARKED, Vector3.ONE * WARD_BOLT, WARD_PIN_W.x, WARD_PIN_W.y,
+		TINTS[HOME], null)
 	bead_pin = main._add_block("Bead pin", PARKED, Vector3(0.3, 1.2, 0.3), BEAD_PIN_W.x, BEAD_PIN_W.y,
 		TINTS[BEAD_CELL], main.saltstone_texture)
-	# The keyway's gauge and plaque are brass: they belong to the door's place.
+	# The gold cell's brass holder: it rides with the cell.
 	bead_gauge = Node3D.new()
-	bead_gauge.name = "Keyway gauge"
-	bead_gauge.position = FAR_CENTRE
+	bead_gauge.name = "Gold holder"
 	root.add_child(bead_gauge)
 	var mark := TorusMesh.new()
 	mark.inner_radius = 0.2
@@ -219,19 +223,57 @@ func build() -> void:
 			main._add_visual_box(coffer, Vector3(corner_x, 0.45, corner_z), Vector3(0.08, 0.94, 0.08), brass)
 	_build_reveal(brass)
 	_build_plaque(brass)
+	_build_ghost()
+	_build_model(brass)
 	_sync(false)
 
 
-## The keyway's plaque: the bead seen as a 3-4-5 triangle. The bead's radius
-## (1.2) is the long side, the pin's height at the mark (0.96) one leg, and
-## the slice's distance from the pin's (0.72) the other. A light hint: the
-## gauge also shows the pin live as she shifts.
+## The tesseract figure on its pedestal, at her right hand at the wheel.
+func _build_model(brass: Material) -> void:
+	var stone: Material = main._make_material(Color("#6f777b"), 1.0, true, main.saltstone_texture)
+	var foot := Vector3(MODEL_AT.x, 0.0, MODEL_AT.z)
+	main._add_visual_box(root, foot + Vector3(0.0, 0.42, 0.0), Vector3(0.5, 0.84, 0.5), stone)
+	main._add_visual_box(root, foot + Vector3(0.0, 0.87, 0.0), Vector3(0.62, 0.06, 0.62), brass)
+	model = TesseractModel.new(main, root, MODEL_AT, TINTS, KEY_CELLS, brass)
+	model.show(lock.matrix())
+	var you := _engraving("YOU: THE CUBE IN THE MIDDLE.   DOOR: EAST", 16)
+	you.position = foot + Vector3(0.0, 0.66, 0.26)  # on the pedestal's face toward the wheel
+	root.add_child(you)
+
+
+## A ghost of what the holder wants: a bead at its foot, the pin at its ring.
+## It shows while gold is behind the door and its pin is down, and says
+## nothing about where to stand in w.
+func _build_ghost() -> void:
+	ghost = Node3D.new()
+	ghost.name = "Gold holder ghost"
+	bead_gauge.add_child(ghost)
+	for spec: Array in [[Color("#9fe3d6"), true], [TINTS[BEAD_CELL], false]]:
+		var glass := StandardMaterial3D.new()
+		glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		glass.emission_enabled = true
+		glass.emission = spec[0]
+		glass.albedo_color = Color(spec[0], 0.2)
+		glass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		ghost_glass.append(glass)
+		if spec[1]:
+			var bead := SphereMesh.new()
+			bead.radius = main.LURE_RADIUS_W * main.LURE_METRES_PER_W
+			bead.height = bead.radius * 2.0
+			main._add_mesh_instance(ghost, bead, Vector3(0.0, 0.02, 0.0), glass)
+		else:
+			main._add_visual_box(ghost, Vector3(0.0, PIN_REST_TOP + BEAD_MARK - 0.6, 0.0), Vector3(0.3, 1.2, 0.3), glass)
+
+
+## The gold holder's plaque, a light hint with no numbers: a ball cut by a
+## line, and the right triangle inside it (its radius; how far the line is
+## from the centre; how high the cut stands).
 func _build_plaque(brass: Material) -> void:
 	var plaque := Node3D.new()
-	plaque.name = "Keyway plaque"
-	plaque.position = PLAQUE_AT
-	plaque.rotation = Vector3(0.0, -PI * 0.5, 0.0)  # its face (+z) toward her door (-x)
-	root.add_child(plaque)
+	plaque.name = "Gold holder plaque"
+	plaque.position = PLAQUE_OFFSET
+	plaque.rotation = Vector3(0.0, -PI * 0.5, 0.0)  # its face (+z) toward the door side (-x)
+	bead_gauge.add_child(plaque)
 	main._add_visual_box(plaque, Vector3(0.0, 0.55, -0.04), Vector3(0.12, 1.1, 0.12), brass)
 	var face := main._make_material(Color("#2a2622"), 1.0, true)
 	main._add_visual_box(plaque, Vector3(0.0, 1.45, 0.0), Vector3(1.3, 0.95, 0.04), face, Vector3(-0.35, 0.0, 0.0))
@@ -239,23 +281,17 @@ func _build_plaque(brass: Material) -> void:
 	board.position = Vector3(0.0, 1.45, 0.03)
 	board.rotation = Vector3(-0.35, 0.0, 0.0)
 	plaque.add_child(board)
-	# The triangle: the pin (up), the slice's distance (across), the bead's radius.
-	var metres := 0.55
-	var origin := Vector3(-0.25, -0.33, 0.0)
-	var up := Vector3(0.0, 0.96 * metres, 0.0)
-	var across := Vector3(0.72 * metres, 0.0, 0.0)
-	_engraved_line(board, origin, origin + up, brass)
-	_engraved_line(board, origin, origin + across, brass)
-	_engraved_line(board, origin + across, origin + up, brass)
-	for text_at: Array in [["0.96", origin + up * 0.5 + Vector3(-0.14, 0.0, 0.0)],
-			["0.72", origin + across * 0.5 + Vector3(0.0, -0.08, 0.0)],
-			["R 1.2", origin + (up + across) * 0.5 + Vector3(0.18, 0.06, 0.0)]]:
-		var number := _engraving(text_at[0], 30)
-		number.position = text_at[1] + Vector3(0.0, 0.0, 0.01)
-		board.add_child(number)
-	var title := _engraving("THE BEAD, CUT IN THE PIN'S SLICE (W 4.0)", 20)
-	title.position = Vector3(0.0, 0.38, 0.01)
-	board.add_child(title)
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.29
+	ring.outer_radius = 0.31
+	var circle: MeshInstance3D = main._add_mesh_instance(board, ring, Vector3(0.0, -0.05, 0.01), brass)
+	circle.rotation = Vector3(PI * 0.5, 0.0, 0.0)
+	var centre := Vector3(0.0, -0.05, 0.01)
+	var foot := centre + Vector3(0.18, 0.0, 0.0)
+	var top := foot + Vector3(0.0, 0.24, 0.0)
+	_engraved_line(board, centre + Vector3(-0.36, 0.0, 0.0), centre + Vector3(0.36, 0.0, 0.0), brass)  # the ball's middle
+	_engraved_line(board, foot + Vector3(0.0, -0.3, 0.0), top, brass)  # the cut
+	_engraved_line(board, centre, top, brass)  # its radius
 
 
 func _engraved_line(parent: Node3D, from: Vector3, to: Vector3, material: Material) -> void:
@@ -300,18 +336,38 @@ func ward_facing() -> bool:
 
 
 func turn(plane: String) -> void:
+	var before := lock.matrix()
 	lock.turn(plane)
 	dressing.turn(plane)
+	model.animate(before, plane)
 	main._hand_gesture("rotor")
 	if main.audio != null:
 		main.audio.play("prism_ping", -6.0)
-	var notice := "MASTER ROTOR: a quarter turn in %s." % plane
+	_settle("MASTER ROTOR: a quarter turn in %s." % plane)
+
+
+## F at the wheel: its brake turns the lock back to rest. Chalked pins stay.
+func interact() -> void:
+	if not rotor_in_reach():
+		return
+	if lock.at_rest():
+		main._show_notice("MASTER ROTOR: the lock is at rest.")
+		return
+	lock.reset()
+	model.show(lock.matrix())
+	if main.audio != null:
+		main.audio.play("record_open", -6.0)
+	_settle("MASTER ROTOR: you lean on the brake, and the lock runs back to rest.")
+
+
+## After the lock moves: pins slide out, back, or drop, by the rules.
+func _settle(notice: String) -> void:
 	if ward_facing() and not ward_set:
 		ward_set = true
-		notice += " Through the door the ward turns to face you, and its pin slides out."
+		notice += " Through the door the ward turns to face you, and its bolt slides out."
 	elif ward_set and not ward_facing() and not ward_pin.chalked:
 		ward_set = false
-		notice += " The ward's pin slides back as its cell turns away."
+		notice += " The ward's bolt slides back as its cell turns away."
 	if bead_held and lock.cell_at(DOOR) != BEAD_CELL:
 		bead_held = false
 		main.lure_timer = 0.0  # the keyway lets the bead go as its cell turns away
@@ -332,6 +388,11 @@ func vault_ready() -> bool:
 func update(delta: float) -> void:
 	if won:
 		return
+	model.update(delta)
+	if ghost.visible:  # the ghost breathes, so it reads as a ghost and not a thing
+		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.004)
+		ghost_glass[0].albedo_color.a = 0.08 + 0.08 * pulse  # the bead, faint
+		ghost_glass[1].albedo_color.a = 0.3 + 0.25 * pulse  # the pin, standing at the ring
 	_update_bead(delta)
 	if vault_ready() and not vault_open:
 		vault_open = true
@@ -359,7 +420,7 @@ func _update_bead(delta: float) -> void:
 	if near and not bead_held and not bead_set:
 		bead_held = true
 		bead_on_mark = 0.0
-		main._show_notice("The keyway takes the bead. Shift (Q, E): the bead rides your slice, and the pin rises and falls with it.")
+		main._show_notice("The holder takes the bead.")
 	if not bead_held:
 		if not bead_set and bead_lift > 0.0:
 			bead_lift = 0.0
@@ -404,17 +465,17 @@ func state_line() -> String:
 		return "The coffer has risen from your floor. Go to it."
 	if lock.cell_at(DOOR) == BEAD_CELL and not bead_set:
 		if bead_held:
-			return "The bead rides your slice. The pin stands where the pin's slice cuts the bead."
-		return "Gold is behind the door. Its pin rises on a Lure's bead (B)."
+			return "The holder has the bead."
+		return "Gold is behind the door. Its pin is down."
 	if lock.cell_at(DOOR) == HOME:
 		if ward_set and not ward_pin.chalked:
-			return "Your ward faces you from the door's far side, pin out. Turn away and it slides back, unless chalked (V)."
+			return "Your ward faces you from the door's far side, its bolt out. Turn away and it slides back."
 		if not ward_set:
 			return "Your own silver cell is behind the door. Its ward is not facing you."
 	if lock.cell_at("-w") == VAULT:
 		return "Oxblood under you: the vault. It opens when both pins hold."
 	if ward_set and ward_pin.chalked:
-		return "The ward pin holds by chalk."
+		return "The ward bolt is frozen by chalk."
 	return "The plate's rings show where Z and K send each cell."
 
 
@@ -451,11 +512,14 @@ func _sync(changed: bool) -> void:
 		ward_plate.position = face_at
 		ward_plate.rotation = Vector3(0.0, atan2(-normal.z, normal.x), 0.0)
 		if pin_out:
-			ward_pin.move_to(face_at - normal * 0.3)
+			ward_pin.move_to(face_at - normal * (WARD_BOLT * 0.5 + 0.06))
 	if not pin_out:
 		ward_pin.move_to(PARKED)
 	ward_pin.visible = pin_out
 	ward_glow.visible = pin_out
+	for place: String in dressing.frames:
+		var cell := lock.cell_at(place)
+		_tint(dressing.frames[place], TINTS[cell].lightened(0.1), 0.25 if cell in KEY_CELLS else 0.0)
 	_place_bead_pin()
 	# The vault's coffer rides with the oxblood cell; it rises when it opens.
 	var oxblood := lock.place_of(VAULT)
@@ -467,10 +531,15 @@ func _sync(changed: bool) -> void:
 		main._update_objective_hud()
 
 
-## The bead pin stands at the gold cell's centre, lifted by the bead.
+## The bead pin and its holder stand at the gold cell's centre; the pin is
+## lifted by the bead.
 func _place_bead_pin() -> void:
 	var gold := lock.place_of(BEAD_CELL)
 	bead_pin.visible = ROOM_CENTRES.has(gold)
+	bead_gauge.visible = bead_pin.visible
+	if bead_gauge.visible:
+		bead_gauge.position = ROOM_CENTRES[gold]
+	ghost.visible = lock.cell_at(DOOR) == BEAD_CELL and not bead_set and not bead_held
 	if bead_pin.visible:
 		var lift := bead_lift if lock.cell_at(DOOR) == BEAD_CELL or bead_set else 0.0
 		bead_pin.move_to(ROOM_CENTRES[gold] + Vector3(0.0, PIN_REST_TOP - 0.6 + lift, 0.0))

@@ -5267,8 +5267,9 @@ func _test_strongroom_trial() -> void:
 	await _strongroom_turns(["zw", "xw"])
 	_check(trial.lock.cell_at("+x") == StrongroomTrial.BEAD_CELL and not trial.bead_set and not trial.ward_set,
 		"CHP-2: K Z (the old answer) docks the gold cell; its pin needs the bead")
-	await _strongroom_turns(_lock_route(trial.lock, func(p: TesseractLock) -> bool: return p.at_rest()))
-	_check(trial.lock.at_rest(), "CHP-2: every decoy turns back to rest")
+	await _tap(KEY_F)
+	_check(trial.lock.at_rest() and not trial.ward_set and not trial.bead_set,
+		"CHP-2: from a decoy, the wheel's brake (F) runs the lock back to rest")
 	# Her own cell behind the door, turned like a turntable until its ward faces her.
 	await _strongroom_turns(["xw"])
 	_check(trial.lock.cell_at("+x") == StrongroomTrial.HOME and trial.face_in_room(StrongroomTrial.HOME, "+x") == ["+x", Vector3(1, 0, 0)]

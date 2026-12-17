@@ -71,6 +71,23 @@ chapter stage touches about 90 stage branches in it.
   - The objective's third line says what the lock's state means. Like the
     notices, this is a description, not a hint.
   - The ward plate is at eye height beside the door, and glows.
+- **Second playtest** (2026-12-15): "still difficult to figure out how to
+  get back if not taking the perfect path".
+  - **The figure** (`levels/tesseract_model.gd`): the lock drawn the usual
+    way, its 16 corners seen from a 4D eye on the w axis, so her place is
+    the small cube in the middle and the far place the big cube round it.
+    Each turn animates the true rotation; a unit test proves it lands on
+    the lock's next state (mutation-checked).
+  - **The brake:** F at the wheel runs the lock back to rest. Chalked pins
+    stay; others drop by the usual rules.
+  - **Lighter hints:** the plaque keeps a ball cut by a line and its right
+    triangle, with no numbers. While gold is behind the door, its holder
+    shows a ghost bead at its foot and a ghost pin at its ring: use a bead,
+    but not where in w. No notice says to shift.
+  - **The ward is a bolt,** and chalk freezes it.
+  - **No brass that stays:** each room's frame takes the color of the cell
+    in it, so the room visibly becomes the new cell. The gold holder and
+    its plaque ride with the gold cell.
 - **The reveal** (the maintainer asked for "a bigger dramatic reveal").
   The vault is her own room once it is turned in, so what it holds hangs
   there, in a slice she is not in: the Bell's tongue. Its ball is a 4D

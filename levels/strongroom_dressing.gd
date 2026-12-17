@@ -1,13 +1,12 @@
 class_name StrongroomDressing
 extends RefCounted
 ## The strongroom's architecture (the maintainer, 2026-12-15: "work out
-## building some more architecture there"). One rule carries it: the lock's
-## PLACES are brass and iron, and they never move; the CELLS are stone and
-## inlay. So each room is drawn as a cube of the lock: a brass post on each
-## vertical edge, a brass beam on each top edge, and a cog boss where the
-## ceiling's ribs cross. The cogs turn when the lock turns. The master rotor's
+## building some more architecture there"). Each room is drawn as a cube of
+## the lock: a post on each vertical edge and a beam on each top edge, in the
+## color of the cell in the room (they change when it does), and a brass cog
+## boss where the ceiling's ribs cross. The cogs turn when the lock turns. The master rotor's
 ## shaft climbs the west wall to them. The Keep's own masonry (a plinth, a
-## cornice, a pointed arch on the door) and its decay (webs, soot, rubble, a
+## cornice, a hooded doorway) and its decay (webs, soot, rubble, a
 ## cracked flag) make it one more place under the Keep, not a test box.
 
 const Main := preload("res://main.gd")
@@ -20,6 +19,7 @@ const COG_SMALL := 0.5
 var main: Main
 var root: Node3D
 var cogs: Array = []  # [pivot, turn ratio]
+var frames := {}  # place -> the room's frame material, tinted by the cell in it
 
 
 func _init(owner: Main, parent: Node3D) -> void:
@@ -38,7 +38,12 @@ func build() -> void:
 	var rib_stone: Material = main._make_material(Color("#737b7f"), 1.0, true, main.saltstone_texture)
 	for place: String in StrongroomTrial.ROOM_CENTRES:
 		var c: Vector3 = StrongroomTrial.ROOM_CENTRES[place]
-		_cube_frame(c, brass, iron)
+		var frame := StandardMaterial3D.new()
+		frame.metallic = 0.55
+		frame.roughness = 0.4
+		frame.emission_enabled = true
+		frames[place] = frame
+		_cube_frame(c, frame, iron)
 		_vault_ribs(c, rib_stone, brass)
 		_masonry(c, place, dark_stone)
 		_decay(c, place, dark_stone)
@@ -73,7 +78,9 @@ func turn(plane: String) -> void:
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
-## The lock's frame: brass on the cube's vertical and top edges, iron bands.
+## The cell's frame on the cube's vertical and top edges, in the cell's own
+## color (the maintainer found brass that stays while the cell changes
+## confusing), with iron bands.
 func _cube_frame(c: Vector3, brass: Material, iron: Material) -> void:
 	var h := StrongroomTrial.HALF - POST * 0.5
 	var height := StrongroomTrial.HEIGHT
