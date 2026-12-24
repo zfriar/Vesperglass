@@ -4,11 +4,11 @@
 numpy>=2.5.5
 scipy>=1.18.1
 pillow>=13.0.0
-hypothesis>=6.170.44
+hypothesis>=6.177.1
 pytest>=9.2.0
 pytest-cov>=7.1.0
 gcovr>=8.9
 mkdocs>=1.6.1,<2
-mkdocs-material>=9.8.2
+mkdocs-material>=9.8.3
 # `make art` also renders the title art with playwright (+ Chromium):
-playwright>=1.66.0
+playwright>=1.66.1
